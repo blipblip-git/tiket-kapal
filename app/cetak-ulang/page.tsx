@@ -7,6 +7,8 @@ import { kodeDaerah } from '@/lib/fee'
 import QRCode from 'qrcode'
 import { toPng } from 'html-to-image'
 import { cetakTiketThermal } from '@/lib/thermalPrinter'
+import { hpTanpaBluetooth } from '@/lib/bukaChrome'
+import BukaDiChrome from '@/components/BukaDiChrome'
 
 type HasilPencarian = {
   id: string
@@ -33,6 +35,7 @@ function CetakUlangContent() {
   const [hasil, setHasil] = useState<HasilPencarian[]>([])
   const [sedangCari, setSedangCari] = useState(false)
   const [pesan, setPesan] = useState('')
+  const [butuhChrome, setButuhChrome] = useState(false)
   
   const [detailPilih, setDetailPilih] = useState<HasilPencarian | null>(null)
   const [qrUrl, setQrUrl] = useState('')
@@ -48,13 +51,28 @@ function CetakUlangContent() {
         }
       }
       setLoading(false)
+      if (hpTanpaBluetooth()) setButuhChrome(true)
+
+      // Kalau halaman ini dibuka lewat tombol "Buka di Chrome", ulangi
+      // pencarian terakhir supaya hasilnya tidak perlu diketik ulang.
+      const kunciAwal = new URLSearchParams(window.location.search).get('cari')
+      if (kunciAwal && kunciAwal.trim()) {
+        setKeyword(kunciAwal)
+        await cariTiket(kunciAwal)
+      }
     }
     init()
   }, [router])
 
   async function handleCari(e: React.FormEvent) {
     e.preventDefault()
-    if (!keyword) return
+    await cariTiket(keyword)
+  }
+
+  async function cariTiket(kata: string) {
+    const kunci = kata.trim()
+    if (!kunci) return
+    setKeyword(kunci)
     setSedangCari(true)
     setPesan('')
     setHasil([])
@@ -67,7 +85,7 @@ function CetakUlangContent() {
         jadwal:jadwal_id (rute_asal, rute_tujuan, tanggal, jam_berangkat, harga, kapal:kapal_id(nama)),
         kursi:kursi_id (nomor_kursi)
       `)
-      .or(`nama_penumpang.ilike.%${keyword}%,kode_tiket.eq.${keyword}`)
+      .or(`nama_penumpang.ilike.%${kunci}%,kode_tiket.eq.${kunci}`)
       .eq('status', 'paid')
       .is('induk_id', null) // balita yang menempel di tiket dewasa tidak dicetak ulang sendiri
 
@@ -200,6 +218,15 @@ function CetakUlangContent() {
 
   async function handlePrintThermal() {
     if (!detailPilih) return
+
+    // Browser HP ini tidak punya Web Bluetooth (mis. Huawei Browser), jadi
+    // printer Bluetooth tidak mungkin muncul. Tawarkan buka di Chrome.
+    if (hpTanpaBluetooth()) {
+      setButuhChrome(true)
+      setPesan('Cetak thermal butuh Chrome. Ketuk tombol hijau di bawah.')
+      return
+    }
+
     setPesan('Menghubungkan ke printer...')
     const result = await cetakTiketThermal({
       ...detailPilih,
@@ -282,6 +309,7 @@ function CetakUlangContent() {
               </button>
             </form>
             {pesan && <p className="text-xs mt-2 text-blue-600 font-medium">{pesan}</p>}
+            <BukaDiChrome tampil={butuhChrome} kunciCari={keyword} />
           </div>
 
           {hasil.length > 0 && !detailPilih && (

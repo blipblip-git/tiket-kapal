@@ -7,6 +7,8 @@ import QRCode from 'qrcode'
 import { dataUrlKeFile, tangkapGambarTiket } from '@/lib/gambarTiket'
 import { simpanTiketKePdf } from '@/lib/pdfTiket'
 import { cetakTiketThermal } from '@/lib/thermalPrinter'
+import { hpTanpaBluetooth } from '@/lib/bukaChrome'
+import BukaDiChrome from '@/components/BukaDiChrome'
 
 type Pesanan = {
   id: string
@@ -74,6 +76,7 @@ function EtiketSuperadminContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [pesanShare, setPesanShare] = useState('')
+  const [butuhChrome, setButuhChrome] = useState(false)
   // Browser tanpa Web Share berkas (browser bawaan Huawei, WebView WhatsApp)
   // tidak bisa mengirim gambar sama sekali. Daripada berhenti di pesan error,
   // gambar ditampilkan besar: "tekan & tahan -> Simpan gambar" pasti masuk
@@ -394,6 +397,14 @@ function EtiketSuperadminContent() {
   }
 
   async function handleCetakThermal(t: TiketLengkap) {
+    // Browser HP ini tidak punya Web Bluetooth (mis. Huawei Browser), jadi
+    // printer Bluetooth tidak mungkin muncul. Tawarkan buka di Chrome.
+    if (hpTanpaBluetooth()) {
+      setButuhChrome(true)
+      setPesanShare('Cetak thermal butuh Chrome. Ketuk tombol hijau di bawah.')
+      return
+    }
+
     setPesanShare('Menghubungkan ke printer...')
 
     const result = await cetakTiketThermal({
@@ -559,6 +570,8 @@ function EtiketSuperadminContent() {
           {pesanShare && (
             <p className="text-[10px] md:text-sm text-center text-gray-900 mb-2 bg-yellow-100 p-2 rounded print-hidden">{pesanShare}</p>
           )}
+
+          <BukaDiChrome tampil={butuhChrome} />
 
           {tiketList.length > 1 && (
             <div className="flex overflow-x-auto gap-1 pb-1 mb-2 print-hidden">

@@ -7,6 +7,8 @@ import { kodeDaerah } from '@/lib/fee'
 import QRCode from 'qrcode'
 import { toPng } from 'html-to-image'
 import { cetakTiketThermal } from '@/lib/thermalPrinter'
+import { hpTanpaBluetooth } from '@/lib/bukaChrome'
+import BukaDiChrome from '@/components/BukaDiChrome'
 
 type HasilPencarian = {
   id: string
@@ -37,6 +39,7 @@ function CetakUlangSuperadminContent() {
   const [hasil, setHasil] = useState<HasilPencarian[]>([])
   const [sedangCari, setSedangCari] = useState(false)
   const [pesan, setPesan] = useState('')
+  const [butuhChrome, setButuhChrome] = useState(false)
   
   const [detailPilih, setDetailPilih] = useState<HasilPencarian | null>(null)
   const [qrUrl, setQrUrl] = useState('')
@@ -212,6 +215,15 @@ function CetakUlangSuperadminContent() {
 
   async function handlePrintThermal() {
     if (!detailPilih) return
+
+    // Browser HP ini tidak punya Web Bluetooth (mis. Huawei Browser), jadi
+    // printer Bluetooth tidak mungkin muncul. Tawarkan buka di Chrome.
+    if (hpTanpaBluetooth()) {
+      setButuhChrome(true)
+      setPesan('Cetak thermal butuh Chrome. Ketuk tombol hijau di bawah.')
+      return
+    }
+
     setPesan('Menghubungkan ke printer...')
     const result = await cetakTiketThermal({
       ...detailPilih,
@@ -291,6 +303,7 @@ function CetakUlangSuperadminContent() {
               </button>
             </form>
             {pesan && <p className="text-xs mt-2 text-blue-600 font-medium">{pesan}</p>}
+            <BukaDiChrome tampil={butuhChrome} kunciCari={keyword} />
           </div>
 
           {hasil.length > 0 && !detailPilih && (
