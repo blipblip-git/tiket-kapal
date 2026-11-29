@@ -24,13 +24,17 @@ function barisTeks(nilai: string): string {
 }
 
 /**
- * Pesan baku saat browser tidak punya Web Bluetooth. Jangan diganti menjadi
- * `alert` dan jangan membuat halaman langsung memanggil `window.print()`:
- * dialog cetak browser yang muncul sendiri terasa seperti "dilarikan ke
- * gambar" dan mengganggu alur petugas (lihat PROJECT-NOTES V-REVISI3).
+ * Pesan baku saat browser tidak punya Web Bluetooth (Safari/iOS, Firefox,
+ * browser bawaan HP, WebView aplikasi chat). Di kondisi ini halaman WAJIB
+ * langsung memanggil `window.print()` (CSS `@media print` 58 mm) dalam SATU
+ * ketukan tombol Cetak Thermal: di Android dialog cetak itu memuat printer
+ * thermal (RPP02N) dan langsung mencetak begitu dipilih - inilah alur lama
+ * yang dipakai pemilik (PROJECT-NOTES V-REVISI4). Jangan menambah tombol
+ * konfirmasi "Cetak via Browser" dan jangan memakai `alert`; langkah tambahan
+ * itu dinilai pemilik sebagai "kerjaan tersendat".
  */
 export const PESAN_TANPA_BLUETOOTH =
-  'Cetak langsung ke printer thermal hanya bisa dari Chrome (HP/tablet). Browser ini tidak mendukung Bluetooth, jadi tombol Cetak Thermal tidak bisa mengirim ke printer. Buka aplikasi ini di Chrome lalu cetak lagi - atau tekan "Cetak via Browser" untuk mencetak lewat dialog HP (kertas 58 mm).'
+  'Printer Bluetooth tidak terdeteksi di browser ini, jadi dialog cetak HP dibuka otomatis - pilih printer RPP02N (jangan "Simpan sebagai PDF"). Cetak langsung tanpa dialog hanya bisa dari Chrome.'
 
 export type HasilCetakThermal = {
   success: boolean
@@ -38,8 +42,8 @@ export type HasilCetakThermal = {
   /**
    * true = browser ini tidak punya Web Bluetooth (maupun Web Serial), mis.
    * Safari/iOS, Firefox, browser bawaan HP, atau WebView aplikasi chat.
-   * Halaman pemanggil HANYA menampilkan tombol "Cetak via Browser" - jangan
-   * memanggil `window.print()` otomatis.
+   * Halaman pemanggil harus LANGSUNG memanggil `window.print()` (satu ketukan,
+   * tanpa tombol konfirmasi tambahan) memakai CSS `@media print` 58 mm.
    */
   perluCetakBrowser?: boolean
 }
@@ -65,9 +69,8 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
     if (!('bluetooth' in navigator)) {
       // HP/tablet tanpa Web Bluetooth (iOS/iPadOS, Firefox, browser bawaan HP,
       // WebView WhatsApp/Instagram). Jalur Bluetooth TIDAK diubah sedikit pun;
-      // di sini hanya dilaporkan bahwa browser ini tidak bisa mencetak langsung.
-      // Halaman menampilkan tombol "Cetak via Browser" (tidak otomatis), supaya
-      // petugas tidak tiba-tiba dilempar ke pratinjau cetak browser.
+      // di sini hanya dilaporkan bahwa browser ini tidak bisa mencetak langsung,
+      // lalu halaman langsung membuka dialog cetak HP (satu ketukan).
       return {
         success: false,
         perluCetakBrowser: true,
@@ -209,7 +212,22 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
       
     } catch (err: any) {
       console.error(err)
-      return { success: false, message: '❌ Gagal mencetak: ' + (err.message || 'Pastikan printer menyala dan izin Bluetooth diberikan.') }
+      // Dibatalkan sendiri oleh petugas (daftar perangkat ditutup) = jangan
+      // dipaksa mencetak, cukup beri pesan.
+      if (String(err?.name || '') === 'NotFoundError') {
+        return {
+          success: false,
+          message: 'Pemilihan printer dibatalkan. Tekan Cetak Thermal sekali lagi untuk memilih printer.',
+        }
+      }
+      // Bluetooth diblokir kebijakan/permission atau koneksi ke printer gagal:
+      // jangan berhenti di pesan error. Halaman akan langsung membuka dialog
+      // cetak HP (RPP02N) supaya tiket tetap tercetak dalam satu ketukan.
+      return {
+        success: false,
+        perluCetakBrowser: true,
+        message: PESAN_TANPA_BLUETOOTH,
+      }
     }
   }
 

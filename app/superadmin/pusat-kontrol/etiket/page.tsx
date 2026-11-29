@@ -74,9 +74,6 @@ function EtiketSuperadminContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [pesanShare, setPesanShare] = useState('')
-  // true = browser ini tidak punya Web Bluetooth; tampilkan tombol cetak
-  // lewat dialog browser (tidak dibuka otomatis).
-  const [tawarkanCetakBrowser, setTawarkanCetakBrowser] = useState(false)
   // Browser tanpa Web Share berkas (browser bawaan Huawei, WebView WhatsApp)
   // tidak bisa mengirim gambar sama sekali. Daripada berhenti di pesan error,
   // gambar ditampilkan besar: "tekan & tahan -> Simpan gambar" pasti masuk
@@ -411,16 +408,14 @@ function EtiketSuperadminContent() {
       teks_loket: t.pesanan.teks_loket_print 
     })
     setPesanShare(result.message)
-    // Browser tanpa Web Bluetooth: cukup tawarkan tombol "Cetak via Browser".
-    // JANGAN memanggil window.print() otomatis - petugas merasa "dilarikan ke
-    // gambar" dan alur cetak thermal Bluetooth-nya jadi terganggu (V-REVISI3).
-    setTawarkanCetakBrowser(Boolean(result.perluCetakBrowser))
-  }
-
-  function handleCetakBrowser() {
-    // Dialog cetak browser memakai CSS @media print 58 mm milik halaman ini
-    // (.thermal-wrapper). Jeda kecil supaya pesan status sempat tampil.
-    window.setTimeout(() => window.print(), 150)
+    // SATU ketukan seperti sebelum revisi V-REVISI2/V-REVISI3: browser tanpa
+    // Web Bluetooth langsung membuka dialog cetak HP (CSS 58 mm). Di Android
+    // dialog itu memuat printer RPP02N dan langsung mencetak begitu dipilih.
+    // Jangan diganti tombol konfirmasi tambahan - pemilik menilai langkah
+    // ekstra itu membuat pekerjaan tersendat (PROJECT-NOTES V-REVISI4).
+    if (result.perluCetakBrowser) {
+      window.setTimeout(() => window.print(), 150)
+    }
   }
 
   function handleKembali() {
@@ -566,7 +561,7 @@ function EtiketSuperadminContent() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto w-full pb-24 print:pb-0">
+      <div className="flex-1 overflow-y-auto w-full pb-24 print:pb-0 print:overflow-visible">
         <div className="max-w-md mx-auto p-3 md:p-4 space-y-3 md:space-y-6">
           
           {pesanShare && (
@@ -612,15 +607,6 @@ function EtiketSuperadminContent() {
               className="w-full bg-orange-500 text-white py-2 md:py-2.5 rounded-md hover:bg-orange-600 text-[11px] md:text-sm font-bold shadow-sm transition-colors"
             >
               Cetak Thermal
-            </button>
-          )}
-
-          {tawarkanCetakBrowser && (
-            <button
-              onClick={handleCetakBrowser}
-              className="w-full bg-amber-500 text-white py-2 md:py-2.5 rounded-md hover:bg-amber-600 text-[11px] md:text-sm font-bold shadow-sm transition-colors"
-            >
-              Cetak via Browser (58 mm)
             </button>
           )}
 

@@ -36,9 +36,6 @@ function CetakUlangContent() {
   
   const [detailPilih, setDetailPilih] = useState<HasilPencarian | null>(null)
   const [qrUrl, setQrUrl] = useState('')
-  // true = browser ini tidak punya Web Bluetooth; tampilkan tombol cetak
-  // lewat dialog browser (tidak dibuka otomatis).
-  const [tawarkanCetakBrowser, setTawarkanCetakBrowser] = useState(false)
 
   useEffect(() => {
     async function init() {
@@ -217,16 +214,13 @@ function CetakUlangContent() {
       teks_loket: detailPilih.teks_loket_print,
     })
     setPesan(result.message)
-    // Browser tanpa Web Bluetooth: cukup tawarkan tombol "Cetak via Browser".
-    // JANGAN memanggil window.print() otomatis - petugas merasa "dilarikan ke
-    // gambar" dan alur cetak thermal Bluetooth-nya jadi terganggu (V-REVISI3).
-    setTawarkanCetakBrowser(Boolean(result.perluCetakBrowser))
-  }
-
-  function handleCetakBrowser() {
-    // Dialog cetak browser memakai CSS @media print 58 mm milik halaman ini
-    // (#area-tiket-ulang). Jeda kecil supaya status "menyiapkan" sempat tampil.
-    window.setTimeout(() => window.print(), 150)
+    // SATU ketukan seperti sebelum revisi V-REVISI2/V-REVISI3: browser tanpa
+    // Web Bluetooth langsung membuka dialog cetak HP (CSS 58 mm). Di Android
+    // dialog itu memuat printer RPP02N dan langsung mencetak begitu dipilih.
+    // Jangan diganti tombol konfirmasi tambahan (PROJECT-NOTES V-REVISI4).
+    if (result.perluCetakBrowser) {
+      window.setTimeout(() => window.print(), 150)
+    }
   }
 
   function handleKembali() {
@@ -343,21 +337,6 @@ function CetakUlangContent() {
                   )
                 )}
               </div>
-
-              {tawarkanCetakBrowser && (
-                <div className="w-full mb-3 rounded-md border border-amber-300 bg-amber-50 p-2">
-                  <p className="text-[11px] leading-snug text-amber-900">
-                    Browser ini tidak bisa mengirim langsung ke printer Bluetooth. Untuk cetak
-                    otomatis, buka aplikasi di <b>Chrome</b>. Atau cetak lewat dialog HP:
-                  </p>
-                  <button
-                    onClick={handleCetakBrowser}
-                    className="mt-2 w-full rounded-md bg-amber-500 py-2 text-xs font-bold text-white hover:bg-amber-600"
-                  >
-                    🖨️ Cetak via Browser (58 mm)
-                  </button>
-                </div>
-              )}
 
               <div id="area-tiket-ulang" className="bg-white rounded-lg shadow-md p-4 md:p-6 text-gray-900 w-full border border-gray-200 print:shadow-none print:p-0 print:border-none">
                 <div className="text-center mb-3 space-y-1">
