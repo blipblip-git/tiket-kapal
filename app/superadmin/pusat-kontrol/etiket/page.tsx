@@ -408,14 +408,6 @@ function EtiketSuperadminContent() {
       teks_loket: t.pesanan.teks_loket_print 
     })
     setPesanShare(result.message)
-    // SATU ketukan seperti sebelum revisi V-REVISI2/V-REVISI3: browser tanpa
-    // Web Bluetooth langsung membuka dialog cetak HP (CSS 58 mm). Di Android
-    // dialog itu memuat printer RPP02N dan langsung mencetak begitu dipilih.
-    // Jangan diganti tombol konfirmasi tambahan - pemilik menilai langkah
-    // ekstra itu membuat pekerjaan tersendat (PROJECT-NOTES V-REVISI4).
-    if (result.perluCetakBrowser) {
-      window.setTimeout(() => window.print(), 150)
-    }
   }
 
   function handleKembali() {
