@@ -141,8 +141,13 @@ export default function ManajemenAgenPage() {
       setPesan({ tipe: 'err', teks: 'Pilih perusahaan penyewa dulu. Agen wajib terikat ke satu penyewa.' })
       return
     }
+    if (inputPass.length < 8) {
+      setPesan({ tipe: 'err', teks: 'Password minimal 8 karakter.' })
+      return
+    }
 
     setModalLoading(true)
+
     const cekNomor = await validasiNomorHpUnik(inputHp)
     if (!cekNomor.ok) {
       setModalLoading(false)
@@ -190,6 +195,15 @@ export default function ManajemenAgenPage() {
     }
 
     setModalLoading(true)
+
+    if (inputPass) {
+      if (inputPass.length < 8) {
+        setModalLoading(false)
+        setPesan({ tipe: 'err', teks: 'Password minimal 8 karakter.' })
+        return
+      }
+    }
+
     const cekNomor = await validasiNomorHpUnik(inputHp, modalEdit.id)
     if (!cekNomor.ok) {
       setModalLoading(false)
@@ -387,7 +401,7 @@ export default function ManajemenAgenPage() {
               </select>
 
               <label className="block text-sm font-medium text-gray-300 mb-1">Password</label>
-              <input type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-6 text-white focus:outline-none focus:border-blue-500" placeholder="Minimal 6 karakter" required />
+              <input type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-6 text-white focus:outline-none focus:border-blue-500" placeholder="Minimal 8 karakter" required />
 
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setModalTambah(false)} className="px-4 py-2 text-gray-300 hover:bg-gray-700 rounded">Batal</button>

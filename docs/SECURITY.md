@@ -75,8 +75,9 @@ harus berkurang.
 
 Selain itu, di Dashboard:
 
-- **Auth → Settings → Password security → Leaked password protection: ON**
-  (menolak password yang sudah ada di HaveIBeenPwned).
+- **Auth → Settings → Password security → Password length minimum: 8.** Syarat
+  password sengaja dibuat sederhana (cukup ≥8 karakter); cek kebocoran
+  pihak ketiga (HIBP) tidak dipakai lagi atas permintaan pemilik.
 - **Advisors** dibuka sebelum rilis dan sesudah migrasi SQL.
 
 ## 4. Sebelum rilis (2 menit)

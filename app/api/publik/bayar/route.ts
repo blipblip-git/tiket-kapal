@@ -9,8 +9,10 @@
 
 import { NextResponse } from 'next/server'
 import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
-import { catatPermintaan, kenaBatas, kunciIp } from '@/lib/rateLimit'
+import { catatPermintaan, kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
+import { ambilPetaKode, kodeTiketCocok } from '@/lib/publikKode'
+import { biayaAdminPenyewa } from '@/lib/payment/biayaAdmin'
 
 const BATAS = 30
 const JENDELA = 10 * 60 * 1000
@@ -34,7 +36,7 @@ export async function POST(request: Request) {
   if (!admin) return pesanServiceKeyKosong()
 
   const kunci = kunciIp(request, 'publik-bayar')
-  if (kenaBatas(kunci, BATAS, JENDELA)) {
+  if (await kenaBatasBersama(admin, kunci, BATAS, JENDELA)) {
     return NextResponse.json({ error: 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.' }, { status: 429 })
   }
 
@@ -51,16 +53,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Daftar pesanan tidak valid.' }, { status: 400 })
   }
 
+  // Bukti pemilik tiket: kode tiket wajib cocok dengan yang tersimpan.
+  const petaKode = ambilPetaKode(body)
+
   const { data: rows, error: errRows } = await admin
     .from('pesanan')
-    .select('id, status, waktu_expired, jadwal_id, kursi_id, is_balita, kanal')
+    .select('id, status, waktu_expired, jadwal_id, kursi_id, is_balita, kanal, kode_tiket')
     .in('id', ids)
 
   if (errRows) {
     return NextResponse.json({ error: 'Gagal membaca pesanan: ' + errRows.message }, { status: 500 })
   }
-  if (!rows || rows.length === 0) {
+  if (!rows || rows.length === 0 || rows.length !== ids.length) {
     return NextResponse.json({ error: 'Pesanan tidak ditemukan.' }, { status: 404 })
+  }
+  if (!kodeTiketCocok(rows as any[], petaKode)) {
+    return NextResponse.json(
+      { error: 'Kode tiket tidak cocok. Muat ulang halaman lalu coba lagi.' },
+      { status: 403 }
+    )
   }
   if (rows.some((r: any) => r.status === 'refund')) {
     return NextResponse.json({ error: 'Pesanan ini sudah direfund.' }, { status: 400 })
@@ -82,8 +93,21 @@ export async function POST(request: Request) {
   }
 
   const jadwalId = (rows as any[])[0].jadwal_id
-  const { data: jadwal } = await admin.from('jadwal').select('harga').eq('id', jadwalId).maybeSingle()
-  const harga = Math.max(0, Math.round(Number((jadwal as any)?.harga || 0)))
+  const { data: jadwal } = await admin
+    .from('jadwal')
+    .select('harga, operator_id')
+    .eq('id', jadwalId)
+    .maybeSingle()
+
+  const hargaTiket = Math.max(0, Math.round(Number((jadwal as any)?.harga || 0)))
+  // Harga yang dibayar pembeli online = harga tiket + biaya admin penyewa
+  // pemilik jadwal (lib/payment/biayaAdmin.ts). Harga tiketnya sendiri tetap
+  // utuh untuk pemilik kapal; biaya admin masuk ke platform lewat snapshot
+  // `pesanan.fee_platform`.
+  const adminFee = await biayaAdminPenyewa(admin, (jadwal as any)?.operator_id || null)
+  const harga = hargaTiket + adminFee.biaya
+
+  const dewasaBayar = belumBayar.filter((r: any) => !r.is_balita)
 
   if (belumBayar.length > 0) {
     const { error: errUpdate } = await admin
@@ -93,6 +117,19 @@ export async function POST(request: Request) {
 
     if (errUpdate) {
       return NextResponse.json({ error: 'Gagal menandai pembayaran: ' + errUpdate.message }, { status: 500 })
+    }
+
+    // Nominal yang dibayar pembeli tiket dewasa (balita tetap 0 / gratis).
+    if (dewasaBayar.length > 0) {
+      const { error: errTotal } = await admin
+        .from('pesanan')
+        .update({ total_bayar: harga })
+        .in('id', dewasaBayar.map((r: any) => r.id))
+
+      // Kolom `total_bayar` bisa belum ada di database lama — bukan alasan gagal.
+      if (errTotal && !/does not exist|column/i.test(errTotal.message || '')) {
+        console.error('Gagal menyimpan total bayar:', errTotal.message)
+      }
     }
   }
 

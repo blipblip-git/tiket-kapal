@@ -140,8 +140,13 @@ export default function AdminPetugasPage() {
       setPesan({ tipe: 'err', teks: 'Semua kolom wajib diisi.' })
       return
     }
+    if (inputPass.length < 8) {
+      setPesan({ tipe: 'err', teks: 'Password minimal 8 karakter.' })
+      return
+    }
 
     setModalLoading(true)
+
     const cekNomor = await validasiNomorHpUnik(inputHp)
     if (!cekNomor.ok) {
       setModalLoading(false)
@@ -199,6 +204,14 @@ export default function AdminPetugasPage() {
     }
 
     setEditLoading(true)
+
+    if (editPass) {
+      if (editPass.length < 8) {
+        setEditLoading(false)
+        setPesan({ tipe: 'err', teks: 'Password minimal 8 karakter.' })
+        return
+      }
+    }
 
     const cekNomor = await validasiNomorHpUnik(editHp, id)
     if (!cekNomor.ok) {

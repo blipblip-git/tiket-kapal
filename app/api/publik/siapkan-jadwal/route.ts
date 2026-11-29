@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server'
 import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
 import { beroperasiPada } from '@/lib/hari'
 import { kunciRuteJadwal } from '@/lib/jadwalHarian'
-import { catatPermintaan, kenaBatas, kunciIp } from '@/lib/rateLimit'
+import { catatPermintaan, kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
 
 const BATAS = 60
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   if (!admin) return pesanServiceKeyKosong()
 
   const kunci = kunciIp(request, 'publik-siapkan-jadwal')
-  if (kenaBatas(kunci, BATAS, JENDELA)) {
+  if (await kenaBatasBersama(admin, kunci, BATAS, JENDELA)) {
     return NextResponse.json({ error: 'Terlalu banyak permintaan. Coba lagi nanti.' }, { status: 429 })
   }
 

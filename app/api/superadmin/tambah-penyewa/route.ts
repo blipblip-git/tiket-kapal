@@ -3,6 +3,7 @@ import { wajibSuperadmin } from '@/lib/serverAuth'
 import { hashPasswordServer, kolomPasswordHashBelumAda } from '@/lib/passwordServer'
 import { normalisasiNomorHp, nomorHpValid } from '@/lib/nomorHp'
 import { cariPemilikNomorHp, pesanNomorHpTerpakai } from '@/lib/validasiNomorHpServer'
+import { rapikanBiayaAdmin } from '@/lib/payment/biayaAdmin'
 
 
 export async function POST(request: Request) {
@@ -13,7 +14,7 @@ export async function POST(request: Request) {
     const { admin } = auth
 
     const body = await request.json()
-    const { email, password, nama, nama_perusahaan, nomor_hp } = body
+    const { email, password, nama, nama_perusahaan, nomor_hp, fee } = body
 
     if (!email || !password || !nama) {
       return NextResponse.json({ error: 'Data tidak lengkap' }, { status: 400 })
@@ -24,8 +25,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Format email tidak valid' }, { status: 400 })
     }
 
-    if (String(password).length < 6) {
-      return NextResponse.json({ error: 'Password minimal 6 karakter' }, { status: 400 })
+    // Aturan password sengaja sederhana: minimal 8 karakter, tanpa syarat lain.
+    if (String(password).length < 8) {
+      return NextResponse.json({ error: 'Password minimal 8 karakter' }, { status: 400 })
     }
 
     // Satu nomor HP = satu login, termasuk lintas penyewa.
@@ -90,10 +92,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Profile Error: ' + profileError.message }, { status: 500 })
     }
 
-    return NextResponse.json({ success: true, message: 'Penyewa berhasil dibuat' })
+    // Biaya admin online per penyewa (harga tiket online = harga loket + fee).
+    // Ditulis terpisah supaya database lama yang belum punya kolom `fee` tetap
+    // bisa menambah penyewa (kolom itu yang gagal, bukan pembuatan akun).
+    const feePenyewa = rapikanBiayaAdmin(fee)
+    const { error: errFee } = await admin
+      .from('profiles')
+      .update({ fee: feePenyewa })
+      .eq('id', authData.user.id)
 
-  } catch (error: any) {
+    if (errFee) {
+      console.warn('tambah-penyewa: biaya admin tidak tersimpan —', errFee.message)
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Penyewa berhasil dibuat',
+      fee: errFee ? null : feePenyewa
+    })
+
+  } catch (error) {
     console.error('Error tambah penyewa:', error)
-    return NextResponse.json({ error: 'Server Error: ' + error.message }, { status: 500 })
+    const pesan = error instanceof Error ? error.message : 'Unknown error'
+    return NextResponse.json({ error: 'Server Error: ' + pesan }, { status: 500 })
   }
 }

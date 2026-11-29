@@ -2,9 +2,13 @@
 import { createClient } from '@supabase/supabase-js'
 import { lepasKunciKursi } from './segmen'
 import { diLuarJamKerja, JAM_MULAI_DEFAULT, JAM_SELESAI_DEFAULT } from './jamKerja'
+import { pastikanBukanDatabaseReal } from './demoGuard'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+
+// Instalasi DEMO tidak boleh menunjuk database REAL (lihat lib/demoGuard.ts).
+pastikanBukanDatabaseReal(supabaseUrl, 'NEXT_PUBLIC_SUPABASE_URL')
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
@@ -12,9 +16,21 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 // seperti manifest Syahbandar: kalau browser kebetulan masih menyimpan sesi
 // staf, query lewat client utama akan terkena RLS staf (bisa mengosongkan
 // manifest), sedangkan client ini selalu memakai policy baca publik.
-export const supabasePublik = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-})
+//
+// Sengaja dibuat MALAS (baru dibuat saat dipakai). Dulu client kedua ini dibuat
+// langsung saat modul di-import, sehingga setiap halaman yang memakai Supabase
+// menciptakan dua GoTrueClient dan browser mencatat
+// "Multiple GoTrueClient instances detected in the same browser context".
+let clientPublikSingleton: ReturnType<typeof createClient> | null = null
+
+export function clientPublik() {
+  if (!clientPublikSingleton) {
+    clientPublikSingleton = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    })
+  }
+  return clientPublikSingleton
+}
 
 // ==================== TIPE PROFILE ====================
 export type Profile = {

@@ -27,11 +27,20 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Klien database demo tidak tersedia.' }, { status: 503 })
     }
 
-    const { data, error } = await demo
+    // Kolom `fee` = biaya admin online penyewa (harga tiket online = harga loket
+    // + fee). Database demo yang lebih lama mungkin belum punya kolom ini, jadi
+    // kalau gagal daftar tetap tampil tanpa kolom biaya admin.
+    const kolomDasar = 'id, nama, email, nomor_hp, nama_perusahaan, aktif, created_at, operator_id'
+    const ambilPenyewa = (kolom: string) => demo
       .from('profiles')
-      .select('id, nama, email, nomor_hp, nama_perusahaan, aktif, created_at, operator_id')
+      .select(kolom)
       .eq('role', 'admin_utama')
       .order('created_at', { ascending: false })
+
+    let { data, error } = await ambilPenyewa(`${kolomDasar}, fee`)
+    if (error && /\bfee\b/i.test(error.message || '')) {
+      ;({ data, error } = await ambilPenyewa(kolomDasar))
+    }
 
     if (error) {
       return NextResponse.json(

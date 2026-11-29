@@ -116,6 +116,14 @@ function KapalContent() {
     // di pencarian tiket online walau sudah "dihapus".
     const hasil = await bersihkanJadwalTurunan(supabase, { kapal_id: id })
 
+    if (hasil.gagal.length > 0) {
+      alert(
+        'Sebagian jadwal mendatang gagal dibersihkan:\n' +
+          hasil.gagal.join('\n') +
+          '\n\nCoba hapus ulang, atau minta Superadmin membersihkan jadwalnya.'
+      )
+    }
+
     const { error } = await supabase.from('kapal').delete().eq('id', id)
     if (error) {
       // Biasanya karena jadwal lama (sudah ada penjualan) masih mereferensikan kapal.

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { idOperator } from '@/lib/tenant'
 import { SEMUA_HARI, LABEL_HARI, labelHari, hariOperasiAktif, type NamaHari } from '@/lib/hari'
-import { bersihkanJadwalTurunan, setStatusJadwalTurunan } from '@/lib/bersihJadwal'
+import { setStatusJadwalTurunan } from '@/lib/bersihJadwal'
 import Jam24 from '@/components/Jam24'
 
 type TemplateJadwal = {
@@ -164,26 +164,44 @@ function TemplateJadwalContent() {
   }
 
   const handleHapus = async (id: string) => {
-    const t = templateList.find((x) => x.id === id)
     if (!confirm('Hapus jadwal ini? Jadwal tanggal mendatang yang belum ada penjualan ikut dihapus, yang sudah ada penjualan dinonaktifkan.')) return
     setLoading(true)
-    await supabase.from('template_jadwal').delete().eq('id', id)
+    setError('')
 
-    // WAJIB: jadwal yang sudah tergenerate ikut dibersihkan, kalau tidak rute ini
-    // masih muncul di pencarian tiket online walau template-nya sudah dihapus.
-    if (t) {
-      const hasil = await bersihkanJadwalTurunan(supabase, {
-        kapal_id: t.kapal_id,
-        rute_asal: t.rute_asal,
-        rute_tujuan: t.rute_tujuan,
-        jam_berangkat: t.jam_berangkat,
+    // Penghapusan diproses di server: template + jadwal turunannya (termasuk
+    // kursi) benar-benar dibersihkan. Kalau dijalankan dari browser, RLS bisa
+    // menolak DELETE tanpa pesan galat sehingga jadwal lama tetap muncul di
+    // halaman Pilih Jadwal.
+    try {
+      const { data: sesi } = await supabase.auth.getSession()
+      const token = sesi.session?.access_token
+      if (!token) throw new Error('Sesi login tidak ditemukan. Silakan login ulang.')
+
+      const res = await fetch('/api/admin/template-jadwal', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ id })
       })
-      if (hasil.dinonaktifkan > 0) {
-        alert(`Rute dihapus. ${hasil.dihapus} jadwal mendatang dihapus, ${hasil.dinonaktifkan} jadwal yang sudah ada penjualan dinonaktifkan (tidak muncul di pencarian).`)
-      }
-    }
 
-    if (profile) fetchData(profile)
+      const hasil = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(hasil?.error || 'Gagal menghapus jadwal.')
+
+      const rincian = [
+        Number(hasil?.dihapus || 0) > 0 ? `${hasil.dihapus} jadwal mendatang dihapus` : '',
+        Number(hasil?.dinonaktifkan || 0) > 0 ? `${hasil.dinonaktifkan} jadwal yang sudah ada penjualan dinonaktifkan` : ''
+      ].filter(Boolean).join(', ')
+
+      alert(rincian ? `Jadwal dihapus. ${rincian}.` : 'Jadwal dihapus.')
+    } catch (err) {
+      const pesan = err instanceof Error ? err.message : 'Gagal menghapus jadwal.'
+      setError(pesan)
+      alert(pesan)
+    } finally {
+      if (profile) fetchData(profile)
+    }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -42,8 +42,6 @@ export default function SuperAdminLoginPage() {
       // ==========================================
       // JIKA LOLOS, KITA BONGKAR PAKSA DI SINI
       // ==========================================
-      alert('LOGIN SUKSES! Role terdeteksi: "superadmin". Lanjut pindah halaman...')
-
       // Sesi staf yang tertinggal dari /login (mis. selesai menguji tenant)
       // tidak boleh menimpa akun Superadmin di halaman Pusat Kontrol.
       localStorage.removeItem('petugas_session')

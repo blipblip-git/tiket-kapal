@@ -136,6 +136,10 @@ export default function AdminPetugasKolektorPage() {
       setPesan({ tipe: 'err', teks: 'Nama, No HP, dan Password wajib diisi.' })
       return
     }
+    if (inputPass.length < 8) {
+      setPesan({ tipe: 'err', teks: 'Password minimal 8 karakter.' })
+      return
+    }
 
     setModalLoading(true)
     setModalPesan(null)
@@ -208,6 +212,14 @@ export default function AdminPetugasKolektorPage() {
     }
 
     setEditLoading(true)
+
+    if (editPass) {
+      if (editPass.length < 8) {
+        setEditLoading(false)
+        setPesan({ tipe: 'err', teks: 'Password minimal 8 karakter.' })
+        return
+      }
+    }
 
     const cekNomor = await validasiNomorHpUnik(editHp, id)
     if (!cekNomor.ok) {

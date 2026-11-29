@@ -8,6 +8,10 @@ import { KOORDINAT_KOTA, RADIUS_DETEKSI_KM, jarakKm } from '@/lib/geo'
 // Cadangan kalau tabel master_kota belum bisa dibaca.
 type KotaRute = { nama_kota: string; singkatan: string }
 
+// Status deteksi lokasi: supaya pembeli tahu apa yang sedang terjadi kalau
+// GPS tidak langsung memberi titik (mis. izin ditolak atau di dalam gedung).
+type StatusLokasi = 'idle' | 'mencari' | 'sukses' | 'jauh' | 'ditolak' | 'gagal'
+
 const DAFTAR_KOTA_CADANGAN: KotaRute[] = [
   { nama_kota: 'Berau', singkatan: 'BRU' },
   { nama_kota: 'Bunyu', singkatan: 'BNY' },
@@ -46,6 +50,9 @@ function BerandaContent() {
   const klikCount = useRef(0)
   const timerRef = useRef<NodeJS.Timeout | null>(null)
 
+  // Dipakai mouse, trackpad, jari (HP/tablet), dan stylus. Pointer event dipilih
+  // supaya tetap terhitung di desktop walau browser sedang menyelesaikan
+  // "triple click" (pemilihan teks) atau ada elemen lain yang menyerap klik.
   const handleJudulKlik = () => {
     klikCount.current += 1
 
@@ -55,21 +62,24 @@ function BerandaContent() {
       klikCount.current = 0
       router.push('/login')
     } else {
-      // Jeda 2 detik: cukup longgar untuk klik manual di HP, tapi tetap tidak
-      // terpicu oleh pembeli yang mengetuk judul sekali-dua kali.
+      // Jeda 3 detik: cukup longgar untuk klik manual di desktop maupun HP,
+      // tapi tetap tidak terpicu oleh pembeli yang mengetuk judul sekali-dua kali.
       timerRef.current = setTimeout(() => {
         klikCount.current = 0
-      }, 2000)
+      }, 3000)
     }
   }
 
   const [daftarKota, setDaftarKota] = useState<KotaRute[]>(DAFTAR_KOTA_CADANGAN)
   const [memuatRute, setMemuatRute] = useState(false)
   const [deteksiLokasi, setDeteksiLokasi] = useState('')
+  const [statusLokasi, setStatusLokasi] = useState<StatusLokasi>('idle')
+  const [infoJauh, setInfoJauh] = useState('')
 
   // Dipakai supaya deteksi lokasi tidak menimpa pilihan manual pembeli.
   const asalRef = useRef('')
   const sudahDeteksi = useRef(false)
+  const percobaanAkurat = useRef(false)
 
   useEffect(() => {
     asalRef.current = asal
@@ -106,41 +116,84 @@ function BerandaContent() {
   }, [])
 
   // DETEKSI LOKASI OTOMATIS -> isi kolom "Dari" dengan kota terdekat.
-  // Kalau pembeli menolak izin lokasi, kolom tetap "-- Pilih Kota --".
+  //
+  // Dua tahap supaya tidak gagal di HP:
+  //   1) lokasi jaringan (tanpa GPS presisi) — cepat, tetap akurat beberapa km,
+  //      cukup untuk radius 25 km;
+  //   2) kalau percobaan pertama timeout (khas di dalam gedung), coba sekali
+  //      lagi dengan GPS presisi dan batas waktu lebih longgar.
+  // Kegagalan tidak lagi diam: status ditampilkan di bawah kolom "Dari".
+  function deteksiLokasiOtomatis() {
+    if (typeof window === 'undefined' || !navigator.geolocation) {
+      setStatusLokasi('gagal')
+      return
+    }
+    if (daftarKota.length === 0) return
+
+    setStatusLokasi('mencari')
+
+    const terapkan = (pos: GeolocationPosition) => {
+      // Pembeli sudah memilih kota sendiri -> jangan ditimpa.
+      if (asalRef.current) {
+        setStatusLokasi('idle')
+        return
+      }
+
+      let kandidat = ''
+      let jarakTerdekat = Number.POSITIVE_INFINITY
+
+      daftarKota.forEach((kota) => {
+        const koord = KOORDINAT_KOTA[kota.nama_kota]
+        if (!koord) return
+        const jarak = jarakKm(pos.coords.latitude, pos.coords.longitude, koord.lat, koord.lng)
+        if (jarak < jarakTerdekat) {
+          jarakTerdekat = jarak
+          kandidat = kota.nama_kota
+        }
+      })
+
+      if (kandidat && jarakTerdekat <= RADIUS_DETEKSI_KM) {
+        setAsal(kandidat)
+        setDeteksiLokasi(kandidat)
+        setInfoJauh('')
+        setStatusLokasi('sukses')
+        return
+      }
+
+      setInfoJauh(kandidat ? `${kandidat} (±${Math.round(jarakTerdekat)} km)` : '')
+      setStatusLokasi('jauh')
+    }
+
+    const gagal = (err: GeolocationPositionError) => {
+      // Kode 3 = TIMEOUT. Satu kesempatan lagi dengan GPS presisi.
+      if (err.code === 3 && !percobaanAkurat.current) {
+        percobaanAkurat.current = true
+        navigator.geolocation.getCurrentPosition(
+          terapkan,
+          (err2) => setStatusLokasi(err2.code === 1 ? 'ditolak' : 'gagal'),
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        )
+        return
+      }
+      setStatusLokasi(err.code === 1 ? 'ditolak' : 'gagal')
+    }
+
+    percobaanAkurat.current = false
+    navigator.geolocation.getCurrentPosition(terapkan, gagal, {
+      enableHighAccuracy: false,
+      timeout: 12000,
+      maximumAge: 5 * 60 * 1000
+    })
+  }
+
   useEffect(() => {
-    if (typeof window === 'undefined' || !navigator.geolocation) return
+    if (typeof window === 'undefined') return
     if (daftarKota.length === 0) return
     if (sudahDeteksi.current) return
 
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        if (sudahDeteksi.current) return
-        sudahDeteksi.current = true
-        if (asalRef.current) return
-
-        let kandidat = ''
-        let jarakTerdekat = Number.POSITIVE_INFINITY
-
-        daftarKota.forEach((kota) => {
-          const koord = KOORDINAT_KOTA[kota.nama_kota]
-          if (!koord) return
-          const jarak = jarakKm(pos.coords.latitude, pos.coords.longitude, koord.lat, koord.lng)
-          if (jarak < jarakTerdekat) {
-            jarakTerdekat = jarak
-            kandidat = kota.nama_kota
-          }
-        })
-
-        if (kandidat && jarakTerdekat <= RADIUS_DETEKSI_KM) {
-          setAsal(kandidat)
-          setDeteksiLokasi(kandidat)
-        }
-      },
-      () => {
-        sudahDeteksi.current = true
-      },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 10 * 60 * 1000 }
-    )
+    sudahDeteksi.current = true
+    deteksiLokasiOtomatis()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [daftarKota])
 
   // LOGIKA RESET TANGGAL JAM 16.00 WITA
@@ -165,6 +218,8 @@ function BerandaContent() {
     setAsal(tujuan)
     setTujuan(temp)
     setDeteksiLokasi('')
+    setInfoJauh('')
+    setStatusLokasi('idle')
   }
 
   // TOMBOL REFRESH: bersihkan pilihan kembali ke default + muat ulang master rute.
@@ -176,8 +231,11 @@ function BerandaContent() {
     setShowAsalModal(false)
     setShowTujuanModal(false)
     setDeteksiLokasi('')
+    setInfoJauh('')
     setTanggal(getTanggalDefault())
+    // Refresh = mulai bersih, jadi deteksi lokasi boleh jalan lagi.
     sudahDeteksi.current = true
+    deteksiLokasiOtomatis()
     muatRute()
   }
 
@@ -199,6 +257,8 @@ function BerandaContent() {
     if (tipe === 'asal') {
       setAsal(kota)
       setDeteksiLokasi('')
+      setInfoJauh('')
+      setStatusLokasi('idle')
       setShowAsalModal(false)
       setSearchAsal('')
       if (kota === tujuan) setTujuan('')
@@ -299,7 +359,7 @@ function BerandaContent() {
       `}} />
 
       <div 
-        onClick={handleJudulKlik}
+        onPointerDown={handleJudulKlik}
         className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm py-[clamp(6px,1.5vh,18px)] px-4 text-center cursor-pointer select-none"
       >
         <h1 className="text-[clamp(24px,4.4vh,36px)] font-serif text-gray-900 tracking-wide">LintasAir</h1>
@@ -342,7 +402,10 @@ function BerandaContent() {
               <div>
                 <div className="flex items-center justify-between gap-2 mb-[clamp(2px,0.6vh,5px)]">
                   <label className="block text-[clamp(11px,1.8vh,14px)] font-medium text-gray-700">Dari</label>
-                  {deteksiLokasi && (
+                  {statusLokasi === 'mencari' && (
+                    <span className="text-[10px] font-medium text-gray-500">Mendeteksi lokasi…</span>
+                  )}
+                  {statusLokasi === 'sukses' && deteksiLokasi && (
                     <span
                       title="Dari lokasi Anda saat ini (bisa diubah)"
                       className="text-[10px] font-medium text-green-700 flex items-center gap-1"
@@ -350,6 +413,15 @@ function BerandaContent() {
                       <span>📍</span>
                       <span>Lokasi anda</span>
                     </span>
+                  )}
+                  {(statusLokasi === 'ditolak' || statusLokasi === 'gagal' || statusLokasi === 'jauh') && (
+                    <button
+                      type="button"
+                      onClick={deteksiLokasiOtomatis}
+                      className="text-[10px] font-semibold text-purple-700 underline decoration-dotted underline-offset-2"
+                    >
+                      Deteksi ulang
+                    </button>
                   )}
                 </div>
                 <button
@@ -359,6 +431,21 @@ function BerandaContent() {
                 >
                   {asal ? labelKota(asal) : '-- Pilih Kota --'}
                 </button>
+                {statusLokasi === 'ditolak' && (
+                  <p className="mt-[clamp(2px,0.5vh,4px)] text-[10px] leading-snug text-amber-700">
+                    Izin lokasi ditolak. Izinkan lewat ikon 🔒 di address bar, atau pilih kota manual.
+                  </p>
+                )}
+                {statusLokasi === 'gagal' && (
+                  <p className="mt-[clamp(2px,0.5vh,4px)] text-[10px] leading-snug text-amber-700">
+                    Lokasi tidak terdeteksi (GPS lambat / sinyal lemah). Coba deteksi ulang atau pilih kota manual.
+                  </p>
+                )}
+                {statusLokasi === 'jauh' && (
+                  <p className="mt-[clamp(2px,0.5vh,4px)] text-[10px] leading-snug text-amber-700">
+                    Anda di luar radius layanan{infoJauh ? ` (terdekat ${infoJauh})` : ''}. Pilih kota manual.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -374,16 +461,26 @@ function BerandaContent() {
 
             </div>
 
-            {/* top = 50% + setengah tinggi label "Ke" (baris label + jarak di bawahnya) */}
+            {/* Titik tengah wrapper = tepat di tengah celah antara kotak "Dari"
+                dan label "Ke" karena kedua blok label+tombol tingginya sama.
+                Jangan diberi offset tambahan: dulu offset tinggi label membuat
+                lingkarannya turun dan terlihat tidak di tengah. */}
             <button
               type="button"
               onClick={handleTukar}
               title="Tukar kota asal & tujuan"
               aria-label="Tukar kota asal dan tujuan"
-              className="absolute left-1/2 top-[calc(50%_+_clamp(8px,1.2vh,12px))] -translate-x-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-[clamp(28px,4.2vh,36px)] h-[clamp(28px,4.2vh,36px)] bg-white border border-gray-200 rounded-full shadow-md text-gray-600 hover:text-purple-600 transition-colors"
+              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-[clamp(28px,4.2vh,36px)] h-[clamp(28px,4.2vh,36px)] bg-white border border-gray-200 rounded-full shadow-md text-gray-600 hover:text-purple-600 transition-colors"
             >
+              {/* Dua panah mendatar yang simetris terhadap titik tengah (x=12)
+                  supaya gambar ikonnya sendiri tidak tampak bergeser ke kiri. */}
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M4 7h16M17 4l3 3-3 3M20 17H4M7 20l-3-3 3-3"
+                />
               </svg>
             </button>
           </div>

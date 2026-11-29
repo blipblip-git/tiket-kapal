@@ -13,6 +13,7 @@ import {
   formatTanggalPanjang,
   tanggalOperasiTerdekatDari
 } from '@/lib/hari'
+import { kunciRuteJadwal } from '@/lib/jadwalHarian'
 
 type JadwalItem = {
   id: string
@@ -77,7 +78,7 @@ function PilihJadwalContent() {
           queryTemplate = queryTemplate.eq('operator_id', operatorId)
         }
 
-        const { data: templates } = await queryTemplate
+        const { data: templates, error: errTemplate } = await queryTemplate
 
         // Hanya template yang beroperasi pada hari dari tanggal yang dipilih.
         // Contoh: kapal jalan Senin/Rabu/Jumat → Sabtu tidak dibuatkan jadwal.
@@ -87,7 +88,7 @@ function PilihJadwalContent() {
         // 2. AMBIL JADWAL YANG UDAH ADA
         let queryJadwal = supabase
           .from('jadwal')
-          .select('id, jam_berangkat, harga, kapal_id, status_jadwal')
+          .select('id, jam_berangkat, harga, kapal_id, status_jadwal, rute_asal, rute_tujuan')
           .eq('tanggal', tanggal)
           .eq('status', 'aktif')
           .eq('rute_asal', asal)
@@ -116,6 +117,16 @@ function PilihJadwalContent() {
           } catch (err) {
             console.error('Gagal menyiapkan jadwal:', err)
           }
+        }
+
+        // 3b. BUANG JADWAL YATIM
+        // Baris `jadwal` bisa tertinggal kalau template-nya sudah dihapus
+        // (mis. 15:20 SB Limex Kaltara). Jangan pernah dijual ke pembeli:
+        // hanya jadwal yang masih punya template aktif pada tanggal ini yang
+        // ditampilkan. Kalau template gagal dibaca, jangan buang apa pun.
+        if (!errTemplate) {
+          const kunciTemplate = new Set(templatesOperasi.map((t) => kunciRuteJadwal(t)))
+          jadwalData = (jadwalData || []).filter((j) => kunciTemplate.has(kunciRuteJadwal(j)))
         }
 
         // 4. CEK KOSONG SETELAH QUERY ULANG

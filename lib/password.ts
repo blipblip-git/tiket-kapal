@@ -72,10 +72,8 @@ export async function fieldPasswordBaru(password: string): Promise<Record<string
   return { password_plain: password }
 }
 
-// Verifikasi password terhadap hash yang tersimpan.
-// Dipakai halaman Pusat Kontrol → Akun Syahbandar untuk memastikan password
-// antar akun Syahbandar tidak kembar: login Syahbandar HANYA memakai password,
-// jadi password itulah identitas akunnya.
+// Verifikasi password terhadap hash yang tersimpan (dipakai bila kebutuhan
+// verifikasi di sisi browser muncul lagi).
 export async function cocokkanPassword(
   password: string,
   hash: string | null | undefined

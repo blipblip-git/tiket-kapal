@@ -17,6 +17,8 @@ type PenyewaDemo = {
   nama_perusahaan: string | null
   aktif: boolean
   created_at: string
+  /** Biaya admin online per penyewa demo (null = belum diatur / skema lama). */
+  fee?: number | null
 }
 
 export default function DaftarPenyewaDemoPage() {
@@ -38,7 +40,9 @@ export default function DaftarPenyewaDemoPage() {
     nama_perusahaan: '',
     email: '',
     nomor_hp: '',
-    password: ''
+    password: '',
+    // string kosong = 0 rupiah; dikonversi ke angka saat dikirim ke server
+    fee: ''
   })
 
   // Edit penyewa demo (nama, perusahaan, HP, email login, password, status).
@@ -49,7 +53,9 @@ export default function DaftarPenyewaDemoPage() {
     email: '',
     nomor_hp: '',
     password: '',
-    aktif: true
+    aktif: true,
+    // string kosong = 0 rupiah (biaya admin ikut pengaturan platform)
+    fee: ''
   })
   const [editSimpan, setEditSimpan] = useState(false)
   const [editGagal, setEditGagal] = useState('')
@@ -111,22 +117,24 @@ export default function DaftarPenyewaDemoPage() {
     setPesanGagal('')
 
     try {
+      const feeAngka = Math.max(0, Math.round(Number(form.fee) || 0))
       const response = await fetch('/api/superadmin/demo/tambah-penyewa', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
           'content-type': 'application/json'
         },
-        body: JSON.stringify(form)
+        body: JSON.stringify({ ...form, fee: feeAngka })
       })
       const hasil = await response.json()
       if (!response.ok) throw new Error(hasil.error || 'Gagal membuat penyewa demo.')
 
       setJudulSukses('Penyewa demo dibuat')
       setPesanSukses(
-        `Akun ${form.email} dibuat. Minta pemilik login di ${demoUrl || 'URL demo'}/login dengan email dan password yang tadi diisi.`
+        `Akun ${form.email} dibuat. Minta pemilik login di ${demoUrl || 'URL demo'}/login dengan email dan password yang tadi diisi.` +
+        (hasil?.fee === null ? ' Catatan: kolom biaya admin belum ada di database demo.' : '')
       )
-      setForm({ nama: '', nama_perusahaan: '', email: '', nomor_hp: '', password: '' })
+      setForm({ nama: '', nama_perusahaan: '', email: '', nomor_hp: '', password: '', fee: '' })
       setFormTerbuka(false)
       await muatPenyewa(token)
     } catch (err: unknown) {
@@ -147,7 +155,8 @@ export default function DaftarPenyewaDemoPage() {
       email: p.email || '',
       nomor_hp: p.nomor_hp || '',
       password: '',
-      aktif: Boolean(p.aktif)
+      aktif: Boolean(p.aktif),
+      fee: p.fee ? String(p.fee) : ''
     })
   }
 
@@ -159,13 +168,14 @@ export default function DaftarPenyewaDemoPage() {
     setEditGagal('')
 
     try {
+      const feeAngka = Math.max(0, Math.round(Number(editForm.fee) || 0))
       const response = await fetch(`/api/superadmin/demo/penyewa/${editTarget.id}`, {
         method: 'PATCH',
         headers: {
           Authorization: `Bearer ${token}`,
           'content-type': 'application/json'
         },
-        body: JSON.stringify(editForm)
+        body: JSON.stringify({ ...editForm, fee: feeAngka })
       })
       const hasil = await response.json()
       if (!response.ok) throw new Error(hasil.error || 'Gagal menyimpan perubahan.')
@@ -338,14 +348,30 @@ export default function DaftarPenyewaDemoPage() {
                 />
               </label>
               <label className="block sm:col-span-2">
+                <span className="text-xs font-bold text-gray-300">Biaya Admin Online (Rp / tiket)</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={500}
+                  value={form.fee}
+                  onChange={(e) => setForm({ ...form, fee: e.target.value })}
+                  placeholder="0"
+                  className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-amber-600 focus:outline-none"
+                />
+                <span className="mt-1 block text-xs text-gray-500">
+                  Ditambahkan ke harga tiket yang dibeli online. 0 / kosong = ikut biaya admin platform.
+                  Pembelian di loket tidak dikenai biaya ini.
+                </span>
+              </label>
+              <label className="block sm:col-span-2">
                 <span className="text-xs font-bold text-gray-300">Password Demo *</span>
                 <input
                   type="text"
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                   required
-                  minLength={6}
-                  placeholder="Minimal 6 karakter"
+                  minLength={8}
+                  placeholder="Minimal 8 karakter"
                   autoComplete="new-password"
                   className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-amber-600 focus:outline-none"
                 />
@@ -396,6 +422,7 @@ export default function DaftarPenyewaDemoPage() {
                   <tr>
                     <th className="px-6 py-4">Nama Pemilik / PT</th>
                     <th className="px-6 py-4">Kontak</th>
+                    <th className="px-6 py-4">Biaya Admin Online</th>
                     <th className="px-6 py-4">Status</th>
                     <th className="px-6 py-4">Terdaftar</th>
                     <th className="px-6 py-4 text-center">Aksi</th>
@@ -404,7 +431,7 @@ export default function DaftarPenyewaDemoPage() {
                 <tbody className="divide-y divide-gray-700">
                   {penyewaList.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-6 py-10 text-center text-gray-500 italic">
+                      <td colSpan={6} className="px-6 py-10 text-center text-gray-500 italic">
                         Belum ada penyewa demo. Database demo masih bersih.
                       </td>
                     </tr>
@@ -418,6 +445,15 @@ export default function DaftarPenyewaDemoPage() {
                         <td className="px-6 py-4">
                           <p>{p.email}</p>
                           <p className="text-xs text-green-400">{p.nomor_hp || 'Belum ada WA'}</p>
+                        </td>
+                        <td className="px-6 py-4">
+                          {Number(p.fee) > 0 ? (
+                            <span className="font-medium text-white">
+                              Rp {new Intl.NumberFormat('id-ID').format(Number(p.fee))}
+                            </span>
+                          ) : (
+                            <span className="text-xs italic text-gray-500">Ikut pengaturan platform</span>
+                          )}
                         </td>
                         <td className="px-6 py-4">
                           <span className={`px-2 py-1 rounded text-xs font-bold ${p.aktif ? 'bg-green-900 text-green-300' : 'bg-red-900 text-red-300'}`}>
@@ -527,6 +563,21 @@ export default function DaftarPenyewaDemoPage() {
                   />
                 </label>
                 <label className="block">
+                  <span className="text-xs font-bold text-gray-300">Biaya Admin Online (Rp / tiket)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={500}
+                    value={editForm.fee}
+                    onChange={(e) => setEditForm({ ...editForm, fee: e.target.value })}
+                    placeholder="0"
+                    className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none"
+                  />
+                  <span className="mt-1 block text-xs text-gray-500">
+                    0 / kosong = ikut biaya admin platform.
+                  </span>
+                </label>
+                <label className="block">
                   <span className="text-xs font-bold text-gray-300">Password Baru (opsional)</span>
                   <input
                     type="text"
@@ -536,7 +587,7 @@ export default function DaftarPenyewaDemoPage() {
                     autoComplete="new-password"
                     className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none"
                   />
-                  <span className="mt-1 block text-xs text-gray-500">Minimal 6 karakter.</span>
+                  <span className="mt-1 block text-xs text-gray-500">Minimal 8 karakter.</span>
                 </label>
                 <label className="block">
                   <span className="text-xs font-bold text-gray-300">Status Akun</span>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
+import { supabase, getProfile } from '@/lib/supabase'
 
 type Penyewa = {
   id: string
@@ -12,6 +12,13 @@ type Penyewa = {
   nama_perusahaan: string
   aktif: boolean
   created_at: string
+  /** Biaya admin online per penyewa (ditambahkan ke harga tiket online). */
+  fee: number | null
+}
+
+/** Ambil pesan dari nilai error yang tidak selalu bertipe `Error`. */
+function pesanError(err: unknown, cadangan: string): string {
+  return err instanceof Error && err.message ? err.message : cadangan
 }
 
 export default function DaftarPenyewaPage() {
@@ -26,7 +33,9 @@ export default function DaftarPenyewaPage() {
     email: '',
     password: '',
     nama_perusahaan: '',
-    nomor_hp: ''
+    nomor_hp: '',
+    // string kosong = 0 rupiah; dikonversi ke angka saat disimpan
+    fee: ''
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [pesan, setPesan] = useState('')
@@ -38,8 +47,11 @@ export default function DaftarPenyewaPage() {
 
   useEffect(() => {
     async function cekSesi() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { router.push('/superadmin'); return }
+      // HANYA Superadmin. Akun penyewa/Admin Utama dibuat lewat API
+      // /api/superadmin/tambah-penyewa yang juga memeriksa token Superadmin,
+      // jadi halaman ini tidak boleh dibuka role lain.
+      const p = await getProfile({ utamakanAuth: true })
+      if (!p || p.role !== 'superadmin') { router.push('/superadmin'); return }
       fetchPenyewa()
     }
     cekSesi()
@@ -47,20 +59,37 @@ export default function DaftarPenyewaPage() {
 
   async function fetchPenyewa() {
     setLoading(true)
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, nama, email, nomor_hp, nama_perusahaan, aktif, created_at')
-      .eq('role', 'admin_utama')
-      .neq('email', 'superadmin@gmail.com')
-      .order('created_at', { ascending: false })
+    const kolomDasar = 'id, nama, email, nomor_hp, nama_perusahaan, aktif, created_at'
 
-    if (!error && data) setPenyewaList(data as Penyewa[])
+    const ambil = (kolom: string) =>
+      supabase
+        .from('profiles')
+        .select(kolom)
+        .eq('role', 'admin_utama')
+        .neq('email', 'superadmin@gmail.com')
+        .order('created_at', { ascending: false })
+
+    let data: unknown[] | null = null
+    let pesanError = ''
+
+    const percobaan = await ambil(`${kolomDasar}, fee`)
+    data = percobaan.data as unknown[] | null
+    pesanError = percobaan.error?.message || ''
+
+    // Database lama tanpa kolom `fee`: daftar tetap tampil, biaya admin dianggap 0.
+    if (pesanError && /\bfee\b/i.test(pesanError)) {
+      const ulang = await ambil(kolomDasar)
+      data = ulang.data as unknown[] | null
+      pesanError = ulang.error?.message || ''
+    }
+
+    if (!pesanError && data) setPenyewaList(data as Penyewa[])
     setLoading(false)
   }
 
   function handleBukaTambah() {
     setEditingId(null)
-    setFormData({ nama: '', email: '', password: '', nama_perusahaan: '', nomor_hp: '' })
+    setFormData({ nama: '', email: '', password: '', nama_perusahaan: '', nomor_hp: '', fee: '' })
     setPesan('')
     setIsModalOpen(true)
   }
@@ -72,7 +101,8 @@ export default function DaftarPenyewaPage() {
       email: p.email,
       password: '',
       nama_perusahaan: p.nama_perusahaan || '',
-      nomor_hp: p.nomor_hp || ''
+      nomor_hp: p.nomor_hp || '',
+      fee: p.fee ? String(p.fee) : ''
     })
     setPesan('')
     setIsModalOpen(true)
@@ -95,23 +125,45 @@ export default function DaftarPenyewaPage() {
     setPesan('')
 
     try {
+      const feeAngka = Math.max(0, Math.round(Number(formData.fee) || 0))
+
       if (editingId) {
         const { error } = await supabase
           .from('profiles')
           .update({
             nama: formData.nama,
             nama_perusahaan: formData.nama_perusahaan,
-            nomor_hp: formData.nomor_hp
+            nomor_hp: formData.nomor_hp,
+            fee: feeAngka
           })
           .eq('id', editingId)
-        
-        if (error) throw new Error(error.message)
+
+        if (error) {
+          // Database lama tanpa kolom `fee`: simpan sisanya, biaya admin
+          // dilaporkan supaya Superadmin tahu kolomnya belum ada.
+          if (/\bfee\b/i.test(error.message || '')) {
+            const { error: errorTanpaFee } = await supabase
+              .from('profiles')
+              .update({
+                nama: formData.nama,
+                nama_perusahaan: formData.nama_perusahaan,
+                nomor_hp: formData.nomor_hp
+              })
+              .eq('id', editingId)
+            if (errorTanpaFee) throw new Error(errorTanpaFee.message)
+            // Modal dibiarkan terbuka supaya pesan peringatan terbaca.
+            setPesan('Data lain tersimpan, TAPI biaya admin belum tersimpan (kolom `fee` belum ada di database).')
+            fetchPenyewa()
+            return
+          }
+          throw new Error(error.message)
+        }
         setPesan('Berhasil update data penyewa!')
       } else {
         const response = await fetch('/api/superadmin/tambah-penyewa', {
           method: 'POST',
           headers: await headerSuperadmin(),
-          body: JSON.stringify(formData)
+          body: JSON.stringify({ ...formData, fee: feeAngka })
         })
         const result = await response.json()
         if (!response.ok) throw new Error(result.error || 'Gagal menambahkan')
@@ -120,8 +172,8 @@ export default function DaftarPenyewaPage() {
 
       setIsModalOpen(false)
       fetchPenyewa()
-    } catch (err: any) {
-      setPesan('Error: ' + err.message)
+    } catch (err) {
+      setPesan('Error: ' + pesanError(err, 'Gagal menyimpan data penyewa'))
     } finally {
       setIsSubmitting(false)
     }
@@ -145,8 +197,8 @@ export default function DaftarPenyewaPage() {
       if (!response.ok) throw new Error(result.error || 'Gagal mengubah status')
       alert(result.message || 'Status penyewa berhasil diubah.')
       fetchPenyewa()
-    } catch (err: any) {
-      alert('Gagal mengubah status: ' + err.message)
+    } catch (err) {
+      alert('Gagal mengubah status: ' + pesanError(err, 'Terjadi kesalahan'))
     }
   }
 
@@ -173,8 +225,8 @@ export default function DaftarPenyewaPage() {
       setHapusTarget(null)
       setHapusKetik('')
       fetchPenyewa()
-    } catch (err: any) {
-      alert('Gagal menghapus: ' + err.message)
+    } catch (err) {
+      alert('Gagal menghapus: ' + pesanError(err, 'Terjadi kesalahan'))
     } finally {
       setHapusLoading(false)
     }
@@ -209,6 +261,7 @@ export default function DaftarPenyewaPage() {
                 <tr>
                   <th className="px-6 py-4">Nama Pemilik / PT</th>
                   <th className="px-6 py-4">Kontak</th>
+                  <th className="px-6 py-4">Biaya Admin Online</th>
                   <th className="px-6 py-4">Status</th>
                   <th className="px-6 py-4">Terdaftar</th>
                   <th className="px-6 py-4 text-center">Aksi</th>
@@ -216,7 +269,7 @@ export default function DaftarPenyewaPage() {
               </thead>
               <tbody className="divide-y divide-gray-700">
                 {penyewaList.length === 0 ? (
-                  <tr><td colSpan={5} className="px-6 py-8 text-center text-gray-500 italic">Belum ada penyewa terdaftar.</td></tr>
+                  <tr><td colSpan={6} className="px-6 py-8 text-center text-gray-500 italic">Belum ada penyewa terdaftar.</td></tr>
                 ) : (
                   penyewaList.map((p) => (
                     <tr key={p.id} className="hover:bg-gray-750 transition">
@@ -227,6 +280,15 @@ export default function DaftarPenyewaPage() {
                       <td className="px-6 py-4">
                         <p>{p.email}</p>
                         <p className="text-xs text-green-400">{p.nomor_hp || 'Belum ada WA'}</p>
+                      </td>
+                      <td className="px-6 py-4">
+                        {Number(p.fee) > 0 ? (
+                          <span className="text-white font-medium">
+                            Rp {new Intl.NumberFormat('id-ID').format(Number(p.fee))}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-gray-500 italic">Ikut pengaturan platform</span>
+                        )}
                       </td>
                       <td className="px-6 py-4">
                         <span className={`px-2 py-1 rounded text-xs font-bold ${p.aktif ? 'bg-green-900 text-green-300' : 'bg-red-900 text-red-300'}`}>
@@ -272,6 +334,23 @@ export default function DaftarPenyewaPage() {
               <div>
                 <label className="block text-xs font-bold text-gray-400 mb-1">No. HP (WhatsApp)</label>
                 <input type="text" value={formData.nomor_hp} onChange={(e) => setFormData({...formData, nomor_hp: e.target.value})} placeholder="0812xxxx" className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-400 mb-1">Biaya Admin Online (Rp / tiket)</label>
+                <input
+                  type="number"
+                  min={0}
+                  step={500}
+                  value={formData.fee}
+                  onChange={(e) => setFormData({...formData, fee: e.target.value})}
+                  placeholder="0"
+                  className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none"
+                />
+                <p className="text-[11px] text-gray-500 mt-1">
+                  Ditambahkan ke harga tiket yang dibeli online. Kosongkan / 0 = ikut biaya admin platform.
+                  Pembelian di loket tidak dikenai biaya ini.
+                </p>
               </div>
 
               <div>

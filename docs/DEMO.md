@@ -419,10 +419,25 @@ Langkahnya:
 |---|---|
 | Project Vercel | `lintasair-demo` (`prj_HssG104nNDH2dyAWV3psFBE5KJvL`), tim `tiket-kapal` |
 | URL sementara (langsung jalan) | `https://lintasair-demo.vercel.app` |
-| Domain | `demo.lintasair.com` sudah ditambahkan ke project, **menunggu CNAME** |
+| Domain | `demo.lintasair.com` **aktif** (CNAME terbit, HTTPS valid) |
 | CNAME di Rumahweb | tipe `CNAME`, host `demo`, value `77d179e112f27c60.vercel-dns-017.com` |
 | Deployment Protection | **dimatikan** (kalau aktif, semua halaman 302 ke login Vercel) |
 | Deploy ulang | `bash scripts/demo-deploy.sh` (butuh `~/.vercel-token`) |
+
+Kalau `demo.lintasair.com` muncul sebagai "Could not resolve host" / "server IP
+address could not be found" — di WiFi **maupun** data seluler — berarti record
+CNAME di atas belum dibuat di DNS Rumahweb (domain di sisi Vercel sudah
+`verified`, tetapi `misconfigured`). Cek cepat:
+
+```bash
+curl -s 'https://dns.google/resolve?name=demo.lintasair.com&type=A'
+# "Status":3  -> record belum ada (NXDOMAIN)
+# "Status":0  -> sudah ada, IP 216.198.79.1 / 64.29.17.1
+```
+
+Setelah record ada, Vercel menerbitkan sertifikat otomatis dan tidak perlu
+deploy ulang. Selama menunggu, pakai `https://lintasair-demo.vercel.app`
+(berfungsi juga di HP).
 
 Deploy demo memakai **isi folder lokal** (bukan commit GitHub), supaya perubahan
 yang belum di-commit tetap bisa dilihat pemilik. Build berjalan di Vercel; file

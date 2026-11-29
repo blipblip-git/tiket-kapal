@@ -25,8 +25,8 @@ export default function GantiPasswordPage() {
       return
     }
 
-    if (passwordBaru.length < 6) {
-      setPesan('Password baru minimal 6 karakter.')
+    if (passwordBaru.length < 8) {
+      setPesan('Password baru minimal 8 karakter.')
       setLoading(false)
       return
     }
@@ -123,7 +123,7 @@ export default function GantiPasswordPage() {
               onChange={(e) => setPasswordBaru(e.target.value)}
               className="w-full border rounded px-3 py-2 pr-10 text-gray-900 focus:ring-blue-500 focus:border-blue-500"
               required
-              placeholder="Minimal 6 karakter"
+              placeholder="Minimal 8 karakter"
               autoComplete="new-password"
             />
             <button

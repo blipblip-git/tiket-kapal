@@ -24,7 +24,6 @@ type MetodeBayar = {
   tipe: string
   biayaLayanan: number
   total: number
-  settlementHari: number | null
   manual: boolean
 }
 
@@ -88,6 +87,10 @@ function PembayaranContent() {
   const [memuatMetode, setMemuatMetode] = useState(true)
   const [metodePilih, setMetodePilih] = useState<MetodeBayar | null>(null)
   const [konfirmasi, setKonfirmasi] = useState(false)
+  // Biaya admin online per tiket dewasa milik penyewa pemilik jadwal.
+  // Dihitung server (bisa diubah Superadmin), jadi jumlahnya tidak disalin
+  // ke browser dan tidak bisa diakali pembeli.
+  const [biayaAdmin, setBiayaAdmin] = useState(0)
 
   const pesananIds = pesananParam ? pesananParam.split(',').filter(Boolean) : []
 
@@ -160,6 +163,8 @@ function PembayaranContent() {
         if (Array.isArray(hasil?.metode) && hasil.metode.length > 0) {
           setMetode(hasil.metode as MetodeBayar[])
         }
+        // Biaya admin penyewa (per tiket dewasa) — 0 kalau saklar mati/gratis.
+        setBiayaAdmin(Math.max(0, Math.round(Number(hasil?.biayaAdmin) || 0)))
       })
       .catch(() => {
         // Daftar biaya gagal dimuat: halaman tetap bisa dipakai lewat tombol
@@ -177,11 +182,13 @@ function PembayaranContent() {
   async function handleBatal() {
     if (pesananList.length === 0) return
     const ids = pesananList.map(p => p.id)
+    // Bukti pemilik tiket: kode tiket ikut dikirim (lihat lib/publikKode.ts).
+    const kode = Object.fromEntries(pesananList.map(p => [p.id, p.kode_tiket]))
 
     try {
       const res = await fetchPublik('/api/publik/batal', {
         method: 'POST',
-        body: JSON.stringify({ ids })
+        body: JSON.stringify({ ids, kode })
       })
       const hasil = await res.json()
       if (!res.ok) throw new Error(hasil.error || 'Gagal membatalkan pesanan.')
@@ -205,6 +212,8 @@ function PembayaranContent() {
     setError('')
 
     const ids = pesananList.map((p) => p.id)
+    // Bukti pemilik tiket: kode tiket ikut dikirim (lihat lib/publikKode.ts).
+    const kode = Object.fromEntries(pesananList.map((p) => [p.id, p.kode_tiket]))
 
     try {
       // Pembayaran diproses SERVER (mode simulasi). Browser tidak lagi punya
@@ -213,7 +222,7 @@ function PembayaranContent() {
         method: 'POST',
         // `metode` hanya dicatat sebagai pilihan pembeli (tidak mengubah harga:
         // biaya layanan tidak ditagihkan/dipotong di mode simulasi).
-        body: JSON.stringify({ ids, metode: metodePilih?.kode || null })
+        body: JSON.stringify({ ids, kode, metode: metodePilih?.kode || null })
       })
 
       const hasil = await response.json()
@@ -285,8 +294,28 @@ function PembayaranContent() {
             
             <div className="flex justify-between items-center">
               <span className="font-bold text-sm md:text-base text-gray-900">Harga Tiket</span>
-              <span className="font-bold text-blue-600 text-base md:text-lg">Rp {totalHarga.toLocaleString('id-ID')}</span>
+              <span className="font-bold text-blue-600 text-base md:text-lg">
+                Rp {totalHarga.toLocaleString('id-ID')}
+              </span>
             </div>
+            {biayaAdmin > 0 && (
+              <>
+                <div className="mt-1 flex justify-between items-center">
+                  <span className="text-[11px] md:text-sm text-gray-600">
+                    Biaya admin online (Rp {biayaAdmin.toLocaleString('id-ID')} × {jumlahDewasa} tiket)
+                  </span>
+                  <span className="text-[11px] md:text-sm font-semibold text-orange-600 tabular-nums">
+                    Rp {(biayaAdmin * jumlahDewasa).toLocaleString('id-ID')}
+                  </span>
+                </div>
+                <div className="mt-1 flex justify-between items-center border-t border-gray-100 pt-1">
+                  <span className="font-bold text-sm md:text-base text-gray-900">Total Etiket</span>
+                  <span className="font-bold text-blue-700 text-base md:text-lg tabular-nums">
+                    Rp {(totalHarga + biayaAdmin * jumlahDewasa).toLocaleString('id-ID')}
+                  </span>
+                </div>
+              </>
+            )}
             <p className="text-[10px] md:text-xs text-gray-500 mt-1 text-right">
               Belum termasuk biaya layanan — lihat daftar di bawah.
             </p>

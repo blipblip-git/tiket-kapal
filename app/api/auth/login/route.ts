@@ -4,13 +4,14 @@
 // - browser tidak lagi membaca kolom password dari tabel profiles
 //
 // Mode 'syahbandar' (portal manifest): TANPA nomor HP/email — password akun itu
-// sendiri yang menjadi kunci masuk. Konsekuensinya password antar akun
-// syahbandar wajib berbeda (dijaga di Pusat Kontrol → Akun Syahbandar), dan
-// percobaan login dibatasi per IP.
+// sendiri yang menjadi kunci masuk. Password boleh sama antar akun; kalau ada
+// lebih dari satu akun dengan password yang cocok, pengguna diminta memilih
+// namanya (lihat kode 'pilih_akun'). Percobaan login dibatasi per IP.
 
 import { NextResponse } from 'next/server'
 import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
 import { pastikanSesiStaf } from '@/lib/akunAuth'
+import { kenaBatasBersama } from '@/lib/rateLimit'
 import { hashPasswordServer, kolomPasswordHashBelumAda, verifyPassword } from '@/lib/passwordServer'
 import { buatTokenSesi } from '@/lib/sessionToken'
 import { ROLE_KOLEKTOR, adalahKolektor } from '@/lib/kolektor'
@@ -20,6 +21,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 
 const BATAS_PERCOBAAN = 8
+/** Batas bersama (database) menghitung SEMUA percobaan, bukan hanya gagal. */
+const BATAS_LOGIN_BERSAMA = 20
 const JENDELA_MS = 10 * 60 * 1000 // 10 menit
 
 const catatanPercobaan = new Map<string, { jumlah: number; mulai: number }>()
@@ -114,8 +117,9 @@ async function cariProfil(
 
 // Kandidat login syahbandar: SEMUA akun ber-role syahbandar (aktif maupun
 // tidak, supaya akun nonaktif tetap dapat pesan yang jelas). Login syahbandar
-// tidak membawa nomor HP/email, jadi password-lah yang menentukan akun mana
-// yang dipakai — karena itu password antar akun syahbandar wajib berbeda.
+// tidak membawa nomor HP/email, jadi password-lah yang menyaring akun. Kalau
+// beberapa akun memakai password yang sama, klien mengirim `akunId` hasil
+// pemilihan nama oleh pengguna.
 async function cariKandidatSyahbandar(
   admin: SupabaseClient
 ): Promise<{ profiles: ProfilLogin[]; adaKolomHash: boolean; error: string | null }> {
@@ -156,7 +160,7 @@ export async function POST(request: Request) {
   const admin = buatClientAdmin()
   if (!admin) return pesanServiceKeyKosong()
 
-  let body: { identifier?: unknown; login?: unknown; password?: unknown; mode?: unknown }
+  let body: { identifier?: unknown; login?: unknown; password?: unknown; mode?: unknown; akunId?: unknown }
   try {
     body = await request.json()
   } catch {
@@ -193,8 +197,16 @@ export async function POST(request: Request) {
 
   // Tanpa nomor HP, kunci pembatas percobaan hanya IP (tetap dibatasi supaya
   // password tidak bisa ditebak berulang-ulang).
+  //
+  // Dua lapis: memori (hanya kegagalan) + database bersama (semua percobaan,
+  // supaya tidak bisa dilewati dengan berpindah instance server).
   const kunci = kunciPercobaan(request, loginSyahbandar ? 'syahbandar' : identifier)
   if (kenaLimit(kunci)) {
+    return NextResponse.json({
+      error: 'Terlalu banyak percobaan login. Tunggu 10 menit lalu coba lagi.'
+    }, { status: 429 })
+  }
+  if (await kenaBatasBersama(admin, `login|${kunci}`, BATAS_LOGIN_BERSAMA, JENDELA_MS)) {
     return NextResponse.json({
       error: 'Terlalu banyak percobaan login. Tunggu 10 menit lalu coba lagi.'
     }, { status: 429 })
@@ -236,16 +248,33 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Password Syahbandar salah.' }, { status: 401 })
       }
 
-      // Password kembar = tidak jelas akun mana yang dipakai. Tolak, jangan
-      // menebak, supaya tidak ada yang masuk sebagai akun orang lain.
+      // Lebih dari satu akun memakai password yang sama: minta pengguna memilih
+      // namanya. Jangan menebak, supaya tidak ada yang masuk sebagai akun orang
+      // lain. Setelah memilih, klien mengirim ulang password + akunId.
       if (cocokSyahbandar.length > 1) {
-        return NextResponse.json({
-          error: 'Password ini dipakai lebih dari satu akun Syahbandar. Minta Admin mengganti password supaya setiap akun berbeda.',
-          kode: 'password_ganda'
-        }, { status: 409 })
-      }
+        const akunId = String(body.akunId ?? '').trim()
 
-      profil = cocokSyahbandar[0]
+        if (!akunId) {
+          return NextResponse.json({
+            error: 'Password ini dipakai beberapa akun Syahbandar. Pilih nama Anda.',
+            kode: 'pilih_akun',
+            akun: cocokSyahbandar.map((p) => ({
+              id: p.id,
+              nama: p.nama || p.email || 'Tanpa nama'
+            }))
+          }, { status: 409 })
+        }
+
+        const dipilih = cocokSyahbandar.find((p) => p.id === akunId)
+        if (!dipilih) {
+          catatGagal(kunci)
+          return NextResponse.json({ error: 'Akun yang dipilih tidak cocok dengan password.' }, { status: 401 })
+        }
+
+        profil = dipilih
+      } else {
+        profil = cocokSyahbandar[0]
+      }
     } else {
       // Nomor HP disimpan dalam bentuk baku 08..., tetapi input pengguna boleh
       // memakai +62/62/spasi. Query tetap dicoba dengan bentuk asli untuk data lama.

@@ -199,7 +199,9 @@ function CariTiketContent() {
             const dariPakai = kunciBaru ? Number(p.segmen_dari) : SEGMEN_PENUH_DARI
             const sampaiPakai = kunciBaru ? Number(p.segmen_sampai) : SEGMEN_PENUH_SAMPAI
             if (intervalBentrok(dariPakai, sampaiPakai, dari, sampai)) {
-              terpakai.add(String(p.pesanan_id || `${p.nomor_kursi}|${p.keberangkatan_key}`))
+              // ID pesanan tidak lagi dibaca publik; kunci unik per kursi+trip
+              // tetap cukup untuk menghitung jumlah kursi terpakai.
+              terpakai.add(`${p.nomor_kursi}|${p.keberangkatan_key}`)
             }
           })
           terisi = terpakai.size

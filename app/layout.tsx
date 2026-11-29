@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import SessionGuard from "@/components/SessionGuard";
 import PwaInstall from "@/components/PwaInstall";
+import DemoBadge from "@/components/DemoBadge";
 import { Suspense } from "react";
 
 const geistSans = Geist({
@@ -108,6 +109,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased notranslate`}
     >
       <body className="min-h-full flex flex-col">
+        {/* Penanda DEMO: hanya tampil di deployment demo (env DEMO_MODE), di
+            semua halaman, dan hilang saat dicetak. */}
+        <DemoBadge />
         <Suspense fallback={null}>
           <SessionGuard />
         </Suspense>

@@ -133,14 +133,57 @@ export function ringkasMetode(dasar: number, daftar: TarifMetode[]): RingkasanMe
 }
 
 /**
+ * Baris metode versi PEMBELI: sama dengan RingkasanMetode tanpa `settlementHari`.
+ * Waktu pencairan dana hanya urusan platform dan pemilik kapal, jadi angka itu
+ * tidak pernah ikut dikirim ke browser pembeli.
+ */
+export type MetodePublik = Omit<RingkasanMetode, 'settlementHari'>
+
+/**
+ * `ringkasMetode` tanpa informasi settlement, dipakai API publik
+ * (/api/publik/metode) supaya respons yang dibaca browser pembeli bersih.
+ */
+export function ringkasMetodePublik(dasar: number, daftar: TarifMetode[]): MetodePublik[] {
+  return ringkasMetode(dasar, daftar).map((m) => ({
+    kode: m.kode,
+    nama: m.nama,
+    tipe: m.tipe,
+    biayaLayanan: m.biayaLayanan,
+    total: m.total,
+    manual: m.manual,
+  }))
+}
+
+/**
  * Kode metode paling murah, untuk badge "Termurah".
  * Transfer manual (biaya 0) sengaja tidak diikutkan: nominalnya paling rendah
  * tetapi tidak otomatis terbit dan harus diverifikasi admin.
  */
-export function kodeTermurah(daftar: RingkasanMetode[]): string | null {
+export function kodeTermurah(
+  daftar: { kode: string; total: number; manual: boolean }[]
+): string | null {
   const kandidat = daftar.filter((m) => !m.manual)
   if (kandidat.length === 0) return null
   return kandidat.reduce((murah, kini) => (kini.total < murah.total ? kini : murah)).kode
+}
+
+/**
+ * Keterangan settlement di nama metode, mis. "QRIS (settlement H+2)" atau
+ * "Virtual Account (H+0)". Itu urusan pencairan dana pemilik, bukan informasi
+ * untuk pembeli, jadi tidak boleh ikut tampil di layar checkout.
+ */
+const POLA_SETTLEMENT = /\s*[([][^)\]]*(?:settlement|h\s*\+\s*\d)[^)\]]*[)\]]/gi
+
+/**
+ * Nama metode versi PEMBELI: tanpa embel-embel settlement.
+ * Kalau seluruh nama isinya cuma keterangan settlement, dipakai nama asli
+ * supaya pilihan pembayaran tidak pernah tampil kosong.
+ */
+export function bersihkanNamaMetode(nama: unknown, kode = ''): string {
+  const asli = String(nama ?? '').trim()
+  const bersih = asli.replace(POLA_SETTLEMENT, '').replace(/\s{2,}/g, ' ').trim()
+  const hasil = bersih || asli || String(kode || '').trim()
+  return hasil || 'Metode pembayaran'
 }
 
 /** Baris tabel `metode_bayar` -> TarifMetode (dipakai server & client). */
@@ -148,7 +191,7 @@ export function tarifDariBaris(baris: Record<string, unknown> | null | undefined
   const b = baris || {}
   return {
     kode: String(b.kode || ''),
-    nama: String(b.nama || b.kode || ''),
+    nama: bersihkanNamaMetode(b.nama || b.kode, String(b.kode || '')),
     tipe: String(b.tipe || 'va'),
     biayaTipe: String(b.biaya_tipe || 'flat') === 'persen' ? 'persen' : 'flat',
     biayaNilai: Number(b.biaya_nilai || 0),

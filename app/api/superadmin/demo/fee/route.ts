@@ -102,7 +102,10 @@ export async function GET(request: Request) {
     ].join(', ')
 
     let pakaiSnapshot = true
-    let hasil = await demo
+    // Dua query di bawah memakai bentuk select berbeda (dengan/tanpa snapshot
+    // fee_platform). Tipe hasilnya disamakan supaya bisa ditimpa.
+    type HasilPesanan = { data: unknown; error: { message?: string } | null }
+    let hasil: HasilPesanan = await demo
       .from('pesanan')
       .select(`id, is_balita, kanal, fee_platform, jadwal:jadwal_id (tanggal, jam_berangkat, operator_id, kapal_id, kapal:kapal_id(nama))`)
       .eq('status', 'paid')

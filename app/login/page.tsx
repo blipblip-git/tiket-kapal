@@ -26,8 +26,11 @@ function LoginContent() {
   const [pesan, setPesan] = useState(() => pesanDariQuery(searchParams.get('pesan')))
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  // Password Syahbandar boleh sama di beberapa akun. Kalau itu terjadi, server
+  // mengembalikan kode 'pilih_akun' + daftar nama, lalu pengguna memilih.
+  const [pilihanAkun, setPilihanAkun] = useState<{ id: string; nama: string }[]>([])
 
-  async function prosesLogin() {
+  async function prosesLogin(akunId?: string) {
     // Tab Syahbandar hanya memakai password — tidak ada nomor HP/email.
     if (tab === 'syahbandar' && !password) {
       setPesan('Password wajib diisi.')
@@ -36,6 +39,7 @@ function LoginContent() {
 
     setLoading(true)
     setPesan('Memeriksa data...')
+    setPilihanAkun([])
 
     const inputLogin = noHp.trim()
     
@@ -48,7 +52,7 @@ function LoginContent() {
         // Petugas/agen: tetap nomor HP/email + password.
         body: JSON.stringify(
           tab === 'syahbandar'
-            ? { mode: 'syahbandar', password }
+            ? { mode: 'syahbandar', password, ...(akunId ? { akunId } : {}) }
             : { identifier: inputLogin, password }
         )
       })
@@ -56,8 +60,21 @@ function LoginContent() {
       const hasil = await response.json()
 
       if (!response.ok) {
+        // Password dipakai lebih dari satu akun Syahbandar: tampilkan pilihan
+        // nama, bukan menolak login.
+        if (hasil?.kode === 'pilih_akun' && Array.isArray(hasil.akun)) {
+          setPilihanAkun(
+            (hasil.akun as { id?: unknown; nama?: unknown }[])
+              .filter((a) => typeof a?.id === 'string')
+              .map((a) => ({ id: String(a.id), nama: String(a.nama || 'Tanpa nama') }))
+          )
+          setPesan(hasil.error || 'Pilih nama Anda.')
+          setLoading(false)
+          return
+        }
+
         // Termasuk penolakan karena nomor HP dipakai lebih dari satu akun
-        // atau login di luar jam operasional. Tidak ada pemilihan akun.
+        // atau login di luar jam operasional.
         setPesan(hasil.error || 'Login gagal. Coba lagi.')
         setLoading(false)
         return
@@ -140,8 +157,8 @@ function LoginContent() {
 
         <div className="bg-white rounded shadow-md overflow-hidden">
           <div className="flex border-b">
-            <button onClick={() => { setTab('operator'); setPesan('') }} className={`flex-1 py-3 text-sm font-medium transition ${tab === 'operator' ? 'bg-blue-50 text-blue-700 border-b-2 border-blue-600' : 'text-gray-500 hover:bg-gray-50'}`}>Petugas / Agen</button>
-            <button onClick={() => { setTab('syahbandar'); setPesan('') }} className={`flex-1 py-3 text-sm font-medium transition ${tab === 'syahbandar' ? 'bg-blue-50 text-blue-700 border-b-2 border-blue-600' : 'text-gray-500 hover:bg-gray-50'}`}>Syahbandar</button>
+            <button onClick={() => { setTab('operator'); setPesan(''); setPilihanAkun([]) }} className={`flex-1 py-3 text-sm font-medium transition ${tab === 'operator' ? 'bg-blue-50 text-blue-700 border-b-2 border-blue-600' : 'text-gray-500 hover:bg-gray-50'}`}>Petugas / Agen</button>
+            <button onClick={() => { setTab('syahbandar'); setPesan(''); setPilihanAkun([]) }} className={`flex-1 py-3 text-sm font-medium transition ${tab === 'syahbandar' ? 'bg-blue-50 text-blue-700 border-b-2 border-blue-600' : 'text-gray-500 hover:bg-gray-50'}`}>Syahbandar</button>
           </div>
 
           <form onSubmit={handleLogin} className="p-6" autoComplete="off">
@@ -154,7 +171,7 @@ function LoginContent() {
 
             <label className="block mb-2 text-sm font-medium text-gray-900">Password</label>
             <div className="relative mb-4">
-              <input type={showPassword ? 'text' : 'password'} name="admin_pass_no_autofill" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full border rounded px-3 py-2 pr-10 text-gray-900 focus:ring-blue-500 focus:border-blue-500" required autoComplete="new-password" />
+              <input type={showPassword ? 'text' : 'password'} name="admin_pass_no_autofill" value={password} onChange={(e) => { setPassword(e.target.value); setPilihanAkun([]) }} className="w-full border rounded px-3 py-2 pr-10 text-gray-900 focus:ring-blue-500 focus:border-blue-500" required autoComplete="new-password" />
               <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none">
                 {showPassword ? '🙈' : '👁️'}
               </button>
@@ -172,6 +189,23 @@ function LoginContent() {
 
             {pesan && (
               <p className={`mt-4 text-sm text-center break-words font-medium ${pesan.includes('berhasil') ? 'text-green-600' : 'text-red-600'}`}>{pesan}</p>
+            )}
+
+            {pilihanAkun.length > 0 && (
+              <div className="mt-3 space-y-2">
+                <p className="text-xs text-gray-600">Pilih akun Anda:</p>
+                {pilihanAkun.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => void prosesLogin(a.id)}
+                    className="w-full rounded border border-gray-300 px-3 py-2 text-left text-sm text-gray-900 hover:bg-blue-50 disabled:bg-gray-100"
+                  >
+                    {a.nama}
+                  </button>
+                ))}
+              </div>
             )}
           </form>
         </div>

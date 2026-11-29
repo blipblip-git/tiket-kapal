@@ -42,13 +42,13 @@ create table if not exists public.metode_bayar (
 insert into public.metode_bayar
   (kode, nama, tipe, pg_provider, biaya_tipe, biaya_nilai, biaya_min, settlement_hari, aktif, urutan, catatan)
 values
-  ('qris', 'QRIS (settlement H+2)', 'qris', 'ipaymu', 'persen', 0.007, 0, 2, true, 1,
+  ('qris', 'QRIS', 'qris', 'ipaymu', 'persen', 0.007, 0, 2, true, 1,
    'iPaymu: 0,7% untuk nominal > Rp100.000 (H+2). Nominal <= Rp100.000: 0,5%.'),
-  ('qris_instan', 'QRIS instan (H+0)', 'qris', 'ipaymu', 'persen', 0.025, 0, 0, false, 2,
+  ('qris_instan', 'QRIS instan', 'qris', 'ipaymu', 'persen', 0.025, 0, 0, false, 2,
    'iPaymu H+0: 0,7% + 1,8%. Mahal, aktifkan hanya kalau perlu dana cepat.'),
-  ('va_h2', 'Virtual Account (H+2)', 'va', 'ipaymu', 'flat', 4000, 0, 2, true, 3,
+  ('va_h2', 'Virtual Account', 'va', 'ipaymu', 'flat', 4000, 0, 2, true, 3,
    'iPaymu VA H+2 Rp4.000 (sebagian bank Rp3.500). Sesuaikan dengan kontrak.'),
-  ('va_h0', 'Virtual Account instan (H+0)', 'va', 'ipaymu', 'flat', 5000, 0, 0, false, 4,
+  ('va_h0', 'Virtual Account instan', 'va', 'ipaymu', 'flat', 5000, 0, 0, false, 4,
    'iPaymu VA H+0 Rp5.000, ada diskon 30% untuk bank tertentu.'),
   ('retail', 'Alfamart / Indomaret', 'retail', 'ipaymu', 'flat', 5000, 0, 3, true, 5,
    'iPaymu publikasi Rp4.000 (H+3). Isi 5.000 = tarif yang kita tagihkan ke pembeli.'),

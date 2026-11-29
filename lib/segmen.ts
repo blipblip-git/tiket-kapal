@@ -417,9 +417,13 @@ export async function ambilPemakaianKursi(
   const unik = Array.from(new Set(keys.filter(Boolean)))
   if (unik.length === 0) return { aktif: true, data: [] }
 
+  // Kolom `pesanan_id` sengaja TIDAK dibaca: pengunjung (anon) hanya boleh tahu
+  // kursi mana yang terpakai, bukan nomor pesanan pemilik kursi. Kalau ID
+  // pesanan bocor, orang bisa memakai /api/publik/batal atau /api/publik/bayar
+  // atas pesanan orang lain.
   const { data, error } = await sb
     .from('kursi_pakai')
-    .select('keberangkatan_key, nomor_kursi, segmen_dari, segmen_sampai, pesanan_id')
+    .select('keberangkatan_key, nomor_kursi, segmen_dari, segmen_sampai')
     .in('keberangkatan_key', unik)
     .eq('status', 'aktif')
 
@@ -498,6 +502,7 @@ export async function kunciKursi(
   // ulang), kunci lama dibuang dulu supaya tidak bentrok dengan dirinya sendiri.
   const idPesanan = Array.from(new Set(daftar.map((d) => d.pesanan_id).filter(Boolean)))
   const sudahAda = new Set<string>()
+  let gagalBuangKunciLama = false
   if (idPesanan.length > 0) {
     const { data: lama } = await sb
       .from('kursi_pakai')
@@ -508,17 +513,19 @@ export async function kunciKursi(
       const { error: errHapus } = await sb.from('kursi_pakai').delete().in('pesanan_id', [...sudahAda])
       if (errHapus && !galatTabelHilang(errHapus)) {
         console.warn('kunciKursi: gagal buang kunci lama:', errHapus.message)
+        gagalBuangKunciLama = true
       }
     }
   }
 
   // Pra-cek: beri pesan yang jelas dulu sebelum menabrak constraint.
+  // Kalau kunci lama milik pesanan ini gagal dibuang, pra-cek dilewati supaya
+  // pengulangan (retry) tidak salah dianggap bentrok; constraint DB tetap
+  // menjadi penjaga terakhir.
   const { aktif, data } = await ambilPemakaianKursi(sb, [key, ...info.kunciLama])
-  if (aktif) {
+  if (aktif && !gagalBuangKunciLama) {
     const terpakai = new Set<string>()
     for (const p of data) {
-      // Abaikan kunci milik pesanan yang sama (sudah dibuang di atas / sedang diproses).
-      if (sudahAda.has(String(p.pesanan_id || ''))) continue
       const kunciBaru = String(p.keberangkatan_key || '') === key
       const dariPakai = kunciBaru ? Number(p.segmen_dari) : SEGMEN_PENUH_DARI
       const sampaiPakai = kunciBaru ? Number(p.segmen_sampai) : SEGMEN_PENUH_SAMPAI

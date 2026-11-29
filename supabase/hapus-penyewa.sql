@@ -1,6 +1,10 @@
 -- ============================================================
 -- HAPUS PENYEWA (TOTAL) — jalankan SEKALI di SQL Editor Supabase
 -- Aman dijalankan berulang (idempotent).
+--
+-- Dipakai oleh: app/api/superadmin/hapus-penyewa/route.ts
+-- Status: SUDAH dijalankan di project REAL (tiket-kapal-kaltara) dan DEMO
+--         (lintasair-demo) pada 27 Nov 2026.
 -- ============================================================
 
 -- 1) Catatan identitas penyewa yang dihapus.
@@ -13,6 +17,14 @@ create table if not exists public.penyewa_dihapus (
   email text,
   nomor_hp text
 );
+
+-- 1b) PENGAMAN WAJIB.
+--     Default privilege Supabase memberi anon/authenticated TRUNCATE pada tabel
+--     baru, dan TRUNCATE TIDAK bisa dihalangi RLS. Jadi hak aksesnya dicabut
+--     dan hanya service_role (API route) yang boleh menyentuh tabel ini.
+alter table public.penyewa_dihapus enable row level security;
+revoke all on public.penyewa_dihapus from public, anon, authenticated;
+grant select, insert, update, delete on public.penyewa_dihapus to service_role;
 
 -- 2) Fungsi purge: hapus SEMUA data milik 1 penyewa secara atomik.
 --    Urutan: refund -> pembayaran -> pesanan -> kursi -> jadwal ->
@@ -69,14 +81,28 @@ begin
 end;
 $$;
 
--- 3) Izin untuk API route (service role)
-grant select, insert, update, delete on public.penyewa_dihapus to service_role;
-grant execute on function public.hapus_penyewa_total(uuid, text, text, text, text) to service_role;
+-- 3) PENGAMAN WAJIB.
+--    Default privilege Supabase juga memberi EXECUTE ke anon untuk fungsi baru.
+--    Fungsi ini security definer dan menghapus data, jadi hak panggilnya dicabut
+--    dan hanya service_role (API route Superadmin) yang boleh memakainya.
+revoke all on function public.hapus_penyewa_total(uuid, text, text, text, text)
+  from public, anon, authenticated;
+grant execute on function public.hapus_penyewa_total(uuid, text, text, text, text)
+  to service_role;
 
--- 4) Bersihkan baris pengaturan_sistem yatim (operator_id sudah tidak ada profilnya)
-delete from public.pengaturan_sistem ps
+-- 4) Cek baris pengaturan_sistem yatim (operator_id sudah tidak ada profilnya).
+--    TIDAK dihapus otomatis lagi — dulu baris ini langsung `delete`, jadi
+--    menjalankan file ini bisa menghapus data produksi tanpa disadari.
+--    Lihat daftarnya dulu, hapus manual kalau memang mau dibersihkan.
+select ps.id, ps.operator_id, ps.updated_at
+from public.pengaturan_sistem ps
 where ps.operator_id is not null
   and not exists (select 1 from public.profiles p where p.id = ps.operator_id);
+
+-- Kalau daftar di atas memang sampah (penyewanya sudah tidak ada), baru jalankan:
+-- delete from public.pengaturan_sistem ps
+-- where ps.operator_id is not null
+--   and not exists (select 1 from public.profiles p where p.id = ps.operator_id);
 
 -- 5) Supaya fungsi langsung dikenali PostgREST
 notify pgrst, 'reload schema';

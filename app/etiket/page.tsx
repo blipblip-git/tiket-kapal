@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getOperatorSession } from '@/lib/supabase'
+import { fetchPublik } from '@/lib/publikFetch'
 import { ambilPesananPublik, type PesananPublik } from '@/lib/publikPesanan'
 import QRCode from 'qrcode'
 import { tangkapGambarTiket } from '@/lib/gambarTiket'
@@ -14,6 +15,8 @@ type Detail = {
   tanggal: string
   jam_berangkat: string
   harga: number
+  /** Biaya admin online per tiket dewasa milik penyewa (0 = tanpa biaya). */
+  biayaAdmin: number
   nama_kapal: string
 }
 
@@ -83,7 +86,10 @@ function susunBarisTiket(data: PesananPublik[]): BarisTiket[] {
 }
 
 function TiketCard({ tiket, detail }: { tiket: TiketLengkap; detail: Detail }) {
-  const hargaTampil = tiket.pesanan.is_balita ? 0 : detail.harga
+  // Yang dibayar pembeli online = harga tiket + biaya admin penyewa
+  // (lib/payment/biayaAdmin.ts), jadi etiket harus memakai angka yang sama
+  // dengan layar pembayaran. Balita tetap gratis.
+  const hargaTampil = tiket.pesanan.is_balita ? 0 : detail.harga + detail.biayaAdmin
 
   return (
     <div className="thermal-card p-3 md:p-6 text-gray-900 bg-white flex flex-col">
@@ -127,7 +133,7 @@ function TiketCard({ tiket, detail }: { tiket: TiketLengkap; detail: Detail }) {
 
       <div className="flex justify-between items-center thermal-text">
         <span className="font-bold text-gray-900 text-center w-full block text-xs md:text-sm">
-          {tiket.pesanan.is_balita ? 'GRATIS (Balita)' : `Qris TOTAL: Rp ${hargaTampil.toLocaleString('id-ID')}`}
+          {tiket.pesanan.is_balita ? 'GRATIS (Balita)' : `TOTAL: Rp ${hargaTampil.toLocaleString('id-ID')}`}
         </span>
       </div>
 
@@ -213,12 +219,30 @@ function EtiketPublikContent() {
       const ruteAsal = j?.rute_asal || '-'
       const ruteTujuan = j?.rute_tujuan || '-'
 
+      // Biaya admin online penyewa dihitung server (angka yang sama dengan
+      // halaman /pembayaran), supaya nominal di etiket = nominal yang dibayar.
+      // Tiket loket tidak dikenai biaya admin online.
+      let biayaAdmin = 0
+      const tiketOnline = data.some((x) => String(x.kanal || '').toLowerCase() === 'online')
+      if (tiketOnline) {
+        try {
+          const res = await fetchPublik(
+            `/api/publik/metode?pesanan=${encodeURIComponent(pesananIds.join(','))}`
+          )
+          const hasil = await res.json()
+          if (res.ok) biayaAdmin = Math.max(0, Math.round(Number(hasil?.biayaAdmin) || 0))
+        } catch {
+          // Gagal memuat biaya: etiket tetap dicetak dengan harga tiket saja.
+        }
+      }
+
       setDetail({
         rute_asal: ruteAsal,
         rute_tujuan: ruteTujuan,
         tanggal: j?.tanggal || '-',
         jam_berangkat: j?.jam_berangkat || '',
         harga: Number(j?.harga || 0),
+        biayaAdmin,
         nama_kapal: namaKapal
       })
 

@@ -3,6 +3,7 @@
 
 import { NextResponse } from 'next/server'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { pastikanBukanDatabaseReal } from './demoGuard'
 
 export type ProfilSuperadmin = {
   id: string
@@ -15,6 +16,8 @@ export function buatClientAdmin(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !serviceKey) return null
+
+  pastikanBukanDatabaseReal(url, 'NEXT_PUBLIC_SUPABASE_URL (service role)')
 
   return createClient(url, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false }
@@ -34,6 +37,8 @@ export function buatClientAnon(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   if (!url || !anonKey) return null
+
+  pastikanBukanDatabaseReal(url, 'NEXT_PUBLIC_SUPABASE_URL (anon)')
 
   return createClient(url, anonKey, {
     auth: { autoRefreshToken: false, persistSession: false }

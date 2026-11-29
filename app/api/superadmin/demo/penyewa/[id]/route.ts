@@ -4,6 +4,7 @@ import { buatClientDemoAdmin, pesanError, statusDemo } from '@/lib/demoServer'
 import { hashPasswordServer, kolomPasswordHashBelumAda } from '@/lib/passwordServer'
 import { normalisasiNomorHp, nomorHpValid } from '@/lib/nomorHp'
 import { cariPemilikNomorHp, pesanNomorHpTerpakai } from '@/lib/validasiNomorHpServer'
+import { rapikanBiayaAdmin } from '@/lib/payment/biayaAdmin'
 
 /**
  * EDIT & HAPUS satu penyewa (pemilik kapal) di database DEMO.
@@ -54,7 +55,7 @@ export async function PATCH(request: Request, konteks: KonteksRute) {
     }
 
     const body = await request.json()
-    const { nama, nama_perusahaan, nomor_hp, email, password, aktif } = body
+    const { nama, nama_perusahaan, nomor_hp, email, password, aktif, fee } = body
 
     const { data: targetData, error: errorCari } = await demo
       .from('profiles')
@@ -117,8 +118,8 @@ export async function PATCH(request: Request, konteks: KonteksRute) {
     const emailBerubah = emailBaru !== emailLama
 
     const passwordBaru = password === undefined || password === null ? '' : String(password)
-    if (passwordBaru && passwordBaru.length < 6) {
-      return NextResponse.json({ error: 'Password minimal 6 karakter' }, { status: 400 })
+    if (passwordBaru && passwordBaru.length < 8) {
+      return NextResponse.json({ error: 'Password minimal 8 karakter' }, { status: 400 })
     }
 
     const aktifBaru = typeof aktif === 'boolean' ? aktif : Boolean(target.aktif)
@@ -146,6 +147,12 @@ export async function PATCH(request: Request, konteks: KonteksRute) {
       email: emailBaru,
       aktif: aktifBaru
     }
+
+    // Biaya admin online penyewa (harga tiket online = harga loket + fee).
+    // Hanya ditulis kalau form memang mengirimkannya, supaya edit lain
+    // (mis. ganti nomor HP) tidak menimpa fee yang sudah diatur.
+    const feeBaru = fee === undefined ? undefined : rapikanBiayaAdmin(fee)
+    if (feeBaru !== undefined) perubahan.fee = feeBaru
 
     if (statusBerubah) {
       perubahan.sesi_aktif = null
@@ -186,6 +193,14 @@ export async function PATCH(request: Request, konteks: KonteksRute) {
       profileError = (await demo.from('profiles').update(tanpaKolomStatus).eq('id', id)).error
     }
 
+    // Skema demo lama tanpa kolom `fee`: simpan sisanya, biaya admin dilewati
+    // dan dilaporkan sebagai null supaya form bisa memberi tahu Superadmin.
+    if (profileError && perubahan.fee !== undefined && /fee/i.test(profileError.message)) {
+      const tanpaFee = { ...perubahan }
+      delete tanpaFee.fee
+      profileError = (await demo.from('profiles').update(tanpaFee).eq('id', id)).error
+    }
+
     if (profileError) {
       // Kembalikan email login kalau profil gagal disimpan.
       if (emailBerubah) {
@@ -216,7 +231,8 @@ export async function PATCH(request: Request, konteks: KonteksRute) {
         nama_perusahaan: perusahaanBersih,
         email: emailBaru,
         nomor_hp: nomorHpBersih,
-        aktif: aktifBaru
+        aktif: aktifBaru,
+        fee: feeBaru === undefined ? undefined : feeBaru
       }
     })
   } catch (error: unknown) {

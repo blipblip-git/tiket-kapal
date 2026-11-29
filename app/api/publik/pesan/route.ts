@@ -5,9 +5,10 @@
 
 import { NextResponse } from 'next/server'
 import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
-import { catatPermintaan, kenaBatas, kunciIp } from '@/lib/rateLimit'
+import { catatPermintaan, kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
 import { kunciKursi, lepasKunciKursi, lepasKunciKedaluwarsa, nomorKursiTerpakai } from '@/lib/segmen'
+import { biayaAdminPenyewa } from '@/lib/payment/biayaAdmin'
 import { varianNomorHp } from '@/lib/nomorHp'
 
 const BATAS = 20
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
   if (!admin) return pesanServiceKeyKosong()
 
   const kunci = kunciIp(request, 'publik-pesan')
-  if (kenaBatas(kunci, BATAS, JENDELA)) {
+  if (await kenaBatasBersama(admin, kunci, BATAS, JENDELA)) {
     return NextResponse.json(
       { error: 'Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.' },
       { status: 429 }
@@ -136,7 +137,7 @@ export async function POST(request: Request) {
 
     const { data: jadwal, error: errJadwal } = await admin
       .from('jadwal')
-      .select('id, harga, tanggal, status, status_jadwal, kapal_id, jam_berangkat, rute_asal, rute_tujuan')
+      .select('id, harga, tanggal, status, status_jadwal, kapal_id, operator_id, jam_berangkat, rute_asal, rute_tujuan')
       .eq('id', jadwalId)
       .maybeSingle()
 
@@ -179,30 +180,11 @@ export async function POST(request: Request) {
     const nomorKursiDari = new Map<string, string>()
     for (const k of kursiData as any[]) nomorKursiDari.set(String(k.id), String(k.nomor_kursi ?? ''))
 
-    // Fee ONLINE diambil dari server: pakai tarif fee_online (bukan fee_offline)
-    // supaya pemilik tidak kena 3.000 + 5.000. Kalau kolom baru belum ada,
-    // pakai kolom lama fee_platform.
-    let feePlatform = 0
-    const { data: platformOnline, error: errOnline } = await admin
-      .from('pengaturan_platform')
-      .select('fee_online, fee_platform')
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-
-    if (!errOnline) {
-      // Kolom fee_online sudah ada -> nilainya otoritatif (0 = gratis).
-      const baris = (platformOnline || {}) as any
-      feePlatform = Math.max(0, Math.round(Number(baris.fee_online) || 0))
-    } else {
-      const { data: platformLama } = await admin
-        .from('pengaturan_platform')
-        .select('fee_platform')
-        .order('updated_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      feePlatform = Math.max(0, Math.round(Number((platformLama as any)?.fee_platform || 0)))
-    }
+    // Fee ONLINE diambil dari server: biaya admin penyewa pemilik jadwal kalau
+    // sudah diatur, kalau belum pakai tarif global fee_online (bukan fee_offline)
+    // supaya pemilik tidak kena 3.000 + 5.000. Lihat lib/payment/biayaAdmin.ts.
+    const adminFee = await biayaAdminPenyewa(admin, String((jadwal as any).operator_id || '') || null)
+    const feePlatform = adminFee.biaya
 
     const { error: errFee } = await admin.from('pesanan').select('fee_platform').limit(1)
     const adaKolomFee = !errFee

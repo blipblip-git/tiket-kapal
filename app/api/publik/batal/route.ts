@@ -4,9 +4,10 @@
 
 import { NextResponse } from 'next/server'
 import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
-import { catatPermintaan, kenaBatas, kunciIp } from '@/lib/rateLimit'
+import { catatPermintaan, kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
 import { lepasKunciKursi } from '@/lib/segmen'
+import { ambilPetaKode, kodeTiketCocok } from '@/lib/publikKode'
 
 const BATAS = 30
 const JENDELA = 10 * 60 * 1000
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
   if (!admin) return pesanServiceKeyKosong()
 
   const kunci = kunciIp(request, 'publik-batal')
-  if (kenaBatas(kunci, BATAS, JENDELA)) {
+  if (await kenaBatasBersama(admin, kunci, BATAS, JENDELA)) {
     return NextResponse.json({ error: 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.' }, { status: 429 })
   }
 
@@ -40,9 +41,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Daftar pesanan tidak valid.' }, { status: 400 })
   }
 
+  // Bukti pemilik tiket: kode tiket wajib cocok dengan yang tersimpan.
+  const petaKode = ambilPetaKode(body)
+
   const { data: rows, error: errRows } = await admin
     .from('pesanan')
-    .select('id, status, kursi_id, is_balita')
+    .select('id, status, kursi_id, is_balita, kode_tiket')
     .in('id', ids)
 
   if (errRows) {
@@ -50,6 +54,15 @@ export async function POST(request: Request) {
   }
 
   const semua = (rows || []) as any[]
+  if (semua.length !== ids.length) {
+    return NextResponse.json({ error: 'Pesanan tidak ditemukan.' }, { status: 404 })
+  }
+  if (!kodeTiketCocok(semua, petaKode)) {
+    return NextResponse.json(
+      { error: 'Kode tiket tidak cocok. Muat ulang halaman lalu coba lagi.' },
+      { status: 403 }
+    )
+  }
   if (semua.some((r) => r.status === 'paid')) {
     return NextResponse.json(
       { error: 'Pesanan sudah dibayar. Hubungi petugas untuk proses refund.' },

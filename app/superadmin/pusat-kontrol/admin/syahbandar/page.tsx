@@ -14,7 +14,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, type Profile } from '@/lib/supabase'
-import { fieldPasswordBaru, cocokkanPassword } from '@/lib/password'
+import { fieldPasswordBaru } from '@/lib/password'
 import { validasiNomorHpUnik, pesanGagalSimpanAkun } from '@/lib/validasiAkun'
 import { normalisasiNomorHp } from '@/lib/nomorHp'
 
@@ -87,17 +87,6 @@ export default function AdminSyahbandarPage() {
     setAkun((data || []) as Profile[])
   }
 
-  // Login Syahbandar HANYA memakai password, jadi password itulah identitas
-  // akunnya. Kalau dua akun memakai password sama, server tidak bisa menentukan
-  // akun mana yang dipakai dan login ditolak. Cegah di sini sebelum disimpan.
-  async function akunPemakaiPassword(password: string, kecualiId?: string): Promise<Profile | null> {
-    for (const p of akun) {
-      if (p.id === kecualiId) continue
-      if (await cocokkanPassword(password, p.password_hash)) return p
-    }
-    return null
-  }
-
   async function toggleAktif(target: Profile) {
     const aksiBaru = !target.aktif
     const konfirmasi = aksiBaru
@@ -164,23 +153,12 @@ export default function AdminSyahbandarPage() {
       return
     }
 
-    if (inputPass.length < 6) {
-      setPesan({ tipe: 'err', teks: 'Password minimal 6 karakter.' })
+    if (inputPass.length < 8) {
+      setPesan({ tipe: 'err', teks: 'Password minimal 8 karakter.' })
       return
     }
 
     setModalLoading(true)
-
-    // Password harus unik: login syahbandar hanya memakai password.
-    const pemakai = await akunPemakaiPassword(inputPass)
-    if (pemakai) {
-      setModalLoading(false)
-      setPesan({
-        tipe: 'err',
-        teks: `Password itu sudah dipakai akun ${pemakai.nama}. Login Syahbandar hanya memakai password, jadi password tiap akun harus berbeda.`
-      })
-      return
-    }
 
     if (inputHp.trim()) {
       const cekNomor = await validasiNomorHpUnik(inputHp)
@@ -243,19 +221,9 @@ export default function AdminSyahbandarPage() {
     }
 
     if (editPass) {
-      if (editPass.length < 6) {
+      if (editPass.length < 8) {
         setEditLoading(false)
-        setPesan({ tipe: 'err', teks: 'Password minimal 6 karakter.' })
-        return
-      }
-
-      const pemakai = await akunPemakaiPassword(editPass, id)
-      if (pemakai) {
-        setEditLoading(false)
-        setPesan({
-          tipe: 'err',
-          teks: `Password itu sudah dipakai akun ${pemakai.nama}. Gunakan password berbeda — login Syahbandar hanya memakai password.`
-        })
+        setPesan({ tipe: 'err', teks: 'Password minimal 8 karakter.' })
         return
       }
     }
@@ -451,7 +419,7 @@ export default function AdminSyahbandarPage() {
 
               <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
               <input type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border rounded px-3 py-2 mb-1 text-gray-900" required />
-              <p className="text-[11px] text-gray-500 mb-4">Login Syahbandar hanya memakai password, jadi password tiap akun harus berbeda. Catat dan serahkan langsung ke petugas syahbandar.</p>
+              <p className="text-[11px] text-gray-500 mb-4">Login Syahbandar hanya memakai password. Minimal 8 karakter — kalau dua akun memakai password sama, saat login akan diminta memilih nama. Catat dan serahkan langsung ke petugas syahbandar.</p>
 
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setModalTambah(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded">Batal</button>

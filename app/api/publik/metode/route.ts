@@ -3,15 +3,18 @@
 //
 // Dipakai halaman /pembayaran SEBELUM pembeli memilih metode: pembeli melihat
 // total tiap kanal (QRIS, VA, retail, e-wallet, transfer manual) lalu memilih
-// yang paling murah. Nominal dasar dihitung dari database (harga jadwal x
-// jumlah dewasa), bukan dikirim browser, supaya tidak bisa diakali.
+// yang paling murah. Nominal dasar dihitung dari database, bukan dikirim
+// browser, supaya tidak bisa diakali:
+//   dasar = (harga jadwal + biaya admin penyewa) x jumlah dewasa
+// Biaya admin per penyewa diatur Superadmin (lib/payment/biayaAdmin.ts).
 
 import { NextResponse } from 'next/server'
 import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
-import { catatPermintaan, kenaBatas, kunciIp } from '@/lib/rateLimit'
+import { catatPermintaan, kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
 import { ambilMetodeAktif } from '@/lib/payment/layanan'
-import { kodeTermurah, ringkasMetode } from '@/lib/payment/tarif'
+import { biayaAdminPenyewa } from '@/lib/payment/biayaAdmin'
+import { kodeTermurah, ringkasMetodePublik } from '@/lib/payment/tarif'
 
 const BATAS = 120
 const JENDELA = 10 * 60 * 1000
@@ -32,7 +35,7 @@ export async function GET(request: Request) {
   if (!admin) return pesanServiceKeyKosong()
 
   const kunci = kunciIp(request, 'publik-metode')
-  if (kenaBatas(kunci, BATAS, JENDELA)) {
+  if (await kenaBatasBersama(admin, kunci, BATAS, JENDELA)) {
     return NextResponse.json({ error: 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.' }, { status: 429 })
   }
 
@@ -53,7 +56,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Pesanan tidak ditemukan.' }, { status: 404 })
   }
 
-  const daftar = rows as any[]
+  type BarisPesanan = { jadwal_id?: string | null; is_balita?: boolean | null }
+  const daftar = rows as BarisPesanan[]
   const jadwalIds = [...new Set(daftar.map((r) => String(r.jadwal_id || '')))]
   if (jadwalIds.length > 1) {
     // Satu tagihan online hanya mencakup satu keberangkatan.
@@ -62,22 +66,37 @@ export async function GET(request: Request) {
 
   const { data: jadwal } = await admin
     .from('jadwal')
-    .select('harga')
+    .select('harga, operator_id')
     .eq('id', jadwalIds[0])
     .maybeSingle()
 
-  const harga = Math.max(0, Math.round(Number((jadwal as any)?.harga || 0)))
+  const barisJadwal = (jadwal || null) as {
+    harga?: number | string | null
+    operator_id?: string | null
+  } | null
+
+  const harga = Math.max(0, Math.round(Number(barisJadwal?.harga || 0)))
   const dewasa = daftar.filter((r) => !r.is_balita).length
-  const dasar = harga * dewasa
+
+  // Biaya admin penyewa ditentukan pemilik jadwal (jadwal.operator_id), bukan
+  // penjual, supaya harga online tetap milik pemilik kapal yang benar.
+  const adminFee = await biayaAdminPenyewa(admin, barisJadwal?.operator_id || null)
+  const dasar = (harga + adminFee.biaya) * dewasa
 
   const tarif = await ambilMetodeAktif(admin)
-  const metode = ringkasMetode(dasar, tarif)
+  // Versi publik: tanpa `settlementHari` (waktu pencairan dana bukan informasi
+  // pembeli, lihat lib/payment/tarif.ts).
+  const metode = ringkasMetodePublik(dasar, tarif)
 
   catatPermintaan(kunci, JENDELA)
 
   return NextResponse.json({
     dasar,
     harga,
+    /** Biaya admin online per tiket dewasa (0 = gratis / saklar mati). */
+    biayaAdmin: adminFee.biaya,
+    biayaAdminTotal: adminFee.biaya * dewasa,
+    sumberBiayaAdmin: adminFee.sumber,
     jumlahDewasa: dewasa,
     jumlahTiket: daftar.length,
     termurah: kodeTermurah(metode),

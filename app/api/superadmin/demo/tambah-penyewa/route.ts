@@ -4,6 +4,7 @@ import { buatClientDemoAdmin, pesanError, statusDemo } from '@/lib/demoServer'
 import { hashPasswordServer, kolomPasswordHashBelumAda } from '@/lib/passwordServer'
 import { normalisasiNomorHp, nomorHpValid } from '@/lib/nomorHp'
 import { cariPemilikNomorHp, pesanNomorHpTerpakai } from '@/lib/validasiNomorHpServer'
+import { rapikanBiayaAdmin } from '@/lib/payment/biayaAdmin'
 
 /**
  * Buat penyewa (pemilik kapal) di database DEMO, dipanggil dari halaman
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { email, password, nama, nama_perusahaan, nomor_hp } = body
+    const { email, password, nama, nama_perusahaan, nomor_hp, fee } = body
 
     if (!email || !password || !nama) {
       return NextResponse.json({ error: 'Data tidak lengkap' }, { status: 400 })
@@ -40,8 +41,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Format email tidak valid' }, { status: 400 })
     }
 
-    if (String(password).length < 6) {
-      return NextResponse.json({ error: 'Password minimal 6 karakter' }, { status: 400 })
+    if (String(password).length < 8) {
+      return NextResponse.json({ error: 'Password minimal 8 karakter' }, { status: 400 })
     }
 
     // Sama seperti tambah penyewa REAL: satu nomor HP = satu login.
@@ -100,10 +101,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Profile Error: ' + profileError.message }, { status: 500 })
     }
 
+    // Biaya admin online penyewa demo (harga tiket online = harga loket + fee).
+    // Ditulis terpisah: kalau skema demo belum punya kolom `fee`, akun tetap
+    // dibuat dan Superadmin hanya diberi peringatan di log.
+    const feePenyewa = rapikanBiayaAdmin(fee)
+    const { error: errFee } = await demo
+      .from('profiles')
+      .update({ fee: feePenyewa })
+      .eq('id', authData.user.id)
+
+    if (errFee) {
+      console.warn('tambah-penyewa demo: biaya admin tidak tersimpan —', errFee.message)
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Penyewa demo berhasil dibuat',
-      penyewa: { id: authData.user.id, email: emailBersih, nama: String(nama).trim() }
+      penyewa: { id: authData.user.id, email: emailBersih, nama: String(nama).trim() },
+      fee: errFee ? null : feePenyewa
     })
   } catch (error: unknown) {
     console.error('Error tambah penyewa demo:', error)

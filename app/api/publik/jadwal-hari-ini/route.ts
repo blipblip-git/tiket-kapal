@@ -14,7 +14,7 @@ import { NextResponse } from 'next/server'
 import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
 import { beroperasiPada } from '@/lib/hari'
 import { jamPendek, kunciRuteJadwal } from '@/lib/jadwalHarian'
-import { catatPermintaan, kenaBatas, kunciIp } from '@/lib/rateLimit'
+import { catatPermintaan, kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -80,7 +80,7 @@ export async function GET(request: Request) {
   if (!admin) return pesanServiceKeyKosong()
 
   const kunci = kunciIp(request, 'publik-jadwal-hari-ini')
-  if (kenaBatas(kunci, BATAS, JENDELA)) {
+  if (await kenaBatasBersama(admin, kunci, BATAS, JENDELA)) {
     return NextResponse.json({ error: 'Terlalu banyak permintaan. Coba lagi nanti.' }, { status: 429 })
   }
 
@@ -99,8 +99,16 @@ export async function GET(request: Request) {
       (t) => beroperasiPada(tanggal, t.hari_operasi) && Number(t.harga) > 0
     )
 
-    // 2. Jadwal yang sudah ada hari ini.
-    let baris = await ambilJadwal(admin, tanggal)
+    // 2. Jadwal yang sudah ada hari ini. HANYA yang masih punya template aktif
+    //    (dan berharga) pada tanggal ini: baris yatim dari template yang sudah
+    //    dihapus tidak boleh muncul lagi di beranda pembeli.
+    const kunciTemplate = new Set(
+      templatesOperasi.filter((t) => t.kapal_id).map((t) => kunciRuteJadwal(t))
+    )
+    const hanyaBertemplate = (rows: BarisJadwal[]) =>
+      rows.filter((j) => kunciTemplate.has(kunciRuteJadwal(j)))
+
+    let baris = hanyaBertemplate(await ambilJadwal(admin, tanggal))
 
     // 3. Lengkapi jadwal yang belum dibuat (tanpa kursi).
     const kunciAda = new Set(baris.map((j) => kunciRuteJadwal(j)))
@@ -133,7 +141,7 @@ export async function GET(request: Request) {
       if (errInsert) {
         console.warn('[jadwal-hari-ini] gagal melengkapi jadwal:', errInsert.message)
       } else {
-        baris = await ambilJadwal(admin, tanggal)
+        baris = hanyaBertemplate(await ambilJadwal(admin, tanggal))
       }
     }
 

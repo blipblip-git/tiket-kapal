@@ -4,6 +4,15 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  // DEMO ONLINE via Cloudflare Quick Tunnel (scripts/demo-online.sh):
+  // tunnel publik (https://<acak>.trycloudflare.com) meneruskan ke
+  // http://localhost:3000, jadi browser melihat origin yang berbeda dari
+  // server dev. Sejak Next 15.2 resource dev (/_next/hmr, dll.) ditolak untuk
+  // origin lintas domain: halaman tetap tampil dari SSR, tapi tidak pernah
+  // hidrasi -- tombol mati dan halaman berhenti di "Memuat...".
+  // Nama tunnel berubah setiap skrip dijalankan -> pakai wildcard.
+  // Hanya dipakai `next dev`; build/deploy produksi mengabaikannya.
+  allowedDevOrigins: ["*.trycloudflare.com"],
   experimental: {
     agentFeedback: true,
   },
@@ -30,13 +39,20 @@ const nextConfig: NextConfig = {
   // Vercel sudah mengirim `strict-transport-security: max-age=63072000`, dan
   // menambah lagi hanya menghasilkan header ganda saat audit.
   async headers() {
+    // React memakai eval() HANYA di mode development (rekonstruksi call stack
+    // untuk dev overlay). CSP produksi sengaja tidak mengizinkan 'unsafe-eval',
+    // jadi tanpa pengecualian ini setiap halaman `next dev` memunculkan error
+    // "eval() is not supported in this environment" + overlay merah.
+    // Pengecualian dibatasi ke NODE_ENV=development; hasil build produksi
+    // (Vercel) tetap tanpa 'unsafe-eval'.
+    const izinEvalDev = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
     const csp = [
       "default-src 'self'",
       // Next.js menyisipkan skrip bootstrap inline, jadi 'unsafe-inline' wajib;
       // tanpa itu halaman tampil tapi tidak pernah hidrasi. 'wasm-unsafe-eval'
-      // dibutuhkan tesseract.js (OCR KTP). eval() penuh TIDAK diizinkan.
-      // jsdelivr + unpkg = tempat tesseract.js mengunduh worker & core wasm.
-      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com",
+      // dibutuhkan tesseract.js (OCR KTP). eval() penuh TIDAK diizinkan di
+      // produksi; di dev ditambahkan lewat izinEvalDev di atas.
+      `script-src 'self' 'unsafe-inline'${izinEvalDev} 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com`,
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https://*.supabase.co",
       "font-src 'self' data:",

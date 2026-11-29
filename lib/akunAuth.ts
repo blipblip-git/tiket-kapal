@@ -15,10 +15,11 @@ export function emailAuthStaf(profileId: string) {
   return `staf-${profileId}@${DOMAIN_AUTH}`
 }
 
-// Supabase mewajibkan minimal 6 karakter; password lama yang lebih pendek
-// tetap bisa dipakai (ditambah akhiran tetap, hanya di server).
+// Supabase Auth memakai minimal 8 karakter (lihat setelan project).
+// Password aplikasi yang lebih pendek tetap bisa dipakai: ditambah akhiran tetap
+// HANYA di server, sehingga password Auth selalu >= 8 karakter.
 function passwordAuth(password: string) {
-  return password.length >= 6 ? password : `${password}#tempakul`
+  return password.length >= 8 ? password : `${password}#tempakul`
 }
 
 async function cariUserIdByEmail(admin: SupabaseClient, email: string): Promise<string | null> {
