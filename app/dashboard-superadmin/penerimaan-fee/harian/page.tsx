@@ -105,7 +105,7 @@ function FeePlatformHarianContent() {
             onChange={(e) => router.replace(`/dashboard-superadmin/penerimaan-fee/harian?tanggal=${e.target.value}&kanal=${kanal}`)}
             className="border border-gray-600 bg-gray-900 text-white rounded px-2 py-1 text-sm"
           />
-          <span className="text-xs text-gray-400 ml-auto">Fee berlaku: {formatRupiah(hasil?.feeBerlaku || 0)} / tiket</span>
+          <span className="text-xs text-gray-400 ml-auto">Fee sesuai setelan tiap penyewa</span>
         </div>
 
         {(hasil?.blok.length || 0) === 0 && (
@@ -118,7 +118,9 @@ function FeePlatformHarianContent() {
           <div key={blok.operatorId} className="kartu-cetak bg-gray-800 border border-red-800 rounded-xl mb-4 overflow-hidden">
             <div className="bg-red-950 px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 print:bg-white">
               <p className="text-sm font-bold text-white print:text-black">{blok.namaPenyewa}</p>
-              <span className="text-xs text-red-200 print:text-gray-700">Penyewa</span>
+              <span className="text-xs text-red-200 print:text-gray-700">
+                Fee online {formatRupiah(blok.feeOnline)} &bull; offline {formatRupiah(blok.feeOffline)} / tiket
+              </span>
               <span className="ml-auto text-xs font-bold text-red-200 print:text-black">
                 {blok.tiket} tiket &bull; {formatRupiah(blok.total)}
               </span>

@@ -295,29 +295,11 @@ function PembayaranContent() {
             <div className="flex justify-between items-center">
               <span className="font-bold text-sm md:text-base text-gray-900">Harga Tiket</span>
               <span className="font-bold text-blue-600 text-base md:text-lg">
-                Rp {totalHarga.toLocaleString('id-ID')}
+                Rp {(totalHarga + biayaAdmin * jumlahDewasa).toLocaleString('id-ID')}
               </span>
             </div>
-            {biayaAdmin > 0 && (
-              <>
-                <div className="mt-1 flex justify-between items-center">
-                  <span className="text-[11px] md:text-sm text-gray-600">
-                    Biaya admin online (Rp {biayaAdmin.toLocaleString('id-ID')} × {jumlahDewasa} tiket)
-                  </span>
-                  <span className="text-[11px] md:text-sm font-semibold text-orange-600 tabular-nums">
-                    Rp {(biayaAdmin * jumlahDewasa).toLocaleString('id-ID')}
-                  </span>
-                </div>
-                <div className="mt-1 flex justify-between items-center border-t border-gray-100 pt-1">
-                  <span className="font-bold text-sm md:text-base text-gray-900">Total Etiket</span>
-                  <span className="font-bold text-blue-700 text-base md:text-lg tabular-nums">
-                    Rp {(totalHarga + biayaAdmin * jumlahDewasa).toLocaleString('id-ID')}
-                  </span>
-                </div>
-              </>
-            )}
             <p className="text-[10px] md:text-xs text-gray-500 mt-1 text-right">
-              Belum termasuk biaya layanan — lihat daftar di bawah.
+              Harga tiket sudah termasuk biaya admin online. Belum termasuk biaya layanan metode pembayaran di bawah.
             </p>
           </div>
 

@@ -55,7 +55,7 @@ export async function PATCH(request: Request, konteks: KonteksRute) {
     }
 
     const body = await request.json()
-    const { nama, nama_perusahaan, nomor_hp, email, password, aktif, fee } = body
+    const { nama, nama_perusahaan, nomor_hp, email, password, aktif, fee, fee_online, fee_offline } = body
 
     const { data: targetData, error: errorCari } = await demo
       .from('profiles')
@@ -148,11 +148,23 @@ export async function PATCH(request: Request, konteks: KonteksRute) {
       aktif: aktifBaru
     }
 
-    // Biaya admin online penyewa (harga tiket online = harga loket + fee).
+    // Fee penyewa: `fee_online` (biaya admin online, menambah harga tiket web)
+    // dan `fee_offline` (potongan penjualan offline pemilik).
     // Hanya ditulis kalau form memang mengirimkannya, supaya edit lain
     // (mis. ganti nomor HP) tidak menimpa fee yang sudah diatur.
-    const feeBaru = fee === undefined ? undefined : rapikanBiayaAdmin(fee)
-    if (feeBaru !== undefined) perubahan.fee = feeBaru
+    // `fee` lama tetap ditulis sebagai cermin `fee_online`.
+    const feeOnlineBaru = fee_online !== undefined && fee_online !== null && fee_online !== ''
+      ? rapikanBiayaAdmin(fee_online)
+      : undefined
+    const feeOfflineBaru = fee_offline === undefined ? undefined : rapikanBiayaAdmin(fee_offline)
+
+    if (feeOnlineBaru !== undefined) {
+      perubahan.fee_online = feeOnlineBaru
+      perubahan.fee = feeOnlineBaru
+    } else if (fee !== undefined) {
+      perubahan.fee = rapikanBiayaAdmin(fee)
+    }
+    if (feeOfflineBaru !== undefined) perubahan.fee_offline = feeOfflineBaru
 
     if (statusBerubah) {
       perubahan.sesi_aktif = null
@@ -193,11 +205,13 @@ export async function PATCH(request: Request, konteks: KonteksRute) {
       profileError = (await demo.from('profiles').update(tanpaKolomStatus).eq('id', id)).error
     }
 
-    // Skema demo lama tanpa kolom `fee`: simpan sisanya, biaya admin dilewati
-    // dan dilaporkan sebagai null supaya form bisa memberi tahu Superadmin.
-    if (profileError && perubahan.fee !== undefined && /fee/i.test(profileError.message)) {
+    // Skema demo lama tanpa kolom fee: simpan sisanya, fee dilewati dan
+    // dilaporkan undefined supaya form bisa memberi tahu Superadmin.
+    if (profileError && (perubahan.fee !== undefined || perubahan.fee_online !== undefined || perubahan.fee_offline !== undefined) && /fee/i.test(profileError.message)) {
       const tanpaFee = { ...perubahan }
       delete tanpaFee.fee
+      delete tanpaFee.fee_online
+      delete tanpaFee.fee_offline
       profileError = (await demo.from('profiles').update(tanpaFee).eq('id', id)).error
     }
 
@@ -232,7 +246,9 @@ export async function PATCH(request: Request, konteks: KonteksRute) {
         email: emailBaru,
         nomor_hp: nomorHpBersih,
         aktif: aktifBaru,
-        fee: feeBaru === undefined ? undefined : feeBaru
+        fee: feeOnlineBaru,
+        fee_online: feeOnlineBaru,
+        fee_offline: feeOfflineBaru
       }
     })
   } catch (error: unknown) {

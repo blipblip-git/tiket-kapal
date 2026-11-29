@@ -161,7 +161,7 @@ function LaporanPenjualanAdminContent() {
       },
       {
         label: 'Laporan Fee Platform',
-        deskripsi: 'Fee platform dari penjualan offline dan online (harian & bulanan)',
+        deskripsi: 'Fee platform per penyewa dari penjualan offline dan online (harian & bulanan)',
         color: WARNA_FEE[1],
         link: '/laporan-penjualan-admin?menu=fee:platform'
       }

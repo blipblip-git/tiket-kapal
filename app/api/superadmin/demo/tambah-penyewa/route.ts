@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { email, password, nama, nama_perusahaan, nomor_hp, fee } = body
+    const { email, password, nama, nama_perusahaan, nomor_hp, fee, fee_online, fee_offline } = body
 
     if (!email || !password || !nama) {
       return NextResponse.json({ error: 'Data tidak lengkap' }, { status: 400 })
@@ -101,24 +101,40 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Profile Error: ' + profileError.message }, { status: 500 })
     }
 
-    // Biaya admin online penyewa demo (harga tiket online = harga loket + fee).
-    // Ditulis terpisah: kalau skema demo belum punya kolom `fee`, akun tetap
+    // Fee penyewa demo: `fee_online` (biaya admin online) & `fee_offline`
+    // (potongan penjualan offline). `fee` lama = cermin fee_online.
+    // Ditulis terpisah: kalau skema demo belum punya kolom fee baru, akun tetap
     // dibuat dan Superadmin hanya diberi peringatan di log.
-    const feePenyewa = rapikanBiayaAdmin(fee)
-    const { error: errFee } = await demo
+    const feeOnline = rapikanBiayaAdmin(
+      fee_online === undefined || fee_online === null || fee_online === '' ? fee : fee_online
+    )
+    const feeOffline = rapikanBiayaAdmin(fee_offline)
+
+    let errFee = (await demo
       .from('profiles')
-      .update({ fee: feePenyewa })
+      .update({ fee: feeOnline, fee_online: feeOnline, fee_offline: feeOffline })
       .eq('id', authData.user.id)
+    ).error
+
+    if (errFee && /fee_online|fee_offline/i.test(errFee.message || '')) {
+      const cadangan = await demo
+        .from('profiles')
+        .update({ fee: feeOnline })
+        .eq('id', authData.user.id)
+      errFee = cadangan.error
+    }
 
     if (errFee) {
-      console.warn('tambah-penyewa demo: biaya admin tidak tersimpan —', errFee.message)
+      console.warn('tambah-penyewa demo: fee tidak tersimpan —', errFee.message)
     }
 
     return NextResponse.json({
       success: true,
       message: 'Penyewa demo berhasil dibuat',
       penyewa: { id: authData.user.id, email: emailBersih, nama: String(nama).trim() },
-      fee: errFee ? null : feePenyewa
+      fee: errFee ? null : feeOnline,
+      fee_online: errFee ? null : feeOnline,
+      fee_offline: errFee ? null : feeOffline
     })
   } catch (error: unknown) {
     console.error('Error tambah penyewa demo:', error)

@@ -14,6 +14,7 @@ import {
   tanggalOperasiTerdekatDari
 } from '@/lib/hari'
 import { kunciRuteJadwal } from '@/lib/jadwalHarian'
+import { petaFeeOnline } from '@/lib/feePenyewa'
 
 type JadwalItem = {
   id: string
@@ -88,7 +89,7 @@ function PilihJadwalContent() {
         // 2. AMBIL JADWAL YANG UDAH ADA
         let queryJadwal = supabase
           .from('jadwal')
-          .select('id, jam_berangkat, harga, kapal_id, status_jadwal, rute_asal, rute_tujuan')
+          .select('id, jam_berangkat, harga, operator_id, kapal_id, status_jadwal, rute_asal, rute_tujuan')
           .eq('tanggal', tanggal)
           .eq('status', 'aktif')
           .eq('rute_asal', asal)
@@ -146,6 +147,10 @@ function PilihJadwalContent() {
         }
 
         // 5. TAMPILKAN DATA
+        // Harga yang dilihat pembeli online = harga tiket + fee online penyewa
+        // pemilik jadwal. Ditampilkan SATU ANGKA, tanpa rincian biaya admin.
+        const feeMap = await petaFeeOnline((jadwalData || []).map((j: any) => j.operator_id))
+
         const { data: kapalData } = await supabase.from('kapal').select('id, nama')
         const kapalMap = new Map(kapalData?.map((k) => [k.id, k]) || [])
 
@@ -170,7 +175,7 @@ function PilihJadwalContent() {
           return {
             id: item.id,
             jam_berangkat: item.jam_berangkat,
-            harga: item.harga,
+            harga: Number(item.harga || 0) + Number(feeMap[String(item.operator_id || '')] || 0),
             nama_kapal: kapalMap.get(item.kapal_id)?.nama || '-',
             isClosed
           }

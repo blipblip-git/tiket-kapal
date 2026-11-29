@@ -19,14 +19,11 @@ type BarisPesananDemo = {
 type RingkasPenyewa = {
   operatorId: string
   namaPenyewa: string
+  /** Fee milik penyewa ini (bukan tarif global). */
+  feeOnline: number
+  feeOffline: number
   tiket: number
   total: number
-}
-
-type BarisPengaturan = {
-  fee_platform?: number | null
-  fee_offline?: number | null
-  fee_online?: number | null
 }
 
 type BarisKapal = {
@@ -69,32 +66,34 @@ export async function GET(request: Request) {
     const bulan = parseBulan(bulanDiminta) ? bulanDiminta : bulanSekarang()
     const tanggalList = daftarTanggalBulan(bulan)
 
-    let feeOffline = 0
-    let feeOnline = 0
-    const { data: pengaturan, error: errPengaturan } = await demo
-      .from('pengaturan_platform')
-      .select('fee_offline, fee_online, fee_platform')
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
+    // Fee DEMO sekarang per penyewa (fee_online / fee_offline di akun Admin
+    // Utama demo). Kolom belum ada -> anggap 0, bukan memakai tarif global.
+    type BarisPenyewaDemo = BarisProfil & { fee_online?: number | null; fee_offline?: number | null }
+    let daftarProfilDemo: BarisPenyewaDemo[] = []
+    const { data: profilDemo, error: errProfilDemo } = await demo
+      .from('profiles')
+      .select('id, nama, nama_perusahaan, role, fee_online, fee_offline')
+      .eq('role', 'admin_utama')
 
-    if (!errPengaturan && pengaturan) {
-      const baris = pengaturan as BarisPengaturan
-      feeOffline = Math.max(0, Math.round(Number(baris.fee_offline) || 0))
-      feeOnline = Math.max(0, Math.round(Number(baris.fee_online) || 0))
+    if (errProfilDemo) {
+      const { data: profilLama } = await demo
+        .from('profiles')
+        .select('id, nama, nama_perusahaan, role')
+        .eq('role', 'admin_utama')
+      daftarProfilDemo = (profilLama || []) as BarisPenyewaDemo[]
     } else {
-      // Kolom fee_offline/fee_online belum ada -> pakai kolom lama.
-      const { data: lama } = await demo
-        .from('pengaturan_platform')
-        .select('fee_platform')
-        .order('updated_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      const nilai = Number((lama as BarisPengaturan)?.fee_platform || 0)
-      if (Number.isFinite(nilai) && nilai > 0) feeOffline = Math.round(nilai)
-      feeOnline = feeOffline
+      daftarProfilDemo = (profilDemo || []) as BarisPenyewaDemo[]
     }
-    const feeBerlaku = feeOffline
+
+    const feePenyewa = new Map<string, { online: number; offline: number }>()
+    const namaPenyewa = new Map<string, string>()
+    daftarProfilDemo.forEach((p) => {
+      namaPenyewa.set(p.id, String(p.nama_perusahaan || p.nama || '').trim() || 'Penyewa')
+      feePenyewa.set(p.id, {
+        online: Math.max(0, Math.round(Number(p.fee_online) || 0)),
+        offline: Math.max(0, Math.round(Number(p.fee_offline) || 0))
+      })
+    })
 
     const kolomDasar = [
       'id, is_balita, kanal',
@@ -141,16 +140,6 @@ export async function GET(request: Request) {
       ;((kapal || []) as BarisKapal[]).forEach((k) => petaKapal.set(k.id, k.operator_id || null))
     }
 
-    const { data: penyewa } = await demo
-      .from('profiles')
-      .select('id, nama, nama_perusahaan, role')
-      .eq('role', 'admin_utama')
-
-    const namaPenyewa = new Map<string, string>()
-    ;((penyewa || []) as BarisProfil[]).forEach((p) => {
-      namaPenyewa.set(p.id, String(p.nama_perusahaan || p.nama || '').trim() || 'Penyewa')
-    })
-
     const peta = new Map<string, RingkasPenyewa>()
 
     baris.forEach((pesanan) => {
@@ -164,9 +153,12 @@ export async function GET(request: Request) {
         'tanpa-penyewa'
 
       if (!peta.has(pemilik)) {
+        const feeMilik = feePenyewa.get(pemilik)
         peta.set(pemilik, {
           operatorId: pemilik,
           namaPenyewa: namaPenyewa.get(pemilik) || 'Penyewa tidak terdaftar',
+          feeOnline: feeMilik?.online || 0,
+          feeOffline: feeMilik?.offline || 0,
           tiket: 0,
           total: 0
         })
@@ -174,7 +166,9 @@ export async function GET(request: Request) {
 
       const ringkas = peta.get(pemilik)!
       const snapshot = Number(pesanan.fee_platform || 0)
-      const cadangan = String(pesanan.kanal || '').toLowerCase() === 'online' ? feeOnline : feeOffline
+      // Cadangan (tiket demo lama tanpa snapshot) = fee penyewa itu sendiri.
+      const online = String(pesanan.kanal || '').toLowerCase() === 'online'
+      const cadangan = online ? ringkas.feeOnline : ringkas.feeOffline
       const feeBaris = snapshot > 0 ? Math.round(snapshot) : cadangan
 
       ringkas.tiket += 1
@@ -187,8 +181,6 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       bulan,
-      feeBerlaku,
-      feeOnline,
       pakaiSnapshot,
       totalTiket: daftar.reduce((sum, p) => sum + p.tiket, 0),
       totalFee: daftar.reduce((sum, p) => sum + p.total, 0),

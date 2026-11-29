@@ -17,7 +17,11 @@ type PenyewaDemo = {
   nama_perusahaan: string | null
   aktif: boolean
   created_at: string
-  /** Biaya admin online per penyewa demo (null = belum diatur / skema lama). */
+  /** Fee online per tiket dewasa (kolom baru; null = skema lama). */
+  fee_online?: number | null
+  /** Fee offline per tiket dewasa (potongan penjualan offline pemilik). */
+  fee_offline?: number | null
+  /** Cadangan DB lama: dulu `fee` = biaya admin online per penyewa. */
   fee?: number | null
 }
 
@@ -42,7 +46,9 @@ export default function DaftarPenyewaDemoPage() {
     nomor_hp: '',
     password: '',
     // string kosong = 0 rupiah; dikonversi ke angka saat dikirim ke server
-    fee: ''
+    fee: '',
+    fee_online: '',
+    fee_offline: ''
   })
 
   // Edit penyewa demo (nama, perusahaan, HP, email login, password, status).
@@ -54,8 +60,10 @@ export default function DaftarPenyewaDemoPage() {
     nomor_hp: '',
     password: '',
     aktif: true,
-    // string kosong = 0 rupiah (biaya admin ikut pengaturan platform)
-    fee: ''
+    // string kosong = 0 rupiah
+    fee: '',
+    fee_online: '',
+    fee_offline: ''
   })
   const [editSimpan, setEditSimpan] = useState(false)
   const [editGagal, setEditGagal] = useState('')
@@ -117,14 +125,15 @@ export default function DaftarPenyewaDemoPage() {
     setPesanGagal('')
 
     try {
-      const feeAngka = Math.max(0, Math.round(Number(form.fee) || 0))
+      const feeOnline = Math.max(0, Math.round(Number(form.fee_online) || 0))
+      const feeOffline = Math.max(0, Math.round(Number(form.fee_offline) || 0))
       const response = await fetch('/api/superadmin/demo/tambah-penyewa', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
           'content-type': 'application/json'
         },
-        body: JSON.stringify({ ...form, fee: feeAngka })
+        body: JSON.stringify({ ...form, fee: feeOnline, fee_online: feeOnline, fee_offline: feeOffline })
       })
       const hasil = await response.json()
       if (!response.ok) throw new Error(hasil.error || 'Gagal membuat penyewa demo.')
@@ -132,9 +141,9 @@ export default function DaftarPenyewaDemoPage() {
       setJudulSukses('Penyewa demo dibuat')
       setPesanSukses(
         `Akun ${form.email} dibuat. Minta pemilik login di ${demoUrl || 'URL demo'}/login dengan email dan password yang tadi diisi.` +
-        (hasil?.fee === null ? ' Catatan: kolom biaya admin belum ada di database demo.' : '')
+        (hasil?.fee === null ? ' Catatan: kolom fee belum ada di database demo (jalankan supabase/fee-penyewa.sql).' : '')
       )
-      setForm({ nama: '', nama_perusahaan: '', email: '', nomor_hp: '', password: '', fee: '' })
+      setForm({ nama: '', nama_perusahaan: '', email: '', nomor_hp: '', password: '', fee: '', fee_online: '', fee_offline: '' })
       setFormTerbuka(false)
       await muatPenyewa(token)
     } catch (err: unknown) {
@@ -156,7 +165,9 @@ export default function DaftarPenyewaDemoPage() {
       nomor_hp: p.nomor_hp || '',
       password: '',
       aktif: Boolean(p.aktif),
-      fee: p.fee ? String(p.fee) : ''
+      fee: p.fee ? String(p.fee) : '',
+      fee_online: p.fee_online ? String(p.fee_online) : p.fee ? String(p.fee) : '',
+      fee_offline: p.fee_offline ? String(p.fee_offline) : ''
     })
   }
 
@@ -168,14 +179,15 @@ export default function DaftarPenyewaDemoPage() {
     setEditGagal('')
 
     try {
-      const feeAngka = Math.max(0, Math.round(Number(editForm.fee) || 0))
+      const feeOnline = Math.max(0, Math.round(Number(editForm.fee_online) || 0))
+      const feeOffline = Math.max(0, Math.round(Number(editForm.fee_offline) || 0))
       const response = await fetch(`/api/superadmin/demo/penyewa/${editTarget.id}`, {
         method: 'PATCH',
         headers: {
           Authorization: `Bearer ${token}`,
           'content-type': 'application/json'
         },
-        body: JSON.stringify({ ...editForm, fee: feeAngka })
+        body: JSON.stringify({ ...editForm, fee: feeOnline, fee_online: feeOnline, fee_offline: feeOffline })
       })
       const hasil = await response.json()
       if (!response.ok) throw new Error(hasil.error || 'Gagal menyimpan perubahan.')
@@ -347,20 +359,34 @@ export default function DaftarPenyewaDemoPage() {
                   className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-amber-600 focus:outline-none"
                 />
               </label>
-              <label className="block sm:col-span-2">
-                <span className="text-xs font-bold text-gray-300">Biaya Admin Online (Rp / tiket)</span>
+              <label className="block">
+                <span className="text-xs font-bold text-gray-300">Fee Online (Rp / tiket dewasa)</span>
                 <input
                   type="number"
                   min={0}
                   step={500}
-                  value={form.fee}
-                  onChange={(e) => setForm({ ...form, fee: e.target.value })}
+                  value={form.fee_online}
+                  onChange={(e) => setForm({ ...form, fee_online: e.target.value })}
                   placeholder="0"
                   className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-amber-600 focus:outline-none"
                 />
                 <span className="mt-1 block text-xs text-gray-500">
-                  Ditambahkan ke harga tiket yang dibeli online. 0 / kosong = ikut biaya admin platform.
-                  Pembelian di loket tidak dikenai biaya ini.
+                  Ditambahkan ke harga tiket yang dibeli online. 0 / kosong = tanpa biaya.
+                </span>
+              </label>
+              <label className="block">
+                <span className="text-xs font-bold text-gray-300">Fee Offline (Rp / tiket dewasa)</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={500}
+                  value={form.fee_offline}
+                  onChange={(e) => setForm({ ...form, fee_offline: e.target.value })}
+                  placeholder="0"
+                  className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-amber-600 focus:outline-none"
+                />
+                <span className="mt-1 block text-xs text-gray-500">
+                  Potongan penjualan offline pemilik (net = penjualan - fee). 0 / kosong = tanpa potongan.
                 </span>
               </label>
               <label className="block sm:col-span-2">
@@ -422,7 +448,8 @@ export default function DaftarPenyewaDemoPage() {
                   <tr>
                     <th className="px-6 py-4">Nama Pemilik / PT</th>
                     <th className="px-6 py-4">Kontak</th>
-                    <th className="px-6 py-4">Biaya Admin Online</th>
+                    <th className="px-6 py-4">Fee Online</th>
+                    <th className="px-6 py-4">Fee Offline</th>
                     <th className="px-6 py-4">Status</th>
                     <th className="px-6 py-4">Terdaftar</th>
                     <th className="px-6 py-4 text-center">Aksi</th>
@@ -431,7 +458,7 @@ export default function DaftarPenyewaDemoPage() {
                 <tbody className="divide-y divide-gray-700">
                   {penyewaList.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-6 py-10 text-center text-gray-500 italic">
+                      <td colSpan={7} className="px-6 py-10 text-center text-gray-500 italic">
                         Belum ada penyewa demo. Database demo masih bersih.
                       </td>
                     </tr>
@@ -447,12 +474,21 @@ export default function DaftarPenyewaDemoPage() {
                           <p className="text-xs text-green-400">{p.nomor_hp || 'Belum ada WA'}</p>
                         </td>
                         <td className="px-6 py-4">
-                          {Number(p.fee) > 0 ? (
+                          {Number(p.fee_online ?? p.fee) > 0 ? (
                             <span className="font-medium text-white">
-                              Rp {new Intl.NumberFormat('id-ID').format(Number(p.fee))}
+                              Rp {new Intl.NumberFormat('id-ID').format(Number(p.fee_online ?? p.fee))}
                             </span>
                           ) : (
-                            <span className="text-xs italic text-gray-500">Ikut pengaturan platform</span>
+                            <span className="text-xs italic text-gray-500">0</span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4">
+                          {Number(p.fee_offline) > 0 ? (
+                            <span className="font-medium text-white">
+                              Rp {new Intl.NumberFormat('id-ID').format(Number(p.fee_offline))}
+                            </span>
+                          ) : (
+                            <span className="text-xs italic text-gray-500">0</span>
                           )}
                         </td>
                         <td className="px-6 py-4">
@@ -563,18 +599,33 @@ export default function DaftarPenyewaDemoPage() {
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs font-bold text-gray-300">Biaya Admin Online (Rp / tiket)</span>
+                  <span className="text-xs font-bold text-gray-300">Fee Online (Rp / tiket dewasa)</span>
                   <input
                     type="number"
                     min={0}
                     step={500}
-                    value={editForm.fee}
-                    onChange={(e) => setEditForm({ ...editForm, fee: e.target.value })}
+                    value={editForm.fee_online}
+                    onChange={(e) => setEditForm({ ...editForm, fee_online: e.target.value })}
                     placeholder="0"
                     className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none"
                   />
                   <span className="mt-1 block text-xs text-gray-500">
-                    0 / kosong = ikut biaya admin platform.
+                    0 / kosong = tanpa biaya admin online.
+                  </span>
+                </label>
+                <label className="block">
+                  <span className="text-xs font-bold text-gray-300">Fee Offline (Rp / tiket dewasa)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={500}
+                    value={editForm.fee_offline}
+                    onChange={(e) => setEditForm({ ...editForm, fee_offline: e.target.value })}
+                    placeholder="0"
+                    className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none"
+                  />
+                  <span className="mt-1 block text-xs text-gray-500">
+                    0 / kosong = tanpa potongan penjualan offline.
                   </span>
                 </label>
                 <label className="block">

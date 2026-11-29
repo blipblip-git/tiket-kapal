@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, type Profile } from '@/lib/supabase'
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
+import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
+import { petaFeePenyewa } from '@/lib/feePenyewa'
 
 type LaporanDetail = {
   id: string
@@ -21,6 +23,10 @@ type LaporanJam = {
   total_cash: number
   total_qris: number
   total_pendapatan: number
+  total_fee_agen: number
+  total_fee_platform: number
+  total_fee_online: number
+  total_net: number
   detail: LaporanDetail[]
 }
 
@@ -62,22 +68,31 @@ export default function LaporanPenjualanKeberangkatanPage() {
     const identitasPenjual = profile.nomor_hp || profile.email
     const operatorId = idOperator(profile)
 
-    // Pakai ilike biar nemu yang ada @petugas.local atau yang murni nomor HP
-    let query = supabase
-      .from('pesanan')
-      .select(`
-        id, nama_penumpang, kode_tiket, is_balita, created_at,
+    // Pakai ilike biar nemu yang ada @petugas.local atau yang murni nomor HP.
+    // Snapshot fee ikut dibaca; kalau kolomnya belum ada (DB lama), ulangi
+    // tanpa kolom fee supaya laporan tetap tampil.
+    const kolomDasar = `
+        id, nama_penumpang, kode_tiket, is_balita, created_at, petugas_jual,
         jadwal:jadwal_id (harga, rute_asal, rute_tujuan, jam_berangkat, tanggal, kapal_id, operator_id),
         kursi:kursi_id (nomor_kursi),
         pembayaran:pembayaran (metode)
-      `)
+      `
+
+    const ambilPesanan = (kolom: string) => supabase
+      .from('pesanan')
+      .select(kolom)
       .eq('status', 'paid')
       // 'petugas' = kanal baru untuk semua akun staf; 'keberangkatan' = data lama.
       .in('kanal', ['petugas', 'keberangkatan'])
       .ilike('petugas_jual', `%${identitasPenjual}%`)
       .order('created_at', { ascending: true })
 
-    const { data, error } = await query
+    let { data, error } = await ambilPesanan(kolomDasar.replace('petugas_jual,', 'petugas_jual, fee_agen, fee_platform,'))
+    if (error && /fee_agen|fee_platform|column|schema cache|does not exist/i.test(error.message || '')) {
+      const ulang = await ambilPesanan(kolomDasar)
+      data = ulang.data
+      error = ulang.error
+    }
 
     if (error) {
       console.error('Gagal load laporan:', error)
@@ -90,7 +105,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
       (data || []).map((item: any) => item.jadwal?.kapal_id)
     )
 
-    const filteredData = data.filter((item: any) => {
+    const filteredData = (data || []).filter((item: any) => {
       const cocokTanggal = item.jadwal?.tanggal === tanggal
       const cocokLokasi = item.jadwal?.rute_asal === profile.lokasi
       const cocokPemilik = cocokOperator(item.jadwal, operatorId, petaOperatorKapal)
@@ -99,6 +114,11 @@ export default function LaporanPenjualanKeberangkatanPage() {
     })
 
     const grouped: Record<string, LaporanJam> = {}
+
+    // Fee per tiket: fee agen (kanal agen) + fee platform offline penyewa.
+    const petaPenjual = await muatPetaPenjual()
+    const daftarFee = await petaFeePenyewa()
+    const feePenyewa = new Map(daftarFee.map((p) => [p.id, p]))
 
     filteredData.forEach((item: any) => {
       const jamKapal = item.jadwal?.jam_berangkat
@@ -122,12 +142,38 @@ export default function LaporanPenjualanKeberangkatanPage() {
           total_cash: 0,
           total_qris: 0,
           total_pendapatan: 0,
+          total_fee_agen: 0,
+          total_fee_platform: 0,
+          total_fee_online: 0,
+          total_net: 0,
           detail: [],
         }
       }
 
       if (!item.is_balita) {
         grouped[jamStr].total_penumpang += 1
+
+        const pemilik = String(item.jadwal?.operator_id || operatorId || profile.id)
+        const biaya = hitungBiayaBaris(
+          {
+            kanal: item.kanal,
+            harga: hargaAsli,
+            jam: jamStr,
+            petugas_jual: item.petugas_jual,
+            fee_agen: item.fee_agen,
+            fee_platform: item.fee_platform,
+          },
+          {
+            namaPenjual: petaPenjual.namaPenjual,
+            feeAgenBawaan: petaPenjual.feeAgenBawaan,
+            feeOffline: feePenyewa.get(pemilik)?.offline || 0,
+            harga: hargaAsli,
+          }
+        )
+        grouped[jamStr].total_fee_agen += biaya.feeAgen
+        grouped[jamStr].total_fee_platform += biaya.feePlatform
+        grouped[jamStr].total_fee_online += biaya.feeOnlinePembeli
+        grouped[jamStr].total_net += biaya.net
       }
       
       grouped[jamStr].total_pendapatan += harga
@@ -159,14 +205,22 @@ export default function LaporanPenjualanKeberangkatanPage() {
     setTimeout(() => window.print(), 100)
   }
 
+  // Fee & net hanya untuk pemilik (Admin Utama) / Superadmin.
+  const roleBersih = String(profile?.role || '').trim().toLowerCase()
+  const tampilkanFee = roleBersih === 'admin_utama' || roleBersih === 'superadmin'
+
   const grandTotal = laporan.reduce(
     (acc, curr) => ({
       penumpang: acc.penumpang + curr.total_penumpang,
       cash: acc.cash + curr.total_cash,
       qris: acc.qris + curr.total_qris,
       pendapatan: acc.pendapatan + curr.total_pendapatan,
+      agen: acc.agen + curr.total_fee_agen,
+      platform: acc.platform + curr.total_fee_platform,
+      online: acc.online + curr.total_fee_online,
+      net: acc.net + curr.total_net,
     }),
-    { penumpang: 0, cash: 0, qris: 0, pendapatan: 0 }
+    { penumpang: 0, cash: 0, qris: 0, pendapatan: 0, agen: 0, platform: 0, online: 0, net: 0 }
   )
 
   const dataTerpilih = laporan.find((l) => l.jam === jamTerpilih)
@@ -264,6 +318,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
                         <tr>
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 w-10 md:w-auto" rowSpan={2}>Jam</th>
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300" colSpan={4}>Total</th>
+                          {tampilkanFee && <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300" colSpan={3}>Potongan</th>}
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 w-12 md:w-auto" rowSpan={2}>Aksi</th>
                         </tr>
                         <tr>
@@ -271,6 +326,13 @@ export default function LaporanPenjualanKeberangkatanPage() {
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Cash</th>
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Qris</th>
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Penjualan</th>
+                          {tampilkanFee && (
+                            <>
+                              <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Fee Agen</th>
+                              <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Fee Platform</th>
+                              <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Net</th>
+                            </>
+                          )}
                         </tr>
                       </thead>
                       <tbody>
@@ -281,6 +343,13 @@ export default function LaporanPenjualanKeberangkatanPage() {
                             <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300">Rp {l.total_cash.toLocaleString('id-ID')}</td>
                             <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300">Rp {l.total_qris.toLocaleString('id-ID')}</td>
                             <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 border border-gray-300">Rp {l.total_pendapatan.toLocaleString('id-ID')}</td>
+                            {tampilkanFee && (
+                              <>
+                                <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300">Rp {l.total_fee_agen.toLocaleString('id-ID')}</td>
+                                <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300">Rp {l.total_fee_platform.toLocaleString('id-ID')}</td>
+                                <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-green-700 border border-gray-300">Rp {l.total_net.toLocaleString('id-ID')}</td>
+                              </>
+                            )}
                             <td className="px-1 py-1 md:px-4 md:py-2 text-center border border-gray-300">
                               <button onClick={() => setJamTerpilih(l.jam)} className="bg-green-100 text-green-800 px-1.5 py-0.5 md:px-3 md:py-1 rounded text-[8px] md:text-xs font-bold hover:bg-green-200">Rinci</button>
                             </td>
@@ -294,6 +363,13 @@ export default function LaporanPenjualanKeberangkatanPage() {
                           <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">Rp {grandTotal.cash.toLocaleString('id-ID')}</td>
                           <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">Rp {grandTotal.qris.toLocaleString('id-ID')}</td>
                           <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">Rp {grandTotal.pendapatan.toLocaleString('id-ID')}</td>
+                          {tampilkanFee && (
+                            <>
+                              <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">Rp {grandTotal.agen.toLocaleString('id-ID')}</td>
+                              <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">Rp {grandTotal.platform.toLocaleString('id-ID')}</td>
+                              <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">Rp {grandTotal.net.toLocaleString('id-ID')}</td>
+                            </>
+                          )}
                           <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700"></td>
                         </tr>
                       </tfoot>
@@ -382,12 +458,20 @@ export default function LaporanPenjualanKeberangkatanPage() {
             <tr className="bg-gray-200 text-center text-gray-900">
               <th className="border border-gray-400 px-2 py-2 w-12" rowSpan={2}>Jam</th>
               <th className="border border-gray-400 px-2 py-2" colSpan={4}>Total</th>
+              {tampilkanFee && <th className="border border-gray-400 px-2 py-2" colSpan={3}>Potongan</th>}
             </tr>
             <tr className="bg-gray-200 text-center text-gray-900">
               <th className="border border-gray-400 px-2 py-1">Penumpang</th>
               <th className="border border-gray-400 px-2 py-1">Cash</th>
               <th className="border border-gray-400 px-2 py-1">Qris</th>
               <th className="border border-gray-400 px-2 py-1">Penjualan</th>
+              {tampilkanFee && (
+                <>
+                  <th className="border border-gray-400 px-2 py-1">Fee Agen</th>
+                  <th className="border border-gray-400 px-2 py-1">Fee Platform</th>
+                  <th className="border border-gray-400 px-2 py-1">Net</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -398,6 +482,13 @@ export default function LaporanPenjualanKeberangkatanPage() {
                 <td className="border border-gray-400 px-2 py-1 text-right">Rp {l.total_cash.toLocaleString('id-ID')}</td>
                 <td className="border border-gray-400 px-2 py-1 text-right">Rp {l.total_qris.toLocaleString('id-ID')}</td>
                 <td className="border border-gray-400 px-2 py-1 text-right font-bold">Rp {l.total_pendapatan.toLocaleString('id-ID')}</td>
+                {tampilkanFee && (
+                  <>
+                    <td className="border border-gray-400 px-2 py-1 text-right">Rp {l.total_fee_agen.toLocaleString('id-ID')}</td>
+                    <td className="border border-gray-400 px-2 py-1 text-right">Rp {l.total_fee_platform.toLocaleString('id-ID')}</td>
+                    <td className="border border-gray-400 px-2 py-1 text-right font-bold">Rp {l.total_net.toLocaleString('id-ID')}</td>
+                  </>
+                )}
               </tr>
             ))}
             <tr className="font-bold bg-gray-300 text-center text-gray-900">
@@ -406,9 +497,22 @@ export default function LaporanPenjualanKeberangkatanPage() {
               <td className="border border-gray-400 px-2 py-1 text-right">Rp {grandTotal.cash.toLocaleString('id-ID')}</td>
               <td className="border border-gray-400 px-2 py-1 text-right">Rp {grandTotal.qris.toLocaleString('id-ID')}</td>
               <td className="border border-gray-400 px-2 py-1 text-right">Rp {grandTotal.pendapatan.toLocaleString('id-ID')}</td>
+              {tampilkanFee && (
+                <>
+                  <td className="border border-gray-400 px-2 py-1 text-right">Rp {grandTotal.agen.toLocaleString('id-ID')}</td>
+                  <td className="border border-gray-400 px-2 py-1 text-right">Rp {grandTotal.platform.toLocaleString('id-ID')}</td>
+                  <td className="border border-gray-400 px-2 py-1 text-right">Rp {grandTotal.net.toLocaleString('id-ID')}</td>
+                </>
+              )}
             </tr>
           </tbody>
         </table>
+        {tampilkanFee && (
+          <p className="mt-2 text-[10px] text-gray-700">
+            Net = Total Penjualan - Fee Agen - Fee Platform (offline). Fee online yang dibayar pembeli Rp{' '}
+            {grandTotal.online.toLocaleString('id-ID')} tidak memotong net pemilik.
+          </p>
+        )}
       </div>
 
       {/* PRINT RINCIAN */}

@@ -24,6 +24,8 @@ type JadwalInfo = {
   tanggal: string
   jam_berangkat: string
   harga: number
+  /** Pemilik kapal (profiles.id Admin Utama) - sumber fee offline penyewa. */
+  operator_id: string | null
   kapal_id: string
   nama_kapal: string
   layout_kursi: string
@@ -89,7 +91,7 @@ function LoketJualAgenContent() {
 
       const { data: j, error: errJ } = await supabase
         .from('jadwal')
-        .select('id, rute_asal, rute_tujuan, tanggal, jam_berangkat, harga, kapal_id, status_jadwal')
+        .select('id, rute_asal, rute_tujuan, tanggal, jam_berangkat, harga, operator_id, kapal_id, status_jadwal')
         .eq('id', jadwalId)
         .single()
 
@@ -118,6 +120,7 @@ function LoketJualAgenContent() {
         tanggal: j.tanggal,
         jam_berangkat: j.jam_berangkat,
         harga: j.harga,
+        operator_id: j.operator_id || null,
         kapal_id: j.kapal_id,
         nama_kapal: kap?.nama || '-',
         layout_kursi: kap?.layout_kursi || 'tanpa_layout',
@@ -306,7 +309,7 @@ function LoketJualAgenContent() {
       const identitasPenjual = profile.nomor_hp || profile.email
 
       // Fee dibekukan saat menjual (fee agen per tiket + fee platform).
-      const feeSnapshot = await snapshotFee(profile, 'agen')
+      const feeSnapshot = await snapshotFee(profile, 'agen', jadwal?.operator_id || null)
 
       const pesananData: any[] = []
       const kunciList: { nomor_kursi: string; pesanan_id: string }[] = []

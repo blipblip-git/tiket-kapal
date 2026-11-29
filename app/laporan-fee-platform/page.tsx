@@ -168,7 +168,7 @@ function LaporanFeePlatformContent() {
           )}
 
           <p className="ml-auto text-[11px] text-gray-500">
-            Fee platform berlaku {formatRupiah(hasil?.feeBerlaku || 0)} / tiket dewasa
+            Fee mengikuti setelan tiap penyewa (bukan tarif global)
           </p>
         </div>
 
@@ -185,6 +185,9 @@ function LaporanFeePlatformContent() {
               <div className="bg-red-50 border-b border-red-100 px-3 py-2 flex flex-wrap items-center gap-2">
                 <p className="text-sm font-bold text-red-800">{blok.namaPenyewa}</p>
                 <p className="text-xs text-red-700">{blok.tiket} tiket</p>
+                <p className="text-[11px] text-red-700">
+                  Fee online {formatRupiah(blok.feeOnline)} &bull; Fee offline {formatRupiah(blok.feeOffline)} / tiket dewasa
+                </p>
                 <p className="ml-auto text-sm font-bold text-red-800">{formatRupiah(blok.total)}</p>
               </div>
               <div className="overflow-x-auto">

@@ -4,6 +4,9 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
+import { feePesananAda } from '@/lib/fee'
+import { ambilFeePenyewa } from '@/lib/feePenyewa'
+import { petaPenjualProfil, rekapNetPenjualan, type RekapNetPenjualan } from '@/lib/laporanFee'
 import {
   NAMA_BULAN,
   bulanSekarang,
@@ -19,6 +22,12 @@ type BarisBulanan = {
   tanggal: string
   kursi: number
   tiket: number
+  /** Fee agen per nama agen (kolom FEE AGEN A/B/C). */
+  feeAgen: { [nama: string]: number }
+  /** Fee platform offline (potongan penjualan pemilik). */
+  feePlatform: number
+  /** Net Penjualan = tiket - fee agen - fee platform offline. */
+  net: number
 }
 
 /**
@@ -47,6 +56,7 @@ function LaporanBulananContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [baris, setBaris] = useState<BarisBulanan[]>([])
+  const [rekapNet, setRekapNet] = useState<RekapNetPenjualan | null>(null)
   const [tujuanRute, setTujuanRute] = useState('')
 
   const bulanAktif = parseBulan(bulanParam) ? (bulanParam as string) : bulanSekarang()
@@ -93,9 +103,10 @@ function LaporanBulananContent() {
       // KUNCI MULTI-TENANT: operator hanya boleh melihat data miliknya sendiri
       const operatorId = idOperator(profile)
 
+      const pakaiSnapshotFee = await feePesananAda()
       const { data, error: errPesanan } = await supabase
         .from('pesanan')
-        .select('id, is_balita, induk_id, jadwal:jadwal_id(rute_asal, rute_tujuan, harga, tanggal, kapal_id, operator_id)')
+        .select(`id, is_balita, induk_id, kanal, petugas_jual${pakaiSnapshotFee ? ', fee_agen, fee_platform' : ''}, jadwal:jadwal_id(rute_asal, rute_tujuan, harga, tanggal, kapal_id, operator_id)`)
         .eq('status', 'paid')
         .eq('jadwal.rute_asal', lokasiParam)
         .gte('jadwal.tanggal', tanggalList[0])
@@ -114,7 +125,9 @@ function LaporanBulananContent() {
       )
 
       const mapTanggal: { [tanggal: string]: BarisBulanan } = {}
-      tanggalList.forEach((t) => { mapTanggal[t] = { tanggal: t, kursi: 0, tiket: 0 } })
+      tanggalList.forEach((t) => {
+        mapTanggal[t] = { tanggal: t, kursi: 0, tiket: 0, feeAgen: {}, feePlatform: 0, net: 0 }
+      })
       const kumpulanTujuan = new Set<string>()
 
       ;(data || []).forEach((item: any) => {
@@ -125,7 +138,7 @@ function LaporanBulananContent() {
         if (jadwal.rute_tujuan) kumpulanTujuan.add(jadwal.rute_tujuan)
 
         if (!mapTanggal[jadwal.tanggal]) {
-          mapTanggal[jadwal.tanggal] = { tanggal: jadwal.tanggal, kursi: 0, tiket: 0 }
+          mapTanggal[jadwal.tanggal] = { tanggal: jadwal.tanggal, kursi: 0, tiket: 0, feeAgen: {}, feePlatform: 0, net: 0 }
         }
 
         // 1 tiket = 1 barcode = 1 kursi. Balita yang menempel di tiket orang tua
@@ -135,6 +148,62 @@ function LaporanBulananContent() {
         }
         mapTanggal[jadwal.tanggal].tiket += item.is_balita ? 0 : (jadwal.harga || 0)
       })
+
+      // ===== REKAP FEE & NET (pemilik kapal) =====
+      // Fee per tiket dewasa: Fee Agen (kolom per agen) + Fee Platform offline
+      // dipotong dari Total Penjualan. Halaman ini hanya untuk Admin Utama /
+      // Superadmin, jadi aman menampilkan Fee Platform.
+      let daftarProfil: any[] = []
+      if (profile.role !== 'superadmin' || operatorId) {
+        let kueriProfil = supabase.from('profiles').select('nama, email, nomor_hp, role, fee')
+        if (operatorId) {
+          kueriProfil = kueriProfil.or(`operator_id.eq.${operatorId},operator_id.is.null`)
+        }
+        const { data: profilData, error: errProfil } = await kueriProfil
+        daftarProfil = (profilData || []) as any[]
+        if (errProfil && /\bfee\b/i.test(errProfil.message || '')) {
+          let cadangan = supabase.from('profiles').select('nama, email, nomor_hp, role')
+          if (operatorId) {
+            cadangan = cadangan.or(`operator_id.eq.${operatorId},operator_id.is.null`)
+          }
+          daftarProfil = ((await cadangan).data || []) as any[]
+        }
+      }
+
+      const penjual = petaPenjualProfil(daftarProfil)
+      const feePemilik = await ambilFeePenyewa(operatorId)
+      const rekap = rekapNetPenjualan(
+        (data || [])
+          .filter((item: any) => {
+            const jadwal = item.jadwal
+            if (!jadwal || !jadwal.tanggal) return false
+            return cocokOperator(jadwal, operatorId, petaOperatorKapal)
+          })
+          .map((item: any) => ({
+            is_balita: item.is_balita,
+            kanal: item.kanal,
+            harga: Number(item.jadwal?.harga || 0),
+            jam: String(item.jadwal?.tanggal || ''),
+            petugas_jual: item.petugas_jual,
+            fee_agen: (item as any).fee_agen,
+            fee_platform: (item as any).fee_platform,
+          })),
+        {
+          kunciBaris: (b) => String(b.jam || ''),
+          namaPenjual: penjual.namaPenjual,
+          feeAgenBawaan: penjual.feeAgenBawaan,
+          feeOfflinePenyewa: feePemilik.offline,
+          agen: penjual.agen,
+        }
+      )
+      rekap.baris.forEach((b) => {
+        const target = mapTanggal[b.kunci]
+        if (!target) return
+        target.feeAgen = b.feeAgen
+        target.feePlatform = b.totalFeePlatform
+        target.net = b.net
+      })
+      setRekapNet(rekap)
 
       setBaris(tanggalList.map((t) => mapTanggal[t]))
       setTujuanRute(Array.from(kumpulanTujuan).join(' / '))
@@ -171,6 +240,10 @@ function LaporanBulananContent() {
 
   const totalKursi = baris.reduce((sum, b) => sum + b.kursi, 0)
   const totalTiket = baris.reduce((sum, b) => sum + b.tiket, 0)
+  // Kolom & total fee/net (pemilik kapal).
+  const daftarAgen = rekapNet?.agen || []
+  const totalFeePlatformBulan = baris.reduce((sum, b) => sum + b.feePlatform, 0)
+  const totalNetBulan = baris.reduce((sum, b) => sum + b.net, 0)
   const daftarTahun = [tahunAktif - 2, tahunAktif - 1, tahunAktif, tahunAktif + 1]
 
   // Satu lembar cetak = satu halaman; nomor halaman ditulis manual di bawah.
@@ -227,16 +300,27 @@ function LaporanBulananContent() {
 
         <div className="print-hidden bg-white rounded shadow border border-gray-200 overflow-hidden flex-1 flex flex-col min-h-0">
           <div className="overflow-y-auto flex-1">
-            <table className="w-full table-fixed border-collapse text-gray-900">
+            <table className="w-full border-collapse text-gray-900">
               <thead className="bg-gray-100 border-b sticky top-0 z-10">
                 <tr>
-                  <th className="border p-1 text-[9px] md:text-xs w-[22%] text-center" rowSpan={2}>Tanggal</th>
-                  <th className="border p-1 text-[9px] md:text-xs text-center" colSpan={2}>Total Penjualan</th>
-                  <th className="border p-1 text-[9px] md:text-xs w-[18%] text-center" rowSpan={2}>Aksi</th>
-                </tr>
-                <tr className="bg-gray-100">
-                  <th className="border p-1 text-[8px] md:text-xs w-[15%] text-center">Kursi</th>
-                  <th className="border p-1 text-[8px] md:text-xs text-center">Tiket</th>
+                  <th className="border p-1 text-[9px] md:text-xs text-center">Tanggal</th>
+                  <th className="border p-1 text-[8px] md:text-xs text-center">Kursi</th>
+                  <th className="border p-1 text-[8px] md:text-xs text-center">Total Penjualan</th>
+                  {daftarAgen.map((nama) => (
+                    <th key={nama} className="border p-1 text-[8px] md:text-xs text-center leading-tight">
+                      <div className="text-[7px] md:text-[9px] text-gray-500">FEE AGEN</div>
+                      <div>{nama}</div>
+                    </th>
+                  ))}
+                  <th className="border p-1 text-[8px] md:text-xs text-center leading-tight">
+                    <div className="text-[7px] md:text-[9px] text-gray-500">FEE</div>
+                    <div>Platform</div>
+                  </th>
+                  <th className="border p-1 text-[8px] md:text-xs text-center leading-tight">
+                    <div className="text-[7px] md:text-[9px] text-gray-500">NET</div>
+                    <div>Penjualan</div>
+                  </th>
+                  <th className="border p-1 text-[9px] md:text-xs text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
@@ -245,6 +329,18 @@ function LaporanBulananContent() {
                     <td className="border p-1 text-[9px] md:text-xs font-bold">{formatTanggalPendek(b.tanggal)}</td>
                     <td className={`border p-1 text-[9px] md:text-xs font-bold ${b.kursi > 0 ? 'text-blue-600' : 'text-gray-400'}`}>{b.kursi}</td>
                     <td className={`border p-1 text-[9px] md:text-xs text-right ${b.tiket > 0 ? '' : 'text-gray-400'}`}>{formatRupiah(b.tiket)}</td>
+                    {daftarAgen.map((nama) => {
+                      const nilai = Number(b.feeAgen[nama] || 0)
+                      return (
+                        <td key={nama} className="border p-1 text-[9px] md:text-xs text-right whitespace-nowrap">
+                          {nilai > 0 ? formatRupiah(nilai) : '-'}
+                        </td>
+                      )
+                    })}
+                    <td className="border p-1 text-[9px] md:text-xs text-right whitespace-nowrap">
+                      {b.feePlatform > 0 ? formatRupiah(b.feePlatform) : '-'}
+                    </td>
+                    <td className="border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap">{formatRupiah(b.net)}</td>
                     <td className="border p-1">
                       <button onClick={() => bukaPerincian(b.tanggal)} className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-0.5 rounded text-[9px] md:text-xs font-bold">Perincian</button>
                     </td>
@@ -256,6 +352,16 @@ function LaporanBulananContent() {
                   <td className="p-1 border text-[9px] md:text-xs">TOTAL</td>
                   <td className="p-1 border text-[9px] md:text-xs">{totalKursi}</td>
                   <td className="p-1 border text-[9px] md:text-xs text-right">{formatRupiah(totalTiket)}</td>
+                  {daftarAgen.map((nama) => {
+                    const nilai = Number(rekapNet?.totalFeeAgen[nama] || 0)
+                    return (
+                      <td key={nama} className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">
+                        {nilai > 0 ? formatRupiah(nilai) : '-'}
+                      </td>
+                    )
+                  })}
+                  <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(totalFeePlatformBulan)}</td>
+                  <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(totalNetBulan)}</td>
                   <td className="p-1 border text-[9px] md:text-xs">-</td>
                 </tr>
               </tfoot>
@@ -279,10 +385,24 @@ function LaporanBulananContent() {
                     <tr className="bg-gray-200 text-center text-gray-900">
                       <th className="border border-gray-400 px-2 py-1" rowSpan={2}>Tanggal</th>
                       <th className="border border-gray-400 px-2 py-1" colSpan={2}>Total Penjualan</th>
+                      {daftarAgen.length > 0 && (
+                        <th className="border border-gray-400 px-2 py-1" colSpan={daftarAgen.length}>FEE AGEN</th>
+                      )}
+                      <th className="border border-gray-400 px-2 py-1 leading-tight" rowSpan={2}>
+                        <div>FEE</div>
+                        <div>Platform</div>
+                      </th>
+                      <th className="border border-gray-400 px-2 py-1 leading-tight" rowSpan={2}>
+                        <div>NET</div>
+                        <div>Penjualan</div>
+                      </th>
                     </tr>
                     <tr className="bg-gray-200 text-center text-gray-900">
                       <th className="border border-gray-400 px-2 py-1">Kursi</th>
                       <th className="border border-gray-400 px-2 py-1">Tiket</th>
+                      {daftarAgen.map((nama) => (
+                        <th key={nama} className="border border-gray-400 px-2 py-1">{nama}</th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
@@ -291,6 +411,18 @@ function LaporanBulananContent() {
                         <td className="border border-gray-400 px-2 py-1">{formatTanggalPendek(b.tanggal)}</td>
                         <td className="border border-gray-400 px-2 py-1">{b.kursi}</td>
                         <td className="border border-gray-400 px-2 py-1 text-right">{formatRupiah(b.tiket)}</td>
+                        {daftarAgen.map(( nama) => {
+                          const nilai = Number(b.feeAgen[nama] || 0)
+                          return (
+                            <td key={nama} className="border border-gray-400 px-2 py-1 text-right">
+                              {nilai > 0 ? formatRupiah(nilai) : '-'}
+                            </td>
+                          )
+                        })}
+                        <td className="border border-gray-400 px-2 py-1 text-right">
+                          {b.feePlatform > 0 ? formatRupiah(b.feePlatform) : '-'}
+                        </td>
+                        <td className="border border-gray-400 px-2 py-1 text-right font-bold">{formatRupiah(b.net)}</td>
                       </tr>
                     ))}
                     {halamanTerakhir && (
@@ -298,10 +430,28 @@ function LaporanBulananContent() {
                         <td className="border border-gray-400 px-2 py-1">TOTAL</td>
                         <td className="border border-gray-400 px-2 py-1">{totalKursi}</td>
                         <td className="border border-gray-400 px-2 py-1 text-right">{formatRupiah(totalTiket)}</td>
+                        {daftarAgen.map((nama) => {
+                          const nilai = Number(rekapNet?.totalFeeAgen[nama] || 0)
+                          return (
+                            <td key={nama} className="border border-gray-400 px-2 py-1 text-right">
+                              {nilai > 0 ? formatRupiah(nilai) : '-'}
+                            </td>
+                          )
+                        })}
+                        <td className="border border-gray-400 px-2 py-1 text-right">{formatRupiah(totalFeePlatformBulan)}</td>
+                        <td className="border border-gray-400 px-2 py-1 text-right">{formatRupiah(totalNetBulan)}</td>
                       </tr>
                     )}
                   </tbody>
                 </table>
+                {halamanTerakhir && (
+                  <p className="text-[10px] text-gray-700 mt-1">
+                    Net Penjualan = Total Penjualan - Fee Agen - Fee Platform (offline). Fee per tiket dewasa.
+                    {rekapNet && rekapNet.feeOnlinePembeli > 0
+                      ? ` Fee online ${formatRupiah(rekapNet.feeOnlinePembeli)} dibayar pembeli di atas harga tiket (tidak memotong net).`
+                      : ''}
+                  </p>
+                )}
                 <div className="nomor-halaman">Halaman {idxHalaman + 1} dari {halamanCetak.length}</div>
               </section>
             )

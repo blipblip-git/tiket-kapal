@@ -5,6 +5,9 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { idOperator, cocokOperator } from '@/lib/tenant'
 import { adalahKolektor } from '@/lib/kolektor'
+import { feePesananAda } from '@/lib/fee'
+import { ambilFeePenyewa } from '@/lib/feePenyewa'
+import { rekapNetPenjualan, type RekapNetPenjualan } from '@/lib/laporanFee'
 
 type RincianPenumpang = {
   id: string
@@ -50,6 +53,10 @@ function LaporanContent() {
   
   const [laporan, setLaporan] = useState<LaporanPerJam[]>([])
   const [tanggal, setTanggal] = useState('')
+
+  // Rekap pemilik kapal: Total Penjualan - Fee Agen - Fee Platform = Net.
+  // Hanya dihitung untuk Admin Utama (pemilik), tidak untuk agen/petugas.
+  const [rekapNet, setRekapNet] = useState<RekapNetPenjualan | null>(null)
 
   const [selectedJam, setSelectedJam] = useState<string | null>(null)
   const [selectedPetugas, setSelectedPetugas] = useState<string | null>(null)
@@ -126,10 +133,11 @@ function LaporanContent() {
         data = hasil?.pesanan || []
         pembayaranData = hasil?.pembayaran || []
       } else {
+        const pakaiSnapshotFee = await feePesananAda()
         let query = supabase
           .from('pesanan')
           .select(`
-            id, nama_penumpang, kode_tiket, kanal, status, status_boarding, waktu_boarding, petugas_jual, is_balita,
+            id, nama_penumpang, kode_tiket, kanal, status, status_boarding, waktu_boarding, petugas_jual, is_balita${pakaiSnapshotFee ? ', fee_agen, fee_platform' : ''},
             jadwal:jadwal_id (rute_asal, rute_tujuan, harga, tanggal, jam_berangkat, status_jadwal, kapal_id, operator_id),
             kursi:kursi_id (nomor_kursi)
           `)
@@ -196,14 +204,23 @@ function LaporanContent() {
         const petugasMap = new Map<string, string>()
         let queryProfiles = supabase
           .from('profiles')
-          .select('nama, email, nomor_hp, role')
+          .select('nama, email, nomor_hp, role, fee')
 
         if (profile.role !== 'superadmin') {
           // Sertakan akun lama yang operator_id-nya masih NULL.
           queryProfiles = queryProfiles.or(`operator_id.eq.${operatorId},operator_id.is.null`)
         }
 
-        const { data: profilesData } = await queryProfiles
+        let { data: profilesData, error: errProfiles } = await queryProfiles
+
+        // DB lama tanpa kolom `fee`: ulangi tanpa fee (fee agen dianggap 0).
+        if (errProfiles && /\bfee\b/i.test(errProfiles.message || '')) {
+          let cadangan = supabase.from('profiles').select('nama, email, nomor_hp, role')
+          if (profile.role !== 'superadmin') {
+            cadangan = cadangan.or(`operator_id.eq.${operatorId},operator_id.is.null`)
+          }
+          profilesData = (await cadangan).data as any
+        }
 
         profilesData?.forEach((p: any) => {
           const nama = String(p.nama || '').trim()
@@ -330,6 +347,46 @@ function LaporanContent() {
 
         const laporanArray = Object.values(groupedByJam).sort((a, b) => a.jam.localeCompare(b.jam))
         setLaporan(laporanArray)
+
+        // ===== REKAP FEE & NET (khusus pemilik kapal / Admin Utama) =====
+        // Ag/ Petugas tidak boleh melihat Fee Platform, jadi hanya dihitung
+        // untuk Admin Utama.
+        if (isAdmin) {
+          const feePemilik = await ambilFeePenyewa(operatorId)
+          const profilAgen = (profilesData || []).filter(
+            (p: any) => String(p.role || '').trim().toLowerCase() === 'agen'
+          )
+          const agenBawaan = profilAgen.map((p: any) => String(p.nama || '').trim()).filter(Boolean)
+          const feeAgenBawaan = (nama: string) => {
+            const cari = String(nama || '').trim().toLowerCase()
+            const ketemu = profilAgen.find(
+              (p: any) => String(p.nama || '').trim().toLowerCase() === cari
+            )
+            return Number((ketemu as any)?.fee || 0)
+          }
+
+          setRekapNet(
+            rekapNetPenjualan(
+              filtered.map((item: any) => ({
+                is_balita: item.is_balita,
+                kanal: item.kanal,
+                harga: Number(item.jadwal?.harga || 0),
+                jam: String(item.jadwal?.jam_berangkat || '').slice(0, 5),
+                petugas_jual: item.petugas_jual,
+                fee_agen: (item as any).fee_agen,
+                fee_platform: (item as any).fee_platform,
+              })),
+              {
+                namaPenjual,
+                feeAgenBawaan,
+                feeOfflinePenyewa: feePemilik.offline,
+                agen: agenBawaan,
+              }
+            )
+          )
+        } else {
+          setRekapNet(null)
+        }
       }
     }
 
@@ -551,6 +608,95 @@ function LaporanContent() {
                       </tfoot>
                     </table>
                   </div>
+                </div>
+              )}
+
+              {/* LEVEL 1b: FEE & NET PENJUALAN (khusus pemilik kapal) */}
+              {!selectedJam && profile?.role === 'admin_utama' && rekapNet && (
+                <div className="bg-white rounded shadow border border-gray-200 overflow-hidden mb-6">
+                  <div className="bg-emerald-700 px-3 md:px-4 py-2 md:py-3 border-b">
+                    <h2 className="text-white font-bold text-xs md:text-base">Rekap Fee &amp; Net Penjualan</h2>
+                    <p className="text-[10px] md:text-xs text-emerald-100 font-medium mt-0.5">
+                      Fee per tiket dewasa. Net = Total Penjualan &minus; Fee Agen &minus; Fee Platform (offline).
+                    </p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-gray-900">
+                      <thead>
+                        <tr className="bg-gray-200 border-b text-[9px] md:text-xs">
+                          <th className="border p-1 text-left">Jam</th>
+                          <th className="border p-1">Total Penjualan</th>
+                          {rekapNet.agen.map((nama) => (
+                            <th key={nama} className="border p-1 leading-tight">
+                              <div className="text-[8px] md:text-[10px] text-gray-500">FEE AGEN</div>
+                              <div>{nama}</div>
+                            </th>
+                          ))}
+                          <th className="border p-1 leading-tight">
+                            <div className="text-[8px] md:text-[10px] text-gray-500">FEE</div>
+                            <div>Platform</div>
+                          </th>
+                          <th className="border p-1 leading-tight">
+                            <div className="text-[8px] md:text-[10px] text-gray-500">NET</div>
+                            <div>Penjualan</div>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="text-center">
+                        {rekapNet.baris.length === 0 ? (
+                          <tr>
+                            <td colSpan={4 + rekapNet.agen.length} className="border p-2 text-[10px] md:text-xs text-gray-500 italic">
+                              Belum ada penjualan pada tanggal ini.
+                            </td>
+                          </tr>
+                        ) : (
+                          rekapNet.baris.map((b) => (
+                            <tr key={b.kunci} className="hover:bg-gray-50">
+                              <td className="border p-1 text-[9px] md:text-xs font-bold text-left">{b.kunci}</td>
+                              <td className="border p-1 text-[9px] md:text-xs font-medium whitespace-nowrap">
+                                Rp {b.totalPenjualan.toLocaleString('id-ID')}
+                              </td>
+                              {rekapNet.agen.map((nama) => {
+                                const nilai = Number(b.feeAgen[nama] || 0)
+                                return (
+                                  <td key={nama} className="border p-1 text-[9px] md:text-xs whitespace-nowrap">
+                                    {nilai > 0 ? `Rp ${nilai.toLocaleString('id-ID')}` : '-'}
+                                  </td>
+                                )
+                              })}
+                              <td className="border p-1 text-[9px] md:text-xs whitespace-nowrap">
+                                {b.totalFeePlatform > 0 ? `Rp ${b.totalFeePlatform.toLocaleString('id-ID')}` : '-'}
+                              </td>
+                              <td className="border p-1 text-[9px] md:text-xs font-bold whitespace-nowrap">
+                                Rp {b.net.toLocaleString('id-ID')}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                      <tfoot className="bg-emerald-700 text-white font-bold text-center">
+                        <tr className="text-[9px] md:text-xs">
+                          <td className="border p-1 text-left">TOTAL</td>
+                          <td className="border p-1 whitespace-nowrap">Rp {rekapNet.totalPenjualan.toLocaleString('id-ID')}</td>
+                          {rekapNet.agen.map((nama) => {
+                            const nilai = Number(rekapNet.totalFeeAgen[nama] || 0)
+                            return (
+                              <td key={nama} className="border p-1 whitespace-nowrap">
+                                {nilai > 0 ? `Rp ${nilai.toLocaleString('id-ID')}` : '-'}
+                              </td>
+                            )
+                          })}
+                          <td className="border p-1 whitespace-nowrap">Rp {rekapNet.totalFeePlatform.toLocaleString('id-ID')}</td>
+                          <td className="border p-1 whitespace-nowrap">Rp {rekapNet.totalNet.toLocaleString('id-ID')}</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  {rekapNet.feeOnlinePembeli > 0 && (
+                    <p className="px-2 py-1 text-[9px] md:text-[11px] text-gray-500 border-t">
+                      Fee online Rp {rekapNet.feeOnlinePembeli.toLocaleString('id-ID')} dibayar pembeli di atas harga tiket, tidak memotong net pemilik.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -921,6 +1067,86 @@ function LaporanContent() {
               </tr>
             </tbody>
           </table>
+
+          {/* Rekap Fee & Net — hanya pemilik kapal (Admin Utama) */}
+          {profile?.role === 'admin_utama' && rekapNet && (
+            <>
+              <h2 className="text-sm font-bold text-gray-900 mt-6 mb-2">Rekap Fee &amp; Net Penjualan</h2>
+              <table className="w-full text-sm border-collapse border border-gray-400">
+                <thead>
+                  <tr className="bg-gray-200 text-center text-gray-900">
+                    <th className="border border-gray-400 px-2 py-1">Jam</th>
+                    <th className="border border-gray-400 px-2 py-1 leading-tight">
+                      <div>Total</div>
+                      <div>Penjualan</div>
+                    </th>
+                    {rekapNet.agen.map((nama) => (
+                      <th key={nama} className="border border-gray-400 px-2 py-1 leading-tight">
+                        <div className="text-[10px] text-gray-600">FEE AGEN</div>
+                        <div>{nama}</div>
+                      </th>
+                    ))}
+                    <th className="border border-gray-400 px-2 py-1 leading-tight">
+                      <div className="text-[10px] text-gray-600">FEE</div>
+                      <div>Platform</div>
+                    </th>
+                    <th className="border border-gray-400 px-2 py-1 leading-tight">
+                      <div className="text-[10px] text-gray-600">NET</div>
+                      <div>Penjualan</div>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rekapNet.baris.length === 0 ? (
+                    <tr>
+                      <td colSpan={4 + rekapNet.agen.length} className="border border-gray-400 px-2 py-1 text-center text-gray-600 italic">
+                        Belum ada penjualan pada tanggal ini.
+                      </td>
+                    </tr>
+                  ) : (
+                    rekapNet.baris.map((b) => (
+                      <tr key={b.kunci} className="text-center text-gray-900">
+                        <td className="border border-gray-400 px-2 py-1 font-bold">{b.kunci}</td>
+                        <td className="border border-gray-400 px-2 py-1 text-right">Rp {b.totalPenjualan.toLocaleString('id-ID')}</td>
+                        {rekapNet.agen.map((nama) => {
+                          const nilai = Number(b.feeAgen[nama] || 0)
+                          return (
+                            <td key={nama} className="border border-gray-400 px-2 py-1 text-right">
+                              {nilai > 0 ? `Rp ${nilai.toLocaleString('id-ID')}` : '-'}
+                            </td>
+                          )
+                        })}
+                        <td className="border border-gray-400 px-2 py-1 text-right">
+                          {b.totalFeePlatform > 0 ? `Rp ${b.totalFeePlatform.toLocaleString('id-ID')}` : '-'}
+                        </td>
+                        <td className="border border-gray-400 px-2 py-1 text-right font-bold">Rp {b.net.toLocaleString('id-ID')}</td>
+                      </tr>
+                    ))
+                  )}
+                  <tr className="font-bold bg-gray-300 text-center text-gray-900">
+                    <td className="border border-gray-400 px-2 py-1">TOTAL</td>
+                    <td className="border border-gray-400 px-2 py-1 text-right">Rp {rekapNet.totalPenjualan.toLocaleString('id-ID')}</td>
+                    {rekapNet.agen.map((nama) => {
+                      const nilai = Number(rekapNet.totalFeeAgen[nama] || 0)
+                      return (
+                        <td key={nama} className="border border-gray-400 px-2 py-1 text-right">
+                          {nilai > 0 ? `Rp ${nilai.toLocaleString('id-ID')}` : '-'}
+                        </td>
+                      )
+                    })}
+                    <td className="border border-gray-400 px-2 py-1 text-right">Rp {rekapNet.totalFeePlatform.toLocaleString('id-ID')}</td>
+                    <td className="border border-gray-400 px-2 py-1 text-right">Rp {rekapNet.totalNet.toLocaleString('id-ID')}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p className="text-[10px] text-gray-700 mt-1">
+                Net Penjualan = Total Penjualan - Fee Agen - Fee Platform (offline). Fee per tiket dewasa.
+                {rekapNet.feeOnlinePembeli > 0
+                  ? ` Fee online Rp ${rekapNet.feeOnlinePembeli.toLocaleString('id-ID')} dibayar pembeli di atas harga tiket (tidak memotong net).`
+                  : ''}
+              </p>
+            </>
+          )}
         </div>
 
         {selectedJam && (

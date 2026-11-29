@@ -9,13 +9,13 @@ import { ambilOperatorKapal, pemilikJadwal, idOperator } from './tenant'
 import {
   KANAL_FEE_PLATFORM,
   KANAL_OFFLINE,
-  ambilTarifFee,
   feePesananAda,
   feeProfil,
   kodeUntukLokasi,
   petaKodeKota
 } from './fee'
 import { daftarTanggalBulan, parseBulan } from './periode'
+import { petaFeePenyewa, type FeePenyewaProfil } from './feePenyewa'
 
 export type PenjualFee = {
   id: string
@@ -358,6 +358,9 @@ export type BarisPlatform = {
 export type BlokPlatform = {
   operatorId: string
   namaPenyewa: string
+  /** Fee online & offline MILIK penyewa ini (bukan tarif global). */
+  feeOnline: number
+  feeOffline: number
   baris: BarisPlatform[]
   tiket: number
   total: number
@@ -367,10 +370,8 @@ export type HasilLaporanPlatform = {
   blok: BlokPlatform[]
   totalTiket: number
   totalFee: number
-  /** Fee platform yang berlaku sekarang (dipakai transaksi lama tanpa snapshot). */
-  feeBerlaku: number
-  /** Tarif online yang berlaku sekarang (tidak pernah dijumlah dengan offline). */
-  feeOnline: number
+  /** Fee per penyewa (dipakai transaksi lama tanpa snapshot). */
+  penyewa: FeePenyewaProfil[]
   error?: string
 }
 
@@ -384,16 +385,13 @@ export async function muatLaporanFeePlatform(opts: {
   kanal?: 'offline' | 'online'
 }): Promise<HasilLaporanPlatform> {
   const { mode, tanggal, bulan, operatorId, kanal } = opts
-  const tarif = await ambilTarifFee()
-  const feeOffline = tarif.offline
-  const feeOnline = tarif.online
-  const feeBerlaku = kanal === 'online' ? feeOnline : feeOffline
+  const daftarPenyewa = await petaFeePenyewa()
+  const feePenyewa = new Map(daftarPenyewa.map((p) => [p.id, p]))
   const kosong: HasilLaporanPlatform = {
     blok: [],
     totalTiket: 0,
     totalFee: 0,
-    feeBerlaku,
-    feeOnline
+    penyewa: daftarPenyewa
   }
 
   const pakaiSnapshot = await feePesananAda()
@@ -429,14 +427,8 @@ export async function muatLaporanFeePlatform(opts: {
     ((data || []) as unknown as BarisPesananFee[]).map((p) => p.jadwal?.kapal_id)
   )
 
-  const { data: penyewa } = await supabase
-    .from('profiles')
-    .select('id, nama, nama_perusahaan, role')
-    .eq('role', 'admin_utama')
   const namaPenyewa = new Map<string, string>()
-  ;(penyewa || []).forEach((p: any) => {
-    namaPenyewa.set(p.id, String(p.nama_perusahaan || p.nama || '').trim() || 'Penyewa')
-  })
+  daftarPenyewa.forEach((p) => namaPenyewa.set(p.id, p.nama))
 
   const petaBlok = new Map<string, BlokPlatform>()
 
@@ -448,9 +440,12 @@ export async function muatLaporanFeePlatform(opts: {
     const pemilik = pemilikJadwal(jadwal, petaOperatorKapal) || 'tanpa-penyewa'
     if (operatorId && pemilik !== operatorId) return
     if (!petaBlok.has(pemilik)) {
+      const feeMilik = feePenyewa.get(pemilik)
       petaBlok.set(pemilik, {
         operatorId: pemilik,
         namaPenyewa: namaPenyewa.get(pemilik) || 'Penyewa tidak terdaftar',
+        feeOnline: feeMilik?.online || 0,
+        feeOffline: feeMilik?.offline || 0,
         baris: [],
         tiket: 0,
         total: 0
@@ -462,8 +457,10 @@ export async function muatLaporanFeePlatform(opts: {
     const jam = String(jadwal.jam_berangkat || '00:00').slice(0, 5)
     const kapal = String(jadwal.kapal?.nama || 'Kapal').trim() || 'Kapal'
     const snapshot = Number(pesanan.fee_platform || 0)
-    // Tanpa snapshot (tiket lama): pakai tarif sesuai kanal tiket itu.
-    const cadangan = String(pesanan.kanal || '').toLowerCase() === 'online' ? feeOnline : feeOffline
+    // Tanpa snapshot (tiket lama): pakai fee penyewa pemilik jadwal sesuai
+    // kanal tiket itu. Tidak ada lagi tarif global.
+    const online = String(pesanan.kanal || '').toLowerCase() === 'online'
+    const cadangan = online ? blok.feeOnline : blok.feeOffline
     const feeBaris = snapshot > 0 ? Math.round(snapshot) : cadangan
 
     const kunci = mode === 'harian' ? `${jam}|${kapal}` : `${jadwal.tanggal}|${kapal}`
@@ -493,8 +490,7 @@ export async function muatLaporanFeePlatform(opts: {
     blok,
     totalTiket: blok.reduce((sum, b) => sum + b.tiket, 0),
     totalFee: blok.reduce((sum, b) => sum + b.total, 0),
-    feeBerlaku,
-    feeOnline
+    penyewa: daftarPenyewa
   }
 }
 
@@ -517,7 +513,8 @@ export async function muatRincianPlatform(opts: {
   kanal?: 'offline' | 'online'
 }): Promise<{ baris: RincianPlatform[]; error?: string }> {
   const { tanggal, operatorId, jam, kapal, kanal } = opts
-  const tarif = await ambilTarifFee()
+  const daftarPenyewa = await petaFeePenyewa()
+  const feePenyewa = new Map(daftarPenyewa.map((p) => [p.id, p]))
   const pakaiSnapshot = await feePesananAda()
   const kolom = [
     'id, is_balita, kanal, petugas_jual',
@@ -556,7 +553,10 @@ export async function muatRincianPlatform(opts: {
 
     const penjual = String(pesanan.petugas_jual || 'Tanpa penjual').trim()
     const snapshot = Number(pesanan.fee_platform || 0)
-    const cadangan = String(pesanan.kanal || '').toLowerCase() === 'online' ? tarif.online : tarif.offline
+    // Fee cadangan milik penyewa pemilik jadwal (bukan tarif global).
+    const feeMilik = feePenyewa.get(pemilik)
+    const online = String(pesanan.kanal || '').toLowerCase() === 'online'
+    const cadangan = online ? feeMilik?.online || 0 : feeMilik?.offline || 0
     const feeBaris = snapshot > 0 ? Math.round(snapshot) : cadangan
     const kunci = `${jamPesanan}|${namaKapal}|${penjual}`
 
@@ -580,3 +580,299 @@ export async function muatRincianPlatform(opts: {
 export function bulanValid(bulan: string | null | undefined): string {
   return parseBulan(bulan) ? String(bulan) : ''
 }
+
+// ==================== REKAP NET PENJUALAN (OWNER) ====================
+// Format laporan pemilik kapal:
+//   Total Penjualan | FEE AGEN A | FEE AGEN B | FEE AGEN C | FEE Platform | Net
+//
+// Aturan hitung (per tiket DEWASA; balita gratis = 0):
+// - Fee AGEN = komisi agen (profiles.fee akun agen), hanya penjualan kanal 'agen'.
+//   Nilai dibekukan di `pesanan.fee_agen` saat menjual; kalau kosong (tiket lama)
+//   dipakai fee agen yang berlaku sekarang.
+// - Fee PLATFORM offline = fee_offline pemilik per tiket, POTONGAN penjualan.
+//   Nilainya dibekukan di `pesanan.fee_platform`; kalau kosong dipakai fee
+//   penyewa yang berlaku sekarang.
+// - Fee PLATFORM online = biaya admin online yang DIBAYAR PEMBELI (menambah
+//   harga tiket web), jadi TIDAK memotong net pemilik. Ditampilkan terpisah.
+// - Net Penjualan = Total Penjualan - Fee Agen - Fee Platform offline.
+// HANYA untuk laporan pemilik kapal (Admin Utama). Laporan agen/petugas tidak
+// boleh menampilkan Fee Platform.
+
+export type BarisRekapNet = {
+  /** Kunci baris: jam keberangkatan (mode harian) atau tanggal (bulanan). */
+  kunci: string
+  totalPenjualan: number
+  /** Fee agen per nama agen (hanya yang ada penjualannya). */
+  feeAgen: { [nama: string]: number }
+  totalFeeAgen: number
+  totalFeePlatform: number
+  net: number
+}
+
+export type RekapNetPenjualan = {
+  baris: BarisRekapNet[]
+  /** Nama kolom agen, urut abjad (termasuk agen tanpa penjualan). */
+  agen: string[]
+  totalPenjualan: number
+  totalFeeAgen: { [nama: string]: number }
+  totalFeePlatform: number
+  totalNet: number
+  /** Fee online yang dibayar pembeli (info, tidak memotong net). */
+  feeOnlinePembeli: number
+}
+
+export type BarisRekapNetInput = {
+  is_balita?: boolean | null
+  kanal?: string | null
+  harga?: number | null
+  jam?: string | null
+  petugas_jual?: string | null
+  fee_agen?: number | null
+  fee_platform?: number | null
+}
+
+export function rekapNetPenjualan(
+  baris: BarisRekapNetInput[],
+  opsi: {
+    kunciBaris?: (b: BarisRekapNetInput) => string
+    /** Nama penjual yang tampil (agen) dari identitas di `petugas_jual`. */
+    namaPenjual: (identitas: string | null | undefined, kanal: string) => string
+    /** Fee agen yang berlaku sekarang (cadangan tiket lama tanpa snapshot). */
+    feeAgenBawaan?: (nama: string) => number
+    /** Fee platform offline pemilik yang berlaku sekarang. */
+    feeOfflinePenyewa?: number
+    /** Daftar agen yang selalu tampil sebagai kolom (walau 0 penjualan). */
+    agen?: string[]
+  }
+): RekapNetPenjualan {
+  const ambilKunci = opsi.kunciBaris || ((b) => String(b.jam || '').slice(0, 5) || '-')
+  const petaBaris = new Map<string, BarisRekapNet>()
+  const namaAgen = new Set<string>()
+  ;(opsi.agen || []).forEach((n) => {
+    const nama = String(n || '').trim()
+    if (nama) namaAgen.add(nama)
+  })
+
+  const totalFeeAgen: { [nama: string]: number } = {}
+  let totalPenjualan = 0
+  let totalFeePlatform = 0
+  let feeOnlinePembeli = 0
+
+  const barisKosong = (kunci: string): BarisRekapNet => ({
+    kunci,
+    totalPenjualan: 0,
+    feeAgen: {},
+    totalFeeAgen: 0,
+    totalFeePlatform: 0,
+    net: 0,
+  })
+
+  baris.forEach((b) => {
+    if (b.is_balita) return // balita gratis: tidak kena fee
+    const kanal = String(b.kanal || '').trim().toLowerCase()
+    const online = kanal === 'online'
+    const kunci = ambilKunci(b)
+    let barisNet = petaBaris.get(kunci)
+    if (!barisNet) {
+      barisNet = barisKosong(kunci)
+      petaBaris.set(kunci, barisNet)
+    }
+
+    const harga = Math.max(0, Math.round(Number(b.harga) || 0))
+    barisNet.totalPenjualan += harga
+    totalPenjualan += harga
+
+    // Fee platform: snapshot pesanan; cadangan = fee penyewa sekarang (offline).
+    const snapshotPlatform = Math.max(0, Math.round(Number(b.fee_platform) || 0))
+    const feePlatform = snapshotPlatform > 0
+      ? snapshotPlatform
+      : online
+        ? snapshotPlatform
+        : Math.max(0, Math.round(Number(opsi.feeOfflinePenyewa) || 0))
+
+    if (online) {
+      // Dibayar pembeli di atas harga tiket -> bukan potongan pemilik.
+      feeOnlinePembeli += feePlatform
+    } else {
+      barisNet.totalFeePlatform += feePlatform
+      totalFeePlatform += feePlatform
+    }
+
+    if (kanal === 'agen') {
+      const nama = opsi.namaPenjual(b.petugas_jual, kanal) || 'Agen'
+      const snapshotAgen = Math.max(0, Math.round(Number(b.fee_agen) || 0))
+      const feeAgen = snapshotAgen > 0
+        ? snapshotAgen
+        : Math.max(0, Math.round(Number(opsi.feeAgenBawaan?.(nama)) || 0))
+      barisNet.feeAgen[nama] = (barisNet.feeAgen[nama] || 0) + feeAgen
+      barisNet.totalFeeAgen += feeAgen
+      totalFeeAgen[nama] = (totalFeeAgen[nama] || 0) + feeAgen
+      namaAgen.add(nama)
+    }
+  })
+
+  const daftar = Array.from(petaBaris.values())
+    .map((b) => ({ ...b, net: b.totalPenjualan - b.totalFeeAgen - b.totalFeePlatform }))
+    .sort((a, b) => a.kunci.localeCompare(b.kunci))
+
+  return {
+    baris: daftar,
+    agen: Array.from(namaAgen).sort((a, b) => a.localeCompare(b)),
+    totalPenjualan,
+    totalFeeAgen,
+    totalFeePlatform,
+    totalNet: totalPenjualan - Object.values(totalFeeAgen).reduce((s, x) => s + x, 0) - totalFeePlatform,
+    feeOnlinePembeli,
+  }
+}
+
+/**
+ * Peta identitas penjual -> nama & fee dari daftar `profiles`.
+ * Dipakai laporan yang butuh kolom FEE AGEN per orang (bulanan, dll) tanpa
+ * menyalin ulang logika pencocokan email / nomor HP / nama.
+ */
+export function petaPenjualProfil(profiles: any[] | null | undefined): {
+  namaPenjual: (identitas: string | null | undefined, kanal: string) => string
+  feeAgenBawaan: (nama: string) => number
+  agen: string[]
+} {
+  type Info = { nama: string; fee: number; role: string }
+  const peta = new Map<string, Info>()
+
+  ;(profiles || []).forEach((p: any) => {
+    const nama = String(p.nama || '').trim()
+    if (!nama) return
+    const info: Info = {
+      nama,
+      fee: Math.max(0, Math.round(Number(p.fee) || 0)),
+      role: String(p.role || '').trim().toLowerCase(),
+    }
+    if (p.email) peta.set(String(p.email).trim().toLowerCase(), info)
+    const digit = String(p.nomor_hp || '').replace(/\D/g, '')
+    if (digit) {
+      peta.set(digit, info)
+      peta.set(digit.replace(/^62/, '0'), info)
+      peta.set(digit.replace(/^0/, '62'), info)
+      if (digit.length > 9) peta.set(digit.slice(-9), info)
+    }
+    peta.set(nama.toLowerCase(), info)
+  })
+
+  const cari = (identitas: string | null | undefined): Info | null => {
+    if (!identitas) return null
+    const mentah = String(identitas).trim()
+    if (!mentah) return null
+    const email = mentah.toLowerCase()
+    const langsung = peta.get(email) || peta.get(mentah)
+    if (langsung) return langsung
+
+    const tanpaDomain = email.includes('@') ? email.split('@')[0] : email
+    const digit = tanpaDomain.replace(/\D/g, '')
+    if (digit) {
+      const variasi = [digit, digit.replace(/^62/, '0'), digit.replace(/^0/, '62')]
+      if (digit.length > 9) variasi.push(digit.slice(-9))
+      for (const v of variasi) {
+        const ketemu = peta.get(v)
+        if (ketemu) return ketemu
+      }
+    }
+    return null
+  }
+
+  const agen = Array.from(
+    new Set(
+      (profiles || [])
+        .filter((p: any) => String(p.role || '').trim().toLowerCase() === 'agen')
+        .map((p: any) => String(p.nama || '').trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b))
+
+  return {
+    namaPenjual: (identitas, kanal) => {
+      const ketemu = cari(identitas)
+      if (ketemu) return ketemu.nama
+      return kanal === 'online' ? 'ONLINE' : 'Agen'
+    },
+    feeAgenBawaan: (nama) => {
+      const kunci = String(nama || '').trim().toLowerCase()
+      const ketemu = peta.get(kunci)
+      return ketemu && ketemu.role === 'agen' ? ketemu.fee : 0
+    },
+    agen,
+  }
+}
+
+
+// ==================== BIAYA 1 TIKET (FEE AGEN / PLATFORM / NET) ====================
+export type BiayaBaris = {
+  /** Komisi agen (hanya penjualan kanal 'agen'). */
+  feeAgen: number
+  /** Potongan platform offline. Penjualan online = 0 (dibayar pembeli). */
+  feePlatform: number
+  /** Fee online yang dibayar pembeli (info, tidak memotong net pemilik). */
+  feeOnlinePembeli: number
+  /** Harga tiket dasar - fee agen - fee platform offline. */
+  net: number
+}
+
+/**
+ * Hitung fee & net untuk 1 tiket dewasa. Dipakai semua laporan pemilik supaya
+ * angka FEE AGEN / FEE Platform / Net selalu konsisten:
+ * - feeAgen: snapshot `pesanan.fee_agen`, cadangan fee agen yang berlaku.
+ * - feePlatform: snapshot `pesanan.fee_platform`; tiket lama memakai fee offline
+ *   penyewa pemilik jadwal (`feeOffline`). Kanal online TIDAK memotong net.
+ * - balita: pemanggil wajib melewati baris balita (fee 0).
+ */
+export function hitungBiayaBaris(
+  baris: BarisRekapNetInput,
+  opsi: {
+    namaPenjual: (identitas: string | null | undefined, kanal: string) => string
+    feeAgenBawaan: (nama: string) => number
+    /** Fee offline milik penyewa pemilik jadwal. */
+    feeOffline: number
+    /** Harga dasar tiket (dibayar pemilik, tanpa fee online). */
+    harga: number
+  }
+): BiayaBaris {
+  const kanal = String(baris.kanal || '').trim().toLowerCase()
+  const online = kanal === 'online'
+  const harga = Math.max(0, Math.round(Number(opsi.harga) || 0))
+  const snapshotPlatform = Math.max(0, Math.round(Number(baris.fee_platform) || 0))
+
+  if (online) {
+    // Biaya admin online ditambahkan ke harga pembeli, bukan potongan pemilik.
+    return { feeAgen: 0, feePlatform: 0, feeOnlinePembeli: snapshotPlatform, net: harga }
+  }
+
+  const feePlatform = snapshotPlatform > 0
+    ? snapshotPlatform
+    : Math.max(0, Math.round(Number(opsi.feeOffline) || 0))
+
+  let feeAgen = 0
+  if (kanal === 'agen') {
+    const nama = opsi.namaPenjual(baris.petugas_jual, kanal) || 'Agen'
+    const snapshotAgen = Math.max(0, Math.round(Number(baris.fee_agen) || 0))
+    feeAgen = snapshotAgen > 0
+      ? snapshotAgen
+      : Math.max(0, Math.round(Number(opsi.feeAgenBawaan(nama)) || 0))
+  }
+
+  return {
+    feeAgen,
+    feePlatform,
+    feeOnlinePembeli: 0,
+    net: harga - feeAgen - feePlatform,
+  }
+}
+
+/**
+ * Muat peta penjual (nama + fee agen) dari tabel `profiles` untuk laporan
+ * petugas / keberangkatan / keuangan yang butuh kolom FEE AGEN.
+ * Gagal baca -> peta kosong (laporan tetap tampil, fee agen 0).
+ */
+export async function muatPetaPenjual(): Promise<ReturnType<typeof petaPenjualProfil>> {
+  const { data } = await supabase.from('profiles').select('id, nama, email, nomor_hp, role, fee')
+  return petaPenjualProfil(data || [])
+}
+

@@ -3,6 +3,8 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
+import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
+import { petaFeePenyewa } from '@/lib/feePenyewa'
 
 function LaporanKeuanganContent() {
   const router = useRouter()
@@ -50,22 +52,37 @@ function LaporanKeuanganContent() {
 
       const asalRute = view === 'tarakan' ? 'Tarakan' : 'Tanjung Selor'
 
-      let query = supabase
-        .from('pesanan')
-        .select(`
-          id, nama_penumpang, kode_tiket, kanal, status_boarding, is_balita,
+      const kolomDasar = `
+          id, nama_penumpang, kode_tiket, kanal, status_boarding, is_balita, petugas_jual,
           jadwal:jadwal_id (rute_asal, rute_tujuan, jam_berangkat, harga, tanggal, status_jadwal, operator_id, kapal:kapal_id(nama)),
           kursi:kursi_id (nomor_kursi)
-        `)
-        .eq('status', 'paid')
-        .eq('jadwal.tanggal', tanggal)
-        .eq('jadwal.rute_asal', asalRute)
+        `
 
-      if (profile.role !== 'superadmin') {
-        query = query.eq('jadwal.operator_id', profile.id) // KUNCI MULTI-TENANT
+      const buatQuery = (kolom: string) => {
+        let q = supabase
+          .from('pesanan')
+          .select(kolom)
+          .eq('status', 'paid')
+          .eq('jadwal.tanggal', tanggal)
+          .eq('jadwal.rute_asal', asalRute)
+
+        if (profile.role !== 'superadmin') {
+          q = q.eq('jadwal.operator_id', profile.id) // KUNCI MULTI-TENANT
+        }
+        return q
       }
 
-      const { data: pesananData, error: errP } = await query
+      // Snapshot fee ikut dibaca; kalau kolomnya belum ada (DB lama), ulangi
+      // tanpa kolom fee supaya laporan tetap tampil.
+      let { data: pesananData, error: errP } = await buatQuery(
+        kolomDasar.replace('is_balita,', 'is_balita, fee_agen, fee_platform,')
+      )
+
+      if (errP && /fee_agen|fee_platform|column|schema cache|does not exist/i.test(errP.message || '')) {
+        const ulang = await buatQuery(kolomDasar)
+        pesananData = ulang.data
+        errP = ulang.error
+      }
 
       if (errP) {
         setError('Gagal memuat: ' + errP.message)
@@ -74,7 +91,36 @@ function LaporanKeuanganContent() {
 
       if (pesananData) {
         const dataAman = pesananData.filter((item: any) => item.jadwal !== null)
-        setData(dataAman)
+
+        // Fee per tiket: fee agen (kanal agen) + fee platform offline penyewa.
+        const petaPenjual = await muatPetaPenjual()
+        const daftarFee = await petaFeePenyewa()
+        const feePenyewa = new Map(daftarFee.map((p) => [p.id, p]))
+
+        const dataBiaya = dataAman.map((item: any) => {
+          const harga = Number(item.jadwal?.harga || 0)
+          const pemilik = String(item.jadwal?.operator_id || profile.id)
+          const biaya = hitungBiayaBaris(
+            {
+              kanal: item.kanal,
+              harga,
+              jam: item.jadwal?.jam_berangkat,
+              petugas_jual: item.petugas_jual,
+              fee_agen: item.fee_agen,
+              fee_platform: item.fee_platform,
+              is_balita: item.is_balita,
+            },
+            {
+              namaPenjual: petaPenjual.namaPenjual,
+              feeAgenBawaan: petaPenjual.feeAgenBawaan,
+              feeOffline: feePenyewa.get(pemilik)?.offline || 0,
+              harga,
+            }
+          )
+          return { ...item, _biaya: biaya }
+        })
+
+        setData(dataBiaya)
       }
     }
 
@@ -137,16 +183,39 @@ function LaporanKeuanganContent() {
         rute: `${item.jadwal.rute_asal} - ${item.jadwal.rute_tujuan}`,
         total_penumpang: 0,
         total_pendapatan: 0,
+        total_fee_agen: 0,
+        total_fee_platform: 0,
+        total_fee_online: 0,
+        total_net: 0,
         status_jadwal: item.jadwal.status_jadwal,
         rincian: []
       }
     }
+    const harga = item.jadwal.harga || 0
+    const biaya = item._biaya || { feeAgen: 0, feePlatform: 0, feeOnlinePembeli: 0, net: harga }
     grouped[jam].total_penumpang += 1
-    grouped[jam].total_pendapatan += item.jadwal.harga || 0
+    grouped[jam].total_pendapatan += harga
+    grouped[jam].total_fee_agen += biaya.feeAgen
+    grouped[jam].total_fee_platform += biaya.feePlatform
+    grouped[jam].total_fee_online += biaya.feeOnlinePembeli
+    grouped[jam].total_net += biaya.net
     grouped[jam].rincian.push(item)
   })
 
   const tableData = Object.values(grouped).sort((a: any, b: any) => a.jam.localeCompare(b.jam))
+
+  // Total fee & net (hanya tiket dewasa yang masuk grouping).
+  const grandFee = tableData.reduce(
+    (acc: any, row: any) => ({
+      penumpang: acc.penumpang + row.total_penumpang,
+      pendapatan: acc.pendapatan + row.total_pendapatan,
+      agen: acc.agen + row.total_fee_agen,
+      platform: acc.platform + row.total_fee_platform,
+      online: acc.online + row.total_fee_online,
+      net: acc.net + row.total_net,
+    }),
+    { penumpang: 0, pendapatan: 0, agen: 0, platform: 0, online: 0, net: 0 }
+  )
 
   const now = new Date()
   const jamSekarang = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')
@@ -252,14 +321,17 @@ function LaporanKeuanganContent() {
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Nama Kapal</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rute</th>
                   <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Jml Penumpang</th>
-                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Total Rp</th>
+                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Total Penjualan</th>
+                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Fee Agen</th>
+                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Fee Platform</th>
+                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Net</th>
                   <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Aksi</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {tableData.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-6 text-center text-sm text-gray-500">Tidak ada data penjualan pada tanggal dan filter ini.</td>
+                    <td colSpan={9} className="px-4 py-6 text-center text-sm text-gray-500">Tidak ada data penjualan pada tanggal dan filter ini.</td>
                   </tr>
                 ) : (
                   tableData.map((row: any) => (
@@ -269,6 +341,9 @@ function LaporanKeuanganContent() {
                       <td className="px-4 py-3 text-sm text-gray-600">{row.rute}</td>
                       <td className="px-4 py-3 text-sm font-bold text-blue-600 text-center">{row.total_penumpang}</td>
                       <td className="px-4 py-3 text-sm font-bold text-gray-900 text-right">Rp {row.total_pendapatan.toLocaleString('id-ID')}</td>
+                      <td className="px-4 py-3 text-sm text-gray-700 text-right">Rp {row.total_fee_agen.toLocaleString('id-ID')}</td>
+                      <td className="px-4 py-3 text-sm text-gray-700 text-right">Rp {row.total_fee_platform.toLocaleString('id-ID')}</td>
+                      <td className="px-4 py-3 text-sm font-bold text-green-700 text-right">Rp {row.total_net.toLocaleString('id-ID')}</td>
                       <td className="px-4 py-3 text-center">
                         <button onClick={() => setExpandedJam(expandedJam === row.jam ? null : row.jam)} className="text-blue-600 text-sm font-medium hover:underline">
                           {expandedJam === row.jam ? 'Tutup' : 'Rincian'}
@@ -278,7 +353,26 @@ function LaporanKeuanganContent() {
                   ))
                 )}
               </tbody>
+              {tableData.length > 0 && (
+                <tfoot className="bg-gray-800 text-white">
+                  <tr>
+                    <td className="px-4 py-3 text-sm font-bold" colSpan={3}>TOTAL</td>
+                    <td className="px-4 py-3 text-sm font-bold text-center">{grandFee.penumpang}</td>
+                    <td className="px-4 py-3 text-sm font-bold text-right">Rp {grandFee.pendapatan.toLocaleString('id-ID')}</td>
+                    <td className="px-4 py-3 text-sm text-right">Rp {grandFee.agen.toLocaleString('id-ID')}</td>
+                    <td className="px-4 py-3 text-sm text-right">Rp {grandFee.platform.toLocaleString('id-ID')}</td>
+                    <td className="px-4 py-3 text-sm font-bold text-green-300 text-right">Rp {grandFee.net.toLocaleString('id-ID')}</td>
+                    <td className="px-4 py-3"></td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
+          </div>
+          <div className="bg-gray-50 border-t border-gray-200 px-4 py-2">
+            <p className="text-[11px] text-gray-600">
+              Net = Total Penjualan - Fee Agen - Fee Platform (offline). Fee online yang dibayar pembeli
+              {grandFee.online > 0 ? ` Rp ${grandFee.online.toLocaleString('id-ID')}` : ' Rp 0'} tidak memotong net pemilik.
+            </p>
           </div>
         </div>
 

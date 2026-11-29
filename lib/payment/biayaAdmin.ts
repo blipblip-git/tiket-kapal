@@ -10,32 +10,37 @@
 //   Admin Utama penyewa, halaman Data Penyewa). Jadi satu platform bisa punya
 //   biaya admin berbeda antar pemilik kapal.
 //
-// Urutan penentuan angka (yang pertama menang):
+// Urutan penentuan angka:
 // 1. `pengaturan_platform.biaya_layanan_aktif = false` -> 0 (saklar darurat:
 //    harga online dibuat sama dengan harga loket).
-// 2. `profiles.fee` penyewa > 0 -> nilai itu.
-// 3. `pengaturan_platform.fee_online` -> tarif global (perilaku lama).
+// 2. `profiles.fee_online` penyewa -> nilai itu, TERMASUK 0.
+//    Sesuai keputusan pemilik: kolom fee kosong / 0 = memang 0 (tidak lagi
+//    mengambil tarif global `pengaturan_platform.fee_online`).
+// 3. Database lama yang belum punya kolom `fee_online` -> `profiles.fee`
+//    (perilaku lama), terakhir tarif global.
 //
-// Catatan kolom: `profiles.fee` nullable (default 0) dan juga dipakai akun Agen
-// untuk komisi agen. Keduanya tidak pernah tercampur karena fungsi ini hanya
-// membaca baris akun Admin Utama milik penyewa pemilik jadwal.
+// Catatan kolom: `profiles.fee` khusus fee/komisi AGEN. Biaya admin online
+// penyewa sekarang punya kolom sendiri (`fee_online`), jadi tidak tercampur.
 //
 // Semua pembacaan aman untuk DB lama: kalau kolom/tabel belum ada, fungsi tetap
 // mengembalikan angka bermakna dan tidak pernah melempar error.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { ambilFeePenyewa, rapikanFee } from '../feePenyewa'
 
 export type SumberBiayaAdmin = 'penyewa' | 'platform' | 'nonaktif'
 
 export type HasilBiayaAdmin = {
   /** Rupiah per tiket dewasa yang DITAMBAHKAN ke harga tiket online. */
   biaya: number
-  /** Dari mana angka itu diambil (dipakai untuk rincian di halaman bayar). */
+  /** Dari mana angka itu diambil. */
   sumber: SumberBiayaAdmin
-  /** Tarif global `fee_online` yang sedang berlaku (0 kalau belum diatur). */
+  /** Nilai `fee_online` penyewa yang dipakai (0 = tanpa biaya admin). */
   feeOnline: number
-  /** Nilai yang tersimpan di profil penyewa (0 = belum diisi / ikut global). */
+  /** Alias lama dari `feeOnline` (dipakai kode/halaman terdahulu). */
   feePenyewa: number
+  /** Fee offline penyewa (potongan penjualan offline, dipakai laporan). */
+  feeOffline: number
   /** Apakah saklar `biaya_layanan_aktif` menyala. */
   aktif: boolean
 }
@@ -50,12 +55,11 @@ function rupiah(nilai: unknown): number {
 }
 
 /**
- * Normalisasi biaya admin yang diketik Superadmin di form penyewa.
- * Dipakai route tambah/edit penyewa (real & demo) supaya aturannya satu:
- * bilangan bulat rupiah, minimal 0, maksimal BATAS_ATAS.
+ * Normalisasi angka fee yang diketik Superadmin di form penyewa
+ * (online maupun offline). Aturannya satu: bilangan bulat rupiah, 0..BATAS.
  */
 export function rapikanBiayaAdmin(nilai: unknown): number {
-  return rupiah(nilai)
+  return rapikanFee(nilai)
 }
 
 const KOSONG: HasilBiayaAdmin = {
@@ -63,6 +67,7 @@ const KOSONG: HasilBiayaAdmin = {
   sumber: 'nonaktif',
   feeOnline: 0,
   feePenyewa: 0,
+  feeOffline: 0,
   aktif: false,
 }
 
@@ -117,19 +122,6 @@ async function setelanPlatform(
   return { feeOnline: rupiah((lama as Record<string, unknown> | null)?.fee_platform), aktif: true }
 }
 
-/** Biaya admin yang tersimpan di profil penyewa pemilik jadwal. */
-async function setelanPenyewa(admin: SupabaseClient, operatorId: string | null): Promise<number> {
-  if (!operatorId) return 0
-  const { data, error } = await admin
-    .from('profiles')
-    .select('fee')
-    .eq('id', operatorId)
-    .maybeSingle()
-  // Kolom `fee` belum ada di DB lama -> anggap belum diatur.
-  if (error || !data) return 0
-  return rupiah((data as Record<string, unknown>).fee)
-}
-
 /**
  * Biaya admin online per tiket untuk satu penyewa.
  * `operatorId` = pemilik kapal/jadwal (`jadwal.operator_id`), bukan penjual.
@@ -143,28 +135,24 @@ export async function biayaAdminPenyewa(
   const pemilik = operatorId ? String(operatorId) : ''
   const [platform, feePenyewa] = await Promise.all([
     setelanPlatform(admin),
-    setelanPenyewa(admin, pemilik || null),
+    ambilFeePenyewa(pemilik || null, admin),
   ])
 
-  if (!platform.aktif) {
-    return { ...KOSONG, feeOnline: platform.feeOnline, feePenyewa, aktif: false }
-  }
+  // 0 = memang tanpa biaya admin. Tarif global hanya dipakai kalau kolom per
+  // penyewa belum ada sama sekali di database lama.
+  const biaya = feePenyewa.kolomAda ? feePenyewa.online : feePenyewa.online || platform.feeOnline
 
-  if (feePenyewa > 0) {
-    return {
-      biaya: feePenyewa,
-      sumber: 'penyewa',
-      feeOnline: platform.feeOnline,
-      feePenyewa,
-      aktif: true,
-    }
+  if (!platform.aktif) {
+    return { ...KOSONG, feeOnline: biaya, feePenyewa: biaya, feeOffline: feePenyewa.offline, aktif: false }
   }
 
   return {
-    biaya: platform.feeOnline,
-    sumber: platform.feeOnline > 0 ? 'platform' : 'nonaktif',
-    feeOnline: platform.feeOnline,
-    feePenyewa,
+    biaya,
+    sumber: biaya > 0 ? 'penyewa' : 'nonaktif',
+    feeOnline: biaya,
+    feePenyewa: biaya,
+    feeOffline: feePenyewa.offline,
     aktif: true,
   }
 }
+

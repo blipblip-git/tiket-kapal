@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     const { admin } = auth
 
     const body = await request.json()
-    const { email, password, nama, nama_perusahaan, nomor_hp, fee } = body
+    const { email, password, nama, nama_perusahaan, nomor_hp, fee, fee_online, fee_offline } = body
 
     if (!email || !password || !nama) {
       return NextResponse.json({ error: 'Data tidak lengkap' }, { status: 400 })
@@ -92,14 +92,29 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Profile Error: ' + profileError.message }, { status: 500 })
     }
 
-    // Biaya admin online per penyewa (harga tiket online = harga loket + fee).
-    // Ditulis terpisah supaya database lama yang belum punya kolom `fee` tetap
-    // bisa menambah penyewa (kolom itu yang gagal, bukan pembuatan akun).
-    const feePenyewa = rapikanBiayaAdmin(fee)
-    const { error: errFee } = await admin
+    // Fee penyewa: `fee_online` = biaya admin online per tiket dewasa
+    // (ditambahkan ke harga tiket web) dan `fee_offline` = potongan penjualan
+    // offline pemilik. `fee` lama tetap ditulis sebagai cermin fee_online supaya
+    // akun/DB versi lama membaca angka yang sama.
+    // Ditulis terpisah supaya database lama yang belum punya kolom fee baru
+    // tetap bisa menambah penyewa (kolom itu yang gagal, bukan pembuatan akun).
+    const feeOnline = rapikanBiayaAdmin(fee_online === undefined || fee_online === null || fee_online === '' ? fee : fee_online)
+    const feeOffline = rapikanBiayaAdmin(fee_offline)
+
+    let errFee = (await admin
       .from('profiles')
-      .update({ fee: feePenyewa })
+      .update({ fee: feeOnline, fee_online: feeOnline, fee_offline: feeOffline })
       .eq('id', authData.user.id)
+    ).error
+
+    // DB lama: kolom fee_online/fee_offline belum ada -> tulis kolom `fee` saja.
+    if (errFee && /fee_online|fee_offline/i.test(errFee.message || '')) {
+      const cadangan = await admin
+        .from('profiles')
+        .update({ fee: feeOnline })
+        .eq('id', authData.user.id)
+      errFee = cadangan.error
+    }
 
     if (errFee) {
       console.warn('tambah-penyewa: biaya admin tidak tersimpan —', errFee.message)
@@ -108,7 +123,9 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       message: 'Penyewa berhasil dibuat',
-      fee: errFee ? null : feePenyewa
+      fee: errFee ? null : feeOnline,
+      fee_online: errFee ? null : feeOnline,
+      fee_offline: errFee ? null : feeOffline
     })
 
   } catch (error) {

@@ -15,13 +15,14 @@ const bacaBulanServer = () => ''
 type RingkasPenyewa = {
   operatorId: string
   namaPenyewa: string
+  feeOnline: number
+  feeOffline: number
   tiket: number
   total: number
 }
 
 type HasilFeeDemo = {
   bulan: string
-  feeBerlaku: number
   totalTiket: number
   totalFee: number
   penyewa: RingkasPenyewa[]
@@ -144,8 +145,8 @@ export default function PenerimaanFeeDemoPage() {
                 <p className="text-2xl font-bold text-amber-300">{formatRupiah(hasil?.totalFee || 0)}</p>
               </div>
               <div className="bg-gray-800 border border-gray-700 rounded-xl p-4">
-                <p className="text-xs text-gray-400">Fee per Tiket (demo)</p>
-                <p className="text-2xl font-bold text-white">{formatRupiah(hasil?.feeBerlaku || 0)}</p>
+                <p className="text-xs text-gray-400">Penyewa Demo</p>
+                <p className="text-2xl font-bold text-white">{hasil?.penyewa.length || 0}</p>
               </div>
             </div>
 
@@ -156,13 +157,15 @@ export default function PenerimaanFeeDemoPage() {
                     <tr>
                       <th className="px-6 py-4">Penyewa Demo</th>
                       <th className="px-6 py-4 text-right">Tiket</th>
+                      <th className="px-6 py-4 text-right">Fee Online</th>
+                      <th className="px-6 py-4 text-right">Fee Offline</th>
                       <th className="px-6 py-4 text-right">Fee</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-700">
                     {!hasil || hasil.penyewa.length === 0 ? (
                       <tr>
-                        <td colSpan={3} className="px-6 py-10 text-center text-gray-500 italic">
+                        <td colSpan={5} className="px-6 py-10 text-center text-gray-500 italic">
                           Belum ada transaksi demo pada {labelBulan(bulan)}. Database demo masih bersih.
                         </td>
                       </tr>
@@ -171,6 +174,8 @@ export default function PenerimaanFeeDemoPage() {
                         <tr key={p.operatorId} className="hover:bg-gray-750 transition">
                           <td className="px-6 py-4 font-bold text-white">{p.namaPenyewa}</td>
                           <td className="px-6 py-4 text-right">{p.tiket}</td>
+                          <td className="px-6 py-4 text-right text-gray-400">{formatRupiah(p.feeOnline)}</td>
+                          <td className="px-6 py-4 text-right text-gray-400">{formatRupiah(p.feeOffline)}</td>
                           <td className="px-6 py-4 text-right font-bold text-amber-300">{formatRupiah(p.total)}</td>
                         </tr>
                       ))
@@ -181,6 +186,8 @@ export default function PenerimaanFeeDemoPage() {
                       <tr>
                         <td className="px-6 py-4 font-bold text-white">Total</td>
                         <td className="px-6 py-4 text-right font-bold text-white">{hasil.totalTiket}</td>
+                        <td className="px-6 py-4 text-right text-gray-400"></td>
+                        <td className="px-6 py-4 text-right text-gray-400"></td>
                         <td className="px-6 py-4 text-right font-bold text-amber-300">{formatRupiah(hasil.totalFee)}</td>
                       </tr>
                     </tfoot>
@@ -191,8 +198,8 @@ export default function PenerimaanFeeDemoPage() {
 
             <p className="mt-4 text-[11px] text-gray-400">
               Fee demo memakai snapshot fee di setiap transaksi demo. Kalau snapshot belum ada,
-              nilai fee platform demo yang berlaku sekarang dipakai. Tidak ada data real yang
-              dibaca atau ditampilkan di halaman ini.
+              fee penyewa demo yang berlaku sekarang dipakai (bukan tarif global). Tidak ada data
+              real yang dibaca atau ditampilkan di halaman ini.
             </p>
           </>
         )}

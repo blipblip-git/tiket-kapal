@@ -14,6 +14,7 @@
 // - Semua probe kolom dilakukan sekali per muat halaman, jadi aplikasi tetap
 //   jalan walau SQL migrasi fee belum dijalankan.
 import { supabase } from './supabase'
+import { ambilFeePenyewa } from './feePenyewa'
 
 // Penjualan hanya punya 3 kanal: 'petugas' (semua akun staf), 'agen', 'online'.
 // Label lama ('loket', 'mobile', 'keberangkatan') tetap didaftarkan supaya
@@ -225,26 +226,40 @@ export function feeProfil(profile: ProfilFee | null | undefined): number {
 
 /**
  * Nilai fee yang ditempel ke baris pesanan saat menjual.
- * - online : fee_platform = tarif online, fee_agen = 0 (tidak pernah dijumlah).
- * - agen   : fee_platform = tarif offline + fee agen (komisi agen).
- * - petugas: fee_platform = tarif offline, fee_agen = 0.
+ * - fee_platform: fee penyewa pemilik jadwal sesuai kanal (`fee_offline` untuk
+ *   petugas/agen, `fee_online` untuk web). 0 = memang tanpa fee.
+ *   Kalau kolom per penyewa belum ada (DB lama), dipakai tarif global.
+ * - fee_agen: komisi agen per tiket dewasa (`profiles.fee` akun agen), hanya
+ *   untuk kanal 'agen'.
+ * `operatorId` = `jadwal.operator_id` (pemilik kapal). Tanpa parameter ini fee
+ * offline tidak bisa dibaca per penyewa, jadi selalu kirimkan dari halaman jual.
  * Mengembalikan objek kosong kalau kolom snapshot belum ada, supaya insert
  * penjualan tidak gagal sebelum SQL migrasi dijalankan.
  */
 export async function snapshotFee(
   profile: ProfilFee | null | undefined,
-  kanal?: string
+  kanal?: string,
+  operatorId?: string | null
 ): Promise<Record<string, number>> {
   if (!(await feePesananAda())) return {}
 
   const kanalBersih = String(kanal || '').trim().toLowerCase()
   const online = kanalBersih === 'online'
   const agen = kanalBersih === 'agen' || kanalBersih === ''
-  const tarif = await ambilTarifFee()
+  const [pemilik, tarif] = await Promise.all([ambilFeePenyewa(operatorId), ambilTarifFee()])
+
+  const feePlatform = online
+    ? pemilik.kolomAda
+      ? pemilik.online
+      : tarif.online
+    : pemilik.kolomAda
+      ? pemilik.offline
+      : tarif.offline
 
   return {
     fee_agen: online ? 0 : agen ? feeProfil(profile) : 0,
-    fee_platform: online ? tarif.online : tarif.offline
+    fee_platform: feePlatform,
   }
 }
+
 

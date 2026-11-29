@@ -1,14 +1,26 @@
 'use client'
 
 // app/dashboard-superadmin/penerimaan-fee/page.tsx
-// KHUSUS SUPERADMIN: atur Fee Platform (nilai global) + masuk ke laporan fee
-// harian / bulanan dari semua penjualan offline (agen & petugas).
+// KHUSUS SUPERADMIN: Fee Platform sekarang diatur PER PENYEWA (fee_online &
+// fee_offline di akun Admin Utama masing-masing penyewa), BUKAN satu tarif
+// global pengaturan_platform. Halaman ini untuk mengatur fee tiap penyewa dan
+// melihat penerimaannya (angka diambil dari snapshot `pesanan.fee_platform`).
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { ambilTarifFee, simpanFeeKanal, feeKanalAda, tabelPlatformAda } from '@/lib/fee'
+import { petaFeePenyewa, simpanFeePenyewa, type FeePenyewaProfil } from '@/lib/feePenyewa'
 import { muatLaporanFeePlatform } from '@/lib/laporanFee'
 import { bulanSekarang, formatRupiah, labelBulan } from '@/lib/periode'
+
+type Isian = { online: string; offline: string }
+
+type RingkasPenyewa = {
+  nama: string
+  tiketOffline: number
+  feeOffline: number
+  tiketOnline: number
+  feeOnline: number
+}
 
 export default function PenerimaanFeePage() {
   return (
@@ -18,21 +30,56 @@ export default function PenerimaanFeePage() {
   )
 }
 
+
 function PenerimaanFeeContent() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [pesan, setPesan] = useState('')
-  const [proses, setProses] = useState(false)
-
-  const [tarifTersimpan, setTarifTersimpan] = useState({ offline: 0, online: 0 })
-  const [inputOffline, setInputOffline] = useState('0')
-  const [inputOnline, setInputOnline] = useState('0')
-  const [adaTabel, setAdaTabel] = useState(true)
-  const [adaKanal, setAdaKanal] = useState(true)
-  const [ringkas, setRingkas] = useState({ tiket: 0, fee: 0, tiketOnline: 0, feeOnline: 0 })
+  const [penyewa, setPenyewa] = useState<FeePenyewaProfil[]>([])
+  const [isian, setIsian] = useState<{ [id: string]: Isian }>({})
+  const [sedangSimpan, setSedangSimpan] = useState('')
+  const [ringkas, setRingkas] = useState<{ [id: string]: RingkasPenyewa }>({})
+  const [total, setTotal] = useState({
+    tiketOffline: 0,
+    feeOffline: 0,
+    tiketOnline: 0,
+    feeOnline: 0
+  })
 
   const bulanAktif = bulanSekarang()
+
+  const muatRingkasan = async () => {
+    const offline = await muatLaporanFeePlatform({ mode: 'bulanan', bulan: bulanAktif, kanal: 'offline' })
+    const online = await muatLaporanFeePlatform({ mode: 'bulanan', bulan: bulanAktif, kanal: 'online' })
+
+    const peta: { [id: string]: RingkasPenyewa } = {}
+    const pastikan = (operatorId: string, nama: string) => {
+      if (!peta[operatorId]) {
+        peta[operatorId] = { nama, tiketOffline: 0, feeOffline: 0, tiketOnline: 0, feeOnline: 0 }
+      }
+      return peta[operatorId]
+    }
+
+    offline.blok.forEach((b) => {
+      const r = pastikan(b.operatorId, b.namaPenyewa)
+      r.tiketOffline += b.tiket
+      r.feeOffline += b.total
+    })
+    online.blok.forEach((b) => {
+      const r = pastikan(b.operatorId, b.namaPenyewa)
+      r.tiketOnline += b.tiket
+      r.feeOnline += b.total
+    })
+
+    setRingkas(peta)
+    setTotal({
+      tiketOffline: offline.totalTiket,
+      feeOffline: offline.totalFee,
+      tiketOnline: online.totalTiket,
+      feeOnline: online.totalFee
+    })
+  }
 
   useEffect(() => {
     async function loadData() {
@@ -51,58 +98,47 @@ function PenerimaanFeeContent() {
         return
       }
 
-      const ada = await tabelPlatformAda()
-      setAdaTabel(ada)
-      setAdaKanal(await feeKanalAda())
+      const daftar = await petaFeePenyewa()
+      setPenyewa(daftar)
 
-      const tarif = await ambilTarifFee()
-      setTarifTersimpan(tarif)
-      setInputOffline(String(tarif.offline))
-      setInputOnline(String(tarif.online))
-
-      const offline = await muatLaporanFeePlatform({ mode: 'bulanan', bulan: bulanAktif, kanal: 'offline' })
-      const online = await muatLaporanFeePlatform({ mode: 'bulanan', bulan: bulanAktif, kanal: 'online' })
-      setRingkas({
-        tiket: offline.totalTiket,
-        fee: offline.totalFee,
-        tiketOnline: online.totalTiket,
-        feeOnline: online.totalFee
+      const awal: { [id: string]: Isian } = {}
+      daftar.forEach((row) => {
+        awal[row.id] = { online: String(row.online), offline: String(row.offline) }
       })
+      setIsian(awal)
 
+      await muatRingkasan()
       setLoading(false)
     }
     loadData()
-  }, [router, bulanAktif])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router])
 
-  const simpan = async () => {
-    setProses(true)
+  const simpan = async (operatorId: string) => {
+    setSedangSimpan(operatorId)
     setPesan('')
-    const tarif = {
-      offline: Math.max(0, Math.round(Number(inputOffline) || 0)),
-      online: Math.max(0, Math.round(Number(inputOnline) || 0))
-    }
-    const hasil = await simpanFeeKanal(tarif, 'Superadmin')
+    const nilai = isian[operatorId] || { online: '0', offline: '0' }
+    const online = Math.max(0, Math.round(Number(nilai.online) || 0))
+    const offline = Math.max(0, Math.round(Number(nilai.offline) || 0))
+
+    const hasil = await simpanFeePenyewa(operatorId, { online, offline })
     if (hasil) {
       setPesan(hasil)
     } else {
-      setTarifTersimpan(tarif)
-      setPesan(
-        'Tarif tersimpan: offline ' + formatRupiah(tarif.offline) + ' / tiket, online ' + formatRupiah(tarif.online) + ' / tiket.'
-      )
-      const offline = await muatLaporanFeePlatform({ mode: 'bulanan', bulan: bulanAktif, kanal: 'offline' })
-      const online = await muatLaporanFeePlatform({ mode: 'bulanan', bulan: bulanAktif, kanal: 'online' })
-      setRingkas({
-        tiket: offline.totalTiket,
-        fee: offline.totalFee,
-        tiketOnline: online.totalTiket,
-        feeOnline: online.totalFee
-      })
+      setPenyewa((lama) => lama.map((row) => (
+        row.id === operatorId ? { ...row, online, offline } : row
+      )))
+      setPesan('Fee penyewa tersimpan. Transaksi berikutnya memakai nilai baru.')
+      await muatRingkasan()
     }
-    setProses(false)
+    setSedangSimpan('')
   }
+
 
   if (loading) return <p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen">Memuat...</p>
   if (error) return <p className="p-6 text-center text-red-500 bg-gray-900 min-h-screen">{error}</p>
+
+  const daftarRingkas = Object.entries(ringkas)
 
   return (
     <div className="min-h-screen bg-gray-900 p-6 text-white">
@@ -112,7 +148,7 @@ function PenerimaanFeeContent() {
           <div>
             <h1 className="text-2xl font-bold">Penerimaan Fee Real</h1>
             <p className="text-sm text-red-200">
-              Fee platform dari semua penjualan di database real: offline (petugas &amp; agen) dan online (web).
+              Fee platform per penyewa: offline (petugas &amp; agen) dan online (web).
             </p>
           </div>
           <button onClick={() => router.push('/dashboard-superadmin')} className="text-sm bg-gray-800 text-white px-3 py-2 rounded hover:bg-gray-700 border border-gray-700 font-bold">
@@ -120,88 +156,123 @@ function PenerimaanFeeContent() {
           </button>
         </div>
 
-        {/* PENGATURAN FEE PLATFORM (2 TARIF, TIDAK DIJUMLAH) */}
+        {/* FEE PER PENYEWA (BUKAN TARIF GLOBAL) */}
         <div className="bg-gray-800 border border-gray-700 rounded-xl p-5 mb-6">
           <div className="flex items-center gap-3 mb-3">
             <div className="text-3xl">💵</div>
             <div className="flex-1 min-w-[220px]">
-              <p className="text-sm font-bold text-white">Fee Platform per Tiket</p>
+              <p className="text-sm font-bold text-white">Fee Platform per Penyewa</p>
               <p className="text-xs text-gray-400">
-                Tarif dipilih sesuai kanal. Penjualan online <span className="font-bold text-red-300">tidak</span> ditambah tarif offline.
+                Tiap penyewa punya 2 angka sendiri. Penjualan online <span className="font-bold text-red-300">tidak</span> ditambah tarif offline.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="flex items-center gap-2 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2">
-              <div className="flex-1">
-                <p className="text-xs font-bold text-white">Offline (petugas &amp; agen)</p>
-                <p className="text-[11px] text-gray-400">Berlaku: {formatRupiah(tarifTersimpan.offline)} / tiket dewasa</p>
-              </div>
-              <input
-                type="number"
-                min={0}
-                step={500}
-                value={inputOffline}
-                onChange={(e) => setInputOffline(e.target.value)}
-                className="w-28 border border-gray-600 bg-gray-800 text-white rounded px-2 py-1.5 text-sm"
-              />
-            </div>
+          {penyewa.length === 0 ? (
+            <p className="text-sm text-gray-300">Belum ada penyewa terdaftar.</p>
+          ) : (
+            <div className="space-y-2">
+              {penyewa.map((row) => {
+                const nilai = isian[row.id] || { online: '0', offline: '0' }
+                return (
+                  <div key={row.id} className="bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 flex flex-wrap items-center gap-2">
+                    <div className="flex-1 min-w-[150px]">
+                      <p className="text-sm font-bold text-white">{row.nama}</p>
+                      <p className="text-[11px] text-gray-400">
+                        Berlaku: offline {formatRupiah(row.offline)} &bull; online {formatRupiah(row.online)} / tiket dewasa
+                      </p>
+                    </div>
 
-            <div className="flex items-center gap-2 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2">
-              <div className="flex-1">
-                <p className="text-xs font-bold text-white">Online (web)</p>
-                <p className="text-[11px] text-gray-400">Berlaku: {formatRupiah(tarifTersimpan.online)} / tiket dewasa</p>
-              </div>
-              <input
-                type="number"
-                min={0}
-                step={500}
-                value={inputOnline}
-                onChange={(e) => setInputOnline(e.target.value)}
-                className="w-28 border border-gray-600 bg-gray-800 text-white rounded px-2 py-1.5 text-sm"
-              />
-            </div>
-          </div>
+                    <label className="text-[11px] text-gray-400">
+                      Offline
+                      <input
+                        type="number"
+                        min={0}
+                        step={500}
+                        value={nilai.offline}
+                        onChange={(e) => setIsian({ ...isian, [row.id]: { ...nilai, offline: e.target.value } })}
+                        className="block w-24 border border-gray-600 bg-gray-800 text-white rounded px-2 py-1 text-sm mt-0.5"
+                      />
+                    </label>
 
-          <div className="flex justify-end mt-3">
-            <button
-              onClick={simpan}
-              disabled={proses || !adaTabel || !adaKanal}
-              className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white px-4 py-2 rounded text-sm font-bold"
-            >
-              {proses ? 'Menyimpan...' : 'Simpan Tarif'}
-            </button>
-          </div>
+                    <label className="text-[11px] text-gray-400">
+                      Online
+                      <input
+                        type="number"
+                        min={0}
+                        step={500}
+                        value={nilai.online}
+                        onChange={(e) => setIsian({ ...isian, [row.id]: { ...nilai, online: e.target.value } })}
+                        className="block w-24 border border-gray-600 bg-gray-800 text-white rounded px-2 py-1 text-sm mt-0.5"
+                      />
+                    </label>
+
+                    <button
+                      onClick={() => simpan(row.id)}
+                      disabled={sedangSimpan === row.id}
+                      className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white px-3 py-1.5 rounded text-xs font-bold self-end"
+                    >
+                      {sedangSimpan === row.id ? 'Menyimpan...' : 'Simpan'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
 
           {pesan && <p className="mt-3 text-xs text-green-300">{pesan}</p>}
-          {!adaTabel && (
-            <p className="mt-3 text-xs text-red-300">
-              Tabel <span className="font-mono">pengaturan_platform</span> belum ada. Jalankan SQL migrasi fee dulu.
-            </p>
-          )}
-          {!adaKanal && (
-            <p className="mt-3 text-xs text-red-300">
-              Kolom <span className="font-mono">fee_offline</span> / <span className="font-mono">fee_online</span> belum ada. Jalankan{' '}
-              <span className="font-mono">supabase/fee-kanal.sql</span> dulu.
-            </p>
-          )}
           <p className="mt-3 text-[11px] text-gray-400">
-            Catatan: nilai fee dibekukan di setiap transaksi. Transaksi lama yang belum punya catatan fee dihitung memakai nilai yang berlaku sekarang.
+            Aturan: Fee offline <span className="font-bold">memotong</span> penjualan pemilik (Net = Total Penjualan - Fee Agen - Fee Offline).
+            Fee online <span className="font-bold">ditambahkan</span> ke harga yang dibayar pembeli, jadi tidak memotong net pemilik.
+            Isi 0 kalau penyewa memang tanpa fee.
           </p>
         </div>
 
-        {/* RINGKASAN BULAN INI */}
-        <div className="bg-gray-800 border border-red-800 rounded-xl p-5 mb-6 space-y-2">
-          <p className="text-sm font-bold text-white">Fee {labelBulan(bulanAktif)}</p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="text-sm text-gray-300">{ringkas.tiket} tiket offline</p>
-            <p className="ml-auto text-lg font-bold text-red-300">{formatRupiah(ringkas.fee)}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-700 pt-2">
-            <p className="text-sm text-gray-300">{ringkas.tiketOnline} tiket online</p>
-            <p className="ml-auto text-lg font-bold text-amber-300">{formatRupiah(ringkas.feeOnline)}</p>
-          </div>
+
+        {/* RINGKASAN BULAN INI (PER PENYEWA) */}
+        <div className="bg-gray-800 border border-red-800 rounded-xl p-5 mb-6">
+          <p className="text-sm font-bold text-white mb-2">Fee {labelBulan(bulanAktif)}</p>
+
+          {daftarRingkas.length === 0 ? (
+            <p className="text-sm text-gray-300">Belum ada penjualan pada bulan ini.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-xs md:text-sm">
+                <thead className="text-gray-400">
+                  <tr>
+                    <th className="text-left py-1 pr-2">Penyewa</th>
+                    <th className="text-right py-1 px-2">Tiket Offline</th>
+                    <th className="text-right py-1 px-2">Fee Offline</th>
+                    <th className="text-right py-1 px-2">Tiket Online</th>
+                    <th className="text-right py-1 pl-2">Fee Online</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {daftarRingkas.map(([id, row]) => (
+                    <tr key={id} className="border-t border-gray-700">
+                      <td className="py-1.5 pr-2 font-bold text-white">{row.nama}</td>
+                      <td className="py-1.5 px-2 text-right text-gray-300">{row.tiketOffline}</td>
+                      <td className="py-1.5 px-2 text-right text-red-300">{formatRupiah(row.feeOffline)}</td>
+                      <td className="py-1.5 px-2 text-right text-gray-300">{row.tiketOnline}</td>
+                      <td className="py-1.5 pl-2 text-right text-amber-300">{formatRupiah(row.feeOnline)}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t-2 border-red-800 font-bold">
+                    <td className="py-1.5 pr-2 text-white">TOTAL</td>
+                    <td className="py-1.5 px-2 text-right text-white">{total.tiketOffline}</td>
+                    <td className="py-1.5 px-2 text-right text-red-300">{formatRupiah(total.feeOffline)}</td>
+                    <td className="py-1.5 px-2 text-right text-white">{total.tiketOnline}</td>
+                    <td className="py-1.5 pl-2 text-right text-amber-300">{formatRupiah(total.feeOnline)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <p className="mt-2 text-[11px] text-gray-400">
+            Fee offline = potongan penjualan pemilik. Fee online = biaya admin yang dibayar pembeli (pendapatan platform, bukan potongan pemilik).
+            Nilai dibekukan di setiap transaksi; transaksi lama tanpa catatan fee dihitung memakai fee penyewa yang berlaku sekarang.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -238,3 +309,4 @@ function PenerimaanFeeContent() {
     </div>
   )
 }
+
