@@ -226,6 +226,11 @@ function CetakUlangSuperadminContent() {
       teks_loket: detailPilih.teks_loket_print,
     })
     setPesan(result.message)
+    if (result.perluCetakBrowser) {
+      // HP/tablet tanpa Web Bluetooth: pakai dialog cetak browser dengan CSS
+      // `@media print` 58 mm (#area-tiket-ulang) milik halaman ini.
+      window.setTimeout(() => window.print(), 350)
+    }
   }
 
   function handleKembali() {
@@ -274,7 +279,7 @@ function CetakUlangSuperadminContent() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto w-full p-4 print:hidden">
+      <div className="flex-1 overflow-y-auto w-full p-4 print:overflow-visible">
         <div className="max-w-md mx-auto space-y-4">
           
           <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-200">

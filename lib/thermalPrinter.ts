@@ -23,7 +23,27 @@ function barisTeks(nilai: string): string {
   return hasil.map((b) => `${b}\n`).join('')
 }
 
-export async function cetakTiketThermal(tiket: any) {
+export type HasilCetakThermal = {
+  success: boolean
+  message: string
+  /**
+   * true = browser ini tidak punya Web Bluetooth (maupun Web Serial), mis.
+   * Safari/iOS, Firefox, atau WebView lama. Halaman pemanggil harus membuka
+   * dialog cetak browser (`window.print()`) memakai CSS `@media print` 58 mm.
+   */
+  perluCetakBrowser?: boolean
+}
+
+/** Kemampuan cetak langsung yang tersedia di browser ini. */
+export function dukunganCetak(): { bluetooth: boolean; serial: boolean } {
+  if (typeof navigator === 'undefined') return { bluetooth: false, serial: false }
+  return {
+    bluetooth: 'bluetooth' in navigator,
+    serial: 'serial' in navigator,
+  }
+}
+
+export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> {
   const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
   
   const teksFooter = `Perlihatkan e-tiket ke petugas\n${tiket.teks_loket || '-'}\n`
@@ -33,8 +53,14 @@ export async function cetakTiketThermal(tiket: any) {
   // =========================================================
   if (isMobile || !('serial' in navigator)) {
     if (!('bluetooth' in navigator)) {
-      alert('Browser Anda tidak mendukung Bluetooth. Gunakan Chrome terbaru.')
-      return { success: false, message: 'Browser tidak mendukung Web Bluetooth.' }
+      // HP/tablet tanpa Web Bluetooth (iOS/iPadOS, Firefox, WebView lama) tetap
+      // harus bisa mencetak. Jangan gagalkan: minta halaman membuka dialog cetak
+      // browser (AirPrint / printer jaringan / Simpan sebagai PDF).
+      return {
+        success: false,
+        perluCetakBrowser: true,
+        message: 'Printer Bluetooth tidak tersedia di browser ini. Dialog cetak browser dibuka - pilih printer atau Simpan sebagai PDF.',
+      }
     }
 
     try {

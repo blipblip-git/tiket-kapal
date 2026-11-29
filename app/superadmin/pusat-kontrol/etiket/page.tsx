@@ -408,6 +408,11 @@ function EtiketSuperadminContent() {
       teks_loket: t.pesanan.teks_loket_print 
     })
     setPesanShare(result.message)
+    if (result.perluCetakBrowser) {
+      // HP/tablet tanpa Web Bluetooth: cetak lewat dialog browser memakai CSS
+      // `@media print` 58 mm milik halaman ini (.thermal-wrapper).
+      window.setTimeout(() => window.print(), 350)
+    }
   }
 
   function handleKembali() {

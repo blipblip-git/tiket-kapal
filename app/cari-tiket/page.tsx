@@ -344,16 +344,18 @@ function CariTiketContent() {
                   </div>
                 </div>
 
-                {/* Tombol Aksi Kanan */}
-                <div className="w-[70px] flex-shrink-0 flex items-stretch">
+                {/* Tombol Aksi Kanan: tinggi tetap (h-9) dan dipusatkan supaya
+                    kotaknya sejajar dengan baris nama kapal, tidak lagi
+                    melar setinggi kartu. */}
+                <div className="w-[70px] flex-shrink-0 flex items-center justify-center">
                   {isLewat ? (
-                    <button disabled className="w-full flex items-center justify-center rounded-md bg-gray-200 text-gray-500 text-[10px] font-medium cursor-not-allowed text-center px-1">
+                    <button disabled className="w-full h-9 flex items-center justify-center rounded-md bg-gray-200 text-gray-500 text-[10px] leading-tight font-medium cursor-not-allowed text-center px-1">
                       Waktu Habis
                     </button>
                   ) : (
                     <button 
                       onClick={() => handleJualTiket(j.id)} 
-                      className="w-full flex items-center justify-center rounded-md bg-blue-600 text-white hover:bg-blue-700 text-[11px] font-bold shadow-sm transition-colors"
+                      className="w-full h-9 flex items-center justify-center rounded-md bg-blue-600 text-white hover:bg-blue-700 text-[11px] leading-tight font-bold shadow-sm transition-colors"
                     >
                       Jual Tiket
                     </button>
