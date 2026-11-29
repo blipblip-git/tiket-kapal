@@ -241,53 +241,53 @@ function JualTiketAgenContent() {
           {jadwalList.map((j) => {
             const isLewat = j.status_waktu === 'lewat'
             return (
-              <div 
-                key={j.id} 
-                className={`bg-white p-3 rounded-lg shadow-sm border flex items-stretch gap-3 ${
+              <div
+                key={j.id}
+                className={`bg-white p-3 rounded-lg shadow-sm border ${
                   isLewat ? 'border-gray-200 opacity-60' : 'border-gray-200'
                 }`}
               >
-                <div className="flex-1 min-w-0 flex flex-col justify-center">
-                  <div className="flex justify-between items-center mb-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className={`font-bold text-sm ${isLewat ? 'text-gray-500' : 'text-gray-900'} leading-tight`}>
-                        {j.jam_berangkat.substring(0,5)}
-                      </span>
-                      <span className={`text-[10px] font-semibold truncate ${isLewat ? 'text-gray-400' : 'text-blue-800'}`}>
-                        {j.rute_asal} - {j.rute_tujuan}
-                      </span>
-                    </div>
-                    <div className={`font-bold text-xs whitespace-nowrap ml-2 ${isLewat ? 'text-gray-400' : 'text-blue-600'}`}>
-                      Rp {j.harga.toLocaleString('id-ID')}
-                    </div>
+                {/* Baris 1: jam + rute (kiri), harga (kanan). Harga diberi
+                    flex-shrink-0 supaya tidak pernah tertimpa elemen lain. */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className={`flex-shrink-0 font-bold text-sm leading-tight ${isLewat ? 'text-gray-500' : 'text-gray-900'}`}>
+                      {j.jam_berangkat.substring(0,5)}
+                    </span>
+                    <span className={`truncate text-[10px] font-semibold ${isLewat ? 'text-gray-400' : 'text-blue-800'}`}>
+                      {j.rute_asal} - {j.rute_tujuan}
+                    </span>
                   </div>
-                  
-                  <div className="flex justify-between items-end mt-1">
-                    <div className="min-w-0 pr-2">
-                      <p className={`font-bold text-xs truncate leading-tight ${isLewat ? 'text-gray-500' : 'text-gray-900'}`}>
-                        {j.nama_kapal}
-                      </p>
-                      <p className={`text-[10px] mt-0.5 ${isLewat ? 'text-gray-400' : 'text-gray-600'}`}>
-                        Sisa kursi: <span className={`font-bold ${isLewat ? 'text-gray-400' : 'text-green-700'}`}>{j.kursi_kosong}</span> / {j.total_kursi}
-                      </p>
-                    </div>
+                  <div className={`flex-shrink-0 whitespace-nowrap font-bold text-xs ${isLewat ? 'text-gray-400' : 'text-blue-600'}`}>
+                    Rp {j.harga.toLocaleString('id-ID')}
                   </div>
                 </div>
 
-                <div className="w-[70px] flex-shrink-0 flex items-stretch">
+                {/* Baris 2: nama kapal (kiri) + tombol Jual Tiket kecil (kanan).
+                    Tombol setinggi h-6 dan sebaris dengan nama kapal: tidak
+                    menimpa harga, tidak melar setinggi kartu, dan turun ke bawah. */}
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <p className={`min-w-0 truncate font-bold text-xs leading-tight ${isLewat ? 'text-gray-500' : 'text-gray-900'}`}>
+                    {j.nama_kapal}
+                  </p>
                   {isLewat ? (
-                    <button disabled className="w-full flex items-center justify-center rounded-md bg-gray-200 text-gray-500 text-[10px] font-medium cursor-not-allowed text-center px-1">
+                    <span className="flex h-6 flex-shrink-0 items-center rounded bg-gray-200 px-2 text-[9px] font-medium leading-none text-gray-500">
                       Waktu Habis
-                    </button>
+                    </span>
                   ) : (
-                    <button 
-                      onClick={() => handleJualTiket(j.id)} 
-                      className="w-full flex items-center justify-center rounded-md bg-blue-600 text-white hover:bg-blue-700 text-[11px] font-bold shadow-sm transition-colors"
+                    <button
+                      onClick={() => handleJualTiket(j.id)}
+                      className="flex h-6 flex-shrink-0 items-center rounded bg-blue-600 px-2 text-[10px] font-bold leading-none text-white shadow-sm transition-colors hover:bg-blue-700"
                     >
                       Jual Tiket
                     </button>
                   )}
                 </div>
+
+                {/* Baris 3: sisa kursi */}
+                <p className={`mt-0.5 text-[10px] ${isLewat ? 'text-gray-400' : 'text-gray-600'}`}>
+                  Sisa kursi: <span className={`font-bold ${isLewat ? 'text-gray-400' : 'text-green-700'}`}>{j.kursi_kosong}</span> / {j.total_kursi}
+                </p>
               </div>
             )
           })}

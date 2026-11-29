@@ -23,13 +23,23 @@ function barisTeks(nilai: string): string {
   return hasil.map((b) => `${b}\n`).join('')
 }
 
+/**
+ * Pesan baku saat browser tidak punya Web Bluetooth. Jangan diganti menjadi
+ * `alert` dan jangan membuat halaman langsung memanggil `window.print()`:
+ * dialog cetak browser yang muncul sendiri terasa seperti "dilarikan ke
+ * gambar" dan mengganggu alur petugas (lihat PROJECT-NOTES V-REVISI3).
+ */
+export const PESAN_TANPA_BLUETOOTH =
+  'Cetak langsung ke printer thermal hanya bisa dari Chrome (HP/tablet). Browser ini tidak mendukung Bluetooth, jadi tombol Cetak Thermal tidak bisa mengirim ke printer. Buka aplikasi ini di Chrome lalu cetak lagi - atau tekan "Cetak via Browser" untuk mencetak lewat dialog HP (kertas 58 mm).'
+
 export type HasilCetakThermal = {
   success: boolean
   message: string
   /**
    * true = browser ini tidak punya Web Bluetooth (maupun Web Serial), mis.
-   * Safari/iOS, Firefox, atau WebView lama. Halaman pemanggil harus membuka
-   * dialog cetak browser (`window.print()`) memakai CSS `@media print` 58 mm.
+   * Safari/iOS, Firefox, browser bawaan HP, atau WebView aplikasi chat.
+   * Halaman pemanggil HANYA menampilkan tombol "Cetak via Browser" - jangan
+   * memanggil `window.print()` otomatis.
    */
   perluCetakBrowser?: boolean
 }
@@ -53,13 +63,15 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
   // =========================================================
   if (isMobile || !('serial' in navigator)) {
     if (!('bluetooth' in navigator)) {
-      // HP/tablet tanpa Web Bluetooth (iOS/iPadOS, Firefox, WebView lama) tetap
-      // harus bisa mencetak. Jangan gagalkan: minta halaman membuka dialog cetak
-      // browser (AirPrint / printer jaringan / Simpan sebagai PDF).
+      // HP/tablet tanpa Web Bluetooth (iOS/iPadOS, Firefox, browser bawaan HP,
+      // WebView WhatsApp/Instagram). Jalur Bluetooth TIDAK diubah sedikit pun;
+      // di sini hanya dilaporkan bahwa browser ini tidak bisa mencetak langsung.
+      // Halaman menampilkan tombol "Cetak via Browser" (tidak otomatis), supaya
+      // petugas tidak tiba-tiba dilempar ke pratinjau cetak browser.
       return {
         success: false,
         perluCetakBrowser: true,
-        message: 'Printer Bluetooth tidak tersedia di browser ini. Dialog cetak browser dibuka - pilih printer atau Simpan sebagai PDF.',
+        message: PESAN_TANPA_BLUETOOTH,
       }
     }
 

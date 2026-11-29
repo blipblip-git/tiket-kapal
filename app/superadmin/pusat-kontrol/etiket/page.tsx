@@ -74,6 +74,9 @@ function EtiketSuperadminContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [pesanShare, setPesanShare] = useState('')
+  // true = browser ini tidak punya Web Bluetooth; tampilkan tombol cetak
+  // lewat dialog browser (tidak dibuka otomatis).
+  const [tawarkanCetakBrowser, setTawarkanCetakBrowser] = useState(false)
   // Browser tanpa Web Share berkas (browser bawaan Huawei, WebView WhatsApp)
   // tidak bisa mengirim gambar sama sekali. Daripada berhenti di pesan error,
   // gambar ditampilkan besar: "tekan & tahan -> Simpan gambar" pasti masuk
@@ -408,11 +411,16 @@ function EtiketSuperadminContent() {
       teks_loket: t.pesanan.teks_loket_print 
     })
     setPesanShare(result.message)
-    if (result.perluCetakBrowser) {
-      // HP/tablet tanpa Web Bluetooth: cetak lewat dialog browser memakai CSS
-      // `@media print` 58 mm milik halaman ini (.thermal-wrapper).
-      window.setTimeout(() => window.print(), 350)
-    }
+    // Browser tanpa Web Bluetooth: cukup tawarkan tombol "Cetak via Browser".
+    // JANGAN memanggil window.print() otomatis - petugas merasa "dilarikan ke
+    // gambar" dan alur cetak thermal Bluetooth-nya jadi terganggu (V-REVISI3).
+    setTawarkanCetakBrowser(Boolean(result.perluCetakBrowser))
+  }
+
+  function handleCetakBrowser() {
+    // Dialog cetak browser memakai CSS @media print 58 mm milik halaman ini
+    // (.thermal-wrapper). Jeda kecil supaya pesan status sempat tampil.
+    window.setTimeout(() => window.print(), 150)
   }
 
   function handleKembali() {
@@ -541,7 +549,7 @@ function EtiketSuperadminContent() {
           .print-hidden { display: none !important; }
           body * { visibility: hidden; }
           .thermal-wrapper, .thermal-wrapper * { visibility: visible; }
-          .thermal-wrapper { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 5px; }
+          .thermal-wrapper { position: absolute; left: 0; top: 0; width: 58mm; max-width: 100%; margin: 0; padding: 5px; }
           .thermal-card { box-shadow: none !important; border: none !important; padding: 0 !important; }
         }
       `}} />
@@ -604,6 +612,15 @@ function EtiketSuperadminContent() {
               className="w-full bg-orange-500 text-white py-2 md:py-2.5 rounded-md hover:bg-orange-600 text-[11px] md:text-sm font-bold shadow-sm transition-colors"
             >
               Cetak Thermal
+            </button>
+          )}
+
+          {tawarkanCetakBrowser && (
+            <button
+              onClick={handleCetakBrowser}
+              className="w-full bg-amber-500 text-white py-2 md:py-2.5 rounded-md hover:bg-amber-600 text-[11px] md:text-sm font-bold shadow-sm transition-colors"
+            >
+              Cetak via Browser (58 mm)
             </button>
           )}
 
