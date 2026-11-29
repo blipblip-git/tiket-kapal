@@ -47,6 +47,45 @@ export const PESAN_TANPA_BLUETOOTH =
 export const PESAN_GAGAL_BLUETOOTH =
   'Printer RPP02N gagal disambungkan (printer hanya bisa dipakai satu perangkat). Pastikan printer menyala dan dekat HP, lalu tekan Cetak Thermal sekali lagi. Dialog cetak HP tetap dibuka sebagai cadangan - pilih RPP02N di sana.'
 
+/**
+ * Nama situs yang sedang dibuka (`www.lintasair.com` atau `demo.lintasair.com`).
+ * Chrome menyimpan izin Bluetooth PER SITUS, jadi izin yang sudah jalan di REAL
+ * belum tentu berlaku di DEMO - pesan di layar harus menyebut situs yang benar
+ * supaya petugas tahu situs mana yang izinnya harus dibuka.
+ */
+function namaSitus(): string {
+  try {
+    return typeof location !== 'undefined' && location.host ? location.host : 'situs ini'
+  } catch {
+    return 'situs ini'
+  }
+}
+
+/**
+ * Pesan gagal sambung yang menyebut SITUS dan NAMA GALAT aslinya. Tanpa ini
+ * keluhan "REAL bisa, DEMO tidak" tidak bisa ditelusuri dari layar HP: teks
+ * harus membedakan izin diblokir (NotAllowedError), printer sibuk, dan galat
+ * lain. Tetap satu ketukan - halaman langsung membuka dialog cetak HP.
+ */
+export function pesanGagalBluetooth(namaGalat?: string): string {
+  const host = namaSitus()
+  const galat = String(namaGalat || '')
+  if (galat === 'NotAllowedError' || galat === 'SecurityError') {
+    return `Izin Bluetooth untuk ${host} diblokir browser. Buka Chrome - ketuk ikon gembok di address bar - Izin/Setelan situs - Bluetooth - Izinkan, lalu tekan Cetak Thermal sekali lagi (izin di REAL tidak berlaku di DEMO). Dialog cetak HP tetap dibuka sebagai cadangan.`
+  }
+  return `${PESAN_GAGAL_BLUETOOTH} [${host}${galat ? ` / ${galat}` : ''}]`
+}
+
+/**
+ * Sama seperti PESAN_TANPA_BLUETOOTH, ditambah pengingat: kalau halaman dibuka
+ * dari aplikasi yang dipasang di layar utama (PWA) dan Web Bluetooth tidak ada,
+ * buka alamatnya di Chrome - di sana jalur Bluetooth tersedia.
+ */
+export function pesanTanpaBluetooth(): string {
+  const host = namaSitus()
+  return `Printer Bluetooth tidak terdeteksi di browser ini (${host}), jadi dialog cetak HP dibuka otomatis - pilih printer RPP02N (jangan "Simpan sebagai PDF"). Cetak langsung tanpa dialog hanya bisa dari Chrome; kalau ini aplikasi yang dipasang di layar utama, buka ${host} di Chrome.`
+}
+
 export type HasilCetakThermal = {
   success: boolean
   message: string
@@ -85,7 +124,7 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
       return {
         success: false,
         perluCetakBrowser: true,
-        message: PESAN_TANPA_BLUETOOTH,
+        message: pesanTanpaBluetooth(),
       }
     }
 
@@ -263,10 +302,7 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
       return {
         success: false,
         perluCetakBrowser: true,
-        message:
-          nama === 'NotAllowedError'
-            ? 'Izin Bluetooth ditolak browser. Beri izin Bluetooth untuk lintasair.com, lalu tekan Cetak Thermal sekali lagi. Dialog cetak HP tetap dibuka sebagai cadangan.'
-            : PESAN_GAGAL_BLUETOOTH,
+        message: pesanGagalBluetooth(nama),
       }
     } finally {
       // Link BLE wajib dilepas, berhasil maupun gagal: printer RPP02N hanya
