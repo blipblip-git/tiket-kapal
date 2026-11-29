@@ -11,7 +11,8 @@ import {
   catatAudit,
   type Profile
 } from '@/lib/supabase'
-import { ambilTarifFee, feePesananAda, feePlatformBaris } from '@/lib/fee'
+import { feePesananAda, feePlatformBaris } from '@/lib/fee'
+import { petaFeePenyewa } from '@/lib/feePenyewa'
 
 // Supabase membatasi maksimal 1000 baris per permintaan → wajib ambil bertahap.
 const UKURAN_HALAMAN = 1000
@@ -342,7 +343,9 @@ async function ambilDataPlatform(lapor?: (pesan: string) => void) {
   )
 
   lapor?.('Menghitung total fee platform...')
-  const tarif = await ambilTarifFee()
+  // Fee platform per penyewa (fee_offline / fee_online). Tidak ada tarif global.
+  const daftarFee = await petaFeePenyewa()
+  const feePenyewa = new Map(daftarFee.map((p) => [p.id, p]))
   const pakaiSnapshot = await feePesananAda()
   const kolom = [
     'id, kanal',
@@ -368,14 +371,19 @@ async function ambilDataPlatform(lapor?: (pesan: string) => void) {
     if (!peta.has(kunci)) peta.set(kunci, { bulan, nama, tiket: 0, fee: 0 })
     const baris = peta.get(kunci)!
     baris.tiket += 1
-    baris.fee += feePlatformBaris(p, tarif)
+    // Cadangan tiket lama: fee penyewa pemilik jadwal sesuai kanal.
+    const feeMilik = feePenyewa.get(pemilik)
+    baris.fee += feePlatformBaris(p, {
+      offline: feeMilik?.offline || 0,
+      online: feeMilik?.online || 0
+    })
   })
 
   const feeBulanan = [...peta.values()].sort(
     (a, b) => a.bulan.localeCompare(b.bulan) || a.nama.localeCompare(b.nama)
   )
 
-  return { tenant, namaTenant, masterKota, masterRute, feeBulanan, feeBerlaku: tarif.offline, feeOnline: tarif.online }
+  return { tenant, namaTenant, masterKota, masterRute, feeBulanan, feePenyewa: daftarFee }
 }
 
 type DataPlatform = Awaited<ReturnType<typeof ambilDataPlatform>>
@@ -408,11 +416,13 @@ function buatBarisPlatform(data: DataPlatform): Record<string, Record<string, un
       'Total Fee Platform': f.fee
     })),
     'Pengaturan Platform': [
-      { Keterangan: 'Fee Platform Offline per Tiket', Nilai: data.feeBerlaku },
-      { Keterangan: 'Fee Platform Online per Tiket', Nilai: data.feeOnline },
+      {
+        Keterangan: 'Fee Platform',
+        Nilai: 'Per penyewa (Fee Online / Fee Offline), bukan tarif global'
+      },
       {
         Keterangan: 'Dasar Perhitungan',
-        Nilai: 'Semua tiket berstatus paid (petugas/agen/online). Tarif dipilih sesuai kanal dan tidak dijumlah. Nilai snapshot per tiket dipakai bila ada; kalau kosong memakai tarif yang berlaku sekarang.'
+        Nilai: 'Semua tiket berstatus paid (petugas/agen/online). Fee dipilih sesuai kanal dan tidak dijumlah. Nilai snapshot per tiket dipakai bila ada; kalau kosong memakai fee penyewa yang berlaku sekarang.'
       }
     ]
   }

@@ -3,7 +3,8 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
-import { ambilTarifFee, feePesananAda, feePlatformBaris } from '@/lib/fee'
+import { feePesananAda, feePlatformBaris } from '@/lib/fee'
+import { ambilFeePenyewa } from '@/lib/feePenyewa'
 
 type LaporanBulanan = {
   bulan: string
@@ -85,7 +86,8 @@ function RekapBagiHasilKapalContent() {
 
   async function fetchLaporanBulanan(p: Profile) {
     const operatorId = p.operator_id || p.id
-    const tarif = await ambilTarifFee()
+    const feeMilik = await ambilFeePenyewa(operatorId)
+    const tarif = { offline: feeMilik.offline, online: feeMilik.online }
     const pakaiSnapshot = await feePesananAda()
     const kolom = [
       'id, is_balita, kanal',
@@ -145,7 +147,8 @@ function RekapBagiHasilKapalContent() {
     setTanggalDipilih(null)
 
     const operatorId = profile.operator_id || profile.id
-    const tarif = await ambilTarifFee()
+    const feeMilik = await ambilFeePenyewa(operatorId)
+    const tarif = { offline: feeMilik.offline, online: feeMilik.online }
     const pakaiSnapshot = await feePesananAda()
     const kolom = ['id, is_balita, kanal', pakaiSnapshot ? 'fee_platform' : '', 'jadwal:jadwal_id(tanggal)']
       .filter(Boolean)
@@ -197,7 +200,8 @@ function RekapBagiHasilKapalContent() {
     setTanggalDipilih(tanggal)
     
     const operatorId = profile.operator_id || profile.id
-    const tarif = await ambilTarifFee()
+    const feeMilik = await ambilFeePenyewa(operatorId)
+    const tarif = { offline: feeMilik.offline, online: feeMilik.online }
     const pakaiSnapshot = await feePesananAda()
 
     const { data: templateData } = await supabase
