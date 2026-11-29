@@ -36,6 +36,17 @@ function barisTeks(nilai: string): string {
 export const PESAN_TANPA_BLUETOOTH =
   'Printer Bluetooth tidak terdeteksi di browser ini, jadi dialog cetak HP dibuka otomatis - pilih printer RPP02N (jangan "Simpan sebagai PDF"). Cetak langsung tanpa dialog hanya bisa dari Chrome.'
 
+/**
+ * Pesan saat printer SUDAH terpilih tapi sambungannya gagal. RPP02N adalah
+ * printer BLE: hanya melayani SATU perangkat pada satu waktu. Kalau printer
+ * masih terpegang HP/PC lain (atau sisa sambungan yang tidak dilepas), printer
+ * yang sama tidak bisa dipakai di tablet/HP kedua - ini yang membuat cetak
+ * "kadang bisa, kadang tidak". Tidak ada tombol tambahan: halaman tetap
+ * langsung membuka dialog cetak browser sebagai cadangan.
+ */
+export const PESAN_GAGAL_BLUETOOTH =
+  'Printer RPP02N gagal disambungkan (printer hanya bisa dipakai satu perangkat). Pastikan printer menyala dan dekat HP, lalu tekan Cetak Thermal sekali lagi. Dialog cetak HP tetap dibuka sebagai cadangan - pilih RPP02N di sana.'
+
 export type HasilCetakThermal = {
   success: boolean
   message: string
@@ -59,7 +70,7 @@ export function dukunganCetak(): { bluetooth: boolean; serial: boolean } {
 
 export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> {
   const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
-  
+
   const teksFooter = `Perlihatkan e-tiket ke petugas\n${tiket.teks_loket || '-'}\n`
 
   // =========================================================
@@ -78,16 +89,32 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
       }
     }
 
+    // RPP02N = printer BLE (GATT 18f0). Link-nya HARUS dilepas lagi di blok
+    // `finally`, termasuk saat gagal di tengah jalan: printer BLE hanya
+    // melayani satu perangkat, jadi sisa sambungan membuat HP/tablet lain
+    // tidak bisa mencetak sampai printer dimatikan.
+    let device: any = null
+
     try {
-      const device = await (navigator as any).bluetooth.requestDevice({
+      device = await (navigator as any).bluetooth.requestDevice({
         acceptAllDevices: true,
         optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2']
       })
 
       if (!device.gatt) throw new Error('Gagal terhubung ke GATT server.')
-      
-      const server = await device.gatt.connect()
-      
+
+      // Percobaan pertama bisa gagal hanya karena link lama (dari HP/PC lain)
+      // belum dilepas printer. Coba sekali lagi setelah 1,2 detik.
+      let server: any = null
+      for (let percobaan = 0; percobaan < 2 && !server; percobaan++) {
+        try {
+          server = await device.gatt.connect()
+        } catch (e) {
+          if (percobaan === 1) throw e
+          await new Promise((r) => setTimeout(r, 1200))
+        }
+      }
+
       let service
       try {
         service = await server.getPrimaryService('000018f0-0000-1000-8000-00805f9b34fb')
@@ -97,27 +124,38 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
 
       const characteristics = await service.getCharacteristics()
       const writeCharacteristic = characteristics.find((c: any) => c.properties.write || c.properties.writeWithoutResponse)
-      
+
       if (!writeCharacteristic) throw new Error('Karakteristik printer tidak ditemukan.')
+
+      // Sebagian printer BLE hanya mengumumkan `writeWithoutResponse`.
+      // `writeValue()` pada karakteristik seperti itu melempar NotSupportedError,
+      // jadi pakai method sesuai properti karakteristiknya.
+      const tulis = async (chunk: Uint8Array) => {
+        if (writeCharacteristic.properties.write) {
+          await writeCharacteristic.writeValue(chunk)
+        } else {
+          await writeCharacteristic.writeValueWithoutResponse(chunk)
+        }
+      }
 
       const qrUrlForPrint = await QRCode.toDataURL(tiket.kode_tiket, { width: 200, margin: 1 })
       const img = new Image()
       img.src = qrUrlForPrint
       await new Promise((resolve) => { img.onload = resolve })
-      
+
       const canvas = document.createElement('canvas')
       canvas.width = img.width
       canvas.height = img.height
       const ctx = canvas.getContext('2d')
       if (!ctx) throw new Error('Gagal membuat canvas')
       ctx.drawImage(img, 0, 0)
-      
+
       const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height)
       const widthBytes = Math.ceil(canvas.width / 8)
       const height = canvas.height
-      
+
       let rasterData = `\x1D\x76\x30\x00${String.fromCharCode(widthBytes % 256, Math.floor(widthBytes / 256), height % 256, Math.floor(height / 256))}`
-      
+
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < widthBytes; x++) {
           let byte = 0
@@ -162,12 +200,12 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
       textData += teksFooter
 
       const encoder = new TextEncoder()
-      
+
       const sendData = async (data: Uint8Array) => {
         const CHUNK_SIZE = 100
         for (let i = 0; i < data.length; i += CHUNK_SIZE) {
           const chunk = data.slice(i, i + CHUNK_SIZE)
-          await writeCharacteristic.writeValue(chunk)
+          await tulis(chunk)
           await new Promise(r => setTimeout(r, 10))
         }
       }
@@ -179,7 +217,7 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
         const CHUNK_SIZE = 100
         for (let i = 0; i < data.length; i += CHUNK_SIZE) {
           const chunk = data.slice(i, i + CHUNK_SIZE)
-          await writeCharacteristic.writeValue(chunk)
+          await tulis(chunk)
           await new Promise(r => setTimeout(r, 10))
           if (i > 0 && i % 1000 === 0) {
             await new Promise(r => setTimeout(r, 80))
@@ -206,10 +244,8 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
       await sendData(encoder.encode('\x1B\x4A\x48\x1D\x56\x00'))
       await new Promise((r) => setTimeout(r, 600)) // beri waktu potong selesai
 
-      device.gatt.disconnect()
-      
       return { success: true, message: '✅ Berhasil dikirim ke printer Bluetooth!' }
-      
+
     } catch (err: any) {
       console.error(err)
       // Dibatalkan sendiri oleh petugas (daftar perangkat ditutup) = jangan
@@ -221,13 +257,24 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
         }
       }
       // Bluetooth diblokir kebijakan/permission atau koneksi ke printer gagal:
-      // jangan berhenti di pesan error. Halaman akan langsung membuka dialog
+      // jangan berhenti di pesan error. Halaman tetap langsung membuka dialog
       // cetak HP (RPP02N) supaya tiket tetap tercetak dalam satu ketukan.
+      const nama = String(err?.name || '')
       return {
         success: false,
         perluCetakBrowser: true,
-        message: PESAN_TANPA_BLUETOOTH,
+        message:
+          nama === 'NotAllowedError'
+            ? 'Izin Bluetooth ditolak browser. Beri izin Bluetooth untuk lintasair.com, lalu tekan Cetak Thermal sekali lagi. Dialog cetak HP tetap dibuka sebagai cadangan.'
+            : PESAN_GAGAL_BLUETOOTH,
       }
+    } finally {
+      // Link BLE wajib dilepas, berhasil maupun gagal: printer RPP02N hanya
+      // melayani satu perangkat, jadi sisa sambungan membuat HP/tablet lain
+      // gagal menyambung sampai printer dimatikan.
+      try {
+        if (device?.gatt?.connected) device.gatt.disconnect()
+      } catch {}
     }
   }
 
@@ -236,24 +283,24 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
   // =========================================================
   try {
     const qrUrlForPrint = await QRCode.toDataURL(tiket.kode_tiket, { width: 200, margin: 1 })
-    
+
     const img = new Image()
     img.src = qrUrlForPrint
     await new Promise((resolve) => { img.onload = resolve })
-    
+
     const canvas = document.createElement('canvas')
     canvas.width = img.width
     canvas.height = img.height
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('Gagal membuat canvas')
     ctx.drawImage(img, 0, 0)
-    
+
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height)
     const widthBytes = Math.ceil(canvas.width / 8)
     const height = canvas.height
-    
+
     let rasterData = `\x1D\x76\x30\x00${String.fromCharCode(widthBytes % 256, Math.floor(widthBytes / 256), height % 256, Math.floor(height / 256))}`
-    
+
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < widthBytes; x++) {
         let byte = 0
@@ -276,7 +323,7 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
 
     const port = await (navigator as any).serial.requestPort()
     await port.open({ baudRate: 9600 })
-    
+
     const encoder = new TextEncoder()
     const writer = port.writable.getWriter()
 
@@ -311,7 +358,7 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
       imageBytes[i] = rasterData.charCodeAt(i)
     }
     await writer.write(imageBytes)
-    
+
     // === LAPTOP: FEED SEBELUM CUT 72 DOTS ===
     // \x1B\x4A\x48 = ESC J 72
     const endData = '\x1B\x4A\x48\x1D\x56\x00' 
@@ -319,11 +366,22 @@ export async function cetakTiketThermal(tiket: any): Promise<HasilCetakThermal> 
 
     writer.releaseLock()
     await port.close()
-    
+
     return { success: true, message: '✅ Berhasil dikirim ke printer!' }
-    
+
   } catch (err: any) {
     console.error(err)
-    return { success: false, message: '❌ Gagal mencetak: ' + (err.message || 'Pastikan printer menyala dan port dipilih.') }
+    // Laptop tanpa port serial (mis. printer Bluetooth BLE yang tidak punya
+    // port USB/serial, atau petugas menutup daftar port): jangan berhenti di
+    // pesan error - buka dialog cetak browser sekali ketuk (printer jaringan /
+    // USB yang terpasang di sistem tetap bisa dipakai dari sana).
+    return {
+      success: false,
+      perluCetakBrowser: true,
+      message:
+        'Printer serial tidak terpilih (' +
+        (err?.message || 'daftar port ditutup') +
+        '). Dialog cetak browser dibuka otomatis sebagai cadangan.',
+    }
   }
 }
