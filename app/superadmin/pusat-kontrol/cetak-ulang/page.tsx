@@ -253,8 +253,7 @@ function CetakUlangSuperadminContent() {
             position: absolute; 
             left: 0; 
             top: 0; 
-            width: 58mm;
-            max-width: 100%;
+            width: 100%;
             margin: 0;
             padding: 5px; 
             border: none !important; 

@@ -536,7 +536,7 @@ function EtiketSuperadminContent() {
           .print-hidden { display: none !important; }
           body * { visibility: hidden; }
           .thermal-wrapper, .thermal-wrapper * { visibility: visible; }
-          .thermal-wrapper { position: absolute; left: 0; top: 0; width: 58mm; max-width: 100%; margin: 0; padding: 5px; }
+          .thermal-wrapper { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 5px; }
           .thermal-card { box-shadow: none !important; border: none !important; padding: 0 !important; }
         }
       `}} />
