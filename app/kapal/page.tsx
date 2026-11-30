@@ -11,6 +11,7 @@ import { keJudul } from '@/lib/teks'
 type Kapal = {
   id: string
   nama: string
+  nomor_voy: string | null
   kapasitas: number
   layout_kursi: string | null
   status: string
@@ -37,6 +38,7 @@ function KapalContent() {
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [nama, setNama] = useState('')
+  const [nomorVoy, setNomorVoy] = useState('')
   const [kapasitas, setKapasitas] = useState('')
   const [layout, setLayout] = useState('tanpa_layout')
   const [namaKapten, setNamaKapten] = useState('')
@@ -81,6 +83,7 @@ function KapalContent() {
   const resetForm = () => {
     setEditId(null)
     setNama('')
+    setNomorVoy('')
     setKapasitas('')
     setLayout('tanpa_layout')
     setNamaKapten('')
@@ -93,6 +96,7 @@ function KapalContent() {
   const handleEdit = (k: Kapal) => {
     setEditId(k.id)
     setNama(k.nama)
+    setNomorVoy(k.nomor_voy || '')
     setKapasitas(k.kapasitas.toString())
     setLayout(k.layout_kursi || 'tanpa_layout')
     setNamaKapten(k.nama_kapten || '')
@@ -157,6 +161,7 @@ function KapalContent() {
     try {
       const payload = {
         nama,
+        nomor_voy: nomorVoy.trim() || null,
         kapasitas: parseInt(kapasitas),
         layout_kursi: layout,
         nama_kapten: namaKapten || null,
@@ -196,6 +201,8 @@ function KapalContent() {
       const pesan = err?.message || 'Terjadi kesalahan'
       if (pesan.includes('nama_abk')) {
         setError("Kolom ABK belum ada di database. Jalankan dulu di Supabase: alter table public.kapal add column if not exists nama_abk text[] default '{}';")
+      } else if (pesan.includes('nomor_voy')) {
+        setError("Kolom Nomor Voy belum ada di database. Jalankan dulu di Supabase: alter table public.kapal add column if not exists nomor_voy text;")
       } else {
         setError(pesan)
       }
@@ -241,6 +248,11 @@ function KapalContent() {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Nama Kapal</label>
                   <input type="text" value={nama} onChange={e => setNama(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: SB. Andalas 1" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Nomor Voy</label>
+                  <input type="text" value={nomorVoy} onChange={e => setNomorVoy(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: 0123" />
+                  <p className="text-xs text-gray-500 mt-1">Muncul di kepala manifest syahbandar.</p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Kapasitas Kursi</label>
@@ -332,7 +344,12 @@ function KapalContent() {
               </div>
 
               <div className="flex-1 flex flex-col justify-center w-full md:border-l md:border-gray-200 md:pl-4">
-                <h3 className="font-bold text-lg text-gray-900 mb-1">{k.nama}</h3>
+                <h3 className="font-bold text-lg text-gray-900 mb-1">
+                  {k.nama}
+                  {k.nomor_voy && (
+                    <span className="ml-2 text-xs font-medium text-gray-500">Voy {k.nomor_voy}</span>
+                  )}
+                </h3>
                 <div className="text-sm text-gray-600 flex flex-col md:flex-row gap-2 md:gap-6">
                   <p>Kapasitas: <span className="font-medium text-gray-900">{k.kapasitas} Kursi</span></p>
                   <p>Kapten: <span className="font-medium text-gray-900">{k.nama_kapten || '-'}</span></p>

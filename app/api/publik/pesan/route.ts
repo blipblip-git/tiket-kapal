@@ -23,7 +23,7 @@ const MAKS_PENUMPANG = 8
 // memori proses) supaya tetap berlaku walau request jatuh ke instance lain.
 const BATAS_PENDING_PER_HP = Math.max(1, Number(process.env.BATAS_PENDING_PER_HP) || 10)
 
-type PenumpangMasuk = { nama?: unknown; nik?: unknown; balita?: unknown }
+type PenumpangMasuk = { nama?: unknown; nik?: unknown; jenis_kelamin?: unknown; balita?: unknown }
 
 
 // NIK disimpan tersamar seperti alur lama (hanya 4 digit terakhir).
@@ -84,20 +84,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Kursi yang dipilih tidak boleh dobel.' }, { status: 400 })
   }
 
-  let dataPenumpang: { nama: string; nik: string; balita: string[] }[]
+  let dataPenumpang: { nama: string; nik: string; jenis_kelamin: string; balita: string[] }[]
   try {
     dataPenumpang = penumpang.map((p, i) => {
       const nama = String(p?.nama || '').trim()
       const nik = String(p?.nik || '').replace(/\D/g, '')
+      const jenisKelamin = String(p?.jenis_kelamin || '').trim().toUpperCase()
       const balita = Array.isArray(p?.balita)
         ? (p.balita as unknown[]).map((b) => String(b || '').trim()).filter(Boolean)
         : []
 
       if (nama.length < 2 || nama.length > 100) throw new Error(`Nama penumpang #${i + 1} tidak valid.`)
       if (nik.length !== 16) throw new Error(`NIK penumpang #${i + 1} harus 16 digit.`)
+      if (jenisKelamin !== 'L' && jenisKelamin !== 'P') {
+        throw new Error(`Jenis kelamin penumpang #${i + 1} wajib dipilih (L/P).`)
+      }
       if (balita.length > 4) throw new Error(`Balita penumpang #${i + 1} terlalu banyak.`)
 
-      return { nama: keJudul(nama), nik: maskNik(nik), balita }
+      return { nama: keJudul(nama), nik: maskNik(nik), jenis_kelamin: jenisKelamin, balita }
     })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 400 })
@@ -200,6 +204,7 @@ export async function POST(request: Request) {
         kursi_id: kursiId,
         nama_penumpang: p.nama,
         nik: p.nik,
+        jenis_kelamin: p.jenis_kelamin,
         nomor_hp: nomorHp,
         kanal: 'online',
         status: 'pending',
@@ -224,6 +229,7 @@ export async function POST(request: Request) {
           kursi_id: null,
           nama_penumpang: keJudul(namaBalita),
           nik: null,
+          jenis_kelamin: null,
           nomor_hp: nomorHp,
           kanal: 'online',
           status: 'pending',

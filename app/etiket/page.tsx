@@ -101,7 +101,11 @@ function TiketCard({ tiket, detail }: { tiket: TiketLengkap; detail: Detail }) {
         <div className="flex justify-between">
           <span className="text-gray-500">Nama / Kursi</span>
           <span className="font-bold text-gray-900 text-right">
-            {tiket.pesanan.nama_penumpang} / {tiket.nomor_kursi}
+            {tiket.pesanan.nama_penumpang}
+            {!tiket.pesanan.is_balita && (tiket.pesanan.jenis_kelamin === 'L' || tiket.pesanan.jenis_kelamin === 'P') && (
+              <span className="font-bold"> ({tiket.pesanan.jenis_kelamin})</span>
+            )}
+            {' / '}{tiket.nomor_kursi}
             {tiket.pesanan.is_balita && <span className="text-[9px] text-orange-600 ml-1">(Balita)</span>}
           </span>
         </div>

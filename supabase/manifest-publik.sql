@@ -11,8 +11,9 @@
 -- selalu kosong walau jadwalnya ada.
 --
 -- Solusi: satu RPC SECURITY DEFINER yang HANYA mengembalikan kolom manifest
--- (nama, kursi, status boarding, balita) untuk jadwal yang diminta — tanpa
--- NIK, nomor HP, kode tiket, atau data pembayaran.
+-- (nama, jenis kelamin, kode tiket, nomor HP, kursi, status boarding, balita)
+-- untuk jadwal yang diminta — tanpa NIK, dan tanpa data pembayaran.
+-- Nomor HP ikut karena manifest mencetak kolom "No Telp".
 -- Idempotent — aman dijalankan berulang di Supabase SQL Editor.
 -- =====================================================================
 
@@ -26,9 +27,13 @@ create or replace function public.publik_manifest_jadwal(
 returns table (
   id uuid,
   nama_penumpang text,
+  jenis_kelamin text,
+  kode_tiket text,
+  nomor_hp text,
   status_boarding text,
   waktu_boarding timestamptz,
   is_balita boolean,
+  induk_id uuid,
   grup_transaksi_id uuid,
   jadwal_id uuid,
   nomor_kursi text
@@ -37,9 +42,13 @@ language sql stable security definer set search_path = public as $$
   select
     p.id,
     p.nama_penumpang,
+    p.jenis_kelamin,
+    p.kode_tiket,
+    p.nomor_hp,
     p.status_boarding,
     p.waktu_boarding,
     p.is_balita,
+    p.induk_id,
     p.grup_transaksi_id,
     p.jadwal_id,
     k.nomor_kursi

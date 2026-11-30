@@ -22,6 +22,8 @@ export type TemplateJadwalHarian = {
   kapal_id: string
   rute_asal: string
   rute_tujuan: string
+  pelabuhan_asal?: string | null
+  pelabuhan_tujuan?: string | null
   jam_berangkat: string
   harga: number | null
   hari_operasi?: string[] | null
@@ -223,6 +225,10 @@ export async function sinkronJadwalHarian(
       kapal_id: t.kapal_id,
       rute_asal: t.rute_asal,
       rute_tujuan: t.rute_tujuan,
+      // Nama pelabuhan hanya dikirim bila diisi, supaya database yang belum
+      // menjalankan manifest-detail-penumpang.sql tetap bisa membuat jadwal.
+      ...(t.pelabuhan_asal ? { pelabuhan_asal: t.pelabuhan_asal } : {}),
+      ...(t.pelabuhan_tujuan ? { pelabuhan_tujuan: t.pelabuhan_tujuan } : {}),
       tanggal,
       jam_berangkat: t.jam_berangkat,
       harga,

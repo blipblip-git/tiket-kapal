@@ -2,32 +2,33 @@
 
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { supabase, getProfile, getOperatorSession, formatDaftarAbk, type Profile } from '@/lib/supabase'
+import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { cocokOperator } from '@/lib/tenant'
 import { muatRutePemilik, urutkanRute, ujungRute, type RuteKapal } from '@/lib/rute'
 import { urutkanLokasi } from '@/lib/lokasi'
+import {
+  BlokCetakManifest,
+  TabelManifestLayar,
+  urutkanManifest,
+  type BarisManifest,
+  type KepalaManifest,
+} from '@/components/ManifestPenumpang'
+import { ambilManifestJadwal, keDaftarManifest, petaNamaOperator } from '@/lib/manifest'
 import SpinWarna from '@/components/SpinWarna'
 import MemuatPenuh from '@/components/MemuatPenuh'
-
-type RincianPenumpang = {
-  id: string
-  nama: string
-  kursi: string
-  status_boarding: string
-  waktu_boarding: string | null
-  is_balita: boolean
-  grup_transaksi_id: string | null
-}
 
 type LaporanPerKeberangkatan = {
   kunci: string
   jam: string
   total_terjual: number
-  rincian: RincianPenumpang[]
+  rincian: BarisManifest[]
   nama_kapal: string
+  nomor_voy: string
+  operator: string
   nama_kapten: string
   nama_abk: string[]
-  rute: string
+  pelabuhan_asal: string
+  pelabuhan_tujuan: string
 }
 
 type JadwalManifest = {
@@ -35,19 +36,11 @@ type JadwalManifest = {
   jam_berangkat: string
   rute_asal: string
   rute_tujuan: string
+  pelabuhan_asal?: string | null
+  pelabuhan_tujuan?: string | null
+  nomor_voy?: string | null
   kapal_id: string | null
   operator_id?: string | null
-}
-
-type PesananManifest = {
-  id: string
-  nama_penumpang: string
-  status_boarding: string | null
-  waktu_boarding: string | null
-  is_balita: boolean | null
-  grup_transaksi_id: string | null
-  jadwal: JadwalManifest | null
-  kursi: { nomor_kursi: string | null } | null
 }
 
 type KapalManifest = {
@@ -55,6 +48,7 @@ type KapalManifest = {
   nama: string | null
   nama_kapten: string | null
   nama_abk: string[] | null
+  nomor_voy?: string | null
   operator_id: string | null
 }
 
@@ -118,31 +112,21 @@ function ManifestSuperadminContent() {
         targetOperatorId = profile.operator_id || profile.id
       }
 
-      // 1. Ambil Pesanan
-      let queryPesanan = supabase.from('pesanan').select(`
-          id, nama_penumpang, status_boarding, waktu_boarding, is_balita, grup_transaksi_id,
-          jadwal:jadwal_id!inner (jam_berangkat, rute_asal, rute_tujuan, kapal_id, operator_id),
-          kursi:kursi_id (nomor_kursi)
-        `).eq('status', 'paid').eq('jadwal.tanggal', tanggal).eq('jadwal.rute_asal', lokasi)
-
-      if (tujuan) queryPesanan = queryPesanan.eq('jadwal.rute_tujuan', tujuan)
-
-      const { data: pesananData } = await queryPesanan
-
-      // 2. Ambil Jadwal (buat cadangan kalau pesanan kosong)
-      let queryJadwal = supabase.from('jadwal').select('id, jam_berangkat, rute_asal, rute_tujuan, kapal_id, operator_id').eq('tanggal', tanggal).eq('rute_asal', lokasi)
+      // 1. Jadwal pada tanggal & pelabuhan asal yang dipilih.
+      let queryJadwal = supabase
+        .from('jadwal')
+        .select('*')
+        .eq('tanggal', tanggal)
+        .eq('rute_asal', lokasi)
       if (tujuan) queryJadwal = queryJadwal.eq('rute_tujuan', tujuan)
       const { data: jadwalData } = await queryJadwal
-
-      const daftarPesanan = (pesananData || []) as unknown as PesananManifest[]
       const daftarJadwal = (jadwalData || []) as unknown as JadwalManifest[]
 
-      // 3. Ambil data kapal lebih dulu: nama/kapten + pemilik untuk data lama
+      // 2. Ambil data kapal lebih dulu: nama/kapten + pemilik untuk data lama
       //    (jadwal.operator_id bisa NULL, jadi pemilik dilihat dari kapal).
-      const semuaKapalIds = [...new Set([
-        ...daftarPesanan.map((item) => item.jadwal?.kapal_id),
-        ...daftarJadwal.map((j) => j.kapal_id)
-      ].filter(Boolean) as string[])]
+      const semuaKapalIds = [...new Set(
+        daftarJadwal.map((j) => j.kapal_id).filter(Boolean) as string[]
+      )]
       const kapalMap = new Map<string, KapalManifest>()
       if (semuaKapalIds.length > 0) {
         const { data: kapalData } = await supabase.from('kapal').select('*').in('id', semuaKapalIds)
@@ -151,14 +135,36 @@ function ManifestSuperadminContent() {
       const petaOperatorKapal = new Map<string, string | null>()
       kapalMap.forEach((k, id) => petaOperatorKapal.set(id, k.operator_id || null))
 
-      const filtered = daftarPesanan.filter((item) => {
-        if (!item.jadwal) return false
-        return cocokOperator(item.jadwal, targetOperatorId, petaOperatorKapal)
-      })
-
       const jadwalFiltered = daftarJadwal.filter((j) =>
         cocokOperator(j, targetOperatorId, petaOperatorKapal)
       )
+
+      // 3. Pesanan lewat RPC manifest (SECURITY DEFINER): admin penyewa tidak
+      //    selalu punya hak SELECT langsung ke tabel pesanan.
+      const idJadwal = jadwalFiltered.map((j) => j.id).filter(Boolean) as string[]
+      let pesananData: any[] = []
+      if (idJadwal.length > 0) {
+        const hasilRpc = await ambilManifestJadwal(idJadwal)
+        if (hasilRpc.error) {
+          const hasilPesanan = await supabase
+            .from('pesanan')
+            .select('id, nama_penumpang, kode_tiket, nomor_hp, status_boarding, waktu_boarding, is_balita, induk_id, grup_transaksi_id, jadwal_id')
+            .eq('status', 'paid')
+            .in('jadwal_id', idJadwal)
+          pesananData = hasilPesanan.data || []
+        } else {
+          pesananData = hasilRpc.data
+        }
+      }
+
+      const operatorMap = await petaNamaOperator(jadwalFiltered.map((j) => j.operator_id))
+
+      const pesananPerJadwal = new Map<string, any[]>()
+      pesananData.forEach((p) => {
+        if (!p.jadwal_id) return
+        if (!pesananPerJadwal.has(p.jadwal_id)) pesananPerJadwal.set(p.jadwal_id, [])
+        pesananPerJadwal.get(p.jadwal_id)!.push(p)
+      })
 
       // Satu manifest = satu kapal + satu rute + satu jam. Jangan digabung
       // hanya karena jamnya sama: Tarakan 11:00 bisa punya beberapa kapal/tujuan.
@@ -180,9 +186,12 @@ function ManifestSuperadminContent() {
             total_terjual: 0,
             rincian: [],
             nama_kapal: dataKapal?.nama || '-',
+            nomor_voy: jadwal.nomor_voy || dataKapal?.nomor_voy || '-',
+            operator: operatorMap.get(String(jadwal.operator_id || '')) || '-',
             nama_kapten: dataKapal?.nama_kapten || '-',
             nama_abk: dataKapal?.nama_abk || [],
-            rute: `${jadwal.rute_asal || '-'} - ${jadwal.rute_tujuan || '-'}`,
+            pelabuhan_asal: jadwal.pelabuhan_asal || jadwal.rute_asal || lokasi,
+            pelabuhan_tujuan: jadwal.pelabuhan_tujuan || jadwal.rute_tujuan || '-',
           }
         }
 
@@ -194,26 +203,18 @@ function ManifestSuperadminContent() {
         pastikanGrup(jadwal)
       })
 
-      filtered.forEach((item) => {
-        if (!item.jadwal) return
-        const group = pastikanGrup(item.jadwal)
-        group.total_terjual += 1
-        group.rincian.push({
-          id: item.id,
-          nama: item.nama_penumpang,
-          kursi: item.kursi?.nomor_kursi || '-',
-          status_boarding: item.status_boarding || 'belum',
-          waktu_boarding: item.waktu_boarding || null,
-          is_balita: item.is_balita || false,
-          grup_transaksi_id: item.grup_transaksi_id || null
-        })
+      jadwalFiltered.forEach((jadwal) => {
+        const group = pastikanGrup(jadwal)
+        const rincian = keDaftarManifest(pesananPerJadwal.get(String(jadwal.id)) || [])
+        group.rincian.push(...rincian)
+        group.total_terjual += rincian.length
       })
 
       setLaporan(
         Object.values(grouped).sort((a, b) =>
           a.jam.localeCompare(b.jam) ||
           a.nama_kapal.localeCompare(b.nama_kapal) ||
-          a.rute.localeCompare(b.rute)
+          a.pelabuhan_tujuan.localeCompare(b.pelabuhan_tujuan)
         )
       )
       setLoading(false)
@@ -222,37 +223,6 @@ function ManifestSuperadminContent() {
   }, [profile, tanggal, lokasi, tujuan, operatorIdParam])
 
   const handlePrint = () => { setTimeout(() => window.print(), 100) }
-
-  const urutkanBerdasarkanScan = (rincian: RincianPenumpang[]) => {
-    const grupMap = new Map<string, RincianPenumpang[]>()
-    rincian.forEach(p => {
-      const key = p.grup_transaksi_id || p.id
-      if (!grupMap.has(key)) grupMap.set(key, [])
-      grupMap.get(key)!.push(p)
-    })
-
-    const grupArray = Array.from(grupMap.values()).map(grup => {
-      const dewasa = grup.filter(p => !p.is_balita).sort((a, b) => {
-        if (!a.waktu_boarding && !b.waktu_boarding) return 0;
-        if (!a.waktu_boarding) return 1;
-        if (!b.waktu_boarding) return -1;
-        return new Date(a.waktu_boarding).getTime() - new Date(b.waktu_boarding).getTime();
-      })
-      const balita = grup.filter(p => p.is_balita)
-      return [...dewasa, ...balita]
-    })
-
-    grupArray.sort((grupA, grupB) => {
-      const waktuA = grupA[0]?.waktu_boarding
-      const waktuB = grupB[0]?.waktu_boarding
-      if (!waktuA && !waktuB) return 0;
-      if (!waktuA) return 1;
-      if (!waktuB) return -1;
-      return new Date(waktuA).getTime() - new Date(waktuB).getTime();
-    })
-
-    return grupArray.flat()
-  }
 
   if (loading) return <MemuatPenuh />
   if (!profile) return null
@@ -322,13 +292,32 @@ function ManifestSuperadminContent() {
   const totalDewasa = rincianAktif ? rincianAktif.rincian.filter(p => !p.is_balita).length : 0;
   const totalBalita = rincianAktif ? rincianAktif.rincian.filter(p => p.is_balita).length : 0;
 
-  const dataUrut = rincianAktif ? urutkanBerdasarkanScan(rincianAktif.rincian) : []
-  const barisPerHalaman = 30
-  const halamanData: RincianPenumpang[][] = []
+  const dataUrut = rincianAktif ? urutkanManifest(rincianAktif.rincian) : []
+  // 25 baris/halaman: menyisakan ruang blok tanda tangan Kapten & Syahbandar
+  // pada halaman terakhir agar tetap muat di satu lembar A4.
+  const barisPerHalaman = 25
+  const halamanData: BarisManifest[][] = []
 
   for (let i = 0; i < dataUrut.length; i += barisPerHalaman) {
     halamanData.push(dataUrut.slice(i, i + barisPerHalaman))
   }
+  // Manifest kosong tetap dicetak satu halaman (header + keterangan).
+  if (halamanData.length === 0) halamanData.push([])
+
+  const kepalaAktif: KepalaManifest | null = rincianAktif
+    ? {
+        jam: rincianAktif.jam,
+        tanggal: tanggalFormatHeader,
+        nama_kapal: rincianAktif.nama_kapal,
+        nomor_voy: rincianAktif.nomor_voy,
+        operator: rincianAktif.operator,
+        pelabuhan_asal: rincianAktif.pelabuhan_asal,
+        pelabuhan_tujuan: rincianAktif.pelabuhan_tujuan,
+        nama_kapten: rincianAktif.nama_kapten,
+        nama_abk: rincianAktif.nama_abk,
+        daerah: lokasi || rincianAktif.pelabuhan_asal,
+      }
+    : null
 
   return (
     <>
@@ -414,7 +403,7 @@ function ManifestSuperadminContent() {
                             <div className="text-left">
                               <p className="font-bold text-xs text-gray-900">Jam {l.jam}</p>
                               <p className="text-[10px] text-gray-600">{l.nama_kapal}</p>
-                              <p className="text-[10px] text-gray-500">{l.rute}</p>
+                              <p className="text-[10px] text-gray-500">{l.pelabuhan_asal} → {l.pelabuhan_tujuan}</p>
                             </div>
                             <div className="flex items-center gap-2">
                               <span className="text-[9px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold">{l.total_terjual} Penumpang</span>
@@ -444,7 +433,7 @@ function ManifestSuperadminContent() {
                             <div className="text-left">
                               <p className="font-bold text-xs text-gray-900">Jam {l.jam}</p>
                               <p className="text-[10px] text-gray-600">{l.nama_kapal}</p>
-                              <p className="text-[10px] text-gray-500">{l.rute}</p>
+                              <p className="text-[10px] text-gray-500">{l.pelabuhan_asal} → {l.pelabuhan_tujuan}</p>
                             </div>
                             <div className="flex items-center gap-2">
                               <span className="text-[9px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded font-bold">{l.total_terjual} Penumpang</span>
@@ -476,45 +465,20 @@ function ManifestSuperadminContent() {
             <div className="flex-shrink-0 bg-blue-50 p-4 border-b border-blue-200">
               <div className="max-w-md mx-auto text-[11px] grid grid-cols-[110px_10px_1fr] gap-y-1.5 text-gray-700">
                 <span>Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
-                <span>Rute</span><span>:</span><span>{rincianAktif?.rute || `${lokasi} - ${tujuan || '-'}`}</span>
+                <span>Pelabuhan Asal</span><span>:</span><span>{rincianAktif?.pelabuhan_asal || '-'}</span>
+                <span>Pelabuhan Tujuan</span><span>:</span><span>{rincianAktif?.pelabuhan_tujuan || '-'}</span>
                 <span>Kapal</span><span>:</span><span className="font-medium text-gray-900">{rincianAktif?.nama_kapal}</span>
+                <span>Nomor Voy</span><span>:</span><span>{rincianAktif?.nomor_voy || '-'}</span>
+                <span>Operator</span><span>:</span><span>{rincianAktif?.operator || '-'}</span>
                 <span className="font-medium">Nama Kapten</span><span>:</span><span>{rincianAktif?.nama_kapten || '-'}</span>
-                <span className="font-medium">ABK</span><span>:</span><span className="break-words">{formatDaftarAbk(rincianAktif?.nama_abk)}</span>
+                <span className="font-medium">ABK</span><span>:</span><span className="break-words">{rincianAktif?.nama_abk.filter(Boolean).join(', ') || '-'}</span>
                 <span className="font-bold">Total Penumpang</span><span className="font-bold">:</span><span className="font-bold">{rincianAktif?.total_terjual} Orang / Dewasa {totalDewasa} Orang + Balita {totalBalita} Orang</span>
               </div>
             </div>
 
             <div className="flex-1 overflow-y-auto w-full">
               <div className="max-w-md mx-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-100 border-b text-center text-gray-700 sticky top-0 z-10">
-                    <tr>
-                      <th className="px-2 py-3 text-[10px] font-bold">No</th>
-                      <th className="px-2 py-3 text-[10px] font-bold">Nama / Kursi</th>
-                      <th className="px-2 py-3 text-[10px] font-bold">SCAN</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-100">
-                    {rincianAktif?.rincian.length === 0 ? (
-                      <tr>
-                        <td colSpan={3} className="px-4 py-6 text-center text-gray-400 italic text-xs">Belum ada penumpang.</td>
-                      </tr>
-                    ) : (
-                      rincianAktif && urutkanBerdasarkanScan(rincianAktif.rincian).map((p, idx) => (
-                        <tr key={p.id} className="hover:bg-gray-50 text-center text-gray-900">
-                          <td className="px-2 py-3 text-[11px]">{idx + 1}</td>
-                          <td className="px-2 py-3 text-[11px] font-bold text-left">
-                            {p.nama} / {p.kursi}
-                            {p.is_balita && <span className="text-[9px] text-orange-600 ml-1">(Balita)</span>}
-                          </td>
-                          <td className="px-2 py-3 text-[10px]">
-                            {p.waktu_boarding ? new Date(p.waktu_boarding).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-'}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                <TabelManifestLayar baris={dataUrut} />
               </div>
             </div>
 
@@ -529,64 +493,22 @@ function ManifestSuperadminContent() {
         )}
       </div>
 
-      {rincianAktif && (
+      {rincianAktif && kepalaAktif && (
         <div className="hidden print:block w-full">
-          {halamanData.map((halaman, pageIdx) => {
-            const isLastPage = pageIdx === halamanData.length - 1
-            const startNo = pageIdx * barisPerHalaman + 1
-            const nomorHalaman = pageIdx + 1
-
-            return (
-              <div key={pageIdx} className="page-break">
-                <div className="text-center mb-4">
-                  <h1 className="text-xl font-bold text-gray-900">LAPORAN MANIFEST PENUMPANG JAM {rincianAktif?.jam || '-'}</h1>
-                </div>
-                <div className="mb-4 text-sm grid grid-cols-[160px_10px_1fr] gap-y-1">
-                  <span>Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
-                  <span>Rute</span><span>:</span><span>{rincianAktif.rute || `${lokasi} - ${tujuan || '-'}`}</span>
-                  <span>Kapal</span><span>:</span><span>{rincianAktif.nama_kapal}</span>
-                  <span className="font-medium">Nama Kapten</span><span>:</span><span>{rincianAktif.nama_kapten || '-'}</span>
-                  <span className="font-medium">ABK</span><span>:</span><span className="break-words">{formatDaftarAbk(rincianAktif.nama_abk)}</span>
-                  <span className="font-bold">Total Penumpang</span><span className="font-bold">:</span><span className="font-bold">{rincianAktif.total_terjual} Orang / Dewasa {totalDewasa} Orang + Balita {totalBalita} Orang</span>
-                </div>
-
-                <table className="w-full text-sm border-collapse border border-gray-400">
-                  <thead>
-                    <tr className="bg-gray-200 text-center text-gray-900">
-                      <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '40px' }}>NO</th>
-                      <th className="border border-gray-400 px-2 py-2 text-center">NAMA / KURSI</th>
-                      <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '80px' }}>SCAN</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {halaman.map((p, idx) => (
-                      <tr key={p.id} className="text-gray-900 text-center">
-                        <td className="border border-gray-400 px-2 py-1 text-center">{startNo + idx}</td>
-                        <td className="border border-gray-400 px-2 py-1 font-bold text-left">
-                          {p.nama} / {p.kursi}
-                          {p.is_balita && <span className="text-xs ml-1">(Balita)</span>}
-                        </td>
-                        <td className="border border-gray-400 px-2 py-1 text-center">
-                          {p.waktu_boarding ? new Date(p.waktu_boarding).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-'}
-                        </td>
-                      </tr>
-                    ))}
-
-                    {isLastPage && (
-                      <tr className="font-bold bg-gray-300 text-center text-gray-900">
-                        <td colSpan={2} className="border border-gray-400 px-2 py-1 text-center">TOTAL PENUMPANG</td>
-                        <td className="border border-gray-400 px-2 py-1 text-center">{rincianAktif.total_terjual}</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-
-                <div className="nomor-halaman">
-                  {nomorHalaman}
-                </div>
-              </div>
-            )
-          })}
+          {halamanData.map((halaman, pageIdx) => (
+            <div key={pageIdx} className="page-break">
+              <BlokCetakManifest
+                kepala={kepalaAktif}
+                halaman={halaman}
+                total={rincianAktif.total_terjual}
+                totalDewasa={totalDewasa}
+                totalBalita={totalBalita}
+                nomorHalaman={pageIdx + 1}
+                jumlahHalaman={halamanData.length}
+                mulaiNo={pageIdx * barisPerHalaman + 1}
+              />
+            </div>
+          ))}
         </div>
       )}
     </>
@@ -600,3 +522,4 @@ export default function ManifestSuperadminPage() {
     </Suspense>
   )
 }
+

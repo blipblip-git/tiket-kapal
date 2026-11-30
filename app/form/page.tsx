@@ -17,6 +17,7 @@ type Kursi = {
 type Penumpang = {
   nama: string
   nik: string
+  jenis_kelamin: string
   balita: string[]
 }
 
@@ -84,7 +85,7 @@ function FormContent() {
         if (kData.length !== kursiIds.length) throw new Error('Beberapa kursi tidak valid.')
 
         setJadwal(jData)
-        setPenumpangList(kData.map(() => ({ nama: '', nik: '', balita: [] as string[] })))
+        setPenumpangList(kData.map(() => ({ nama: '', nik: '', jenis_kelamin: '', balita: [] as string[] })))
         setKursiList(kData)
       } catch (err: any) {
         setError(err.message)
@@ -165,6 +166,14 @@ function FormContent() {
         fokusKolom(`nik-${i}`)
         return
       }
+      if (penumpangList[i].jenis_kelamin !== 'L' && penumpangList[i].jenis_kelamin !== 'P') {
+        setErrorForm(
+          `Jenis kelamin penumpang #${i + 1} wajib dipilih (Laki-laki / Perempuan). ` +
+            `Isian lain tetap tersimpan.`
+        )
+        fokusKolom(`jk-${i}-L`)
+        return
+      }
       const balitaKosong = penumpangList[i].balita.findIndex((n) => !n.trim())
       if (balitaKosong !== -1) {
         const labelBalita = penumpangList[i].balita.length > 1 ? ` ${balitaKosong + 1}` : ''
@@ -191,6 +200,7 @@ function FormContent() {
         penumpang: penumpangList.map((p) => ({
           nama: p.nama,
           nik: p.nik,
+          jenis_kelamin: p.jenis_kelamin,
           balita: p.balita
         }))
       }
@@ -319,6 +329,39 @@ function FormContent() {
                     </button>
                   </div>
                 )}
+
+                <div>
+                  <label className="block text-xs font-medium text-gray-700">
+                    Jenis Kelamin <span className="text-red-600">*</span>
+                  </label>
+                  <div className="mt-1 grid grid-cols-2 gap-2">
+                    {[
+                      { nilai: 'L', label: 'Laki-laki' },
+                      { nilai: 'P', label: 'Perempuan' },
+                    ].map((opsi) => {
+                      const aktif = p.jenis_kelamin === opsi.nilai
+                      return (
+                        <button
+                          key={opsi.nilai}
+                          type="button"
+                          id={`jk-${idx}-${opsi.nilai}`}
+                          aria-pressed={aktif}
+                          onClick={() => updatePenumpang(idx, 'jenis_kelamin', opsi.nilai)}
+                          className={`px-3 py-2 rounded-md border text-sm font-bold transition-colors ${
+                            aktif
+                              ? 'bg-blue-600 border-blue-600 text-white'
+                              : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+                          }`}
+                        >
+                          {opsi.nilai} - {opsi.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <p className="mt-1 text-[10px] text-gray-500">
+                    Dipakai untuk kolom L/P/B di manifest kapal.
+                  </p>
+                </div>
 
                 <div>
                   <label className="block text-xs font-medium text-gray-700">NIK (16 digit)</label>

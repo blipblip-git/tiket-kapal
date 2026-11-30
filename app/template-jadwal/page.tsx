@@ -15,6 +15,8 @@ type TemplateJadwal = {
   kapal_id: string
   rute_asal: string
   rute_tujuan: string
+  pelabuhan_asal: string | null
+  pelabuhan_tujuan: string | null
   jam_berangkat: string
   harga: number
   aktif: boolean
@@ -54,6 +56,8 @@ function TemplateJadwalContent() {
   const [kapalId, setKapalId] = useState('')
   const [ruteAsal, setRuteAsal] = useState('')
   const [ruteTujuan, setRuteTujuan] = useState('')
+  const [pelabuhanAsal, setPelabuhanAsal] = useState('')
+  const [pelabuhanTujuan, setPelabuhanTujuan] = useState('')
   const [jamBerangkat, setJamBerangkat] = useState('')
   const [harga, setHarga] = useState('')
   const [aktif, setAktif] = useState(true)
@@ -133,6 +137,8 @@ function TemplateJadwalContent() {
     setKapalId('')
     setRuteAsal('')
     setRuteTujuan('')
+    setPelabuhanAsal('')
+    setPelabuhanTujuan('')
     setJamBerangkat('')
     setHarga('')
     setAktif(true)
@@ -150,6 +156,8 @@ function TemplateJadwalContent() {
     setKapalId(t.kapal_id)
     setRuteAsal(t.rute_asal)
     setRuteTujuan(t.rute_tujuan)
+    setPelabuhanAsal(t.pelabuhan_asal || '')
+    setPelabuhanTujuan(t.pelabuhan_tujuan || '')
     setJamBerangkat(t.jam_berangkat)
     setHarga(t.harga.toString())
     setAktif(t.aktif)
@@ -241,6 +249,8 @@ function TemplateJadwalContent() {
         kapal_id: kapalId,
         rute_asal: ruteAsal,
         rute_tujuan: ruteTujuan,
+        pelabuhan_asal: pelabuhanAsal.trim() || null,
+        pelabuhan_tujuan: pelabuhanTujuan.trim() || null,
         jam_berangkat: jamBerangkat,
         harga: hargaFinal,
         aktif,
@@ -418,6 +428,27 @@ function TemplateJadwalContent() {
                       <option key={k.id} value={k.nama_kota}>{k.nama_kota}</option>
                     ))}
                   </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Pelabuhan Asal</label>
+                  <input
+                    type="text"
+                    value={pelabuhanAsal}
+                    onChange={e => setPelabuhanAsal(e.target.value)}
+                    className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="Contoh: Pelabuhan Tanjung Priok"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Nama pelabuhan yang tercetak di manifest syahbandar.</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Pelabuhan Tujuan</label>
+                  <input
+                    type="text"
+                    value={pelabuhanTujuan}
+                    onChange={e => setPelabuhanTujuan(e.target.value)}
+                    className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="Contoh: Pelabuhan Merak"
+                  />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Jam Berangkat *</label>

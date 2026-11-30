@@ -2,20 +2,18 @@
 
 import { useEffect, useRef, useState, Suspense, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { supabase, formatDaftarAbk, logoutOperator } from '@/lib/supabase'
+import { supabase, logoutOperator } from '@/lib/supabase'
 import { beroperasiPada } from '@/lib/hari'
 import { kotaTerdekat, RADIUS_DETEKSI_KM } from '@/lib/geo'
+import {
+  BlokCetakManifest,
+  TabelManifestLayar,
+  urutkanManifest,
+  type BarisManifest,
+  type KepalaManifest,
+} from '@/components/ManifestPenumpang'
+import { ambilManifestJadwal, keDaftarManifest, petaNamaOperator } from '@/lib/manifest'
 import MemuatPenuh from '@/components/MemuatPenuh'
-
-type RincianPenumpang = {
-  id: string
-  nama: string
-  kursi: string
-  status_boarding: string
-  waktu_boarding: string | null
-  is_balita: boolean
-  grup_transaksi_id: string | null
-}
 
 // Satu baris manifest = satu keberangkatan (jam + kapal + rute).
 // Dulu hanya jam yang jadi kunci, sehingga dua kapal pada jam yang sama
@@ -24,11 +22,14 @@ type LaporanPerJam = {
   kunci: string
   jam: string
   total_terjual: number
-  rincian: RincianPenumpang[]
+  rincian: BarisManifest[]
   nama_kapal: string
+  nomor_voy: string
+  operator: string
   nama_kapten: string
   nama_abk: string[]
-  rute: string
+  pelabuhan_asal: string
+  pelabuhan_tujuan: string
 }
 
 type DaerahManifest = {
@@ -42,24 +43,6 @@ type DaerahManifest = {
 // dan manifest tampil kosong. RPC ini hanya mengembalikan kolom manifest.
 // Sejak portal ini wajib login, RPC dipanggil dengan sesi staf (authenticated),
 // dan hak `anon` dicabut lewat supabase/manifest-privat.sql.
-// Hasil diambil per 1000 baris (batas maksimum baris PostgREST).
-async function ambilManifest(jadwalIds: string[]) {
-  const ukuranHalaman = 1000
-  const semua: any[] = []
-  for (let offset = 0; offset < 20000; offset += ukuranHalaman) {
-    const { data, error } = await supabase.rpc('publik_manifest_jadwal', {
-      p_jadwal_ids: jadwalIds,
-      p_limit: ukuranHalaman,
-      p_offset: offset,
-    })
-    if (error) return { data: semua, error }
-    const baris = data || []
-    semua.push(...baris)
-    if (baris.length < ukuranHalaman) return { data: semua, error: null }
-  }
-  return { data: semua, error: null }
-}
-
 function SyahbandarContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -194,11 +177,11 @@ function SyahbandarContent() {
 
       let queryTemplate = supabase
         .from('template_jadwal')
-        .select('jam_berangkat, hari_operasi, rute_tujuan, kapal_id')
+        .select('*')
         .eq('rute_asal', lokasi)
       let queryJadwal = supabase
         .from('jadwal')
-        .select('id, jam_berangkat, rute_asal, rute_tujuan, kapal_id')
+        .select('*')
         .eq('tanggal', tanggal)
         .eq('rute_asal', lokasi)
 
@@ -224,14 +207,14 @@ function SyahbandarContent() {
       let pesananData: any[] = []
       let errPesanan: { message: string } | null = null
       if (idJadwal.length > 0) {
-        const hasilRpc = await ambilManifest(idJadwal)
+        const hasilRpc = await ambilManifestJadwal(idJadwal)
         if (hasilRpc.error) {
           // Cadangan: RPC belum dibuat (SQL belum dijalankan). Query langsung
           // hanya berhasil untuk akun yang lolos RLS pesanan (mis. Superadmin);
           // akun syahbandar harus lewat RPC.
           const hasilPesanan = await supabase
             .from('pesanan')
-            .select('id, nama_penumpang, status_boarding, waktu_boarding, is_balita, grup_transaksi_id, jadwal_id, kursi:kursi_id (nomor_kursi)')
+            .select('id, nama_penumpang, kode_tiket, nomor_hp, status_boarding, waktu_boarding, is_balita, induk_id, grup_transaksi_id, jadwal_id, kursi:kursi_id (nomor_kursi)')
             .eq('status', 'paid')
             .in('jadwal_id', idJadwal)
           pesananData = hasilPesanan.data || []
@@ -252,6 +235,12 @@ function SyahbandarContent() {
         kapalData?.forEach((k: any) => kapalMap.set(k.id, k))
       }
 
+      // Nama operator untuk kepala manifest (profil pemilik jadwal/template).
+      const operatorMap = await petaNamaOperator([
+        ...daftarJadwal.map((j) => j.operator_id),
+        ...(templateData || []).map((t: any) => t.operator_id),
+      ])
+
       const pesananPerJadwal = new Map<string, any[]>()
       pesananData.forEach((p) => {
         if (!p.jadwal_id) return
@@ -263,36 +252,31 @@ function SyahbandarContent() {
       // yang sama kini tampil terpisah, bukan tergabung jadi satu.
       const hasil: LaporanPerJam[] = daftarJadwal.map((j) => {
         const dataKapal = kapalMap.get(j.kapal_id)
-        const rincian: RincianPenumpang[] = (pesananPerJadwal.get(j.id) || []).map((p) => ({
-          id: p.id,
-          nama: p.nama_penumpang,
-          kursi: p.kursi?.nomor_kursi || p.nomor_kursi || '-',
-          status_boarding: p.status_boarding || 'belum',
-          waktu_boarding: p.waktu_boarding || null,
-          is_balita: p.is_balita || false,
-          grup_transaksi_id: p.grup_transaksi_id || null,
-        }))
+        const rincian = keDaftarManifest(pesananPerJadwal.get(j.id) || [])
         return {
           kunci: `jadwal-${j.id}`,
           jam: String(j.jam_berangkat).substring(0, 5),
           total_terjual: rincian.length,
           rincian,
           nama_kapal: dataKapal?.nama || '-',
+          nomor_voy: j.nomor_voy || dataKapal?.nomor_voy || '-',
+          operator: operatorMap.get(String(j.operator_id || '')) || '-',
           nama_kapten: dataKapal?.nama_kapten || '-',
           nama_abk: dataKapal?.nama_abk || [],
-          rute: `${j.rute_asal} - ${j.rute_tujuan}`,
+          pelabuhan_asal: j.pelabuhan_asal || j.rute_asal || lokasi,
+          pelabuhan_tujuan: j.pelabuhan_tujuan || j.rute_tujuan || tujuan || '-',
         }
       })
 
       // Jam dari template yang belum punya baris jadwal tetap ditampilkan
       // sebagai jadwal kosong (mis. jadwal hari itu belum digenerate).
-      const jadwalSudahAda = new Set(hasil.map((h) => `${h.jam}|${h.rute}`))
+      const jadwalSudahAda = new Set(hasil.map((h) => `${h.jam}|${h.pelabuhan_tujuan}`))
       ;(templateData || []).forEach((t: any) => {
         if (!beroperasiPada(tanggal, t.hari_operasi)) return
         const jam = String(t.jam_berangkat).substring(0, 5)
-        const rute = `${lokasi} - ${t.rute_tujuan || tujuan || '-'}`
-        if (jadwalSudahAda.has(`${jam}|${rute}`)) return
-        jadwalSudahAda.add(`${jam}|${rute}`)
+        const pelabuhanTujuan = t.pelabuhan_tujuan || t.rute_tujuan || tujuan || '-'
+        if (jadwalSudahAda.has(`${jam}|${pelabuhanTujuan}`)) return
+        jadwalSudahAda.add(`${jam}|${pelabuhanTujuan}`)
         const dataKapal = kapalMap.get(t.kapal_id)
         hasil.push({
           kunci: `template-${jam}-${t.rute_tujuan || '-'}`,
@@ -300,9 +284,12 @@ function SyahbandarContent() {
           total_terjual: 0,
           rincian: [],
           nama_kapal: dataKapal?.nama || '-',
+          nomor_voy: dataKapal?.nomor_voy || '-',
+          operator: operatorMap.get(String(t.operator_id || '')) || '-',
           nama_kapten: dataKapal?.nama_kapten || '-',
           nama_abk: dataKapal?.nama_abk || [],
-          rute,
+          pelabuhan_asal: t.pelabuhan_asal || t.rute_asal || lokasi,
+          pelabuhan_tujuan: pelabuhanTujuan,
         })
       })
 
@@ -320,48 +307,16 @@ function SyahbandarContent() {
   }, [tanggal, lokasi, tujuan, operatorId])
 
   const handlePrint = () => { setTimeout(() => window.print(), 100) }
-  
-  const urutkanBerdasarkanScan = (rincian: RincianPenumpang[]) => {
-    const grupMap = new Map<string, RincianPenumpang[]>()
-    
-    rincian.forEach(p => {
-      const key = p.grup_transaksi_id || p.id
-      if (!grupMap.has(key)) grupMap.set(key, [])
-      grupMap.get(key)!.push(p)
-    })
-
-    const grupArray = Array.from(grupMap.values()).map(grup => {
-      const dewasa = grup.filter(p => !p.is_balita).sort((a, b) => {
-        if (!a.waktu_boarding && !b.waktu_boarding) return 0;
-        if (!a.waktu_boarding) return 1;
-        if (!b.waktu_boarding) return -1;
-        return new Date(a.waktu_boarding).getTime() - new Date(b.waktu_boarding).getTime();
-      })
-      const balita = grup.filter(p => p.is_balita)
-      return [...dewasa, ...balita]
-    })
-
-    grupArray.sort((grupA, grupB) => {
-      const waktuA = grupA[0]?.waktu_boarding
-      const waktuB = grupB[0]?.waktu_boarding
-      if (!waktuA && !waktuB) return 0;
-      if (!waktuA) return 1;
-      if (!waktuB) return -1;
-      return new Date(waktuA).getTime() - new Date(waktuB).getTime();
-    })
-
-    return grupArray.flat()
-  }
 
   if (loading) return <MemuatPenuh />
 
   const now = new Date()
   const hariIniStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   const jamSekarang = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')
-  
+
   const laporanBelumClosed = laporan.filter(l => tanggal === hariIniStr && l.jam > jamSekarang)
   const laporanSudahClosed = laporan.filter(l => tanggal !== hariIniStr || l.jam <= jamSekarang)
-  
+
   // Kunci detail diturunkan dari data terbaru: kalau jadwal yang sedang dibuka
   // hilang (mis. ganti tanggal), panel otomatis kembali ke daftar jadwal.
   const kunciAktif = expandedKunci && laporan.some(l => l.kunci === expandedKunci) ? expandedKunci : null
@@ -372,15 +327,32 @@ function SyahbandarContent() {
   const totalDewasa = rincianAktif ? rincianAktif.rincian.filter(p => !p.is_balita).length : 0;
   const totalBalita = rincianAktif ? rincianAktif.rincian.filter(p => p.is_balita).length : 0;
 
-  const dataUrut = rincianAktif ? urutkanBerdasarkanScan(rincianAktif.rincian) : []
-  const barisPerHalaman = 30
-  const halamanData: RincianPenumpang[][] = []
-  
+  const dataUrut = rincianAktif ? urutkanManifest(rincianAktif.rincian) : []
+  // 25 baris/halaman: menyisakan ruang blok tanda tangan Kapten & Syahbandar
+  // pada halaman terakhir agar tetap muat di satu lembar A4.
+  const barisPerHalaman = 25
+  const halamanData: BarisManifest[][] = []
+
   for (let i = 0; i < dataUrut.length; i += barisPerHalaman) {
     halamanData.push(dataUrut.slice(i, i + barisPerHalaman))
   }
   // Manifest kosong tetap dicetak satu halaman (header + baris keterangan).
   if (halamanData.length === 0) halamanData.push([])
+
+  const kepalaAktif: KepalaManifest | null = rincianAktif
+    ? {
+        jam: rincianAktif.jam,
+        tanggal: tanggalFormatHeader,
+        nama_kapal: rincianAktif.nama_kapal,
+        nomor_voy: rincianAktif.nomor_voy,
+        operator: rincianAktif.operator,
+        pelabuhan_asal: rincianAktif.pelabuhan_asal,
+        pelabuhan_tujuan: rincianAktif.pelabuhan_tujuan,
+        nama_kapten: rincianAktif.nama_kapten,
+        nama_abk: rincianAktif.nama_abk,
+        daerah: lokasi || rincianAktif.pelabuhan_asal,
+      }
+    : null
 
   return (
     <>
@@ -605,45 +577,20 @@ function SyahbandarContent() {
             <div className="flex-shrink-0 bg-blue-50 p-4 border-b border-blue-200">
               <div className="max-w-md mx-auto text-[11px] grid grid-cols-[110px_10px_1fr] gap-y-1.5 text-gray-700">
                 <span>Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
-                <span>Rute</span><span>:</span><span>{rincianAktif?.rute || `${lokasi} - -`}</span>
+                <span>Pelabuhan Asal</span><span>:</span><span>{rincianAktif?.pelabuhan_asal || lokasi || '-'}</span>
+                <span>Pelabuhan Tujuan</span><span>:</span><span>{rincianAktif?.pelabuhan_tujuan || tujuan || '-'}</span>
                 <span>Kapal</span><span>:</span><span className="font-medium text-gray-900">{rincianAktif?.nama_kapal}</span>
+                <span>Nomor Voy</span><span>:</span><span>{rincianAktif?.nomor_voy || '-'}</span>
+                <span>Operator</span><span>:</span><span>{rincianAktif?.operator || '-'}</span>
                 <span className="font-medium">Nama Kapten</span><span>:</span><span>{rincianAktif?.nama_kapten || '-'}</span>
-                <span className="font-medium">ABK</span><span>:</span><span className="break-words">{formatDaftarAbk(rincianAktif?.nama_abk)}</span>
+                <span className="font-medium">ABK</span><span>:</span><span className="break-words">{rincianAktif?.nama_abk.filter(Boolean).join(', ') || '-'}</span>
                 <span className="font-bold">Total Penumpang</span><span className="font-bold">:</span><span className="font-bold">{rincianAktif?.total_terjual} Orang / Dewasa {totalDewasa} Orang + Balita {totalBalita} Orang</span>
               </div>
             </div>
 
             <div className="flex-1 overflow-y-auto w-full">
               <div className="max-w-md mx-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-100 border-b text-center text-gray-700 sticky top-0 z-10">
-                    <tr>
-                      <th className="px-2 py-3 text-[10px] font-bold">No</th>
-                      <th className="px-2 py-3 text-[10px] font-bold">Nama / Kursi</th>
-                      <th className="px-2 py-3 text-[10px] font-bold">SCAN</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-100">
-                    {rincianAktif?.rincian.length === 0 ? (
-                      <tr>
-                        <td colSpan={3} className="px-4 py-6 text-center text-gray-400 italic text-xs">Belum ada penumpang.</td>
-                      </tr>
-                    ) : (
-                      rincianAktif && urutkanBerdasarkanScan(rincianAktif.rincian).map((p, idx) => (
-                        <tr key={p.id} className="hover:bg-gray-50 text-center text-gray-900">
-                          <td className="px-2 py-3 text-[11px]">{idx + 1}</td>
-                          <td className="px-2 py-3 text-[11px] font-bold text-left">
-                            {p.nama} / {p.kursi}
-                            {p.is_balita && <span className="text-[9px] text-orange-600 ml-1">(Balita)</span>}
-                          </td>
-                          <td className="px-2 py-3 text-[10px]">
-                            {p.waktu_boarding ? new Date(p.waktu_boarding).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-'}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                <TabelManifestLayar baris={dataUrut} />
               </div>
             </div>
 
@@ -658,63 +605,22 @@ function SyahbandarContent() {
         )}
       </div>
 
-      {rincianAktif && (
+      {rincianAktif && kepalaAktif && (
         <div className="hidden print:block w-full">
-          {halamanData.map((halaman, pageIdx) => {
-            const startNo = pageIdx * barisPerHalaman + 1
-            const nomorHalaman = pageIdx + 1
-
-            return (
-              <div key={pageIdx} className="page-break">
-                <div className="text-center mb-4">
-                  <h1 className="text-xl font-bold text-gray-900">LAPORAN MANIFEST PENUMPANG JAM {rincianAktif.jam}</h1>
-                </div>
-                <div className="mb-4 text-sm grid grid-cols-[160px_10px_1fr] gap-y-1">
-                  <span>Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
-                  <span>Rute</span><span>:</span><span>{rincianAktif.rute || `${lokasi} - ${tujuan || '-'}`}</span>
-                  <span>Kapal</span><span>:</span><span>{rincianAktif.nama_kapal}</span>
-                  <span className="font-medium">Nama Kapten</span><span>:</span><span>{rincianAktif.nama_kapten || '-'}</span>
-                  <span className="font-medium">ABK</span><span>:</span><span className="break-words">{formatDaftarAbk(rincianAktif.nama_abk)}</span>
-                  <span className="font-bold">Total Penumpang</span><span className="font-bold">:</span><span className="font-bold">{rincianAktif.total_terjual} Orang / Dewasa {totalDewasa} Orang + Balita {totalBalita} Orang</span>
-                </div>
-
-                <table className="w-full text-sm border-collapse border border-gray-400">
-                  <thead>
-                    <tr className="bg-gray-200 text-center text-gray-900">
-                      <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '40px' }}>NO</th>
-                      <th className="border border-gray-400 px-2 py-2 text-center">NAMA / KURSI</th>
-                      <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '80px' }}>SCAN</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {halaman.length === 0 && (
-                      <tr>
-                        <td colSpan={3} className="border border-gray-400 px-2 py-2 text-center text-gray-600">
-                          Belum ada penumpang pada jam ini.
-                        </td>
-                      </tr>
-                    )}
-                    {halaman.map((p, idx) => (
-                      <tr key={p.id} className="text-gray-900 text-center">
-                        <td className="border border-gray-400 px-2 py-1 text-center">{startNo + idx}</td>
-                        <td className="border border-gray-400 px-2 py-1 font-bold text-left">
-                          {p.nama} / {p.kursi}
-                          {p.is_balita && <span className="text-xs ml-1">(Balita)</span>}
-                        </td>
-                        <td className="border border-gray-400 px-2 py-1 text-center">
-                          {p.waktu_boarding ? new Date(p.waktu_boarding).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                <div className="nomor-halaman">
-                  Halaman {nomorHalaman} dari {halamanData.length}
-                </div>
-              </div>
-            )
-          })}
+          {halamanData.map((halaman, pageIdx) => (
+            <div key={pageIdx} className="page-break">
+              <BlokCetakManifest
+                kepala={kepalaAktif}
+                halaman={halaman}
+                total={rincianAktif.total_terjual}
+                totalDewasa={totalDewasa}
+                totalBalita={totalBalita}
+                nomorHalaman={pageIdx + 1}
+                jumlahHalaman={halamanData.length}
+                mulaiNo={pageIdx * barisPerHalaman + 1}
+              />
+            </div>
+          ))}
         </div>
       )}
     </>

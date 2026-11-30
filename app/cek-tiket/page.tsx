@@ -10,6 +10,7 @@ import SpinTombol from '@/components/SpinTombol'
 type Tiket = {
   id: string
   nama_penumpang: string
+  jenis_kelamin: string | null
   kode_tiket: string
   status: string
   waktu_pesan: string
@@ -67,6 +68,7 @@ function susunKartu(daftar: Tiket[]): KartuTiket[] {
 function CekTiketContent() {
   const router = useRouter()
   const [noHp, setNoHp] = useState('')
+  const [nik4, setNik4] = useState('')
   const [loading, setLoading] = useState(false)
   const [hasil, setHasil] = useState<Tiket[]>([])
   const [error, setError] = useState('')
@@ -97,13 +99,17 @@ function CekTiketContent() {
   const handleCari = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!noHp) return
+    if (nik4.length !== 4) {
+      setError('Masukkan 4 digit terakhir NIK pemesan (sesuai KTP) untuk membuka tiket.')
+      return
+    }
 
     setLoading(true)
     setError('')
     setHasil([])
     setSudahCari(true)
 
-    const { data, error: err } = await cariTiketPublik(noHp)
+    const { data, error: err } = await cariTiketPublik(noHp, nik4)
 
     if (err) {
       setError('Gagal mencari tiket: ' + err)
@@ -140,7 +146,7 @@ function CekTiketContent() {
         <div className="text-center mb-6">
           <h1 className="text-2xl font-bold text-gray-900">Cek Tiket</h1>
           <p className="text-sm text-gray-600 mt-2">
-            Masukkan Nomor HP yang digunakan saat pembelian.
+            Masukkan Nomor HP dan 4 digit terakhir NIK yang digunakan saat pembelian.
           </p>
         </div>
 
@@ -156,6 +162,24 @@ function CekTiketContent() {
               placeholder="Contoh: 081234567890"
             />
           </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              4 Digit Terakhir NIK
+            </label>
+            <input
+              type="text"
+              required
+              inputMode="numeric"
+              maxLength={4}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-gray-900 focus:ring-blue-500 focus:border-blue-500 tracking-[0.4em] font-mono"
+              value={nik4}
+              onChange={(e) => setNik4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              placeholder="1234"
+            />
+            <p className="text-[11px] text-gray-500 mt-1">
+              Dipakai untuk memastikan tiket hanya bisa dibuka oleh pemilik NIK.
+            </p>
+          </div>
           <button
             type="submit"
             onClick={handleTombolCariKlik}
@@ -170,7 +194,8 @@ function CekTiketContent() {
 
         {sudahCari && !loading && hasil.length === 0 && !error && (
           <div className="mt-6 text-center text-gray-500 text-sm">
-            Tidak ada tiket aktif ditemukan untuk nomor ini.
+            Tidak ada tiket aktif untuk nomor HP dan 4 digit NIK tersebut.
+            Periksa kembali keduanya, atau hubungi loket.
           </div>
         )}
       </div>
@@ -187,6 +212,9 @@ function CekTiketContent() {
                 <div className="flex justify-between items-center mb-1">
                   <span className="font-bold text-gray-900">
                     {utama.nama_penumpang}
+                    {!utama.is_balita && (utama.jenis_kelamin === 'L' || utama.jenis_kelamin === 'P') && (
+                      <span className="font-bold"> ({utama.jenis_kelamin})</span>
+                    )}
                     {utama.is_balita && <span className="text-[10px] text-orange-600 ml-1">(Balita)</span>}
                   </span>
                   <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${

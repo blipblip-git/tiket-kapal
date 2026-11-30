@@ -41,6 +41,7 @@ type JadwalInfo = {
 
 type Penumpang = {
   nama: string
+  jenis_kelamin: string
   balita: string[]
 }
 
@@ -213,7 +214,7 @@ function LoketJualContent() {
       alert('Pilih minimal 1 kursi dulu bray.')
       return
     }
-    setPenumpangList(kursiDipilih.map(() => ({ nama: '', balita: [] as string[] })))
+    setPenumpangList(kursiDipilih.map(() => ({ nama: '', jenis_kelamin: '', balita: [] as string[] })))
     setStep('form')
   }
 
@@ -291,6 +292,10 @@ function LoketJualContent() {
         setError(`Nama penumpang ${i + 1} wajib diisi`)
         return
       }
+      if (penumpangList[i].jenis_kelamin !== 'L' && penumpangList[i].jenis_kelamin !== 'P') {
+        setError(`Jenis kelamin penumpang ${i + 1} wajib dipilih (L/P).`)
+        return
+      }
       const balitaKosong = penumpangList[i].balita.findIndex((n) => !n.trim())
       if (balitaKosong !== -1) {
         const labelBalita = penumpangList[i].balita.length > 1 ? ` ${balitaKosong + 1}` : ''
@@ -351,6 +356,7 @@ function LoketJualContent() {
           jadwal_id: jadwal.id,
           kursi_id: kursiDipilih[idx],
           nama_penumpang: namaRapi,
+          jenis_kelamin: p.jenis_kelamin,
           nomor_hp: noHp,
           kanal: kanalPesanan, 
           status: 'paid',
@@ -375,6 +381,7 @@ function LoketJualContent() {
             jadwal_id: jadwal.id,
             kursi_id: null,
             nama_penumpang: namaRapiBalita,
+            jenis_kelamin: null,
             nomor_hp: noHp,
             kanal: kanalPesanan, 
             status: 'paid',
@@ -664,6 +671,35 @@ function LoketJualContent() {
                             <span className="text-[10px] text-orange-800 leading-tight">(Free dibawah 4 th dipangku)</span>
                           </div>
                         </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-2">
+                      <label className="block mb-1 text-[10px] md:text-xs font-medium text-gray-700">
+                        Jenis Kelamin <span className="text-red-600">*</span>
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          { nilai: 'L', label: 'Laki-laki' },
+                          { nilai: 'P', label: 'Perempuan' },
+                        ].map((opsi) => {
+                          const aktif = p.jenis_kelamin === opsi.nilai
+                          return (
+                            <button
+                              key={opsi.nilai}
+                              type="button"
+                              aria-pressed={aktif}
+                              onClick={() => updatePenumpang(idx, 'jenis_kelamin', opsi.nilai)}
+                              className={`px-2 py-1.5 rounded border text-[11px] md:text-xs font-bold transition-colors ${
+                                aktif
+                                  ? 'bg-blue-600 border-blue-600 text-white'
+                                  : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+                              }`}
+                            >
+                              {opsi.nilai} - {opsi.label}
+                            </button>
+                          )
+                        })}
                       </div>
                     </div>
 

@@ -19,6 +19,7 @@ create or replace function public.publik_pesanan_ids(p_ids uuid[])
 returns table (
   id uuid,
   nama_penumpang text,
+  jenis_kelamin text,
   kode_tiket text,
   status text,
   jadwal_id uuid,
@@ -30,7 +31,7 @@ returns table (
 )
 language sql stable security definer set search_path = public as $$
   select
-    p.id, p.nama_penumpang, p.kode_tiket, p.status,
+    p.id, p.nama_penumpang, p.jenis_kelamin, p.kode_tiket, p.status,
     p.jadwal_id, p.kursi_id, p.is_balita,
     p.induk_id, p.grup_transaksi_id, p.kanal
   from public.pesanan p
@@ -57,11 +58,14 @@ $$;
 -- ---------------------------------------------------------------------
 -- 2. RPC untuk /cek-tiket (berdasarkan nomor HP)
 -- ---------------------------------------------------------------------
+drop function if exists public.publik_tiket_hp(text, text);
 drop function if exists public.publik_tiket_hp(text);
-create or replace function public.publik_tiket_hp(p_hp text)
+create or replace function public.publik_tiket_hp(p_hp text, p_nik4 text default null)
 returns table (
   id uuid,
   nama_penumpang text,
+  jenis_kelamin text,
+  nik text,
   kode_tiket text,
   status text,
   waktu_pesan timestamptz,
@@ -76,7 +80,7 @@ returns table (
 )
 language sql stable security definer set search_path = public as $$
   select
-    p.id, p.nama_penumpang, p.kode_tiket, p.status, p.waktu_pesan,
+    p.id, p.nama_penumpang, p.jenis_kelamin, p.nik, p.kode_tiket, p.status, p.waktu_pesan,
     p.grup_transaksi_id, p.jadwal_id, p.is_balita, p.induk_id,
     j.rute_asal::text, j.rute_tujuan::text, j.tanggal::text, j.jam_berangkat::text
   from public.pesanan p
@@ -84,6 +88,24 @@ language sql stable security definer set search_path = public as $$
   where regexp_replace(coalesce(p_hp, ''), '\D', '', 'g') <> ''
     and regexp_replace(coalesce(p.nomor_hp, ''), '\D', '', 'g')
         = regexp_replace(coalesce(p_hp, ''), '\D', '', 'g')
+    -- Verifikasi 4 digit terakhir NIK (NIK tersimpan tersamar: ****1234).
+    -- Balita tidak punya NIK; balita hanya ikut bila orang tuanya cocok.
+    and (
+      coalesce(regexp_replace(coalesce(p_nik4, ''), '\D', '', 'g'), '') = ''
+      or (
+        p.is_balita = false
+        and right(coalesce(p.nik, ''), 4) = right(regexp_replace(coalesce(p_nik4, ''), '\D', '', 'g'), 4)
+      )
+      or (
+        p.is_balita = true
+        and exists (
+          select 1
+          from public.pesanan d
+          where d.id = p.induk_id
+            and right(coalesce(d.nik, ''), 4) = right(regexp_replace(coalesce(p_nik4, ''), '\D', '', 'g'), 4)
+        )
+      )
+    )
     and (
       p.status = 'paid'
       or (p.status = 'pending' and p.waktu_pesan > now() - interval '10 minutes')
@@ -93,8 +115,8 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 revoke all on function public.publik_pesanan_ids(uuid[]) from public;
-revoke all on function public.publik_tiket_hp(text) from public;
+revoke all on function public.publik_tiket_hp(text, text) from public;
 grant execute on function public.publik_pesanan_ids(uuid[]) to anon, authenticated;
-grant execute on function public.publik_tiket_hp(text) to anon, authenticated;
+grant execute on function public.publik_tiket_hp(text, text) to anon, authenticated;
 
 notify pgrst, 'reload schema';

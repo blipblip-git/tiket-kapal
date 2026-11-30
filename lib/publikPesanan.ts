@@ -12,6 +12,7 @@ import { supabase } from './supabase'
 export type PesananPublik = {
   id: string
   nama_penumpang: string
+  jenis_kelamin: string | null
   kode_tiket: string
   status: string
   jadwal_id: string
@@ -25,6 +26,7 @@ export type PesananPublik = {
 export type TiketPublik = {
   id: string
   nama_penumpang: string
+  jenis_kelamin: string | null
   kode_tiket: string
   status: string
   waktu_pesan: string
@@ -43,6 +45,7 @@ export type TiketPublik = {
 type BarisPesananDb = {
   id?: string | null
   nama_penumpang?: string | null
+  jenis_kelamin?: string | null
   kode_tiket?: string | null
   status?: string | null
   jadwal_id?: string | null
@@ -73,6 +76,7 @@ function rapikanPesanan(row: BarisPesananDb): PesananPublik {
   return {
     id: String(row?.id || ''),
     nama_penumpang: String(row?.nama_penumpang || ''),
+    jenis_kelamin: row?.jenis_kelamin ? String(row.jenis_kelamin).toUpperCase() : null,
     kode_tiket: kode,
     status: String(row?.status || ''),
     jadwal_id: String(row?.jadwal_id || ''),
@@ -123,18 +127,23 @@ export async function ambilPesananPublik(ids: string[]): Promise<{ data: Pesanan
   return { data, error: null }
 }
 
-/** Tiket milik satu nomor HP (halaman cek tiket). */
-export async function cariTiketPublik(noHp: string): Promise<{ data: TiketPublik[]; error: string | null }> {
+/** Tiket milik satu nomor HP (halaman cek tiket). NIK 4 digit terakhir opsional. */
+export async function cariTiketPublik(
+  noHp: string,
+  nik4 = ''
+): Promise<{ data: TiketPublik[]; error: string | null }> {
   const hp = String(noHp || '').replace(/\D/g, '')
   if (!hp) return { data: [], error: null }
+  const nikTerakhir = String(nik4 || '').replace(/\D/g, '').slice(-4)
 
-  const rpc = await supabase.rpc('publik_tiket_hp', { p_hp: hp })
+  const rpc = await supabase.rpc('publik_tiket_hp', { p_hp: hp, p_nik4: nikTerakhir })
   if (!rpc.error) {
     const data = ((rpc.data || []) as BarisPesananDb[]).map((t) => {
       const rap = rapikanPesanan(t)
       return {
         id: rap.id,
         nama_penumpang: rap.nama_penumpang,
+        jenis_kelamin: rap.jenis_kelamin,
         kode_tiket: rap.kode_tiket,
         status: rap.status,
         waktu_pesan: String(t.waktu_pesan || ''),
