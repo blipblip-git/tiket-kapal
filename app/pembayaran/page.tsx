@@ -8,6 +8,7 @@ import { ambilPesananPublik, type PesananPublik } from '@/lib/publikPesanan'
 import { formatJam } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
+import SpinWarna from '@/components/SpinWarna'
 
 type PesananItem = PesananPublik
 

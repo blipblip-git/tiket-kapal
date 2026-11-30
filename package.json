@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "typecheck": "tsc --noEmit",
     "start": "next start",
     "backup": "node scripts/backup-data.mjs",
     "demo:verify": "node scripts/verify-demo-clean.mjs",
