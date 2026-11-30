@@ -81,6 +81,46 @@ function BerandaContent() {
   const sudahDeteksi = useRef(false)
   const percobaanAkurat = useRef(false)
 
+  // Posisi tombol tukar diukur dari kotak "Dari" dan "Ke" yang sebenarnya.
+  // Blok "Dari" lebih tinggi (label + baris "Lokasi anda"/pesan lokasi), jadi
+  // titik tengah pembungkus BUKAN titik tengah celah antar kota: dulu tombolnya
+  // naik sedikit dan terlihat tidak simetris di desktop maupun HP/tablet.
+  const blokRuteRef = useRef<HTMLDivElement | null>(null)
+  const kotakAsalRef = useRef<HTMLButtonElement | null>(null)
+  const kotakTujuanRef = useRef<HTMLButtonElement | null>(null)
+  const [tengahTukar, setTengahTukar] = useState<number | null>(null)
+
+  useEffect(() => {
+    const ukur = () => {
+      const blok = blokRuteRef.current
+      const kotakAsal = kotakAsalRef.current
+      const kotakTujuan = kotakTujuanRef.current
+      if (!blok || !kotakAsal || !kotakTujuan) return
+      const blokRect = blok.getBoundingClientRect()
+      const asalRect = kotakAsal.getBoundingClientRect()
+      const tujuanRect = kotakTujuan.getBoundingClientRect()
+      // Titik tengah celah: antara bawah kotak "Dari" dan atas kotak "Ke".
+      setTengahTukar((asalRect.bottom + tujuanRect.top) / 2 - blokRect.top)
+    }
+
+    ukur()
+    window.addEventListener('resize', ukur)
+    window.addEventListener('orientationchange', ukur)
+
+    let pengamat: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined' && blokRuteRef.current) {
+      pengamat = new ResizeObserver(ukur)
+      pengamat.observe(blokRuteRef.current)
+    }
+
+    return () => {
+      window.removeEventListener('resize', ukur)
+      window.removeEventListener('orientationchange', ukur)
+      pengamat?.disconnect()
+    }
+    // Diukur ulang saat tinggi blok berubah (pesan lokasi muncul / layar berubah).
+  }, [statusLokasi, infoJauh, asal, tujuan, memuatRute])
+
   useEffect(() => {
     asalRef.current = asal
   }, [asal])
@@ -396,7 +436,7 @@ function BerandaContent() {
           {/* Blok "Dari" + "Ke" dibungkus satu wrapper: tombol tukar dipasang absolute
               supaya tidak menambah tinggi baris (jarak antar baris jadi seragam) dan
               lingkarannya pas di tengah antara kotak Dari dan kotak Ke. */}
-          <div className="relative">
+          <div className="relative" ref={blokRuteRef}>
             <div className="space-y-[clamp(4px,1.1vh,13px)]">
 
               <div>
@@ -426,6 +466,7 @@ function BerandaContent() {
                 </div>
                 <button
                   type="button"
+                  ref={kotakAsalRef}
                   onClick={() => setShowAsalModal(true)}
                   className="w-full text-left border border-gray-300 rounded-lg px-3 sm:px-4 py-[clamp(7px,1.5vh,12px)] text-[clamp(13px,2.1vh,16px)] text-gray-900 focus:ring-purple-500 focus:border-purple-500 bg-white"
                 >
@@ -452,6 +493,7 @@ function BerandaContent() {
                 <label className="block text-[clamp(11px,1.8vh,14px)] font-medium text-gray-700 mb-[clamp(2px,0.6vh,5px)]">Ke</label>
                 <button
                   type="button"
+                  ref={kotakTujuanRef}
                   onClick={() => setShowTujuanModal(true)}
                   className="w-full text-left border border-gray-300 rounded-lg px-3 sm:px-4 py-[clamp(7px,1.5vh,12px)] text-[clamp(13px,2.1vh,16px)] text-gray-900 focus:ring-purple-500 focus:border-purple-500 bg-white"
                 >
@@ -461,25 +503,30 @@ function BerandaContent() {
 
             </div>
 
-            {/* Titik tengah wrapper = tepat di tengah celah antara kotak "Dari"
-                dan label "Ke" karena kedua blok label+tombol tingginya sama.
-                Jangan diberi offset tambahan: dulu offset tinggi label membuat
-                lingkarannya turun dan terlihat tidak di tengah. */}
+            {/* Tombol tukar diletakkan di tengah HORIZONTAL (left-1/2) dan
+                di tengah VERTIKAL celah kotak "Dari"–"Ke" memakai hasil ukur
+                (tengahTukar). Blok "Dari" lebih tinggi karena label + baris
+                "Lokasi anda"/pesan lokasi, jadi top-1/2 saja selalu meleset.
+                Cadangan top-1/2 dipakai sebelum pengukuran pertama selesai. */}
             <button
               type="button"
               onClick={handleTukar}
               title="Tukar kota asal & tujuan"
               aria-label="Tukar kota asal dan tujuan"
+              style={tengahTukar === null ? undefined : { top: tengahTukar }}
               className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-[clamp(28px,4.2vh,36px)] h-[clamp(28px,4.2vh,36px)] bg-white border border-gray-200 rounded-full shadow-md text-gray-600 hover:text-purple-600 transition-colors"
             >
-              {/* Dua panah mendatar yang simetris terhadap titik tengah (x=12)
-                  supaya gambar ikonnya sendiri tidak tampak bergeser ke kiri. */}
+              {/* Panah VERTIKAL (atas-bawah) karena kolom "Dari" ada di atas dan
+                  "Ke" di bawah. Digambar simetris terhadap titik tengah
+                  (x=12, y=12): batang kiri x=8 dengan kepala di y=4, batang
+                  kanan x=16 dengan kepala di y=20, sehingga ikonnya pas di
+                  tengah lingkaran tanpa geser ke kiri/kanan/atas/bawah. */}
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   strokeWidth={2}
-                  d="M4 7h16M17 4l3 3-3 3M20 17H4M7 20l-3-3 3-3"
+                  d="M8 20V4M5 7l3-3 3 3M16 4v16M13 17l3 3 3-3"
                 />
               </svg>
             </button>
