@@ -57,6 +57,37 @@ export function nomorTeleponManifest(baris: BarisManifest): string {
   return hp || '-'
 }
 
+/** ABK dicetak berurutan supaya mudah dibaca: "1. Udin  2. Fadil". */
+export function formatDaftarAbk(abk: (string | null | undefined)[] | null | undefined): string {
+  const nama = (abk || []).map((n) => String(n || '').trim()).filter(Boolean)
+  if (nama.length === 0) return '-'
+  return nama.map((n, i) => `${i + 1}. ${n}`).join('  ')
+}
+
+/** Rekap penumpang: dewasa perempuan, dewasa laki-laki, balita, dan sisanya. */
+export type RekapManifest = {
+  total: number
+  dewasaP: number
+  dewasaL: number
+  balita: number
+  /** Dewasa yang jenis kelaminnya belum diisi (data lama) agar angka tetap cocok. */
+  belumDiisi: number
+}
+
+export function rekapManifest(baris: BarisManifest[]): RekapManifest {
+  const balita = baris.filter((b) => b.is_balita).length
+  const dewasa = baris.filter((b) => !b.is_balita)
+  const dewasaP = dewasa.filter((b) => String(b.jenis_kelamin || '').toUpperCase() === 'P').length
+  const dewasaL = dewasa.filter((b) => String(b.jenis_kelamin || '').toUpperCase() === 'L').length
+  return {
+    total: baris.length,
+    dewasaP,
+    dewasaL,
+    balita,
+    belumDiisi: Math.max(dewasa.length - dewasaP - dewasaL, 0),
+  }
+}
+
 /** Isi kode_induk tiap balita dari daftar baris (induk_id -> kode_tiket). */
 export function lengkapiKodeInduk(baris: BarisManifest[]): BarisManifest[] {
   const petaKode = new Map(baris.map((b) => [b.id, b.kode_tiket]))
@@ -147,6 +178,8 @@ export function BlokCetakManifest({
   halaman,
   total,
   totalDewasa,
+  totalDewasaP,
+  totalDewasaL,
   totalBalita,
   nomorHalaman,
   jumlahHalaman,
@@ -156,13 +189,16 @@ export function BlokCetakManifest({
   halaman: BarisManifest[]
   total: number
   totalDewasa: number
+  totalDewasaP: number
+  totalDewasaL: number
   totalBalita: number
   nomorHalaman: number
   jumlahHalaman: number
   mulaiNo: number
 }) {
   const barisTerakhir = nomorHalaman === jumlahHalaman
-  const abk = kepala.nama_abk.filter(Boolean).join(', ') || '-'
+  const abk = formatDaftarAbk(kepala.nama_abk)
+  const belumDiisi = Math.max(totalDewasa - totalDewasaP - totalDewasaL, 0)
   const daerah = String(kepala.daerah || '').trim() || kepala.pelabuhan_asal || '-'
   const namaKapten = String(kepala.nama_kapten || '').trim()
   const kaptenTampil = namaKapten && namaKapten !== '-' ? namaKapten : '................................'
@@ -175,19 +211,38 @@ export function BlokCetakManifest({
         </h1>
       </div>
 
-      <div className="mb-4 text-sm grid grid-cols-[170px_10px_1fr] gap-y-1">
-        <span>Tanggal</span><span>:</span><span>{kepala.tanggal}</span>
-        <span>Pelabuhan Asal</span><span>:</span><span>{kepala.pelabuhan_asal || '-'}</span>
-        <span>Pelabuhan Tujuan</span><span>:</span><span>{kepala.pelabuhan_tujuan || '-'}</span>
-        <span>Kapal</span><span>:</span><span>{kepala.nama_kapal || '-'}</span>
-        <span>Nomor Voy</span><span>:</span><span>{kepala.nomor_voy || '-'}</span>
-        <span>Operator</span><span>:</span><span>{kepala.operator || '-'}</span>
-        <span>Nama Kapten</span><span>:</span><span>{kepala.nama_kapten || '-'}</span>
-        <span>ABK</span><span>:</span><span className="break-words">{abk}</span>
-        <span className="font-bold">Total Penumpang</span><span className="font-bold">:</span>
-        <span className="font-bold">
-          {total} Orang / Dewasa {totalDewasa} Orang + Balita {totalBalita} Orang
-        </span>
+      {/* Kepala manifest: dua kolom sejajar (kiri data keberangkatan,
+          kanan data kapal) supaya tidak berantakan saat dicetak. */}
+      <div className="mb-4 text-sm" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '20px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '130px 12px 1fr', rowGap: '2px' }}>
+          <span>Tanggal</span><span>:</span><span>{kepala.tanggal}</span>
+          <span>Operator</span><span>:</span><span>{kepala.operator || '-'}</span>
+          <span>Nama Kapten</span><span>:</span><span>{kepala.nama_kapten || '-'}</span>
+          <span>ABK</span><span>:</span><span className="break-words">{abk}</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '130px 12px 1fr', rowGap: '2px' }}>
+          <span>Pelabuhan Asal</span><span>:</span><span>{kepala.pelabuhan_asal || '-'}</span>
+          <span>Pelabuhan Tujuan</span><span>:</span><span>{kepala.pelabuhan_tujuan || '-'}</span>
+          <span>Nama Kapal</span><span>:</span><span>{kepala.nama_kapal || '-'}</span>
+          <span>Nomor Voy</span><span>:</span><span>{kepala.nomor_voy || '-'}</span>
+        </div>
+        <div
+          style={{
+            gridColumn: '1 / -1',
+            display: 'grid',
+            gridTemplateColumns: '130px 12px 1fr',
+            rowGap: '2px',
+            marginTop: '2px',
+          }}
+        >
+          <span className="font-bold">Total Penumpang</span><span className="font-bold">:</span>
+          <span className="font-bold">{total} Orang</span>
+          <span /><span />
+          <span style={{ fontSize: '11px' }}>
+            Dewasa (P) = {totalDewasaP} orang / Dewasa (L) = {totalDewasaL} orang / Balita = {totalBalita} orang
+            {belumDiisi > 0 ? ` / Belum diisi = ${belumDiisi} orang` : ''}
+          </span>
+        </div>
       </div>
 
       <table className="w-full text-sm border-collapse border border-gray-400">
@@ -236,29 +291,24 @@ export function BlokCetakManifest({
             marginTop: '14px',
             display: 'flex',
             justifyContent: 'space-between',
+            alignItems: 'flex-start',
             fontSize: '11px',
             color: '#111827',
           }}
         >
-          <div style={{ width: '48%', height: '104px', display: 'flex', flexDirection: 'column' }}>
-            <div>
-              <div>Dibuat di&nbsp;&nbsp;&nbsp;: {daerah}</div>
-              <div>Kapten Kapal : {kaptenTampil}</div>
-            </div>
-            <div style={{ marginTop: 'auto', width: '180px', textAlign: 'center' }}>
-              <div style={{ borderTop: '1px solid #111827', paddingTop: '2px' }}>
-                ( ................................ )
-              </div>
-              <div>( tanda tangan kapten )</div>
-            </div>
+          {/* Tanpa garis tanda tangan kapten: nama kapten sudah tercetak di kepala manifest. */}
+          <div style={{ width: '48%' }}>
+            <div>Dibuat di&nbsp;&nbsp;&nbsp;: {daerah}</div>
+            <div>Kapten Kapal : {kaptenTampil}</div>
           </div>
-          <div style={{ width: '48%', height: '104px', display: 'flex', flexDirection: 'column' }}>
+          {/* Label dan garis tanda tangan rata kiri pada kolom yang sama. */}
+          <div style={{ width: '48%' }}>
             <div>Diperiksa / Diketahui Oleh :</div>
-            <div style={{ marginTop: 'auto', width: '210px', marginLeft: 'auto', textAlign: 'center' }}>
-              <div style={{ borderTop: '1px solid #111827', paddingTop: '2px' }}>
+            <div style={{ marginTop: '32px', width: '210px' }}>
+              <div style={{ borderTop: '1px solid #111827', paddingTop: '2px', textAlign: 'center' }}>
                 ( ................................ )
               </div>
-              <div>Petugas Syahbandar / KSOP</div>
+              <div style={{ textAlign: 'center' }}>Petugas Syahbandar / KSOP</div>
             </div>
           </div>
         </div>

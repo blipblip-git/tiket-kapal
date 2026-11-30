@@ -8,6 +8,8 @@ import { useLokasiOperasional, pilihanLokasi } from '@/lib/lokasi'
 import {
   BlokCetakManifest,
   TabelManifestLayar,
+  formatDaftarAbk,
+  rekapManifest,
   urutkanManifest,
   type BarisManifest,
   type KepalaManifest,
@@ -205,6 +207,7 @@ function SyahbandarContent() {
 
   const totalDewasa = rincianAktif ? rincianAktif.rincian.filter(p => !p.is_balita).length : 0;
   const totalBalita = rincianAktif ? rincianAktif.rincian.filter(p => p.is_balita).length : 0;
+  const rekapAktif = rincianAktif ? rekapManifest(rincianAktif.rincian) : null;
 
   const dataUrut = rincianAktif ? urutkanManifest(rincianAktif.rincian) : []
   // 25 baris/halaman: menyisakan ruang blok tanda tangan Kapten & Syahbandar
@@ -377,8 +380,13 @@ function SyahbandarContent() {
                 <span>Nomor Voy</span><span>:</span><span>{rincianAktif?.nomor_voy || '-'}</span>
                 <span>Operator</span><span>:</span><span>{rincianAktif?.operator || '-'}</span>
                 <span className="font-medium">Nama Kapten</span><span>:</span><span>{rincianAktif?.nama_kapten || '-'}</span>
-                <span className="font-medium">ABK</span><span>:</span><span className="break-words">{rincianAktif?.nama_abk.filter(Boolean).join(', ') || '-'}</span>
-                <span className="font-bold">Total Penumpang</span><span className="font-bold">:</span><span className="font-bold">{rincianAktif?.total_terjual} Orang / Dewasa {totalDewasa} Orang + Balita {totalBalita} Orang</span>
+                <span className="font-medium">ABK</span><span>:</span><span className="break-words">{formatDaftarAbk(rincianAktif?.nama_abk)}</span>
+                <span className="font-bold">Total Penumpang</span><span className="font-bold">:</span><span className="font-bold">{rincianAktif?.total_terjual} Orang</span>
+                <span /><span />
+                <span className="text-[10px] text-gray-600">
+                  Dewasa (P) = {rekapAktif?.dewasaP ?? 0} orang / Dewasa (L) = {rekapAktif?.dewasaL ?? 0} orang / Balita = {totalBalita} orang
+                  {rekapAktif && rekapAktif.belumDiisi > 0 ? ` / Belum diisi = ${rekapAktif.belumDiisi} orang` : ''}
+                </span>
               </div>
             </div>
 
@@ -408,6 +416,8 @@ function SyahbandarContent() {
                 halaman={halaman}
                 total={rincianAktif.total_terjual}
                 totalDewasa={totalDewasa}
+                totalDewasaP={rekapAktif?.dewasaP ?? 0}
+                totalDewasaL={rekapAktif?.dewasaL ?? 0}
                 totalBalita={totalBalita}
                 nomorHalaman={pageIdx + 1}
                 jumlahHalaman={halamanData.length}
