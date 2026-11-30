@@ -203,16 +203,43 @@ export function tarifDariBaris(baris: Record<string, unknown> | null | undefined
 
 /**
  * Tarif cadangan kalau tabel metode_bayar belum ada (DB lama / migrasi belum
- * jalan). Angkanya sama dengan isi awal supabase/pembayaran.sql.
+ * jalan). Isinya sama persis dengan baris `aktif = true` pada seed
+ * `supabase/tagihan-online.sql`, termasuk namanya, supaya layar checkout tidak
+ * berubah penampilan hanya karena migrasi belum dijalankan.
  */
 export const TARIF_BAWAAN: Record<string, TarifMetode> = {
   qris: { kode: 'qris', nama: 'QRIS', tipe: 'qris', biayaTipe: 'persen', biayaNilai: 0.007, biayaMin: 0, settlementHari: 2 },
   va_h2: { kode: 'va_h2', nama: 'Virtual Account', tipe: 'va', biayaTipe: 'flat', biayaNilai: 4000, biayaMin: 0, settlementHari: 2 },
   retail: { kode: 'retail', nama: 'Alfamart / Indomaret', tipe: 'retail', biayaTipe: 'flat', biayaNilai: 5000, biayaMin: 0, settlementHari: 3 },
-  ewallet: { kode: 'ewallet', nama: 'E-Wallet', tipe: 'ewallet', biayaTipe: 'persen', biayaNilai: 0.015, biayaMin: 0, settlementHari: 3 },
+  ewallet: {
+    kode: 'ewallet',
+    nama: 'E-Wallet (OVO / DANA / ShopeePay)',
+    tipe: 'ewallet',
+    biayaTipe: 'persen',
+    biayaNilai: 0.015,
+    biayaMin: 0,
+    settlementHari: 3,
+  },
   transfer_manual: { kode: 'transfer_manual', nama: 'Transfer bank manual', tipe: 'manual', biayaTipe: 'flat', biayaNilai: 0, biayaMin: 0, settlementHari: 0 },
 }
 
+/**
+ * Urutan tampil tarif bawaan — sama dengan kolom `urutan` di seed
+ * `supabase/tagihan-online.sql` (QRIS, VA, retail, e-wallet, transfer manual).
+ */
+export const URUTAN_BAWAAN = ['qris', 'va_h2', 'retail', 'ewallet', 'transfer_manual'] as const
+
 export function tarifBawaan(kode: string): TarifMetode {
   return TARIF_BAWAAN[kode] || TARIF_BAWAAN.transfer_manual
+}
+
+/**
+ * Semua kanal bawaan yang aktif (4 kanal online + transfer manual).
+ * Dipakai `ambilMetodeAktif()` saat tabel `metode_bayar` BELUM ADA di database:
+ * tanpa ini checkout hanya menampilkan "Transfer bank manual" sehingga REAL
+ * terlihat berbeda (dan jauh lebih miskin) daripada DEMO, walau hitungan biaya
+ * layanannya sama-sama tersedia. Lihat PROJECT-NOTES V-REVISI10.
+ */
+export function tarifBawaanAktif(): TarifMetode[] {
+  return URUTAN_BAWAAN.map((kode) => TARIF_BAWAAN[kode])
 }

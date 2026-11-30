@@ -167,6 +167,15 @@ Contoh tampilan (dasar 150.000):
 | Alfamart / Indomaret (H+3) | 5.000 | 155.000 |
 | Transfer manual | 0 | 150.000 |
 
+> Kalau tabel `metode_bayar` **belum ada** di database (mis. project REAL sebelum
+> 30 Nov 2026 — migrasi belum dijalankan), `/api/publik/metode` memakai **seluruh
+> kanal bawaan yang aktif** (`tarifBawaanAktif()` di `lib/payment/tarif.ts`):
+> QRIS, Virtual Account, Alfamart/Indomaret, E-Wallet, transfer manual — nama,
+> tarif, dan urutannya sama dengan seed `supabase/tagihan-online.sql`, jadi layar
+> checkout REAL tampil identik dengan DEMO. Kalau tabelnya **ada** tetapi semua
+> baris `aktif = false`, yang ditampilkan hanya transfer manual: itu keputusan
+> pemilik, bukan migrasi yang tertinggal.
+
 Aturan implementasi:
 
 1. Angka dihitung **server** lewat `GET /api/publik/metode?pesanan=<ids>` →

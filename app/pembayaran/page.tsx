@@ -282,9 +282,13 @@ function PembayaranContent() {
             
             <hr className="my-2 md:my-3 border-gray-200" />
             
-            <div className="flex justify-between items-center gap-3">
-              <span className="font-bold text-sm md:text-base text-gray-900">Harga Tiket Sebelum Biaya Pelayanan</span>
-              <span className="font-bold text-blue-600 text-base md:text-lg whitespace-nowrap">
+            <div className="flex items-center justify-between gap-3">
+              {/* Satu baris: label dikecilkan sedikit supaya nama panjang tidak
+                  turun ke baris kedua dan tetap sejajar dengan nominalnya. */}
+              <span className="font-bold text-[10px] leading-tight tracking-tight text-gray-900 md:text-sm whitespace-nowrap">
+                Harga Sebelum Biaya Pelayanan
+              </span>
+              <span className="font-bold text-blue-600 text-[13px] md:text-base whitespace-nowrap tabular-nums">
                 Rp {(totalHarga + biayaAdmin * jumlahDewasa).toLocaleString('id-ID')}
               </span>
             </div>

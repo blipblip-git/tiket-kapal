@@ -8,7 +8,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ambilPaymentProvider, ambilPayoutProvider } from './index'
-import { rincianTagihan, tarifBawaan, tarifDariBaris, type TarifMetode } from './tarif'
+import { rincianTagihan, tarifBawaan, tarifBawaanAktif, tarifDariBaris, type TarifMetode } from './tarif'
 import type { PenerimaDana, RekeningTujuan, Tagihan } from './types'
 import { buatKodeBayarWadah } from './wadah'
 
@@ -71,7 +71,22 @@ export async function ambilTarifMetode(
   return tarifBawaan(kodeMetode)
 }
 
-/** Daftar metode aktif untuk halaman checkout (server-side). */
+/**
+ * Daftar metode aktif untuk halaman checkout (server-side).
+ *
+ * Urutan sumber:
+ * 1. Tabel `metode_bayar` — sumber resmi, diatur Superadmin (nama, tarif,
+ *    urutan, kanal mana yang aktif).
+ * 2. Tabel BELUM ADA (`error`) — project belum menjalankan
+ *    `supabase/tagihan-online.sql`. Dulu fungsi ini menjawab satu kanal
+ *    "Transfer bank manual" saja, sehingga REAL tampil jauh lebih miskin
+ *    daripada DEMO padahal hitungan biaya layanannya sama. Sekarang dipakai
+ *    seluruh kanal bawaan yang aktif (QRIS, VA, retail, e-wallet, transfer
+ *    manual) supaya penampilan kedua domain sama.
+ * 3. Tabel ADA tetapi semua baris `aktif = false` — hanya transfer manual:
+ *    itu keputusan pemilik, bukan migrasi yang tertinggal, jadi jangan
+ *    diabaikan.
+ */
 export async function ambilMetodeAktif(admin: SupabaseClient | null): Promise<TarifMetode[]> {
   if (!admin) return [tarifBawaan('transfer_manual')]
   const { data, error } = await admin
@@ -80,7 +95,8 @@ export async function ambilMetodeAktif(admin: SupabaseClient | null): Promise<Ta
     .eq('aktif', true)
     .order('urutan', { ascending: true })
 
-  if (error || !data || data.length === 0) return [tarifBawaan('transfer_manual')]
+  if (error) return tarifBawaanAktif()
+  if (!data || data.length === 0) return [tarifBawaan('transfer_manual')]
   return data.map((baris) => tarifDariBaris(baris as Record<string, unknown>))
 }
 
