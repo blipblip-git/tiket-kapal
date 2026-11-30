@@ -31,6 +31,17 @@ Setiap kali selesai revisi kode, langsung jalankan berurutan di `~/projects/tike
    `curl -sL https://www.lintasair.com/ | grep -c '<penanda di HTML>'`
    `curl -sL https://demo.lintasair.com/ | grep -c '<penanda di HTML>'`
    (halaman beranda di-prerender, jadi penanda di HTML = bukti build terpasang).
+   Untuk perbaikan di halaman **client** (mis. `/pembayaran`, `/form`), HTML-nya
+   hanya berisi kerangka + fallback suspense, jadi grep HTML **tidak membuktikan
+   apa pun**. Yang dibuktikan adalah bundle: ambil URL `/_next/static/immutable/
+   chunks/*.js` dari HTML halaman, lalu pastikan string khas halaman (mis.
+   `Pilih Metode Pembayaran`) dan string khas komponen yang dipakai (mis.
+   `border-t-red-500` milik `SpinWarna`) ada di **file chunk yang sama**.
+   Uji render nyata: `google-chrome --headless=new --dump-dom '<url>'` lalu cari
+   teks yang seharusnya muncul; di mesin ini tambahkan
+   `--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks`
+   karena Supabase ter-resolve ke alamat lokal (`fd00::/8`), kalau tidak Chrome
+   memblokir fetch dan halaman menampilkan `Failed to fetch` (bukan bug aplikasi).
 
 Setelah push: pastikan `git status` bersih dan `git log origin/main -1` = commit lokal.
 Detail lengkap ada di `PROJECT-NOTES.md` bagian 11 ("Alur Wajib Setiap Setelah Revisi").
