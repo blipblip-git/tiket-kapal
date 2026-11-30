@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getOperatorSession, supabase, type Profile } from '@/lib/supabase'
 import { kodeDaerah } from '@/lib/fee'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 export default function MenuLaporanFeeAgenPage() {
   const router = useRouter()
@@ -23,7 +24,7 @@ export default function MenuLaporanFeeAgenPage() {
     })
   }, [router])
 
-  if (!profile) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (!profile) return <MemuatPenuh />
 
   const lokasi = String(profile.lokasi || '-')
   const kode = kodeDaerah(String(profile.lokasi || ''))

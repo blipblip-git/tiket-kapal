@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { muatRincianPlatform, type RincianPlatform } from '@/lib/laporanFee'
 import { formatRupiah, formatTanggalPendek } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 function RinciPlatformContent() {
   const router = useRouter()
@@ -68,7 +69,7 @@ function RinciPlatformContent() {
 
   const kembali = () => router.push(`/dashboard-superadmin/penerimaan-fee/harian?tanggal=${tanggalParam}&kanal=${kanal}`)
 
-  if (loading) return <p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen">Memuat...</p>
+  if (loading) return <MemuatPenuh gelap />
   if (error) return <p className="p-6 text-center text-red-500 bg-gray-900 min-h-screen">{error}</p>
 
   const totalTiket = baris.reduce((sum, b) => sum + b.tiket, 0)
@@ -148,7 +149,7 @@ function RinciPlatformContent() {
 
 export default function RinciPlatformPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh gelap />}>
       <RinciPlatformContent />
     </Suspense>
   )

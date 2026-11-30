@@ -4,6 +4,9 @@ import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { fetchPublik } from '@/lib/publikFetch'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
+import { keJudul } from '@/lib/teks'
 
 type Kursi = {
   id: string
@@ -17,10 +20,6 @@ type Penumpang = {
   balita: string[]
 }
 
-const toTitleCase = (str: string) => {
-  if (!str) return '';
-  return str.toLowerCase().replace(/\b\w/g, (char) => char.toUpperCase());
-};
 
 const maskNik = (nik: string) => {
   if (!nik || nik.length !== 16) return nik;
@@ -29,20 +28,7 @@ const maskNik = (nik: string) => {
 
 function LayarMemuat({ teks }: { teks: string }) {
   return (
-    <div className="min-h-[100dvh] bg-gray-50 flex flex-col items-center justify-center">
-      <style dangerouslySetInnerHTML={{__html: `
-        @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-        .animate-spin-custom { animation: spin 1s linear infinite; }
-      `}} />
-      <div className="relative w-24 h-24 flex items-center justify-center mb-4">
-        <div className="absolute w-24 h-24 rounded-full border-4 border-transparent border-t-red-500 border-r-yellow-400 border-b-green-500 border-l-blue-500 animate-spin-custom"></div>
-        <div className="text-xs font-bold text-gray-500">Memuat...</div>
-      </div>
-      <p className="text-gray-700 font-medium text-sm">{teks}</p>
-    </div>
+    <MemuatPenuh teks={teks} />
   )
 }
 
@@ -111,8 +97,10 @@ function FormContent() {
   }, [jadwalId, kursiIdStr, router])
 
   const updatePenumpang = (idx: number, field: keyof Penumpang, value: any) => {
+    // Nama penumpang dirapikan saat diketik: \"WAWAN\" -> \"Wawan\".
+    const nilai = field === 'nama' ? keJudul(String(value)) : value
     const baru = [...penumpangList]
-    baru[idx] = { ...baru[idx], [field]: value }
+    baru[idx] = { ...baru[idx], [field]: nilai }
     setPenumpangList(baru)
   }
 
@@ -134,7 +122,7 @@ function FormContent() {
   const updateBalita = (idx: number, balitaIdx: number, value: string) => {
     const baru = [...penumpangList]
     const listBaru = [...baru[idx].balita]
-    listBaru[balitaIdx] = value
+    listBaru[balitaIdx] = keJudul(value)
     baru[idx] = { ...baru[idx], balita: listBaru }
     setPenumpangList(baru)
   }
@@ -377,7 +365,7 @@ function FormContent() {
             disabled={proses}
             className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none disabled:opacity-50"
           >
-            {proses ? 'Memproses...' : 'Lanjut ke Pembayaran'}
+            {proses ? <SpinTombol teks="Memproses..." /> : 'Lanjut ke Pembayaran'}
           </button>
         </form>
 

@@ -9,6 +9,7 @@ import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/su
 import { muatRincianFee, type PenjualFee, type RincianFee } from '@/lib/laporanFee'
 import { kodeUntukLokasi, petaKodeKota, feeProfil } from '@/lib/fee'
 import { formatRupiah, formatTanggalPendek } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 function LaporanFeeRinciContent() {
   const router = useRouter()
@@ -98,7 +99,7 @@ function LaporanFeeRinciContent() {
     router.push(`${dasar}&tanggal=${tanggalParam}`)
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
   if (!penjual) return null
 
@@ -184,7 +185,7 @@ function LaporanFeeRinciContent() {
 
 export default function LaporanFeeRinciPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-400">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <LaporanFeeRinciContent />
     </Suspense>
   )

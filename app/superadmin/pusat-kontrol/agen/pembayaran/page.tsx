@@ -3,6 +3,8 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
 
 type Pesanan = {
   id: string
@@ -139,7 +141,7 @@ function PembayaranSuperadminContent() {
     }
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (!profile) return null
 
   const totalHarga = pesananList.filter(p => !p.is_balita).length * (detail?.harga || 0)
@@ -214,7 +216,7 @@ function PembayaranSuperadminContent() {
           disabled={proses}
           className="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700 disabled:opacity-50"
         >
-          {proses ? 'Memproses...' : 'Konfirmasi Pembayaran'}
+          {proses ? <SpinTombol teks="Memproses..." /> : 'Konfirmasi Pembayaran'}
         </button>
       </div>
     </div>
@@ -223,7 +225,7 @@ function PembayaranSuperadminContent() {
 
 export default function PembayaranSuperadminPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <PembayaranSuperadminContent />
     </Suspense>
   )

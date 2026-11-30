@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { muatLaporanFeePlatform, type HasilLaporanPlatform } from '@/lib/laporanFee'
 import { NAMA_BULAN, bulanSekarang, formatRupiah, formatTanggalPendek, labelBulan, parseBulan } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 function FeePlatformBulananContent() {
   const router = useRouter()
@@ -57,7 +58,7 @@ function FeePlatformBulananContent() {
     router.replace(`/dashboard-superadmin/penerimaan-fee/bulanan?bulan=${bulanBaru}&kanal=${kanal}`)
   }
 
-  if (loading && !hasil) return <p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen">Memuat...</p>
+  if (loading && !hasil) return <MemuatPenuh gelap />
   if (error) return <p className="p-6 text-center text-red-500 bg-gray-900 min-h-screen">{error}</p>
 
   const daftarTahun = [tahunAktif - 2, tahunAktif - 1, tahunAktif, tahunAktif + 1]
@@ -193,7 +194,7 @@ function FeePlatformBulananContent() {
 
 export default function FeePlatformBulananPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh gelap />}>
       <FeePlatformBulananContent />
     </Suspense>
   )

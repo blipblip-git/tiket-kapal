@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
 
 export default function EditTeksAgenPage() {
   const router = useRouter()
@@ -68,7 +70,7 @@ export default function EditTeksAgenPage() {
     setSaving(false)
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen flex items-center justify-center">Memuat...</p>
+  if (loading) return <MemuatPenuh gelap />
 
   return (
     <div className="h-screen bg-gray-100 flex flex-col relative">
@@ -88,7 +90,7 @@ export default function EditTeksAgenPage() {
             disabled={saving}
             className="bg-green-600 text-white px-4 py-2 rounded-lg shadow-lg font-bold text-sm hover:bg-green-700 transition"
           >
-            {saving ? 'Menyimpan...' : '💾 Simpan Perubahan'}
+            {saving ? <SpinTombol teks="Menyimpan..." /> : '💾 Simpan Perubahan'}
           </button>
         ) : (
           <button 

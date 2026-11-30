@@ -8,6 +8,7 @@ import { adalahKolektor } from '@/lib/kolektor'
 import { feePesananAda } from '@/lib/fee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { rekapNetPenjualan, type RekapNetPenjualan } from '@/lib/laporanFee'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type RincianPenumpang = {
   id: string
@@ -403,7 +404,7 @@ function LaporanContent() {
     setTimeout(() => window.print(), 100)
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error) return <p className="p-6 text-center text-red-600">{error}</p>
   if (!profile) return null
 
@@ -1426,7 +1427,7 @@ function LaporanContent() {
 
 export default function LaporanPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <LaporanContent />
     </Suspense>
   )

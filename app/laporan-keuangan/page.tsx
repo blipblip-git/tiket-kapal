@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 function LaporanKeuanganContent() {
   const router = useRouter()
@@ -127,7 +128,7 @@ function LaporanKeuanganContent() {
     fetchData()
   }, [view, tanggal, loading, profile])
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error) return <p className="p-6 text-center text-red-600">{error}</p>
   if (!profile) return null
 
@@ -420,7 +421,7 @@ function LaporanKeuanganContent() {
 
 export default function LaporanKeuanganPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <LaporanKeuanganContent />
     </Suspense>
   )

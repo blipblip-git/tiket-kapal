@@ -6,6 +6,8 @@ import { supabase, getProfile, getOperatorSession, formatDaftarAbk, type Profile
 import { cocokOperator } from '@/lib/tenant'
 import { muatRutePemilik, urutkanRute, ujungRute, type RuteKapal } from '@/lib/rute'
 import { urutkanLokasi } from '@/lib/lokasi'
+import SpinWarna from '@/components/SpinWarna'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type RincianPenumpang = {
   id: string
@@ -252,7 +254,7 @@ function ManifestSuperadminContent() {
     return grupArray.flat()
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (!profile) return null
 
   const urlManifest = (asal: string, tuj = '') =>
@@ -278,7 +280,7 @@ function ManifestSuperadminContent() {
           </div>
           <div className="p-4 space-y-2">
             {ruteLoading ? (
-              <p className="p-4 text-center text-sm text-gray-500">Memuat rute...</p>
+              <div className="flex justify-center py-4"><SpinWarna ukuran={28} teks="Memuat rute..." /></div>
             ) : daftarDaerah.length === 0 ? (
               <p className="p-4 text-center text-xs text-gray-600">
                 Belum ada rute terdaftar. Input rute di Manajemen Jadwal atau Master Rute dulu.
@@ -593,7 +595,7 @@ function ManifestSuperadminContent() {
 
 export default function ManifestSuperadminPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <ManifestSuperadminContent />
     </Suspense>
   )

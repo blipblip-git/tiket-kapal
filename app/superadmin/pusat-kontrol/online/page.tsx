@@ -3,6 +3,7 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type Kota = {
   id: string
@@ -77,7 +78,7 @@ function OnlineSuperadminContent() {
     router.push(`/pilih-jadwal?${params.toString()}`)
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen flex items-center justify-center">Memuat...</p>
+  if (loading) return <MemuatPenuh gelap />
   if (!profile) return null
 
   return (
@@ -227,7 +228,7 @@ function OnlineSuperadminContent() {
 
 export default function OnlineSuperadminPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen flex items-center justify-center">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh gelap />}>
       <OnlineSuperadminContent />
     </Suspense>
   )

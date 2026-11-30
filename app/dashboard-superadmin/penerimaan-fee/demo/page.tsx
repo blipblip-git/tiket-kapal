@@ -7,6 +7,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { bulanSekarang, formatRupiah, labelBulan } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 const langgananBulan = () => () => {}
 const bacaBulanBrowser = () => bulanSekarang()
@@ -127,7 +128,7 @@ export default function PenerimaanFeeDemoPage() {
         </div>
 
         {loading ? (
-          <p className="p-6 text-center text-gray-400">Memuat fee demo...</p>
+          <MemuatPenuh teks="Memuat fee demo..." />
         ) : error ? (
           <div className="bg-red-950 border border-red-800 rounded-xl p-5">
             <p className="text-sm font-bold text-red-200">Demo belum bisa dibaca</p>

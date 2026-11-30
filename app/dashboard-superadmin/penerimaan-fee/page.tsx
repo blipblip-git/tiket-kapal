@@ -11,6 +11,8 @@ import { supabase } from '@/lib/supabase'
 import { petaFeePenyewa, simpanFeePenyewa, type FeePenyewaProfil } from '@/lib/feePenyewa'
 import { muatLaporanFeePlatform } from '@/lib/laporanFee'
 import { bulanSekarang, formatRupiah, labelBulan } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
 
 type Isian = { online: string; offline: string }
 
@@ -24,7 +26,7 @@ type RingkasPenyewa = {
 
 export default function PenerimaanFeePage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh gelap />}>
       <PenerimaanFeeContent />
     </Suspense>
   )
@@ -135,7 +137,7 @@ function PenerimaanFeeContent() {
   }
 
 
-  if (loading) return <p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen">Memuat...</p>
+  if (loading) return <MemuatPenuh gelap />
   if (error) return <p className="p-6 text-center text-red-500 bg-gray-900 min-h-screen">{error}</p>
 
   const daftarRingkas = Object.entries(ringkas)
@@ -212,7 +214,7 @@ function PenerimaanFeeContent() {
                       disabled={sedangSimpan === row.id}
                       className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white px-3 py-1.5 rounded text-xs font-bold self-end"
                     >
-                      {sedangSimpan === row.id ? 'Menyimpan...' : 'Simpan'}
+                      {sedangSimpan === row.id ? <SpinTombol teks="Menyimpan..." /> : 'Simpan'}
                     </button>
                   </div>
                 )

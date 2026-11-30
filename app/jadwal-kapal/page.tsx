@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation'
 import { fetchPublik } from '@/lib/publikFetch'
 import { formatTanggalPanjang } from '@/lib/hari'
 import IkonKapal from '@/components/IkonKapal'
+import SpinWarna from '@/components/SpinWarna'
 
 type Jadwal = {
   id: string
@@ -443,8 +444,8 @@ export default function JadwalKapalPage() {
         </div>
 
         {loading ? (
-          <div className="bg-white rounded-2xl shadow-lg px-4 py-10 text-center">
-            <p className="text-sm text-gray-500">Memuat jadwal kapal…</p>
+          <div className="bg-white rounded-2xl shadow-lg px-4 py-10 flex justify-center">
+            <SpinWarna ukuran={48} teks="Memuat jadwal kapal…" />
           </div>
         ) : error ? (
           <div className="bg-red-50 border border-red-200 rounded-2xl px-4 py-6 text-center">

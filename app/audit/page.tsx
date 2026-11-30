@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile, type AuditLog } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type DetailPenumpang = {
   nama: string
@@ -189,7 +190,7 @@ export default function AuditPage() {
     return sum
   }, 0)
 
-  if (loading) return <p className="p-6 text-gray-900">Memuat audit log...</p>
+  if (loading) return <MemuatPenuh teks="Memuat audit log..." />
   if (error) return <p className="p-6 text-red-600">Error: {error}</p>
   if (!profile) return null
 

@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
 import { beroperasiPada } from '@/lib/hari'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type RincianPenumpang = {
   id: string; nama: string; kursi: string; kanal: string; kode_tiket: string; harga: number; status_boarding: string; waktu_boarding: string | null; nama_kapal: string; nama_kapten: string; rute: string
@@ -139,7 +140,7 @@ function LaporanOperatorContent() {
     setTimeout(() => window.print(), 100)
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error) return (
     <div className="min-h-screen bg-gray-100 p-6 flex justify-center items-center">
       <div className="bg-white p-8 rounded shadow max-w-md text-center">
@@ -349,7 +350,7 @@ function LaporanOperatorContent() {
 
 export default function LaporanOperatorPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <LaporanOperatorContent />
     </Suspense>
   )

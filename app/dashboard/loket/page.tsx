@@ -8,6 +8,8 @@ import { kunciRuteJadwal } from '@/lib/jadwalHarian'
 import { idOperator } from '@/lib/tenant'
 import { lepasKunciKursi, nomorKursiTerpakai } from '@/lib/segmen'
 import { formatJam } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
 
 type JadwalTampil = {
   id: string | null
@@ -430,7 +432,7 @@ export default function DashboardLoketPage() {
     return `${Math.floor(diff / 3600)} jam lalu`
   }
 
-  if (loading) return <p className="p-6 text-gray-900">Memuat dashboard...</p>
+  if (loading) return <MemuatPenuh teks="Memuat dashboard..." />
   if (error) return <p className="p-6 text-red-600">Error: {error}</p>
   if (!profile) return null
 
@@ -484,7 +486,7 @@ export default function DashboardLoketPage() {
               <div className="text-right">
                 <p className="text-xs text-gray-600 mb-1">Total Centang: {selectedPesanan.length} tiket</p>
                 <button onClick={handleKonfirmasiCentang} disabled={konfirmasiLoading === 'proses'} className="bg-green-600 text-white px-4 py-2 rounded shadow hover:bg-green-700 disabled:bg-gray-400 font-bold text-sm">
-                  {konfirmasiLoading === 'proses' ? 'Memproses...' : `✓ Konfirmasi & Cetak (Rp ${totalBayarCentang.toLocaleString('id-ID')})`}
+                  {konfirmasiLoading === 'proses' ? <SpinTombol teks="Memproses..." /> : `✓ Konfirmasi & Cetak (Rp ${totalBayarCentang.toLocaleString('id-ID')})`}
                 </button>
               </div>
             )}

@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getOperatorSession } from '@/lib/supabase'
 import { ambilPesananPublik } from '@/lib/publikPesanan'
 import { formatJam } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type PesananItem = {
   id: string
@@ -82,7 +83,7 @@ function CashContent() {
     }
   }
 
-  if (loading) return <p className="p-6 text-gray-900">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error) return <p className="p-6 text-red-600">Error: {error}</p>
   if (pesananList.length === 0 || !detail) return <p className="p-6 text-gray-900">Data tidak lengkap</p>
 
@@ -167,7 +168,7 @@ function CashContent() {
 
 export default function CashPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-gray-900">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <CashContent />
     </Suspense>
   )

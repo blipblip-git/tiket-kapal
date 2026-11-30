@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile, formatDaftarAbk, type Profile } from '@/lib/supabase'
 import { idOperator, cocokOperator } from '@/lib/tenant'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type RincianPenumpang = {
   id: string
@@ -178,7 +179,7 @@ function PusatLaporanContent() {
     setTimeout(() => window.print(), 100)
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error) return (
     <div className="h-[100dvh] bg-gray-100 flex justify-center items-center p-6">
       <div className="bg-white p-8 rounded-xl shadow-lg max-w-md text-center">
@@ -568,7 +569,7 @@ function PusatLaporanContent() {
 
 export default function PusatLaporanPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <PusatLaporanContent />
     </Suspense>
   )

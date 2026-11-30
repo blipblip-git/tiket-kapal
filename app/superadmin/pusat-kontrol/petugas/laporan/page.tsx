@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, formatDaftarAbk, type Profile } from '@/lib/supabase'
 import { beroperasiPada } from '@/lib/hari'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type RincianPenumpang = {
   id: string
@@ -193,7 +194,7 @@ function PetugasLaporanContent() {
     return grupArray.flat()
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (!profile) return null
 
   const now = new Date()
@@ -462,7 +463,7 @@ function PetugasLaporanContent() {
 
 export default function PetugasLaporanSuperadminPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <PetugasLaporanContent />
     </Suspense>
   )

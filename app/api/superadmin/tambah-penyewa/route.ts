@@ -4,6 +4,7 @@ import { hashPasswordServer, kolomPasswordHashBelumAda } from '@/lib/passwordSer
 import { normalisasiNomorHp, nomorHpValid } from '@/lib/nomorHp'
 import { cariPemilikNomorHp, pesanNomorHpTerpakai } from '@/lib/validasiNomorHpServer'
 import { rapikanBiayaAdmin } from '@/lib/payment/biayaAdmin'
+import { keJudul } from '@/lib/teks'
 
 
 export async function POST(request: Request) {
@@ -60,8 +61,10 @@ export async function POST(request: Request) {
     const profilDasar = {
       id: authData.user.id,
       email: emailBersih,
-      nama: String(nama).trim(),
-      nama_perusahaan: nama_perusahaan ? String(nama_perusahaan).trim() : null,
+      // Nama pemilik & perusahaan disimpan rapi walau klien mengirim huruf
+      // besar semua ("WAWAN" -> "Wawan").
+      nama: keJudul(String(nama).trim()),
+      nama_perusahaan: nama_perusahaan ? keJudul(String(nama_perusahaan).trim()) : null,
       nomor_hp: nomorHpBersih,
       role: 'admin_utama',
       aktif: true,

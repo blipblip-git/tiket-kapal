@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 export default function DataPenyewaMenuPage() {
   const router = useRouter()
@@ -20,7 +21,7 @@ export default function DataPenyewaMenuPage() {
     cekSesi()
   }, [router])
 
-  if (loading) return <p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen flex items-center justify-center">Memuat...</p>
+  if (loading) return <MemuatPenuh gelap />
 
   return (
     <div className="min-h-screen bg-gray-900 p-6 flex flex-col items-center justify-center">

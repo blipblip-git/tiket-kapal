@@ -12,6 +12,7 @@ import { getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
 import { idOperator } from '@/lib/tenant'
 import { muatLaporanFeePlatform, type HasilLaporanPlatform } from '@/lib/laporanFee'
 import { bulanSekarang, formatRupiah, formatTanggalPendek, labelBulan } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 function tanggalHariIni(): string {
   const now = new Date()
@@ -82,7 +83,7 @@ function LaporanFeePlatformContent() {
   }
 
   if (error) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
-  if (loading && !hasil) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (loading && !hasil) return <MemuatPenuh />
   if (!profile) return null
 
   const judulKanal = kanal === 'online' ? 'Online' : 'Offline'
@@ -242,7 +243,7 @@ function LaporanFeePlatformContent() {
 
 export default function LaporanFeePlatformPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <LaporanFeePlatformContent />
     </Suspense>
   )

@@ -8,6 +8,9 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
+import { keJudul } from '@/lib/teks'
 
 type PenyewaDemo = {
   id: string
@@ -254,7 +257,7 @@ export default function DaftarPenyewaDemoPage() {
   }
 
   if (loading) {
-    return <p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen flex items-center justify-center">Memuat penyewa demo...</p>
+    return <MemuatPenuh gelap teks="Memuat penyewa demo..." />
   }
 
   return (
@@ -321,7 +324,7 @@ export default function DaftarPenyewaDemoPage() {
                 <input
                   type="text"
                   value={form.nama}
-                  onChange={(e) => setForm({ ...form, nama: e.target.value })}
+                  onChange={(e) => setForm({ ...form, nama: keJudul(e.target.value) })}
                   required
                   placeholder="Contoh: Budi Santoso"
                   className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-amber-600 focus:outline-none"
@@ -332,7 +335,7 @@ export default function DaftarPenyewaDemoPage() {
                 <input
                   type="text"
                   value={form.nama_perusahaan}
-                  onChange={(e) => setForm({ ...form, nama_perusahaan: e.target.value })}
+                  onChange={(e) => setForm({ ...form, nama_perusahaan: keJudul(e.target.value) })}
                   placeholder="Contoh: PT Samudra Jaya"
                   className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-amber-600 focus:outline-none"
                 />
@@ -419,7 +422,7 @@ export default function DaftarPenyewaDemoPage() {
                 disabled={simpan}
                 className="bg-green-700 hover:bg-green-600 disabled:bg-gray-600 text-white px-4 py-2 rounded text-sm font-bold"
               >
-                {simpan ? 'Menyimpan...' : 'Simpan Penyewa Demo'}
+                {simpan ? <SpinTombol teks="Menyimpan..." /> : 'Simpan Penyewa Demo'}
               </button>
               <button
                 type="button"
@@ -564,7 +567,7 @@ export default function DaftarPenyewaDemoPage() {
                     type="text"
                     required
                     value={editForm.nama}
-                    onChange={(e) => setEditForm({ ...editForm, nama: e.target.value })}
+                    onChange={(e) => setEditForm({ ...editForm, nama: keJudul(e.target.value) })}
                     className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none"
                   />
                 </label>
@@ -573,7 +576,7 @@ export default function DaftarPenyewaDemoPage() {
                   <input
                     type="text"
                     value={editForm.nama_perusahaan}
-                    onChange={(e) => setEditForm({ ...editForm, nama_perusahaan: e.target.value })}
+                    onChange={(e) => setEditForm({ ...editForm, nama_perusahaan: keJudul(e.target.value) })}
                     className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none"
                   />
                 </label>
@@ -672,7 +675,7 @@ export default function DaftarPenyewaDemoPage() {
                   disabled={editSimpan}
                   className="rounded bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:bg-gray-600"
                 >
-                  {editSimpan ? 'Menyimpan...' : 'Simpan Perubahan'}
+                  {editSimpan ? <SpinTombol teks="Menyimpan..." /> : 'Simpan Perubahan'}
                 </button>
               </div>
             </form>
@@ -750,7 +753,7 @@ export default function DaftarPenyewaDemoPage() {
                   }
                   className="rounded bg-red-700 px-4 py-2 text-sm font-bold text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-600"
                 >
-                  {hapusLoading ? 'Menghapus...' : 'Hapus Permanen'}
+                  {hapusLoading ? <SpinTombol teks="Menghapus..." /> : 'Hapus Permanen'}
                 </button>
               </div>
             </form>

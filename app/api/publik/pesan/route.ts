@@ -10,6 +10,7 @@ import { asalDiizinkan } from '@/lib/publikGuard'
 import { kunciKursi, lepasKunciKursi, lepasKunciKedaluwarsa, nomorKursiTerpakai } from '@/lib/segmen'
 import { biayaAdminPenyewa } from '@/lib/payment/biayaAdmin'
 import { varianNomorHp } from '@/lib/nomorHp'
+import { keJudul } from '@/lib/teks'
 
 const BATAS = 20
 const JENDELA = 10 * 60 * 1000
@@ -24,12 +25,6 @@ const BATAS_PENDING_PER_HP = Math.max(1, Number(process.env.BATAS_PENDING_PER_HP
 
 type PenumpangMasuk = { nama?: unknown; nik?: unknown; balita?: unknown }
 
-const toTitleCase = (str: string) =>
-  str
-    .toLowerCase()
-    .split(' ')
-    .map((kata) => (kata ? kata.charAt(0).toUpperCase() + kata.slice(1) : kata))
-    .join(' ')
 
 // NIK disimpan tersamar seperti alur lama (hanya 4 digit terakhir).
 const maskNik = (nik: string) => {
@@ -102,7 +97,7 @@ export async function POST(request: Request) {
       if (nik.length !== 16) throw new Error(`NIK penumpang #${i + 1} harus 16 digit.`)
       if (balita.length > 4) throw new Error(`Balita penumpang #${i + 1} terlalu banyak.`)
 
-      return { nama: toTitleCase(nama), nik: maskNik(nik), balita }
+      return { nama: keJudul(nama), nik: maskNik(nik), balita }
     })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 400 })
@@ -227,7 +222,7 @@ export async function POST(request: Request) {
           id: crypto.randomUUID(),
           jadwal_id: jadwalId,
           kursi_id: null,
-          nama_penumpang: toTitleCase(namaBalita),
+          nama_penumpang: keJudul(namaBalita),
           nik: null,
           nomor_hp: nomorHp,
           kanal: 'online',

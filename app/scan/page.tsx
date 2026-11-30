@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { Html5Qrcode } from 'html5-qrcode'
 import { formatJam } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type HasilScan = {
   status: 'valid' | 'sudah_boarding' | 'tidak_valid' | 'terlalu_awal' | 'terlambat' | 'salah_rute'
@@ -342,7 +343,7 @@ function ScanContent() {
     }
   }, [hasil])
 
-  if (loading) return <p className="p-6 text-gray-900">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (!profile) return null
 
   return (
@@ -420,7 +421,7 @@ function ScanContent() {
 
 export default function ScanPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-900 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <ScanContent />
     </Suspense>
   )

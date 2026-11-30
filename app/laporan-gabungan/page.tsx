@@ -8,6 +8,7 @@ import { muatRutePemilik, ujungRute, type RuteKapal } from '@/lib/rute'
 import { urutkanLokasi } from '@/lib/lokasi'
 import { kodeDaerah } from '@/lib/fee'
 import { tanggalCetakSekarang } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type SelDaerah = {
   dewasa: number
@@ -274,7 +275,7 @@ function LaporanGabunganContent() {
     setPrintTick((n) => n + 1)
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
   if (!profile) return null
 
@@ -626,7 +627,7 @@ function LaporanGabunganContent() {
 
 export default function LaporanGabunganPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <LaporanGabunganContent />
     </Suspense>
   )

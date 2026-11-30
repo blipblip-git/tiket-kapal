@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { getOperatorSession } from '@/lib/supabase'
 import { adalahKolektor } from '@/lib/kolektor'
 import type { Profile } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 export default function PilihModePage() {
   const router = useRouter()
@@ -54,7 +55,7 @@ export default function PilihModePage() {
     setLoading(false)
   }, [router])
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (loading) return <MemuatPenuh />
 
   // Fallback jika tidak ter-redirect
   return (

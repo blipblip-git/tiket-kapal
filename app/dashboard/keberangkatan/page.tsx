@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile, ambilNamaPerusahaan, hapusSesiAuthLokal, type Profile } from '@/lib/supabase'
 import DashboardHeader from '@/components/DashboardHeader'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 export default function DashboardKeberangkatanPage() {
   const router = useRouter()
@@ -80,7 +81,7 @@ export default function DashboardKeberangkatanPage() {
     router.push('/login')
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat dashboard...</p>
+  if (loading) return <MemuatPenuh teks="Memuat dashboard..." />
   if (!profile) return null
 
   return (

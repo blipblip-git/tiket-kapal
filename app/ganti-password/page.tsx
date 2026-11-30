@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, hapusSesiAuthLokal } from '@/lib/supabase'
 import { fieldPasswordBaru } from '@/lib/password'
+import SpinTombol from '@/components/SpinTombol'
 
 export default function GantiPasswordPage() {
   const router = useRouter()
@@ -151,7 +152,7 @@ export default function GantiPasswordPage() {
             disabled={loading}
             className="w-full bg-gray-800 text-white py-2.5 rounded hover:bg-gray-700 disabled:bg-gray-400 font-bold tracking-wider"
           >
-            {loading ? 'MEMPROSES...' : 'SIMPAN PASSWORD BARU'}
+            {loading ? <SpinTombol teks="Memproses..." /> : 'SIMPAN PASSWORD BARU'}
           </button>
 
           {pesan && (

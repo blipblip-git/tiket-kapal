@@ -3,6 +3,7 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type Kursi = {
   id: string
@@ -216,7 +217,7 @@ function LoketJualPetugasSuperadminContent() {
     )
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error) return <p className="p-6 text-center text-red-600 mt-10">Error: {error}</p>
   if (!profile) return null
 
@@ -303,7 +304,7 @@ function LoketJualPetugasSuperadminContent() {
 
 export default function LoketJualPetugasSuperadminPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <LoketJualPetugasSuperadminContent />
     </Suspense>
   )

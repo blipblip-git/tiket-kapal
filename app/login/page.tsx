@@ -4,6 +4,8 @@ import { useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { adalahKolektor } from '@/lib/kolektor'
 import { supabase } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
 
 // Pesan dari SessionGuard / cekValidasiSesi: sesi lama sudah tidak dipakai.
 function pesanDariQuery(kode: string | null): string {
@@ -184,7 +186,7 @@ function LoginContent() {
             )}
 
             <button type="submit" disabled={loading} className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 disabled:bg-gray-400 font-medium">
-              {loading ? 'Memproses...' : tab === 'syahbandar' ? 'Masuk Syahbandar' : 'Login'}
+              {loading ? <SpinTombol teks="Memproses..." /> : tab === 'syahbandar' ? 'Masuk Syahbandar' : 'Login'}
             </button>
 
             {pesan && (
@@ -216,7 +218,7 @@ function LoginContent() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <LoginContent />
     </Suspense>
   )

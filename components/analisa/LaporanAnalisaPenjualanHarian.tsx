@@ -12,6 +12,7 @@ import {
   type BlokDaerahAnalisa,
   type HasilHarianAnalisa
 } from '@/lib/analisaPenjualan'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 function tanggalValid(tanggal: string | null): tanggal is string {
   if (!tanggal || !/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return false
@@ -119,7 +120,7 @@ export default function LaporanAnalisaPenjualanHarian({ profile }: { profile: Pr
         </div>
 
         {loading ? (
-          <p className="p-6 text-center text-gray-600">Memuat laporan...</p>
+          <MemuatPenuh teks="Memuat laporan..." />
         ) : error ? (
           <p className="p-6 text-center text-red-600">{error}</p>
         ) : !hasil || hasil.daerah.length === 0 ? (

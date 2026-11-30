@@ -9,6 +9,8 @@ import { toPng } from 'html-to-image'
 import { cetakTiketThermal } from '@/lib/thermalPrinter'
 import { hpTanpaBluetooth } from '@/lib/bukaChrome'
 import BukaDiChrome from '@/components/BukaDiChrome'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinWarna from '@/components/SpinWarna'
 
 type HasilPencarian = {
   id: string
@@ -254,7 +256,7 @@ function CetakUlangContent() {
     }
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (loading) return <MemuatPenuh />
 
   const sesi = getOperatorSession()
   const isAgenAtauKeberangkatan = sesi?.role === 'agen' || sesi?.role === 'terminal_keberangkatan'
@@ -369,8 +371,8 @@ function CetakUlangContent() {
                   {qrUrl ? (
                     <img src={qrUrl} alt="QR" className="w-32 h-32 md:w-40 md:h-40 object-contain" />
                   ) : (
-                    <div className="w-32 h-32 md:w-40 md:h-40 bg-gray-100 animate-pulse rounded-md flex items-center justify-center text-xs text-gray-400">
-                      Memuat QR...
+                    <div className="w-32 h-32 md:w-40 md:h-40 bg-gray-100 rounded-md flex items-center justify-center">
+                      <SpinWarna ukuran={32} teks="Memuat QR..." />
                     </div>
                   )}
                 </div>
@@ -426,7 +428,7 @@ function CetakUlangContent() {
 
 export default function CetakUlangPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <CetakUlangContent />
     </Suspense>
   )

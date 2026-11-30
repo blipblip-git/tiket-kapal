@@ -5,6 +5,7 @@ import { hashPasswordServer, kolomPasswordHashBelumAda } from '@/lib/passwordSer
 import { normalisasiNomorHp, nomorHpValid } from '@/lib/nomorHp'
 import { cariPemilikNomorHp, pesanNomorHpTerpakai } from '@/lib/validasiNomorHpServer'
 import { rapikanBiayaAdmin } from '@/lib/payment/biayaAdmin'
+import { keJudul } from '@/lib/teks'
 
 /**
  * Buat penyewa (pemilik kapal) di database DEMO, dipanggil dari halaman
@@ -76,8 +77,8 @@ export async function POST(request: Request) {
     const profilDasar = {
       id: authData.user.id,
       email: emailBersih,
-      nama: String(nama).trim(),
-      nama_perusahaan: nama_perusahaan ? String(nama_perusahaan).trim() : null,
+      nama: keJudul(String(nama).trim()),
+      nama_perusahaan: nama_perusahaan ? keJudul(String(nama_perusahaan).trim()) : null,
       nomor_hp: nomorHpBersih,
       role: 'admin_utama',
       aktif: true
@@ -131,7 +132,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       message: 'Penyewa demo berhasil dibuat',
-      penyewa: { id: authData.user.id, email: emailBersih, nama: String(nama).trim() },
+      penyewa: { id: authData.user.id, email: emailBersih, nama: keJudul(String(nama).trim()) },
       fee: errFee ? null : feeOnline,
       fee_online: errFee ? null : feeOnline,
       fee_offline: errFee ? null : feeOffline

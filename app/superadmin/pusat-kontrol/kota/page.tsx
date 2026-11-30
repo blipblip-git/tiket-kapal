@@ -3,6 +3,9 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
+import { keJudul } from '@/lib/teks'
 
 type Kota = {
   id: string
@@ -118,7 +121,7 @@ export default function KamusKotaPage() {
     await fetchKota()
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen flex items-center justify-center">Memuat...</p>
+  if (loading) return <MemuatPenuh gelap />
 
   return (
     <div className="min-h-screen bg-gray-900 p-6 text-white">
@@ -205,7 +208,7 @@ export default function KamusKotaPage() {
                 <input 
                   type="text" required
                   value={inputNama}
-                  onChange={(e) => setInputNama(e.target.value)}
+                  onChange={(e) => setInputNama(keJudul(e.target.value))}
                   className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none"
                   placeholder="Contoh: Tarakan"
                 />
@@ -226,7 +229,7 @@ export default function KamusKotaPage() {
               <div className="flex justify-end gap-2 mt-4 pt-2">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 rounded text-gray-300 hover:bg-gray-700 text-sm font-medium">Batal</button>
                 <button type="submit" disabled={isSubmitting} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-bold text-sm disabled:opacity-50">
-                  {isSubmitting ? 'Menyimpan...' : 'Simpan'}
+                  {isSubmitting ? <SpinTombol teks="Menyimpan..." /> : 'Simpan'}
                 </button>
               </div>
             </form>

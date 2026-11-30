@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import Jam24 from '@/components/Jam24'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
 
 export default function PengaturanPage() {
   const router = useRouter()
@@ -108,7 +110,7 @@ export default function PengaturanPage() {
     setPesan({ tipe: 'ok', teks: 'Pengaturan berhasil disimpan.' })
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat pengaturan...</p>
+  if (loading) return <MemuatPenuh teks="Memuat pengaturan..." />
 
   return (
     <div className="min-h-screen bg-gray-100 p-6">
@@ -158,7 +160,7 @@ export default function PengaturanPage() {
 
             <div className="border-t pt-4 flex justify-end">
               <button type="submit" disabled={saving} className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 disabled:bg-gray-400 font-medium">
-                {saving ? 'Menyimpan...' : 'Simpan Pengaturan'}
+                {saving ? <SpinTombol teks="Menyimpan..." /> : 'Simpan Pengaturan'}
               </button>
             </div>
           </form>

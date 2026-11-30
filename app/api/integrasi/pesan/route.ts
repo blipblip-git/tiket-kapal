@@ -18,15 +18,10 @@
 import { NextResponse } from 'next/server'
 import { wajibApiKey, catatIntegrasi, jadwalMilikTenant } from '@/lib/integrasiAuth'
 import { kunciKursi, lepasKunciKursi, lepasKunciKedaluwarsa, nomorKursiTerpakai } from '@/lib/segmen'
+import { keJudul } from '@/lib/teks'
 
 const MAKS_PENUMPANG = 8
 
-const toTitleCase = (str: string) =>
-  str
-    .toLowerCase()
-    .split(' ')
-    .map((kata) => (kata ? kata.charAt(0).toUpperCase() + kata.slice(1) : kata))
-    .join(' ')
 
 const maskNik = (nik: string) => {
   const bersih = String(nik || '').replace(/\D/g, '')
@@ -90,7 +85,7 @@ export async function POST(request: Request) {
       if (nik.length !== 16) throw new Error(`NIK penumpang #${i + 1} harus 16 digit.`)
       if (balita.length > 4) throw new Error(`Balita penumpang #${i + 1} terlalu banyak.`)
 
-      return { nama: toTitleCase(nama), nik: maskNik(nik), balita }
+      return { nama: keJudul(nama), nik: maskNik(nik), balita }
     })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 400 })
@@ -186,7 +181,7 @@ export async function POST(request: Request) {
           id: idBalita,
           jadwal_id: jadwalId,
           kursi_id: null,
-          nama_penumpang: toTitleCase(namaBalita),
+          nama_penumpang: keJudul(namaBalita),
           nik: null,
           nomor_hp: nomorHp,
           kanal: 'online',
@@ -199,7 +194,7 @@ export async function POST(request: Request) {
           is_balita: true,
           induk_id: indukId
         })
-        ringkas.push({ id: idBalita, kode_tiket: kodeBalita, nama_penumpang: toTitleCase(namaBalita), is_balita: true })
+        ringkas.push({ id: idBalita, kode_tiket: kodeBalita, nama_penumpang: keJudul(namaBalita), is_balita: true })
       })
     })
 

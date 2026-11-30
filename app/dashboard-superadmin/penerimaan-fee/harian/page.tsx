@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { muatLaporanFeePlatform, type HasilLaporanPlatform } from '@/lib/laporanFee'
 import { formatRupiah, formatTanggalPendek } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 function tanggalHariIni(): string {
   const now = new Date()
@@ -54,7 +55,7 @@ function FeePlatformHarianContent() {
     fetchData()
   }, [siap, tanggalAktif, kanal])
 
-  if (loading && !hasil) return <p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen">Memuat...</p>
+  if (loading && !hasil) return <MemuatPenuh gelap />
   if (error) return <p className="p-6 text-center text-red-500 bg-gray-900 min-h-screen">{error}</p>
 
   return (
@@ -184,7 +185,7 @@ function FeePlatformHarianContent() {
 
 export default function FeePlatformHarianPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh gelap />}>
       <FeePlatformHarianContent />
     </Suspense>
   )

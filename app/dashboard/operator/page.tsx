@@ -3,6 +3,7 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter } from 'next/navigation'
 import { getProfile, getOperatorSession } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 function OperatorContent() {
   const router = useRouter()
@@ -40,7 +41,7 @@ function OperatorContent() {
     loadData()
   }, [router])
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error) return <p className="p-6 text-center text-red-600">Error: {error}</p>
 
   return (
@@ -92,7 +93,7 @@ function OperatorContent() {
 
 export default function DashboardOperatorPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <OperatorContent />
     </Suspense>
   )

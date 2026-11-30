@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { supabase, type Profile } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 // Pusat Kontrol = "mother file" untuk SEMUA kamar penyewa (khusus Superadmin).
 // Semua kartu di sini hanya mengubah tulisan/tampilan atau data global.
@@ -94,7 +95,7 @@ export default function PusatKontrolPage() {
     cekSesi()
   }, [router])
 
-  if (loading) return <p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen flex items-center justify-center">Memuat...</p>
+  if (loading) return <MemuatPenuh gelap />
   if (error) return <p className="p-6 text-center text-red-500 bg-gray-900 min-h-screen flex items-center justify-center">{error}</p>
   if (!profile) return null
 

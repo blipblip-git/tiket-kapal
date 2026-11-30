@@ -9,6 +9,7 @@ import { getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
 import { muatLaporanFee, type HasilLaporanFee } from '@/lib/laporanFee'
 import { kodeDaerah } from '@/lib/fee'
 import { formatRupiah, formatTanggalPendek } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 function tanggalHariIni(): string {
   const now = new Date()
@@ -81,7 +82,7 @@ function LaporanFeeHarianContent() {
     ? '/agen/laporan-fee'
     : `/laporan-penjualan-admin?menu=fee:agen:${encodeURIComponent(lokasiParam)}`
 
-  if (loading && !hasil) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (loading && !hasil) return <MemuatPenuh />
   if (error) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
   if (!profile) return null
 
@@ -204,7 +205,7 @@ function LaporanFeeHarianContent() {
 
 export default function LaporanFeeHarianPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-400">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <LaporanFeeHarianContent />
     </Suspense>
   )

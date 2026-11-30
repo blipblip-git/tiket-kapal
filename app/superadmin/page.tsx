@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import SpinTombol from '@/components/SpinTombol'
 
 export default function SuperAdminLoginPage() {
   const [email, setEmail] = useState('')
@@ -101,7 +102,7 @@ export default function SuperAdminLoginPage() {
             disabled={loading}
             className="w-full bg-blue-600 text-white py-2.5 rounded hover:bg-blue-500 disabled:bg-gray-600 font-bold tracking-wider"
           >
-            {loading ? 'MEMPROSES...' : 'MASUK'}
+            {loading ? <SpinTombol teks="Memproses..." /> : 'MASUK'}
           </button>
 
           {pesan && (

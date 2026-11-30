@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { supabase, getProfile } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 // Halaman pemilih: "Manajemen Petugas" punya 2 jenis akun.
 // - Petugas Keberangkatan: scan boarding & manifest (menu lama).
@@ -61,7 +62,7 @@ export default function ManajemenPetugasPage() {
     router.push('/dashboard')
   }
 
-  if (loading) return <p className="p-8 text-center text-gray-500">Memuat...</p>
+  if (loading) return <MemuatPenuh />
 
   if (aksesDitolak) {
     return (

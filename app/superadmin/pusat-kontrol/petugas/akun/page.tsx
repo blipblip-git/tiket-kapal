@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
 
 // Editor TEKS halaman "Akun Petugas" (halaman pemilih akun petugas yang dipakai
 // Admin Utama tiap penyewa). Disimpan di pengaturan_teks role 'petugas'.
@@ -121,7 +123,7 @@ export default function MotherFileAkunPetugasPage() {
     }
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen flex items-center justify-center">Memuat...</p>
+  if (loading) return <MemuatPenuh gelap />
 
   if (aksesDitolak) {
     return (
@@ -207,7 +209,7 @@ export default function MotherFileAkunPetugasPage() {
 
           <div className="pt-6 border-t border-gray-700 flex justify-end">
             <button onClick={handleSimpan} disabled={saving} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg font-bold text-sm shadow-lg transition disabled:opacity-50">
-              {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
+              {saving ? <SpinTombol teks="Menyimpan..." /> : 'Simpan Perubahan'}
             </button>
           </div>
         </div>

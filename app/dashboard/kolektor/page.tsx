@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, hapusSesiAuthLokal, type Profile } from '@/lib/supabase'
 import { adalahKolektor } from '@/lib/kolektor'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 // Dashboard akun KOLEKTOR: penagih uang cash dari agen & petugas di lokasi
 // yang sama (Tarakan / Tanjung Selor / KTT / dst).
@@ -36,7 +37,7 @@ export default function DashboardKolektorPage() {
     router.replace('/login')
   }
 
-  if (!profil) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (!profil) return <MemuatPenuh />
 
   return (
     <div className="min-h-screen bg-gray-100">

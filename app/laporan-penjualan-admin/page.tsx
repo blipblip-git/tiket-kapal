@@ -7,6 +7,7 @@ import { bulanSekarang } from '@/lib/periode'
 import { muatLokasiAgen } from '@/lib/laporanFee'
 import { muatRutePemilik, urutkanRute, ujungRute, type RuteKapal } from '@/lib/rute'
 import { urutkanLokasi } from '@/lib/lokasi'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type Kartu = {
   label: string
@@ -77,7 +78,7 @@ function LaporanPenjualanAdminContent() {
   }, [profile])
 
   if (error) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
-  if (loading || ruteLoading) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (loading || ruteLoading) return <MemuatPenuh />
   if (!profile) return null
 
   const bulanAktif = bulanSekarang()
@@ -379,7 +380,7 @@ function LaporanPenjualanAdminContent() {
 
 export default function LaporanPenjualanAdminPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <LaporanPenjualanAdminContent />
     </Suspense>
   )

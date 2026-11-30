@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getOperatorSession, bolehModePratinjau, type Profile } from '@/lib/supabase'
 import { kunciRuteJadwal, sinkronJadwalHarian } from '@/lib/jadwalHarian'
 import { nomorKursiTerpakai } from '@/lib/segmen'
+import SpinWarna from '@/components/SpinWarna'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type JadwalTampil = {
   id: string
@@ -195,7 +197,7 @@ function JualTiketAgenContent() {
     router.push(`/agen/loket-jual?jadwal=${jadwalId}`)
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (!profile) return null
 
   return (
@@ -229,7 +231,7 @@ function JualTiketAgenContent() {
         <div className="max-w-md mx-auto space-y-3">
           
           {isRefreshing && jadwalList.length === 0 && (
-            <p className="text-center text-gray-500 py-4 text-sm">Memuat jadwal...</p>
+            <div className="flex justify-center py-4"><SpinWarna ukuran={28} teks="Memuat jadwal..." /></div>
           )}
 
           {!isRefreshing && jadwalList.length === 0 && (
@@ -299,7 +301,7 @@ function JualTiketAgenContent() {
 
 export default function JualTiketAgenPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <JualTiketAgenContent />
     </Suspense>
   )

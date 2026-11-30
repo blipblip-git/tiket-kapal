@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, formatDaftarAbk, type Profile } from '@/lib/supabase'
 import { beroperasiPada } from '@/lib/hari'
 import { useLokasiOperasional, pilihanLokasi } from '@/lib/lokasi'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type RincianPenumpang = {
   id: string
@@ -177,7 +178,7 @@ function SyahbandarContent() {
     return grupArray.flat()
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (!profile) return null
 
   const now = new Date()
@@ -457,7 +458,7 @@ function SyahbandarContent() {
 
 export default function SyahbandarSuperadminPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <SyahbandarContent />
     </Suspense>
   )

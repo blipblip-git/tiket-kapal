@@ -14,6 +14,7 @@ import {
   parseBulan,
   tanggalCetakSekarang
 } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type SelLokasi = {
   kursi: number
@@ -180,7 +181,7 @@ function LaporanGabunganBulananContent() {
     router.push(`/laporan?view=penjualan&lokasi=${encodeURIComponent(lokasi)}&tanggal=${tanggal}`)
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
   if (!profile) return null
 
@@ -382,7 +383,7 @@ function LaporanGabunganBulananContent() {
 
 export default function LaporanGabunganBulananPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <LaporanGabunganBulananContent />
     </Suspense>
   )

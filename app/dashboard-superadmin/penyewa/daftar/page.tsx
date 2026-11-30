@@ -3,6 +3,9 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getProfile } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
+import { keJudul } from '@/lib/teks'
 
 type Penyewa = {
   id: string
@@ -261,7 +264,7 @@ export default function DaftarPenyewaPage() {
     }
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen flex items-center justify-center">Memuat data...</p>
+  if (loading) return <MemuatPenuh gelap teks="Memuat data..." />
 
   return (
     <div className="min-h-screen bg-gray-900 p-6 text-white">
@@ -362,12 +365,12 @@ export default function DaftarPenyewaPage() {
             <form onSubmit={handleSimpan} className="p-4 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-gray-400 mb-1">Nama Pemilik</label>
-                <input type="text" required value={formData.nama} onChange={(e) => setFormData({...formData, nama: e.target.value})} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <input type="text" required value={formData.nama} onChange={(e) => setFormData({...formData, nama: keJudul(e.target.value)})} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-gray-400 mb-1">Nama Perusahaan (Opsional)</label>
-                <input type="text" value={formData.nama_perusahaan} onChange={(e) => setFormData({...formData, nama_perusahaan: e.target.value})} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <input type="text" value={formData.nama_perusahaan} onChange={(e) => setFormData({...formData, nama_perusahaan: keJudul(e.target.value)})} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
 
               <div>
@@ -428,7 +431,7 @@ export default function DaftarPenyewaPage() {
 
               <div className="flex justify-end gap-2 mt-4 pt-2">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 rounded text-gray-300 hover:bg-gray-700 text-sm font-medium">Batal</button>
-                <button type="submit" disabled={isSubmitting} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-bold text-sm disabled:opacity-50">{isSubmitting ? 'Menyimpan...' : 'Simpan'}</button>
+                <button type="submit" disabled={isSubmitting} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-bold text-sm disabled:opacity-50">{isSubmitting ? <SpinTombol teks="Menyimpan..." /> : 'Simpan'}</button>
               </div>
             </form>
           </div>
@@ -476,7 +479,7 @@ export default function DaftarPenyewaPage() {
                   disabled={hapusLoading || hapusKetik.trim().toLowerCase() !== (hapusTarget.nama_perusahaan || hapusTarget.nama).trim().toLowerCase()}
                   className="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded font-bold text-sm disabled:bg-gray-600 disabled:cursor-not-allowed"
                 >
-                  {hapusLoading ? 'Menghapus...' : 'Hapus Permanen'}
+                  {hapusLoading ? <SpinTombol teks="Menghapus..." /> : 'Hapus Permanen'}
                 </button>
               </div>
             </form>

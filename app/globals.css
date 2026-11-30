@@ -51,3 +51,20 @@ body {
     overflow: visible !important;
   }
 }
+
+/* 4. INDIKATOR MEMUAT (cincin 4 warna)
+   Dipakai komponen components/SpinWarna.tsx di SEMUA penantian: buka halaman,
+   muat jadwal, simpan data, proses pembayaran. Satu definisi di sini supaya
+   tampilannya identik di beranda, dashboard petugas, agen, dan Superadmin. */
+@keyframes spin-warna-putar {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spin-warna {
+  animation: spin-warna-putar 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin-warna { animation-duration: 2.4s; }
+}

@@ -8,6 +8,9 @@ import { validasiNomorHpUnik, pesanGagalSimpanAkun } from '@/lib/validasiAkun'
 import { normalisasiNomorHp } from '@/lib/nomorHp'
 import { feeProfilAda, kodeDaerah } from '@/lib/fee'
 import { useLokasiOperasional, pilihanLokasi } from '@/lib/lokasi'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
+import { keJudul } from '@/lib/teks'
 
 type Agen = {
   id: string
@@ -181,7 +184,7 @@ function AgenTenantContent() {
     }
   }
 
-  if (loading && agenList.length === 0) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (loading && agenList.length === 0) return <MemuatPenuh />
   if (error && agenList.length === 0) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
 
   return (
@@ -217,7 +220,7 @@ function AgenTenantContent() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Nama Agen *</label>
-                  <input type="text" value={nama} onChange={e => setNama(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-purple-500 focus:border-purple-500" placeholder="Contoh: Agen ABC" required />
+                  <input type="text" value={nama} onChange={e => setNama(keJudul(e.target.value))} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-purple-500 focus:border-purple-500" placeholder="Contoh: Agen ABC" required />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Nomor HP (Login) *</label>
@@ -268,7 +271,7 @@ function AgenTenantContent() {
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setShowForm(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-md">Batal</button>
                 <button type="submit" disabled={proses} className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50">
-                  {proses ? 'Menyimpan...' : 'Simpan'}
+                  {proses ? <SpinTombol teks="Menyimpan..." /> : 'Simpan'}
                 </button>
               </div>
             </form>
@@ -325,7 +328,7 @@ function AgenTenantContent() {
 
 export default function AgenTenantPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <AgenTenantContent />
     </Suspense>
   )

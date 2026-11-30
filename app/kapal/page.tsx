@@ -4,6 +4,9 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, formatDaftarAbk, type Profile } from '@/lib/supabase'
 import { bersihkanJadwalTurunan } from '@/lib/bersihJadwal'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
+import { keJudul } from '@/lib/teks'
 
 type Kapal = {
   id: string
@@ -201,7 +204,7 @@ function KapalContent() {
     }
   }
 
-  if (loading && kapalList.length === 0) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (loading && kapalList.length === 0) return <MemuatPenuh />
   if (error && kapalList.length === 0) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
 
   return (
@@ -245,7 +248,7 @@ function KapalContent() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Nama Kapten</label>
-                  <input type="text" value={namaKapten} onChange={e => setNamaKapten(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: Budi" />
+                  <input type="text" value={namaKapten} onChange={e => setNamaKapten(keJudul(e.target.value))} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: Budi" />
                 </div>
                 <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-1">Nama ABK</label>
@@ -257,7 +260,7 @@ function KapalContent() {
                           value={namaAbkItem}
                           onChange={(e) => {
                             const baru = [...daftarAbk]
-                            baru[idx] = e.target.value
+                            baru[idx] = keJudul(e.target.value)
                             setDaftarAbk(baru)
                           }}
                           className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500"
@@ -311,7 +314,7 @@ function KapalContent() {
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setShowForm(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-md">Batal</button>
                 <button type="submit" disabled={proses} className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50">
-                  {proses ? 'Menyimpan...' : 'Simpan'}
+                  {proses ? <SpinTombol teks="Menyimpan..." /> : 'Simpan'}
                 </button>
               </div>
             </form>
@@ -358,7 +361,7 @@ function KapalContent() {
 
 export default function KapalPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <KapalContent />
     </Suspense>
   )

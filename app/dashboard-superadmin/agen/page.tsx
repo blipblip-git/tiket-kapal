@@ -7,6 +7,9 @@ import { fieldPasswordBaru } from '@/lib/password'
 import { validasiNomorHpUnik, pesanGagalSimpanAkun } from '@/lib/validasiAkun'
 import { normalisasiNomorHp } from '@/lib/nomorHp'
 import { useLokasiOperasional, pilihanLokasi } from '@/lib/lokasi'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
+import { keJudul } from '@/lib/teks'
 
 type Agen = {
   id: string
@@ -281,7 +284,7 @@ export default function ManajemenAgenPage() {
     window.open(url, '_blank')
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-400 bg-gray-900 min-h-screen">Memuat...</p>
+  if (loading) return <MemuatPenuh gelap />
   if (error) return <p className="p-6 text-center text-red-500 bg-gray-900 min-h-screen">{error}</p>
   if (!profile) return null
 
@@ -390,7 +393,7 @@ export default function ManajemenAgenPage() {
               </select>
 
               <label className="block text-sm font-medium text-gray-300 mb-1">Nama Agen</label>
-              <input type="text" value={inputNama} onChange={(e) => setInputNama(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" placeholder="Contoh: Agen Loket Tarakan" required />
+              <input type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" placeholder="Contoh: Agen Loket Tarakan" required />
 
               <label className="block text-sm font-medium text-gray-300 mb-1">Nomor HP (Login)</label>
               <input type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" placeholder="0812..." required />
@@ -406,7 +409,7 @@ export default function ManajemenAgenPage() {
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setModalTambah(false)} className="px-4 py-2 text-gray-300 hover:bg-gray-700 rounded">Batal</button>
                 <button type="submit" disabled={modalLoading} className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 disabled:bg-gray-500 font-bold">
-                  {modalLoading ? 'Menyimpan...' : 'Simpan Agen'}
+                  {modalLoading ? <SpinTombol teks="Menyimpan..." /> : 'Simpan Agen'}
                 </button>
               </div>
             </form>
@@ -427,7 +430,7 @@ export default function ManajemenAgenPage() {
               </select>
 
               <label className="block text-sm font-medium text-gray-300 mb-1">Nama Agen</label>
-              <input type="text" value={inputNama} onChange={(e) => setInputNama(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required />
+              <input type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required />
 
               <label className="block text-sm font-medium text-gray-300 mb-1">Nomor HP</label>
               <input type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required />
@@ -444,7 +447,7 @@ export default function ManajemenAgenPage() {
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setModalEdit(null)} className="px-4 py-2 text-gray-300 hover:bg-gray-700 rounded">Batal</button>
                 <button type="submit" disabled={modalLoading} className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-500 font-bold">
-                  {modalLoading ? 'Menyimpan...' : 'Update'}
+                  {modalLoading ? <SpinTombol teks="Menyimpan..." /> : 'Update'}
                 </button>
               </div>
             </form>

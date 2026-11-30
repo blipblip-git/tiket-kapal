@@ -6,6 +6,7 @@ import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/su
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
 import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type RincianPenumpang = {
   id: string
@@ -250,7 +251,7 @@ export default function LaporanKasirPage() {
     }, 100)
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error) return (
     <div className="min-h-screen bg-gray-100 p-6 flex justify-center items-center">
       <div className="bg-white p-8 rounded shadow max-w-md text-center">

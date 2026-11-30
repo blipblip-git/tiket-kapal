@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, ambilNamaPerusahaan, hapusSesiAuthLokal, type Profile } from '@/lib/supabase'
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
 import DashboardHeader from '@/components/DashboardHeader'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 /** Tanggal hari ini menurut WITA (UTC+8), bukan zona waktu browser. */
 function tanggalWITA(): string {
@@ -168,7 +169,7 @@ function DashboardAdminContent() {
     }
   }
 
-  if (loading) return <p className="p-6 text-gray-900 font-bold">Memuat dashboard...</p>
+  if (loading) return <MemuatPenuh teks="Memuat dashboard..." />
   if (error) return <p className="p-6 text-red-600">Error: {error}</p>
   if (!profile) return null
 
@@ -321,7 +322,7 @@ function DashboardAdminContent() {
 
 export default function DashboardAdminPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-gray-900 font-bold">Memuat dashboard...</p>}>
+    <Suspense fallback={<MemuatPenuh teks="Memuat dashboard..." />}>
       <DashboardAdminContent />
     </Suspense>
   )

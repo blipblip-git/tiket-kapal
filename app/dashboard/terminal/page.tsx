@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { logoutOperator, getOperatorSession, type Profile } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 export default function DashboardTerminalPage() {
   const router = useRouter()
@@ -27,7 +28,7 @@ export default function DashboardTerminalPage() {
     logoutOperator()
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (!profile) return null
 
   return (

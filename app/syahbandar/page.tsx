@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, formatDaftarAbk, logoutOperator } from '@/lib/supabase'
 import { beroperasiPada } from '@/lib/hari'
 import { kotaTerdekat, RADIUS_DETEKSI_KM } from '@/lib/geo'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type RincianPenumpang = {
   id: string
@@ -352,7 +353,7 @@ function SyahbandarContent() {
     return grupArray.flat()
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (loading) return <MemuatPenuh />
 
   const now = new Date()
   const hariIniStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -756,7 +757,7 @@ function GerbangSesi({ children }: { children: ReactNode }) {
 export default function SyahbandarPage() {
   return (
     <GerbangSesi>
-      <Suspense fallback={<p className="p-6 text-center text-gray-600">Memuat...</p>}>
+      <Suspense fallback={<MemuatPenuh />}>
         <SyahbandarContent />
       </Suspense>
     </GerbangSesi>

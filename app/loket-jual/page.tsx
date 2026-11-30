@@ -5,6 +5,9 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, catatAudit } from '@/lib/supabase'
 import { snapshotFee } from '@/lib/fee'
 import { kunciKursi, lepasKunciKursi, nomorKursiTerpakai } from '@/lib/segmen'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
+import { keJudul } from '@/lib/teks'
 
 type ProfilePetugas = {
   id: string
@@ -41,10 +44,6 @@ type Penumpang = {
   balita: string[]
 }
 
-const toTitleCase = (str: string) => {
-  if (!str) return '';
-  return str.toLowerCase().replace(/\b\w/g, (char) => char.toUpperCase());
-};
 
 function LoketJualContent() {
   const searchParams = useSearchParams()
@@ -225,8 +224,10 @@ function LoketJualContent() {
   }
 
   function updatePenumpang(idx: number, field: keyof Penumpang, value: any) {
+    // Nama penumpang dirapikan saat diketik: \"WAWAN\" -> \"Wawan\".
+    const nilai = field === 'nama' ? keJudul(String(value)) : value
     const baru = [...penumpangList]
-    baru[idx] = { ...baru[idx], [field]: value }
+    baru[idx] = { ...baru[idx], [field]: nilai }
     setPenumpangList(baru)
   }
 
@@ -248,7 +249,7 @@ function LoketJualContent() {
   const updateBalita = (idx: number, balitaIdx: number, value: string) => {
     const baru = [...penumpangList]
     const listBaru = [...baru[idx].balita]
-    listBaru[balitaIdx] = value
+    listBaru[balitaIdx] = keJudul(value)
     baru[idx] = { ...baru[idx], balita: listBaru }
     setPenumpangList(baru)
   }
@@ -341,7 +342,7 @@ function LoketJualContent() {
 
       penumpangList.forEach((p, idx) => {
         const indukId = generateUuid()
-        const namaRapi = toTitleCase(p.nama);
+        const namaRapi = keJudul(p.nama);
         const nomorKursi = kursiList.find((k) => k.id === kursiDipilih[idx])?.nomor_kursi
         if (nomorKursi) kunciList.push({ nomor_kursi: String(nomorKursi), pesanan_id: indukId })
 
@@ -366,7 +367,7 @@ function LoketJualContent() {
         })
 
         p.balita.forEach((namaBalita, bIdx) => {
-          const namaRapiBalita = toTitleCase(namaBalita.trim())
+          const namaRapiBalita = keJudul(namaBalita.trim())
           if (!namaRapiBalita) return
 
           pesananData.push({
@@ -544,7 +545,7 @@ function LoketJualContent() {
     )
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-900 mt-10">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error && !jadwal) return <p className="p-6 text-center text-red-600 mt-10">Error: {error}</p>
   if (!jadwal) return <p className="p-6 text-center text-gray-900 mt-10">Data tidak lengkap</p>
 
@@ -725,7 +726,7 @@ function LoketJualContent() {
               </div>
 
               <button type="submit" disabled={loadingSubmit} className="w-full bg-green-600 text-white py-2.5 md:py-3 rounded-lg hover:bg-green-700 disabled:bg-gray-400 font-bold text-sm md:text-base shadow-sm transition-colors">
-                {loadingSubmit ? 'Memproses...' : `✓ Bayar & Terbitkan ${kursiDipilih.length} Tiket`}
+                {loadingSubmit ? <SpinTombol teks="Memproses..." /> : `✓ Bayar & Terbitkan ${kursiDipilih.length} Tiket`}
               </button>
               <button type="button" onClick={kembaliKeKursi} disabled={loadingSubmit} className="w-full text-gray-600 py-1.5 text-xs md:text-sm hover:underline font-medium">← Kembali Pilih Kursi</button>
             </div>
@@ -761,7 +762,7 @@ function LoketJualContent() {
                 disabled={loadingSubmit}
                 className="w-full bg-green-600 text-white py-2 rounded-lg text-xs font-bold hover:bg-green-700 shadow-sm"
               >
-                {loadingSubmit ? 'Memproses...' : '✓ Pembeli Sudah Bayar'}
+                {loadingSubmit ? <SpinTombol teks="Memproses..." /> : '✓ Pembeli Sudah Bayar'}
               </button>
               <button 
                 type="button"
@@ -800,7 +801,7 @@ function LoketJualContent() {
                 disabled={loadingSubmit}
                 className="w-full bg-green-600 text-white py-2 rounded-lg text-xs font-bold hover:bg-green-700 shadow-sm"
               >
-                {loadingSubmit ? 'Memproses...' : '✓ Uang Sudah Diterima'}
+                {loadingSubmit ? <SpinTombol teks="Memproses..." /> : '✓ Uang Sudah Diterima'}
               </button>
               <button 
                 type="button"
@@ -821,7 +822,7 @@ function LoketJualContent() {
 
 export default function LoketJualPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-900 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <LoketJualContent />
     </Suspense>
   )

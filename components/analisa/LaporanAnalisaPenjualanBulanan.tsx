@@ -9,6 +9,7 @@ import {
   muatAnalisaPenjualanBulanan,
   type HasilBulananAnalisa
 } from '@/lib/analisaPenjualan'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 function kategoriTampil(hasil: HasilBulananAnalisa) {
   return hasil.kategori.filter(
@@ -120,7 +121,7 @@ export default function LaporanAnalisaPenjualanBulanan({ profile }: { profile: P
         </div>
 
         {loading ? (
-          <p className="p-6 text-center text-gray-600">Memuat laporan...</p>
+          <MemuatPenuh teks="Memuat laporan..." />
         ) : error ? (
           <p className="p-6 text-center text-red-600">{error}</p>
         ) : !hasil || daerah.length === 0 ? (

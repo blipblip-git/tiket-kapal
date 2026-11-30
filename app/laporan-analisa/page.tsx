@@ -6,6 +6,7 @@ import { getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import LaporanAnalisaPenjualanHarian from '@/components/analisa/LaporanAnalisaPenjualanHarian'
 import LaporanAnalisaPenjualanBulanan from '@/components/analisa/LaporanAnalisaPenjualanBulanan'
 import LaporanAnalisaKapal from '@/components/analisa/LaporanAnalisaKapal'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type KartuAnalisa = {
   menu: string
@@ -51,7 +52,7 @@ function LaporanAnalisaContent() {
     init()
   }, [router])
 
-  if (loading) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
   if (!profile) return null
 
@@ -163,7 +164,7 @@ function LaporanAnalisaContent() {
 
 export default function LaporanAnalisaPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <LaporanAnalisaContent />
     </Suspense>
   )

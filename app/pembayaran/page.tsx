@@ -6,6 +6,8 @@ import { supabase, getOperatorSession } from '@/lib/supabase'
 import { fetchPublik } from '@/lib/publikFetch'
 import { ambilPesananPublik, type PesananPublik } from '@/lib/publikPesanan'
 import { formatJam } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
 
 type PesananItem = PesananPublik
 
@@ -53,20 +55,7 @@ function labelKanal(tipe: string): { judul: string; baris: [string, string] } {
 
 function LayarMemuat({ teks }: { teks: string }) {
   return (
-    <div className="min-h-[100dvh] bg-gray-50 flex flex-col items-center justify-center">
-      <style dangerouslySetInnerHTML={{__html: `
-        @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-        .animate-spin-custom { animation: spin 1s linear infinite; }
-      `}} />
-      <div className="relative w-24 h-24 flex items-center justify-center mb-4">
-        <div className="absolute w-24 h-24 rounded-full border-4 border-transparent border-t-red-500 border-r-yellow-400 border-b-green-500 border-l-blue-500 animate-spin-custom"></div>
-        <div className="text-xs font-bold text-gray-500">Memuat...</div>
-      </div>
-      <p className="text-gray-700 font-medium text-sm">{teks}</p>
-    </div>
+    <MemuatPenuh teks={teks} />
   )
 }
 
@@ -292,14 +281,14 @@ function PembayaranContent() {
             
             <hr className="my-2 md:my-3 border-gray-200" />
             
-            <div className="flex justify-between items-center">
-              <span className="font-bold text-sm md:text-base text-gray-900">Harga Tiket</span>
-              <span className="font-bold text-blue-600 text-base md:text-lg">
+            <div className="flex justify-between items-center gap-3">
+              <span className="font-bold text-sm md:text-base text-gray-900">Harga Tiket Sebelum Biaya Pelayanan</span>
+              <span className="font-bold text-blue-600 text-base md:text-lg whitespace-nowrap">
                 Rp {(totalHarga + biayaAdmin * jumlahDewasa).toLocaleString('id-ID')}
               </span>
             </div>
             <p className="text-[10px] md:text-xs text-gray-500 mt-1 text-right">
-              Harga tiket sudah termasuk biaya admin online. Belum termasuk biaya layanan metode pembayaran di bawah.
+              (Silahkan pilih metode pembayaran untuk rincian)
             </p>
           </div>
 
@@ -309,7 +298,9 @@ function PembayaranContent() {
               <div className="mt-3">
 
                 {memuatMetode && (
-                  <p className="text-xs text-gray-500 py-4 text-center">Menghitung biaya layanan...</p>
+                  <div className="py-4 flex justify-center">
+                    <SpinWarna ukuran={28} teks="Menghitung biaya layanan..." />
+                  </div>
                 )}
 
                 {!memuatMetode && metode.length > 0 && (
@@ -409,7 +400,7 @@ function PembayaranContent() {
                 className="w-full bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 disabled:bg-gray-400 font-bold text-sm md:text-base shadow-md transition-colors"
               >
                 {sedangBayar
-                  ? 'Memproses...'
+                  ? <SpinTombol teks="Memproses..." />
                   : `✓ Saya Sudah Bayar${metodePilih ? ' ' + rp(metodePilih.total) : ` (${jumlahDewasa} tiket)`}`}
               </button>
 

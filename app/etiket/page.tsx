@@ -8,6 +8,7 @@ import { ambilPesananPublik, type PesananPublik } from '@/lib/publikPesanan'
 import QRCode from 'qrcode'
 import { tangkapGambarTiket } from '@/lib/gambarTiket'
 import { buatBlobPdfTiket, unduhBlob } from '@/lib/pdfTiket'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type Detail = {
   rute_asal: string
@@ -34,20 +35,7 @@ type BarisTiket = {
 
 function LayarMemuat({ teks }: { teks: string }) {
   return (
-    <div className="min-h-[100dvh] bg-gray-50 flex flex-col items-center justify-center">
-      <style dangerouslySetInnerHTML={{__html: `
-        @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-        .animate-spin-custom { animation: spin 1s linear infinite; }
-      `}} />
-      <div className="relative w-24 h-24 flex items-center justify-center mb-4">
-        <div className="absolute w-24 h-24 rounded-full border-4 border-transparent border-t-red-500 border-r-yellow-400 border-b-green-500 border-l-blue-500 animate-spin-custom"></div>
-        <div className="text-xs font-bold text-gray-500">Memuat...</div>
-      </div>
-      <p className="text-gray-700 font-medium text-sm">{teks}</p>
-    </div>
+    <MemuatPenuh teks={teks} />
   )
 }
 

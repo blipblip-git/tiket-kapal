@@ -17,6 +17,7 @@ import {
   parseBulan,
   tanggalCetakSekarang
 } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type BarisBulanan = {
   tanggal: string
@@ -234,7 +235,7 @@ function LaporanBulananContent() {
     </div>
   )
 
-  if (loading) return <p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
   if (!profile) return null
 
@@ -465,7 +466,7 @@ function LaporanBulananContent() {
 
 export default function LaporanBulananPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <LaporanBulananContent />
     </Suspense>
   )

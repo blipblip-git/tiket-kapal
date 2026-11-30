@@ -11,6 +11,7 @@ import {
   tanggalWITA,
   type HasilKapalAnalisa
 } from '@/lib/analisaPenjualan'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 function tanggalValid(tanggal: string | null): tanggal is string {
   if (!tanggal || !/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return false
@@ -145,7 +146,7 @@ export default function LaporanAnalisaKapal({
         </div>
 
         {loading ? (
-          <p className="p-6 text-center text-gray-600">Memuat laporan...</p>
+          <MemuatPenuh teks="Memuat laporan..." />
         ) : error ? (
           <p className="p-6 text-center text-red-600">{error}</p>
         ) : baris.length === 0 ? (

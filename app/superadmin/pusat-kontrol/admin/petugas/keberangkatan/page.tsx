@@ -7,6 +7,9 @@ import { fieldPasswordBaru } from '@/lib/password'
 import { validasiNomorHpUnik, pesanGagalSimpanAkun } from '@/lib/validasiAkun'
 import { normalisasiNomorHp } from '@/lib/nomorHp'
 import { useLokasiOperasional, pilihanLokasi } from '@/lib/lokasi'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
+import { keJudul } from '@/lib/teks'
 
 type RoleType = 'terminal_keberangkatan'
 
@@ -263,7 +266,7 @@ export default function AdminPetugasPage() {
     window.open(url, '_blank')
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-500">Memuat data operator…</p>
+  if (loading) return <MemuatPenuh teks="Memuat data operator…" />
   if (aksesDitolak) return <p className="p-6 text-center text-red-600 mt-10">Akses ditolak. Halaman ini hanya untuk Admin Utama atau Superadmin aktif.</p>
 
   // Satu tabel ringkas seperti Manajemen Agen. Lokasi tetap ditampilkan
@@ -399,13 +402,13 @@ export default function AdminPetugasPage() {
             <h3 className="text-lg font-bold mb-4 text-gray-800">Tambah Petugas</h3>
             <form onSubmit={handleTambah}>
               <label className="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label>
-              <input type="text" value={inputNama} onChange={(e) => setInputNama(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required />
+              <input type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required />
 
               <label className="block text-sm font-medium text-gray-700 mb-1">Nomor HP</label>
               <input type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="0823..." required />
 
               <label className="block text-sm font-medium text-gray-700 mb-1">Nama Unit (Wajib)</label>
-              <input type="text" value={inputUnit} onChange={(e) => setInputUnit(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="Contoh: Terminal 1" required />
+              <input type="text" value={inputUnit} onChange={(e) => setInputUnit(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="Contoh: Terminal 1" required />
 
               <label className="block text-sm font-medium text-gray-700 mb-1">Lokasi Tugas</label>
               <select value={inputLokasiForm} onChange={(e) => setInputLokasi(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required>
@@ -418,7 +421,7 @@ export default function AdminPetugasPage() {
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setModalTambah(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded">Batal</button>
                 <button type="submit" disabled={modalLoading} className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 disabled:bg-gray-400">
-                  {modalLoading ? 'Menyimpan...' : 'Simpan'}
+                  {modalLoading ? <SpinTombol teks="Menyimpan..." /> : 'Simpan'}
                 </button>
               </div>
             </form>

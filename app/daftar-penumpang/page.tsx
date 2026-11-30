@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile } from '@/lib/supabase'
 import { formatJam } from '@/lib/periode'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type Penumpang = {
   id: string
@@ -116,7 +117,7 @@ function DaftarPenumpangContent() {
     return 'bg-gray-100 text-gray-800 border-gray-300'
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat daftar penumpang...</p>
+  if (loading) return <MemuatPenuh teks="Memuat daftar penumpang..." />
   if (error) return <p className="p-6 text-center text-red-600">Error: {error}</p>
   if (!detailJadwal) return null
 
@@ -204,7 +205,7 @@ function DaftarPenumpangContent() {
 
 export default function DaftarPenumpangPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <DaftarPenumpangContent />
     </Suspense>
   )

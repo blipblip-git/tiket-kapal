@@ -3,6 +3,9 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
+import SpinTombol from '@/components/SpinTombol'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import { keJudul } from '@/lib/teks'
 
 type Kursi = {
   id: string
@@ -15,10 +18,6 @@ type Penumpang = {
   balita: string[]
 }
 
-const toTitleCase = (str: string) => {
-  if (!str) return '';
-  return str.toLowerCase().replace(/\b\w/g, (char) => char.toUpperCase());
-};
 
 function FormPetugasSuperadminContent() {
   const searchParams = useSearchParams()
@@ -86,8 +85,10 @@ function FormPetugasSuperadminContent() {
   }, [jadwalId, kursiIdStr, router])
 
   const updatePenumpang = (idx: number, field: keyof Penumpang, value: any) => {
+    // Nama penumpang dirapikan saat diketik: \"WAWAN\" -> \"Wawan\".
+    const nilai = field === 'nama' ? keJudul(String(value)) : value
     const baru = [...penumpangList]
-    baru[idx] = { ...baru[idx], [field]: value }
+    baru[idx] = { ...baru[idx], [field]: nilai }
     setPenumpangList(baru)
   }
 
@@ -109,7 +110,7 @@ function FormPetugasSuperadminContent() {
   const updateBalita = (idx: number, balitaIdx: number, value: string) => {
     const baru = [...penumpangList]
     const listBaru = [...baru[idx].balita]
-    listBaru[balitaIdx] = value
+    listBaru[balitaIdx] = keJudul(value)
     baru[idx] = { ...baru[idx], balita: listBaru }
     setPenumpangList(baru)
   }
@@ -164,7 +165,7 @@ function FormPetugasSuperadminContent() {
           id: indukId,
           jadwal_id: jadwalId,
           kursi_id: kursiId,
-          nama_penumpang: toTitleCase(p.nama),
+          nama_penumpang: keJudul(p.nama),
           nik: null, // NIK dihapus untuk offline
           nomor_hp: noHp,
           kanal: 'petugas',
@@ -180,7 +181,7 @@ function FormPetugasSuperadminContent() {
 
         // BALITA (Tanpa NIK)
         p.balita.forEach((namaBalita, bIdx) => {
-          const namaRapiBalita = toTitleCase(namaBalita.trim())
+          const namaRapiBalita = keJudul(namaBalita.trim())
           if (!namaRapiBalita) return
 
           pesananPayload.push({
@@ -225,7 +226,7 @@ function FormPetugasSuperadminContent() {
     }
   }
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center text-gray-900">Memuat data...</div>
+  if (loading) return <MemuatPenuh teks="Memuat data..." />
 
   if (error) {
     return (
@@ -350,7 +351,7 @@ function FormPetugasSuperadminContent() {
             disabled={proses}
             className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none disabled:opacity-50"
           >
-            {proses ? 'Memproses...' : 'Lanjut ke Pembayaran'}
+            {proses ? <SpinTombol teks="Memproses..." /> : 'Lanjut ke Pembayaran'}
           </button>
         </form>
 
@@ -366,7 +367,7 @@ function FormPetugasSuperadminContent() {
 
 export default function FormPetugasSuperadminPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-gray-900">Memuat form...</div>}>
+    <Suspense fallback={<MemuatPenuh teks="Memuat form..." />}>
       <FormPetugasSuperadminContent />
     </Suspense>
   )

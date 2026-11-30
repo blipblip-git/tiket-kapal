@@ -13,6 +13,7 @@ import {
 } from '@/lib/supabase'
 import { feePesananAda, feePlatformBaris } from '@/lib/fee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 // Supabase membatasi maksimal 1000 baris per permintaan → wajib ambil bertahap.
 const UKURAN_HALAMAN = 1000
@@ -581,11 +582,7 @@ export default function BackupDataPage() {
   }
 
   if (memuat) {
-    return (
-      <div className="min-h-[100dvh] bg-gray-100 flex items-center justify-center">
-        <p className="text-sm text-gray-500">Memuat data...</p>
-      </div>
-    )
+    return <MemuatPenuh teks="Memuat data..." />
   }
 
   if (!profile) {

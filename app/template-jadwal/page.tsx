@@ -7,6 +7,8 @@ import { idOperator } from '@/lib/tenant'
 import { SEMUA_HARI, LABEL_HARI, labelHari, hariOperasiAktif, type NamaHari } from '@/lib/hari'
 import { setStatusJadwalTurunan } from '@/lib/bersihJadwal'
 import Jam24 from '@/components/Jam24'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
 
 type TemplateJadwal = {
   id: string
@@ -317,7 +319,7 @@ function TemplateJadwalContent() {
     await supabase.from('jadwal').update({ harga: hargaBaru }).in('id', bolehDiubah)
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600 mt-10">Memuat data...</p>
+  if (loading) return <MemuatPenuh teks="Memuat data..." />
   if (aksesError) return <p className="p-6 text-center text-red-600 mt-10">{aksesError}</p>
 
   // Kelompokkan per NAMA KAPAL dulu, baru per rute.
@@ -479,7 +481,7 @@ function TemplateJadwalContent() {
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={tutupForm} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-md">Batal</button>
                 <button type="submit" disabled={proses} className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50">
-                  {proses ? 'Menyimpan...' : 'Simpan'}
+                  {proses ? <SpinTombol teks="Menyimpan..." /> : 'Simpan'}
                 </button>
               </div>
             </form>
@@ -627,7 +629,7 @@ function TemplateJadwalContent() {
 
 export default function TemplateJadwalPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600 mt-10">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <TemplateJadwalContent />
     </Suspense>
   )

@@ -4,6 +4,8 @@ import { useState, useRef, Suspense } from 'react'
 import { cariTiketPublik } from '@/lib/publikPesanan'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
 
 type Tiket = {
   id: string
@@ -160,7 +162,7 @@ function CekTiketContent() {
             disabled={loading}
             className="w-full bg-blue-600 text-white py-2.5 rounded-md font-medium hover:bg-blue-700 disabled:bg-gray-400"
           >
-            {loading ? 'Mencari...' : 'Cari Tiket'}
+            {loading ? <SpinTombol teks="Mencari..." /> : 'Cari Tiket'}
           </button>
         </form>
 
@@ -241,7 +243,7 @@ function CekTiketContent() {
 
 export default function CekTiketPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Memuat...</div>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <CekTiketContent />
     </Suspense>
   )

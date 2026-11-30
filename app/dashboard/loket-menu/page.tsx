@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getOperatorSession, hapusSesiAuthLokal, type Profile } from '@/lib/supabase'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 export default function DashboardLoketMenuPage() {
   const router = useRouter()
@@ -26,7 +27,7 @@ export default function DashboardLoketMenuPage() {
     router.push('/login')
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (!profile) return null
 
   let labelRole = 'Operator'

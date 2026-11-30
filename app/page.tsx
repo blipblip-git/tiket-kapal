@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { KOORDINAT_KOTA, RADIUS_DETEKSI_KM, jarakKm } from '@/lib/geo'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 // Cadangan kalau tabel master_kota belum bisa dibaca.
 type KotaRute = { nama_kota: string; singkatan: string }
@@ -569,7 +570,7 @@ function BerandaContent() {
         className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm px-[clamp(14px,4vw,20px)] py-[clamp(10px,1.8vh,16px)] flex items-center gap-[clamp(8px,1.4vh,12px)] text-left hover:shadow-xl transition-shadow"
       >
         <span className="min-w-0 flex-1">
-          <span className="block text-[clamp(13px,2.2vh,16px)] font-bold text-gray-900">Jadwal Kapal Speed Hari ini</span>
+          <span className="block text-[clamp(13px,2.2vh,16px)] font-bold text-gray-900">Cek Tiket Speed Hari Ini</span>
           <span className="block text-[clamp(10px,1.7vh,12px)] text-gray-500">
             Semua rute &amp; jam keberangkatan
           </span>
@@ -707,7 +708,7 @@ function BerandaContent() {
 
 export default function BerandaPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-gray-900">Memuat...</div>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <BerandaContent />
     </Suspense>
   )

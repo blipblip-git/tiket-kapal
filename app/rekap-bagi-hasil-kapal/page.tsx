@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { feePesananAda, feePlatformBaris } from '@/lib/fee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
+import MemuatPenuh from '@/components/MemuatPenuh'
 
 type LaporanBulanan = {
   bulan: string
@@ -279,7 +280,7 @@ function RekapBagiHasilKapalContent() {
     setTimeout(() => window.print(), 100)
   }
 
-  if (loading) return <p className="p-6 text-center text-gray-600">Memuat...</p>
+  if (loading) return <MemuatPenuh />
   if (error) return <p className="p-6 text-center text-red-600">{error}</p>
   if (!profile) return null
 
@@ -484,7 +485,7 @@ function RekapBagiHasilKapalContent() {
 
 export default function RekapBagiHasilKapalPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-center text-gray-600">Memuat...</p>}>
+    <Suspense fallback={<MemuatPenuh />}>
       <RekapBagiHasilKapalContent />
     </Suspense>
   )

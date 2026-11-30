@@ -6,6 +6,7 @@ import { supabase, getOperatorSession, type Profile } from '@/lib/supabase'
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
 import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
+import SpinWarna from '@/components/SpinWarna'
 
 type LaporanDetail = {
   id: string
@@ -301,7 +302,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
           {!jamTerpilih && (
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden flex flex-col h-full">
               {loading ? (
-                <p className="p-4 text-center text-gray-600 text-xs md:text-base">Memuat data...</p>
+                <div className="flex justify-center py-4"><SpinWarna ukuran={28} teks="Memuat data..." /></div>
               ) : laporan.length === 0 ? (
                 <p className="p-4 text-center text-gray-600 text-xs md:text-base">Tidak ada penjualan di tanggal ini.</p>
               ) : (
