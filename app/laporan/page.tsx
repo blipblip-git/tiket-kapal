@@ -453,6 +453,12 @@ function LaporanContent() {
   ).trim()
   const judulDaerah = lokasiTampil ? ` ${lokasiTampil}` : ''
 
+  // Tombol Kembali WAJIB balik ke kartu daerah yang dipakai membuka laporan
+  // (Laporan Rekapan Harian Tarakan -> ?menu=kota:Tarakan), bukan ke menu
+  // "Laporan Penjualan Daerah" di level atas. Sebelumnya menu daerah hilang
+  // sehingga semua daerah selalu dilempar ke daftar daerah.
+  const menuKembali = lokasiTampil ? `kota:${encodeURIComponent(lokasiTampil)}` : ''
+
   // Nama kapal & rute untuk jam yang sedang dibuka. Satu jam bisa berisi lebih
   // dari satu kapal, jadi semua nilai unik digabung agar tidak ada yang hilang.
   const dataJamTerpilih = selectedJam ? laporan.find(l => l.jam === selectedJam) : null
@@ -570,7 +576,7 @@ function LaporanContent() {
             <h1 className="text-lg md:text-2xl font-bold text-gray-900">Laporan Rekapan{judulDaerah}</h1>
             <p className="text-xs md:text-sm font-bold text-blue-600 mt-0.5">{tanggalFormatHeader}</p>
           </div>
-          <button onClick={() => router.push(adalahKolektor(profile) ? '/dashboard/kolektor' : '/laporan-penjualan-admin')} className="text-[10px] md:text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-md font-medium transition">
+          <button onClick={() => router.push(adalahKolektor(profile) ? '/dashboard/kolektor' : menuKembali ? `/laporan-penjualan-admin?menu=${menuKembali}` : '/laporan-penjualan-admin')} className="text-[10px] md:text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-md font-medium transition">
             &larr; Kembali
           </button>
         </div>

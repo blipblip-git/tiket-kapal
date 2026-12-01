@@ -451,7 +451,7 @@ function PetugasLaporanContent() {
                 </table>
 
                 <div className="nomor-halaman">
-                  {formatNomorHalaman(nomorHalaman, halamanData.length)}
+                  {formatNomorHalaman(nomorHalaman)}
                 </div>
               </div>
             )

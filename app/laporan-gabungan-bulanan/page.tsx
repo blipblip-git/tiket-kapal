@@ -371,7 +371,7 @@ function LaporanGabunganBulananContent() {
                     )}
                   </tbody>
                 </table>
-                <div className="nomor-halaman">{formatNomorHalaman(idxHalaman + 1, halamanCetak.length)}</div>
+                <div className="nomor-halaman">{formatNomorHalaman(idxHalaman + 1)}</div>
               </section>
             )
           })}

@@ -85,11 +85,21 @@ function formatRupiah(nilai: number): string {
 
 /**
  * Potong data menjadi beberapa halaman cetak.
+ *
  * Pemotongan manual dipakai supaya tidak ada baris yang terbelah di batas
- * halaman (aturan page-break CSS sering diabaikan saat cetak PDF).
+ * halaman (aturan page-break CSS sering diabaikan saat cetak/PDF).
+ *
+ * `kapasitas` = batas AMAN baris yang muat dalam satu lembar A4 (lihat catatan
+ * KAPASITAS cetak di bawah). Pembagiannya dibuat RATA dengan jumlah halaman
+ * sesedikit mungkin: sisa baris dibagi ke semua halaman, jadi tidak ada halaman
+ * terakhir yang isinya cuma 1 baris, dan isi lembar tidak pernah melebihi satu
+ * halaman fisik — penyebab utama footer nomor halaman "nyangkut" ke lembar
+ * berikutnya.
  */
-function bagiHalaman<T>(daftar: T[], perHalaman: number): T[][] {
+function bagiHalaman<T>(daftar: T[], kapasitas: number): T[][] {
   if (daftar.length === 0) return [[]]
+  const jumlahHalaman = Math.max(1, Math.ceil(daftar.length / Math.max(1, kapasitas)))
+  const perHalaman = Math.ceil(daftar.length / jumlahHalaman)
   const hasil: T[][] = []
   for (let i = 0; i < daftar.length; i += perHalaman) {
     hasil.push(daftar.slice(i, i + perHalaman))
@@ -97,9 +107,19 @@ function bagiHalaman<T>(daftar: T[], perHalaman: number): T[][] {
   return hasil
 }
 
-// Jumlah baris per lembar cetak (A4): ringkasan portrait, rincian landscape.
+// Batas AMAN baris per lembar cetak A4 — diukur langsung lewat cetak Chrome
+// (A4 landscape, margin 8mm, 8 kolom daerah):
+//   • nama kapal pendek                : ±22 baris muat dalam 1 lembar
+//   • nama kapal panjang (2-3 baris)   : 16 baris sudah mulai meluber
+// Dipakai 15 supaya masih ada sisa ruang, sehingga baris TOTAL + legenda +
+// nomor halaman TIDAK pernah terdorong ke lembar berikutnya (penyebab nomor
+// halaman muncul di halaman yang salah).
+// Contoh pembagian rata: 26 baris → 2 halaman (13 + 13; kalau 13 baris pertama
+// berakhir di jam 10:xx, halaman 2 mulai jam 11:00), 30 baris → 2 halaman
+// (15 + 15), 14 baris → 1 halaman.
+// Ringkasan portrait memakai huruf lebih besar (11px) → batasnya 30 baris.
 const BARIS_RINGKASAN_PER_HALAMAN = 30
-const BARIS_RINCIAN_PER_HALAMAN = 18
+const BARIS_RINCIAN_PER_HALAMAN = 15
 
 function LaporanGabunganContent() {
   const router = useRouter()
@@ -535,6 +555,11 @@ function LaporanGabunganContent() {
           <div className="hidden print:block">
             {halamanRingkasan.map((daftarDaerah, idxHalaman) => {
               const halamanTerakhir = idxHalaman === halamanRingkasan.length - 1
+              // Nomor urut baris disambung antar halaman (pembagian halaman
+              // tidak selalu sama banyak, jadi tidak boleh index * kapasitas).
+              const offsetBaris = halamanRingkasan
+                .slice(0, idxHalaman)
+                .reduce((jumlah, bagian) => jumlah + bagian.length, 0)
               return (
                 <section key={`ringkasan-${idxHalaman}`} className="lembar lembar-ringkasan">
                   <h1 className="text-xl font-bold text-center mb-4">LAPORAN RINGKASAN PER DAERAH</h1>
@@ -568,7 +593,7 @@ function LaporanGabunganContent() {
                         const sel = ringkasan[daerahCetak] || selKosong()
                         return (
                           <tr key={daerahCetak} className="text-gray-900">
-                            <td className="border border-gray-400 px-1 py-1 text-center">{idxHalaman * BARIS_RINGKASAN_PER_HALAMAN + idxDaerah + 1}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-center">{offsetBaris + idxDaerah + 1}</td>
                             <td className="border border-gray-400 px-1 py-1 font-bold text-left break-words">{daerahCetak}</td>
                             <td className="border border-gray-400 px-1 py-1 text-center">{sel.dewasaL}</td>
                             <td className="border border-gray-400 px-1 py-1 text-center">{sel.dewasaP}</td>
@@ -593,7 +618,7 @@ function LaporanGabunganContent() {
                   <div className="mt-1 text-[9px] text-gray-700">
                     DEWASA: L = Laki-laki, P = Perempuan, T = Total penumpang. BALITA: total balita.
                   </div>
-                  <div className="nomor-halaman">{formatNomorHalaman(idxHalaman + 1, halamanRingkasan.length)}</div>
+                  <div className="nomor-halaman">{formatNomorHalaman(idxHalaman + 1)}</div>
                 </section>
               )
             })}
@@ -678,7 +703,7 @@ function LaporanGabunganContent() {
                   <div className="mt-1 text-[9px] text-gray-700">
                     DEWASA: L = Laki-laki, P = Perempuan, T = Total penumpang. BALITA: total balita.
                   </div>
-                  <div className="nomor-halaman">{formatNomorHalaman(idxHalaman + 1, halamanRincian.length)}</div>
+                  <div className="nomor-halaman">{formatNomorHalaman(idxHalaman + 1)}</div>
                 </section>
               )
             })}

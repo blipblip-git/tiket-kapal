@@ -317,7 +317,7 @@ export function BlokCetakManifest({
       )}
 
       <div className="nomor-halaman">
-        {formatNomorHalaman(nomorHalaman, jumlahHalaman)}
+        {formatNomorHalaman(nomorHalaman)}
       </div>
     </>
   )

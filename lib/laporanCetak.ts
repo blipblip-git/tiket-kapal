@@ -3,13 +3,14 @@
 //   - nomor halaman yang ringkas,
 //   - kelas kolom uang supaya "Rp 1.000.000" tidak terpotong / turun baris.
 //
-// Aturan nomor halaman: kalau laporan hanya 1 halaman, cukup "Halaman 1"
-// (tidak perlu "dari 1"). Kalau lebih dari 1 halaman baru ditulis lengkap.
+// Aturan nomor halaman: TULIS ANGKANYA SAJA ("1", "2", "3", ...).
+// Alasannya: kalau jumlah halaman dihitung dari data lalu ternyata tabel
+// terpotong di printer, tulisan "dari 2" jadi salah. Angka urut tidak pernah
+// berbohong: halaman pertama = 1, berikutnya 2, dst.
 
-export function formatNomorHalaman(nomor: number, total: number): string {
+export function formatNomorHalaman(nomor: number): string {
   const halaman = Number.isFinite(nomor) ? Math.max(1, Math.trunc(nomor)) : 1
-  const jumlah = Number.isFinite(total) ? Math.max(1, Math.trunc(total)) : 1
-  return jumlah > 1 ? `Halaman ${halaman} dari ${jumlah}` : `Halaman ${halaman}`
+  return String(halaman)
 }
 
 // Kolom nominal: sekarang hanya dipakai lewat className, jadi cukup string.
