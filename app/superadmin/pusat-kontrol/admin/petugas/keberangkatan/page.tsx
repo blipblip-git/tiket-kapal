@@ -9,6 +9,7 @@ import { normalisasiNomorHp } from '@/lib/nomorHp'
 import { useLokasiOperasional, pilihanLokasi } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
+import BarisAkunHp, { KepalaDaftarHp } from '@/components/DaftarAkunHp'
 import { keJudul } from '@/lib/teks'
 
 type RoleType = 'terminal_keberangkatan'
@@ -308,7 +309,100 @@ export default function AdminPetugasPage() {
 
         {/* TABEL PETUGAS */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* HP & tablet: daftar ringkas No | Nama/Unit | Lokasi/Hp | Aksi | Status */}
+          <div className="lg:hidden">
+            <KepalaDaftarHp />
+            {petugasUrut.map((p, idx) => {
+              if (editId === p.id) {
+                return (
+                  <div key={p.id} className="px-2.5 py-3 border-b border-yellow-200 bg-yellow-50">
+                    <p className="text-[11px] font-bold text-gray-700 mb-1">
+                      Edit petugas {idx + 1}. {p.nama}
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="text"
+                        value={editNama}
+                        onChange={(e) => setEditNama(e.target.value)}
+                        placeholder="Nama"
+                        className="col-span-2 border rounded px-2 py-1 text-[12px] text-gray-900"
+                      />
+                      <input
+                        type="text"
+                        value={editUnit}
+                        onChange={(e) => setEditUnit(e.target.value)}
+                        placeholder="Unit"
+                        className="border rounded px-2 py-1 text-[12px] text-gray-900"
+                      />
+                      <select
+                        value={editLokasi}
+                        onChange={(e) => setEditLokasi(e.target.value)}
+                        className="border rounded px-1 py-1 text-[12px] text-gray-900"
+                      >
+                        {pilihanLokasi(lokasiList, editLokasi).map((lok) => (
+                          <option key={lok} value={lok}>{lok}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="tel"
+                        value={editHp}
+                        onChange={(e) => setEditHp(e.target.value)}
+                        placeholder="No HP"
+                        className="border rounded px-2 py-1 text-[12px] text-gray-900"
+                      />
+                      <input
+                        type="text"
+                        value={editPass}
+                        onChange={(e) => setEditPass(e.target.value)}
+                        placeholder="Pass baru (opsional)"
+                        className="border rounded px-2 py-1 text-[12px] text-gray-900"
+                      />
+                    </div>
+                    <div className="mt-2 flex gap-1.5">
+                      <button
+                        onClick={() => handleSimpanEdit(p.id)}
+                        disabled={editLoading}
+                        className="bg-blue-600 text-white px-3 py-1 rounded text-[11px] font-bold disabled:opacity-50"
+                      >
+                        {editLoading ? '...' : 'Simpan'}
+                      </button>
+                      <button
+                        onClick={batalEdit}
+                        disabled={editLoading}
+                        className="bg-gray-400 text-white px-3 py-1 rounded text-[11px] disabled:opacity-50"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  </div>
+                )
+              }
+
+              return (
+                <BarisAkunHp
+                  key={p.id}
+                  nomor={idx + 1}
+                  nama={p.nama}
+                  unit={p.unit}
+                  lokasi={(p.lokasi || 'Tarakan').trim()}
+                  hp={p.nomor_hp}
+                  aktif={!!p.aktif}
+                  memproses={aksiLoading === p.id}
+                  onWA={() => kirimWA(p)}
+                  onEdit={() => mulaiEdit(p)}
+                  onToggle={() => toggleAktif(p)}
+                />
+              )
+            })}
+            {petugasUrut.length === 0 && !loading && (
+              <div className="text-center py-8">
+                <p className="text-sm text-gray-500">Belum ada data petugas.</p>
+              </div>
+            )}
+          </div>
+
+          {/* Desktop: tabel lengkap */}
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full min-w-[780px] text-sm text-left">
               <thead className="bg-gray-50 text-gray-700 border-b">
                 <tr>
@@ -316,7 +410,7 @@ export default function AdminPetugasPage() {
                   <th className="px-4 py-3">Nama</th>
                   <th className="px-4 py-3">Unit</th>
                   <th className="px-4 py-3">Lokasi</th>
-                  <th className="px-4 py-3">No. HP / Pass</th>
+                  <th className="px-4 py-3">No. HP</th>
                   <th className="px-4 py-3 text-center">Status</th>
                   <th className="px-4 py-3 text-center">Aksi</th>
                 </tr>
@@ -364,8 +458,7 @@ export default function AdminPetugasPage() {
                       <td className="px-4 py-3 font-bold text-blue-700">{p.unit || '-'}</td>
                       <td className="px-4 py-3 font-medium text-gray-900">{(p.lokasi || 'Tarakan').trim()}</td>
                       <td className="px-4 py-3 text-gray-600">
-                        <div>{p.nomor_hp || '-'}</div>
-                        <div className="text-xs text-gray-400">{p.password_hash || p.password_plain ? '••••••••' : '-'}</div>
+                        {p.nomor_hp || '-'}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className={`text-[10px] px-2 py-1 rounded-full font-bold ${p.aktif ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
@@ -388,7 +481,7 @@ export default function AdminPetugasPage() {
             </table>
           </div>
           {petugasUrut.length === 0 && !loading && (
-            <div className="text-center py-10">
+            <div className="hidden lg:block text-center py-10">
               <p className="text-gray-500">Belum ada data petugas.</p>
             </div>
           )}

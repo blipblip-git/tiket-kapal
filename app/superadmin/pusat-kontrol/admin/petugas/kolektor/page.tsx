@@ -10,6 +10,7 @@ import { UNIT_KOLEKTOR, adalahKolektor } from '@/lib/kolektor'
 import { useLokasiOperasional, pilihanLokasi } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
+import BarisAkunHp, { KepalaDaftarHp } from '@/components/DaftarAkunHp'
 import { keJudul } from '@/lib/teks'
 
 // Kolektor = akun penagih uang cash dari agen & petugas DI LOKASI YANG SAMA.
@@ -43,11 +44,11 @@ export default function AdminPetugasKolektorPage() {
   // Lokasi dari Master Rute (master_kota + master_rute).
   const { lokasiList } = useLokasiOperasional()
 
-  // Form tambah: pakai lokasi pertama Master Rute kalau default tidak ada di sana.
-  useEffect(() => {
-    if (lokasiList.length === 0) return
-    if (!lokasiList.includes(inputLokasi)) setInputLokasi(lokasiList[0])
-  }, [lokasiList, inputLokasi])
+  // Form tambah: pakai lokasi pertama Master Rute kalau default tidak ada di sana
+  // (nilai turunan, bukan setState di dalam effect).
+  const inputLokasiForm = lokasiList.length === 0 || lokasiList.includes(inputLokasi)
+    ? inputLokasi
+    : lokasiList[0]
 
   useEffect(() => {
     async function init() {
@@ -159,7 +160,7 @@ export default function AdminPetugasKolektorPage() {
       email: null,
       nomor_hp: normalisasiNomorHp(inputHp),
       nama: inputNama.trim(),
-      lokasi: inputLokasi,
+      lokasi: inputLokasiForm,
       aktif: true,
       ...(await fieldPasswordBaru(inputPass)),
       operator_id: me.id
@@ -189,7 +190,7 @@ export default function AdminPetugasKolektorPage() {
       return
     }
 
-    setPesan({ tipe: 'ok', teks: `Kolektor ${inputNama.trim()} (${inputLokasi}) berhasil dibuat.` })
+    setPesan({ tipe: 'ok', teks: `Kolektor ${inputNama.trim()} (${inputLokasiForm}) berhasil dibuat.` })
     setModalTambah(false)
     setInputNama(''); setInputHp(''); setInputPass(''); setInputLokasi('Tarakan')
     await loadKolektor(me.id)
@@ -200,7 +201,7 @@ export default function AdminPetugasKolektorPage() {
     setEditNama(p.nama)
     setEditHp(p.nomor_hp || '')
     setEditPass('') // password lama tidak bisa ditampilkan (sudah di-hash)
-    setEditLokasi((p as any).lokasi || 'Tarakan')
+    setEditLokasi(p.lokasi || 'Tarakan')
     setPesan(null)
   }
 
@@ -231,7 +232,7 @@ export default function AdminPetugasKolektorPage() {
       return
     }
 
-    const updateData: Record<string, any> = {
+    const updateData: Record<string, unknown> = {
       nama: editNama.trim(),
       nomor_hp: normalisasiNomorHp(editHp),
       email: null,
@@ -259,41 +260,37 @@ export default function AdminPetugasKolektorPage() {
     let noHpMurni = p.nomor_hp ? p.nomor_hp.replace(/\D/g, '') : ''
     if (noHpMurni.startsWith('0')) noHpMurni = '62' + noHpMurni.slice(1)
 
-    const pesan = `Halo ${p.nama}, ini pesan dari Admin. Berikut informasi akun Kolektor Anda:\n\nNo HP: ${p.nomor_hp || noHpMurni}\nRole: Petugas Kolektor\nLokasi: ${(p as any).lokasi || '-'}\n\nPassword TIDAK dikirim lewat chat demi keamanan. Minta Admin mereset password bila lupa.`
+    const pesan = `Halo ${p.nama}, ini pesan dari Admin. Berikut informasi akun Kolektor Anda:\n\nNo HP: ${p.nomor_hp || noHpMurni}\nRole: Petugas Kolektor\nLokasi: ${p.lokasi || '-'}\n\nPassword TIDAK dikirim lewat chat demi keamanan. Minta Admin mereset password bila lupa.`
     window.open(`https://wa.me/${noHpMurni}?text=${encodeURIComponent(pesan)}`, '_blank')
   }
 
   if (loading) return <MemuatPenuh teks="Memuat data kolektor…" />
   if (aksesDitolak) return <p className="p-6 text-center text-red-600 mt-10">Akses ditolak. Halaman ini hanya untuk Admin Utama atau Superadmin aktif.</p>
 
-  const perLokasi = Array.from(
-    new Set([
-      ...lokasiList,
-      ...kolektor.map((p) => String((p as any).lokasi || 'Tarakan').trim()).filter(Boolean),
-    ])
-  ).map((lok) => ({
-    lokasi: lok,
-    data: kolektor.filter((p) => String((p as any).lokasi || 'Tarakan').trim() === lok),
-  })).filter((grup) => grup.data.length > 0)
+  // Urut seperti Manajemen Petugas: per lokasi lalu per nama.
+  const kolektorUrut = [...kolektor].sort((a, b) => {
+    const lokA = String(a.lokasi || 'Tarakan').trim()
+    const lokB = String(b.lokasi || 'Tarakan').trim()
+    if (lokA !== lokB) return lokA.localeCompare(lokB, 'id')
+    return a.nama.localeCompare(b.nama, 'id')
+  })
 
   return (
     <div className="min-h-screen bg-gray-50 py-8 px-4">
       <div className="max-w-6xl mx-auto">
 
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">
+        {/* HEADER */}
+        <div className="mb-6 flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl md:text-2xl font-bold text-gray-800">
               Manajemen Petugas Kolektor
             </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Kolektor menagih uang cash dari agen &amp; petugas di lokasi yang sama. Hanya bisa melihat + mencetak laporan penjualan harian.
-            </p>
           </div>
-          <div className="flex gap-3">
-            <button onClick={() => { setModalPesan(null); setModalTambah(true) }} className="bg-green-600 text-white px-4 py-2 rounded shadow hover:bg-green-700 text-sm font-medium">
+          <div className="flex gap-2 w-full md:w-auto">
+            <button onClick={() => { setModalPesan(null); setModalTambah(true) }} className="flex-1 md:flex-none whitespace-nowrap bg-green-600 text-white px-4 py-2 rounded shadow hover:bg-green-700 text-sm font-medium">
               + Tambah Kolektor
             </button>
-            <button onClick={() => router.push('/superadmin/pusat-kontrol/admin/petugas')} className="text-sm text-blue-600 hover:underline px-2">
+            <button onClick={() => router.push('/superadmin/pusat-kontrol/admin/petugas')} className="flex-1 md:flex-none whitespace-nowrap text-sm bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 px-3 py-2 rounded shadow-sm font-medium">
               ← Kembali
             </button>
           </div>
@@ -305,27 +302,107 @@ export default function AdminPetugasKolektorPage() {
           </div>
         )}
 
-        {perLokasi.length === 0 ? (
-          <div className="bg-white p-8 text-center text-gray-500 rounded shadow">Belum ada data kolektor.</div>
-        ) : (
-          perLokasi.map((grup) => (
-            <div key={grup.lokasi} className="mb-8 bg-white rounded-lg shadow overflow-hidden">
-              <div className="bg-emerald-600 px-4 py-3 border-b">
-                <h2 className="text-white font-bold">📍 Lokasi: {grup.lokasi}</h2>
+        {/* DAFTAR KOLEKTOR (satu tabel ringkas seperti Manajemen Petugas) */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          {/* HP & tablet: daftar ringkas No | Nama | Lokasi/Hp | Aksi | Status */}
+          <div className="lg:hidden">
+            <KepalaDaftarHp labelNama="Nama" />
+            {kolektorUrut.map((p, idx) => {
+              if (editId === p.id) {
+                return (
+                  <div key={p.id} className="px-2.5 py-3 border-b border-yellow-200 bg-yellow-50">
+                    <p className="text-[11px] font-bold text-gray-700 mb-1">
+                      Edit kolektor {idx + 1}. {p.nama}
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="text"
+                        value={editNama}
+                        onChange={(e) => setEditNama(e.target.value)}
+                        placeholder="Nama"
+                        className="col-span-2 border rounded px-2 py-1 text-[12px] text-gray-900"
+                      />
+                      <select
+                        value={editLokasi}
+                        onChange={(e) => setEditLokasi(e.target.value)}
+                        className="border rounded px-1 py-1 text-[12px] text-gray-900"
+                      >
+                        {pilihanLokasi(lokasiList, editLokasi).map((lok) => (
+                          <option key={lok} value={lok}>{lok}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="tel"
+                        value={editHp}
+                        onChange={(e) => setEditHp(e.target.value)}
+                        placeholder="No HP"
+                        className="border rounded px-2 py-1 text-[12px] text-gray-900"
+                      />
+                      <input
+                        type="text"
+                        value={editPass}
+                        onChange={(e) => setEditPass(e.target.value)}
+                        placeholder="Pass baru (opsional)"
+                        className="col-span-2 border rounded px-2 py-1 text-[12px] text-gray-900"
+                      />
+                    </div>
+                    <div className="mt-2 flex gap-1.5">
+                      <button
+                        onClick={() => handleSimpanEdit(p.id)}
+                        disabled={editLoading}
+                        className="bg-blue-600 text-white px-3 py-1 rounded text-[11px] font-bold disabled:opacity-50"
+                      >
+                        {editLoading ? '...' : 'Simpan'}
+                      </button>
+                      <button
+                        onClick={batalEdit}
+                        disabled={editLoading}
+                        className="bg-gray-400 text-white px-3 py-1 rounded text-[11px] disabled:opacity-50"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  </div>
+                )
+              }
+
+              return (
+                <BarisAkunHp
+                  key={p.id}
+                  nomor={idx + 1}
+                  nama={p.nama}
+                  lokasi={String(p.lokasi || 'Tarakan').trim()}
+                  hp={p.nomor_hp}
+                  aktif={!!p.aktif}
+                  memproses={aksiLoading === p.id}
+                  onWA={() => kirimWA(p)}
+                  onEdit={() => mulaiEdit(p)}
+                  onToggle={() => toggleAktif(p)}
+                />
+              )
+            })}
+            {kolektorUrut.length === 0 && (
+              <div className="text-center py-8">
+                <p className="text-sm text-gray-500">Belum ada data kolektor.</p>
               </div>
-              <table className="w-full text-sm">
+            )}
+          </div>
+
+          {/* Desktop: tabel lengkap */}
+          <div className="hidden lg:block overflow-x-auto">
+            <table className="w-full text-sm">
                 <thead className="bg-gray-50 text-gray-700 border-b">
                   <tr>
                     <th className="text-left px-4 py-3 w-12">No</th>
                     <th className="text-left px-4 py-3">Nama</th>
                     <th className="text-left px-4 py-3">Lokasi Tugas</th>
-                    <th className="text-left px-4 py-3">No. HP / Pass</th>
+                    <th className="text-left px-4 py-3">No. HP</th>
                     <th className="text-center px-4 py-3">Status</th>
                     <th className="text-center px-4 py-3">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {grup.data.map((p, idx) => {
+                  {kolektorUrut.map((p, idx) => {
                     if (editId === p.id) {
                       return (
                         <tr key={p.id} className="bg-yellow-50 border-t border-yellow-200">
@@ -359,11 +436,8 @@ export default function AdminPetugasKolektorPage() {
                       <tr key={p.id} className="border-t border-gray-100 hover:bg-gray-50">
                         <td className="px-4 py-3 text-center font-bold text-gray-500">{idx + 1}</td>
                         <td className="px-4 py-3 font-medium text-gray-900">{p.nama}</td>
-                        <td className="px-4 py-3 font-bold text-emerald-700">{(p as any).lokasi || '-'}</td>
-                        <td className="px-4 py-3 text-gray-600">
-                          <div>{p.nomor_hp || '-'}</div>
-                          <div className="text-xs text-gray-400">{p.password_hash || p.password_plain ? '••••••••' : '-'}</div>
-                        </td>
+                        <td className="px-4 py-3 font-bold text-emerald-700">{p.lokasi || '-'}</td>
+                        <td className="px-4 py-3 text-gray-600">{p.nomor_hp || '-'}</td>
                         <td className="px-4 py-3 text-center">
                           {p.aktif ? (
                             <span className="inline-block px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">Aktif</span>
@@ -383,9 +457,8 @@ export default function AdminPetugasKolektorPage() {
                   })}
                 </tbody>
               </table>
-            </div>
-          ))
-        )}
+          </div>
+        </div>
       </div>
 
 
@@ -406,8 +479,8 @@ export default function AdminPetugasKolektorPage() {
               <input type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="0823..." required />
 
               <label className="block text-sm font-medium text-gray-700 mb-1">Lokasi Tugas</label>
-              <select value={inputLokasi} onChange={(e) => setInputLokasi(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required>
-                {pilihanLokasi(lokasiList, inputLokasi).map((lok) => <option key={lok} value={lok}>{lok}</option>)}
+              <select value={inputLokasiForm} onChange={(e) => setInputLokasi(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required>
+                {pilihanLokasi(lokasiList, inputLokasiForm).map((lok) => <option key={lok} value={lok}>{lok}</option>)}
               </select>
 
               <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>

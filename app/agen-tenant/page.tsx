@@ -10,6 +10,7 @@ import { feeProfilAda, kodeDaerah } from '@/lib/fee'
 import { useLokasiOperasional, pilihanLokasi } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
+import BarisAkunHp, { KepalaDaftarHp } from '@/components/DaftarAkunHp'
 import { keJudul } from '@/lib/teks'
 
 type Agen = {
@@ -193,8 +194,7 @@ function AgenTenantContent() {
         
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Manajemen Agen</h1>
-            <p className="text-sm text-gray-600">Kelola akun agen penjualan tiket</p>
+            <h1 className="text-xl md:text-2xl font-bold text-gray-900">Manajemen Agen</h1>
           </div>
           <div className="flex gap-2 w-full md:w-auto">
             <button
@@ -279,7 +279,31 @@ function AgenTenantContent() {
         )}
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* HP & tablet: daftar ringkas No | Nama Agen | Lokasi/Hp | Aksi | Status */}
+          <div className="lg:hidden">
+            <KepalaDaftarHp labelNama="Nama Agen" />
+            {agenList.map((a, idx) => (
+              <BarisAkunHp
+                key={a.id}
+                nomor={idx + 1}
+                nama={a.nama}
+                unit={a.fee ? `Fee Rp ${Number(a.fee).toLocaleString('id-ID')}` : undefined}
+                lokasi={a.lokasi || '-'}
+                hp={a.nomor_hp}
+                aktif={!!a.aktif}
+                onEdit={() => handleEdit(a)}
+                onHapus={() => handleHapus(a.id)}
+              />
+            ))}
+            {agenList.length === 0 && !loading && (
+              <div className="text-center py-8">
+                <p className="text-sm text-gray-500">Belum ada data agen.</p>
+              </div>
+            )}
+          </div>
+
+          {/* Desktop: tabel lengkap */}
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="bg-gray-50 text-gray-700 border-b">
                 <tr>
@@ -316,7 +340,7 @@ function AgenTenantContent() {
             </table>
           </div>
           {agenList.length === 0 && !loading && (
-            <div className="text-center py-10">
+            <div className="hidden lg:block text-center py-10">
               <p className="text-gray-500">Belum ada data agen.</p>
             </div>
           )}
