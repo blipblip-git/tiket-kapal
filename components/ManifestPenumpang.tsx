@@ -288,31 +288,44 @@ export function BlokCetakManifest({
       </table>
 
       {barisTerakhir && (
+        /* Tanda tangan 2 kolom yang SEJAJAR (dipakai Syahbandar, Petugas, dan
+           Admin Utama karena semuanya memakai blok ini).
+           Grid 2 kolom x 4 baris dipakai supaya garis tanda tangan Kapten
+           (kiri) dan garis Petugas Syahbandar (kanan) berada pada satu baris
+           grid, jadi otomatis sama tinggi/sejajar dan selebar kolomnya.
+           Label "Diperiksa / Diketahui Oleh" ditaruh sebaris dengan nama
+           Kapten, dan keterangan jabatan menempel tepat di bawah garis kanan
+           (tanpa "( ........ )" lagi). */
         <div
           style={{
             marginTop: '14px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            columnGap: '32px',
+            rowGap: 0,
             fontSize: '11px',
             color: '#111827',
           }}
         >
-          {/* Tanpa garis tanda tangan kapten: nama kapten sudah tercetak di kepala manifest. */}
-          <div style={{ width: '48%' }}>
-            <div>Dibuat di&nbsp;&nbsp;&nbsp;: {daerah}</div>
-            <div>Kapten Kapal : {kaptenTampil}</div>
+          {/* Baris 1: hanya kolom kiri. */}
+          <div>Dibuat di&nbsp;&nbsp;&nbsp;: {daerah}</div>
+          <div />
+
+          {/* Baris 2: nama kapten sebaris dengan label pemeriksa. */}
+          <div>Kapten Kapal : {kaptenTampil}</div>
+          <div>Diperiksa / Diketahui Oleh :</div>
+
+          {/* Baris 3: ruang tanda tangan + garis selebar kolom. */}
+          <div style={{ paddingTop: '36px' }}>
+            <div style={{ borderTop: '1px solid #111827' }} />
           </div>
-          {/* Label dan garis tanda tangan rata kiri pada kolom yang sama. */}
-          <div style={{ width: '48%' }}>
-            <div>Diperiksa / Diketahui Oleh :</div>
-            <div style={{ marginTop: '32px', width: '210px' }}>
-              <div style={{ borderTop: '1px solid #111827', paddingTop: '2px', textAlign: 'center' }}>
-                ( ................................ )
-              </div>
-              <div style={{ textAlign: 'center' }}>Petugas Syahbandar / KSOP</div>
-            </div>
+          <div style={{ paddingTop: '36px' }}>
+            <div style={{ borderTop: '1px solid #111827' }} />
           </div>
+
+          {/* Baris 4: jabatan tepat di bawah garis kanan (jeda 3px). */}
+          <div />
+          <div style={{ textAlign: 'center', paddingTop: '3px' }}>Petugas Syahbandar / KSOP</div>
         </div>
       )}
 

@@ -602,37 +602,41 @@ export default function LaporanPenjualanKeberangkatanPage() {
           <div className="text-center mb-6">
             <h1 className="text-xl font-bold text-gray-900">Rincian Laporan Penjualan {teksRute}</h1>
             
-            <table className="text-sm text-left mt-4" style={{ borderCollapse: 'collapse', tableLayout: 'fixed', width: '300px' }}>
+            {/* Lebar tabel dibuat mengikuti isi (tanpa tableLayout fixed /
+                width 300px) supaya baris ringkasan
+                "Dewasa x Orang (L a / P b) | Balita y Orang" tidak terpotong
+                jadi dua baris saat dicetak. */}
+            <table className="text-sm text-left mt-4" style={{ borderCollapse: 'collapse' }}>
               <tbody>
                 <tr>
-                  <td className="align-top" style={{ width: '130px' }}>Petugas</td>
-                  <td className="align-top" style={{ width: '10px' }}>:</td>
-                  <td className="align-top">{profile?.nama}</td>
+                  <td className="align-top whitespace-nowrap pr-4">Petugas</td>
+                  <td className="align-top pr-2">:</td>
+                  <td className="align-top whitespace-nowrap">{profile?.nama}</td>
                 </tr>
                 <tr>
-                  <td className="align-top">Tanggal</td>
-                  <td className="align-top">:</td>
-                  <td className="align-top">{formatTanggal(tanggal)}</td>
+                  <td className="align-top whitespace-nowrap pr-4">Tanggal</td>
+                  <td className="align-top pr-2">:</td>
+                  <td className="align-top whitespace-nowrap">{formatTanggal(tanggal)}</td>
                 </tr>
                 <tr>
-                  <td className="align-top">Rute</td>
-                  <td className="align-top">:</td>
-                  <td className="align-top">{teksRute}</td>
+                  <td className="align-top whitespace-nowrap pr-4">Rute</td>
+                  <td className="align-top pr-2">:</td>
+                  <td className="align-top whitespace-nowrap">{teksRute}</td>
                 </tr>
                 <tr>
-                  <td className="align-top">Jam</td>
-                  <td className="align-top">:</td>
-                  <td className="align-top">{jamTerpilih}</td>
+                  <td className="align-top whitespace-nowrap pr-4">Jam</td>
+                  <td className="align-top pr-2">:</td>
+                  <td className="align-top whitespace-nowrap">{jamTerpilih}</td>
                 </tr>
                 <tr>
-                  <td className="align-top">Total Penumpang</td>
-                  <td className="align-top">:</td>
-                  <td className="align-top">{dataTerpilih.detail.length} Orang</td>
+                  <td className="align-top whitespace-nowrap pr-4">Total Penumpang</td>
+                  <td className="align-top pr-2">:</td>
+                  <td className="align-top whitespace-nowrap">{dataTerpilih.detail.length} Orang</td>
                 </tr>
                 <tr>
                   <td className="align-top"></td>
                   <td className="align-top"></td>
-                  <td className="align-top">Dewasa {jmlDewasa} Orang (L {jmlDewasaL} / P {jmlDewasaP}) | Balita {jmlBalita} Orang</td>
+                  <td className="align-top whitespace-nowrap">Dewasa {jmlDewasa} Orang (L {jmlDewasaL} / P {jmlDewasaP}) | Balita {jmlBalita} Orang</td>
                 </tr>
               </tbody>
             </table>
