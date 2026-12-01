@@ -553,20 +553,14 @@ function BerandaContent() {
 
       </div>
 
-      {/* Kartu Cek Jadwal Speed: diletakkan di ATAS kartu Cek Transaksi
-          (permintaan pemilik). Kartu luar tetap putih berisi judul, lalu di
-          dalamnya ada kartu kedua berwarna ungu yang bisa diklik — selebar
-          tombol "Cari Jadwal" di kartu pencarian supaya rupanya sama.
-          Tinggi dijaga ringkas supaya beranda tetap muat satu layar. */}
-      <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm px-[clamp(14px,4vw,20px)] py-[clamp(8px,1.4vh,12px)]">
-        <p className="text-center text-[clamp(13px,2.2vh,16px)] font-bold text-gray-900">
-          Cek Jadwal Speed Hari Ini
-        </p>
+      {/* Kartu Cek Jadwal Speed: teks judul sekarang berada DI DALAM tombol
+          ungu (judul terpisah dihapus) supaya tombolnya bisa diklik. */}
+      <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm p-[clamp(8px,1.4vh,12px)]">
         <button
           type="button"
           onClick={() => router.push('/jadwal-kapal')}
           title="Semua rute & jam keberangkatan hari ini"
-          className="mt-[clamp(5px,1vh,8px)] w-full flex items-center justify-center gap-2 bg-purple-600 text-white py-[clamp(6px,1.2vh,10px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-purple-700 shadow-md transition-colors"
+          className="w-full flex items-center justify-center gap-2 bg-purple-600 text-white py-[clamp(8px,1.6vh,14px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-purple-700 shadow-md transition-colors"
         >
           <svg
             className="w-[clamp(15px,2.4vh,18px)] h-[clamp(15px,2.4vh,18px)] shrink-0"
@@ -582,35 +576,39 @@ function BerandaContent() {
               d="M8 7V3m8 4V3m-8 8h8M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
             />
           </svg>
-          Cari Jadwal
+          Cek Jadwal Speed Hari Ini
         </button>
       </div>
 
-      {/* Kartu Cek Transaksi / Tiket: dipisah dari kartu pencarian (permintaan
-          pemilik) sekaligus menggabungkan tautan "Lupa atau belum cetak
-          e-tiket?" supaya cukup satu kartu. */}
-      <button
-        type="button"
-        onClick={() => router.push('/cek-tiket')}
-        className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm px-[clamp(14px,4vw,20px)] py-[clamp(10px,1.8vh,16px)] flex items-center justify-center gap-[clamp(6px,1.2vh,10px)] text-center hover:shadow-xl transition-shadow"
-      >
-        <span className="min-w-0">
-          <span className="block text-[clamp(13px,2.2vh,16px)] font-bold text-gray-900">
-            Cek Transaksi / Tiket Anda
-          </span>
-          <span className="block text-[clamp(10px,1.7vh,12px)] text-gray-500">
-            Lupa atau belum cetak e-tiket? Cek di sini
-          </span>
-        </span>
-        <svg
-          className="w-[clamp(16px,2.6vh,18px)] h-[clamp(16px,2.6vh,18px)] text-gray-400 shrink-0"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
+      {/* Kartu Cek Transaksi / Tiket: tombol ungu sama seperti kartu Cek
+          Jadwal; keterangan di bawahnya diganti sesuai permintaan pemilik. */}
+      <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm p-[clamp(8px,1.4vh,12px)] text-center">
+        <button
+          type="button"
+          onClick={() => router.push('/cek-tiket')}
+          className="w-full flex items-center justify-center gap-2 bg-purple-600 text-white py-[clamp(8px,1.6vh,14px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-purple-700 shadow-md transition-colors"
         >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-        </svg>
-      </button>
+          <svg
+            className="w-[clamp(15px,2.4vh,18px)] h-[clamp(15px,2.4vh,18px)] shrink-0"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M3 9V7a2 2 0 012-2h14a2 2 0 012 2v2a3 3 0 000 6v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a3 3 0 000-6z"
+            />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 5v2m0 4v2m0 4v2" />
+          </svg>
+          Cek Transaksi / Tiket Anda
+        </button>
+        <p className="mt-[clamp(4px,0.9vh,8px)] text-[clamp(10px,1.7vh,12px)] text-gray-500">
+          Lupa / belum simpan e-tiket ? Cek di sini
+        </p>
+      </div>
 
       {showAsalModal && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
