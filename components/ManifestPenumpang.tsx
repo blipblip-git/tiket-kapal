@@ -5,13 +5,22 @@
 //   - /syahbandar (portal syahbandar)
 //   - /superadmin/pusat-kontrol/syahbandar
 //   - /superadmin/pusat-kontrol/admin/manifest
+//   - /pusat-laporan-keberangkatan & /superadmin/pusat-kontrol/petugas/laporan
+//     (lewat components/ManifestKeberangkatan.tsx)
 //
 // Format baru (permintaan Syahbandar + admin):
-//   No | Nama | L/P/B | No Tiket | No Telp
+//   No | Nama | L/P/B | No Tiket | No Telp | Scan Tiket
 // dengan kepala manifest: tanggal, pelabuhan asal/tujuan, kapal, nomor voy,
 // operator, kapten, ABK, dan rekap Dewasa/Balita.
+//
+// Tanda tangan (Dibuat di / Kapten Kapal / Diperiksa-Diketahui Oleh) dicetak
+// menempel di DASAR lembar halaman terakhir, dengan garis pendek (sepanjang
+// teks jabatan) supaya formulirnya rapi.
 
 import { formatNomorHalaman } from '@/lib/laporanCetak'
+
+/** Teks jabatan di bawah garis tanda tangan; juga jadi patokan panjang garis. */
+const JABATAN_TTD = 'Petugas Syahbandar / KSOP'
 
 export type BarisManifest = {
   id: string
@@ -57,6 +66,20 @@ export function nomorTiketManifest(baris: BarisManifest): string {
 export function nomorTeleponManifest(baris: BarisManifest): string {
   const hp = String(baris.nomor_hp || '').trim()
   return hp || '-'
+}
+
+/**
+ * Jam penumpang scan tiket (boarding), mis. "07:42".
+ * Kosong kalau belum scan -> "-" supaya kolom tetap rapi.
+ * Format dibuat manual (bukan toLocaleTimeString) agar pemisahnya selalu ":"
+ * dan memakai jam lokal perangkat (WITA di Tarakan).
+ */
+export function jamScanManifest(baris: BarisManifest): string {
+  const waktu = String(baris.waktu_boarding || '').trim()
+  if (!waktu) return '-'
+  const t = new Date(waktu)
+  if (Number.isNaN(t.getTime())) return '-'
+  return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`
 }
 
 /** ABK dicetak berurutan supaya mudah dibaca: "1. Udin  2. Fadil". */
@@ -134,7 +157,7 @@ export function urutkanManifest(baris: BarisManifest[]): BarisManifest[] {
   return grupArray.flat()
 }
 
-/** Tabel manifest untuk layar HP (5 kolom). */
+/** Tabel manifest untuk layar HP (6 kolom, termasuk jam scan tiket). */
 export function TabelManifestLayar({ baris }: { baris: BarisManifest[] }) {
   // Nomor tiket tampil utuh (mis. TKT-1796014938212-L0-77); kalau layar
   // terlalu sempit tabel bisa digeser mendatar, bukan dipotong.
@@ -148,12 +171,13 @@ export function TabelManifestLayar({ baris }: { baris: BarisManifest[] }) {
             <th className="px-1 py-3 text-[10px] font-bold" style={{ width: '34px' }}>L/P/B</th>
             <th className="px-1 py-3 text-[10px] font-bold">No Tiket</th>
             <th className="px-1 py-3 text-[10px] font-bold">No Telp</th>
+            <th className="px-1 py-3 text-[10px] font-bold" style={{ width: '44px' }}>Scan</th>
           </tr>
         </thead>
         <tbody className="bg-white divide-y divide-gray-100">
           {baris.length === 0 ? (
             <tr>
-              <td colSpan={5} className="px-4 py-6 text-center text-gray-400 italic text-xs">
+              <td colSpan={6} className="px-4 py-6 text-center text-gray-400 italic text-xs">
                 Belum ada penumpang.
               </td>
             </tr>
@@ -165,6 +189,7 @@ export function TabelManifestLayar({ baris }: { baris: BarisManifest[] }) {
                 <td className="px-1 py-3 text-[11px] font-bold">{labelKelamin(p)}</td>
                 <td className="px-1 py-3 text-[9px] whitespace-nowrap">{nomorTiketManifest(p)}</td>
                 <td className="px-1 py-3 text-[10px] whitespace-nowrap">{nomorTeleponManifest(p)}</td>
+                <td className="px-1 py-3 text-[10px] whitespace-nowrap">{jamScanManifest(p)}</td>
               </tr>
             ))
           )}
@@ -255,12 +280,13 @@ export function BlokCetakManifest({
             <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '50px' }}>L/P/B</th>
             <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '32%' }}>NO TIKET</th>
             <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '105px' }}>NO TELP</th>
+            <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '70px' }}>SCAN TIKET</th>
           </tr>
         </thead>
         <tbody>
           {halaman.length === 0 && (
             <tr>
-              <td colSpan={5} className="border border-gray-400 px-2 py-2 text-center text-gray-600">
+              <td colSpan={6} className="border border-gray-400 px-2 py-2 text-center text-gray-600">
                 Belum ada penumpang pada jam ini.
               </td>
             </tr>
@@ -272,6 +298,7 @@ export function BlokCetakManifest({
               <td className="border border-gray-400 px-2 py-1 text-center">{labelKelamin(p)}</td>
               <td className="border border-gray-400 px-2 py-1 text-center" style={{ whiteSpace: 'nowrap', fontSize: '10px' }}>{nomorTiketManifest(p)}</td>
               <td className="border border-gray-400 px-2 py-1 text-center" style={{ whiteSpace: 'nowrap', fontSize: '10px' }}>{nomorTeleponManifest(p)}</td>
+              <td className="border border-gray-400 px-2 py-1 text-center" style={{ whiteSpace: 'nowrap', fontSize: '10px' }}>{jamScanManifest(p)}</td>
             </tr>
           ))}
 
@@ -279,7 +306,7 @@ export function BlokCetakManifest({
             <tr className="font-bold bg-gray-300 text-center text-gray-900">
               <td colSpan={2} className="border border-gray-400 px-2 py-1 text-center">TOTAL PENUMPANG</td>
               <td className="border border-gray-400 px-2 py-1 text-center">{total}</td>
-              <td colSpan={2} className="border border-gray-400 px-2 py-1 text-center">
+              <td colSpan={3} className="border border-gray-400 px-2 py-1 text-center">
                 Dewasa {totalDewasa} + Balita {totalBalita}
               </td>
             </tr>
@@ -290,15 +317,20 @@ export function BlokCetakManifest({
       {barisTerakhir && (
         /* Tanda tangan 2 kolom yang SEJAJAR (dipakai Syahbandar, Petugas, dan
            Admin Utama karena semuanya memakai blok ini).
-           Grid 2 kolom x 4 baris dipakai supaya garis tanda tangan Kapten
-           (kiri) dan garis Petugas Syahbandar (kanan) berada pada satu baris
-           grid, jadi otomatis sama tinggi/sejajar dan selebar kolomnya.
-           Label "Diperiksa / Diketahui Oleh" ditaruh sebaris dengan nama
-           Kapten, dan keterangan jabatan menempel tepat di bawah garis kanan
-           (tanpa "( ........ )" lagi). */
+           - Ditempel di DASAR lembar (absolute bottom) supaya tidak
+             menggantung tepat di bawah tabel; nomor halaman tetap di bawahnya.
+           - Grid 2 kolom x 3 baris dipakai supaya garis tanda tangan Kapten
+             (kiri) dan garis "Diperiksa / Diketahui Oleh" (kanan) berada pada
+             satu baris grid, jadi otomatis sama tinggi/sejajar.
+           - Garis dibuat PENDEK (selebar teks jabatan, bukan selebar kolom)
+             dan "Petugas Syahbandar / KSOP" dicetak RATA KIRI tepat di bawah
+             garis kanan. */
         <div
           style={{
-            marginTop: '14px',
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: '24px',
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
             columnGap: '32px',
@@ -315,17 +347,24 @@ export function BlokCetakManifest({
           <div>Kapten Kapal : {kaptenTampil}</div>
           <div>Diperiksa / Diketahui Oleh :</div>
 
-          {/* Baris 3: ruang tanda tangan + garis selebar kolom. */}
-          <div style={{ paddingTop: '36px' }}>
-            <div style={{ borderTop: '1px solid #111827' }} />
+          {/* Baris 3: ruang tanda tangan + garis pendek.
+              Garis dibuat dari inline-block yang lebarnya ditentukan teks
+              jabatan (bukan angka px), jadi panjangnya selalu sama dengan
+              tulisan "Petugas Syahbandar / KSOP" di font apa pun. Kolom kiri
+              memakai teks jabatan yang sama tetapi disembunyikan supaya kedua
+              garis persis sama panjang. */}
+          <div style={{ paddingTop: '34px' }}>
+            <div style={{ display: 'inline-block' }}>
+              <div style={{ borderTop: '1px solid #111827' }} />
+              <div style={{ paddingTop: '2px', whiteSpace: 'nowrap', visibility: 'hidden' }}>{JABATAN_TTD}</div>
+            </div>
           </div>
-          <div style={{ paddingTop: '36px' }}>
-            <div style={{ borderTop: '1px solid #111827' }} />
+          <div style={{ paddingTop: '34px' }}>
+            <div style={{ display: 'inline-block' }}>
+              <div style={{ borderTop: '1px solid #111827' }} />
+              <div style={{ paddingTop: '2px', whiteSpace: 'nowrap' }}>{JABATAN_TTD}</div>
+            </div>
           </div>
-
-          {/* Baris 4: jabatan tepat di bawah garis kanan (jeda 3px). */}
-          <div />
-          <div style={{ textAlign: 'center', paddingTop: '3px' }}>Petugas Syahbandar / KSOP</div>
         </div>
       )}
 

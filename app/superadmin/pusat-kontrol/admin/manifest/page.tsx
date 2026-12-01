@@ -296,8 +296,9 @@ function ManifestSuperadminContent() {
   const rekapAktif = rincianAktif ? rekapManifest(rincianAktif.rincian) : null;
 
   const dataUrut = rincianAktif ? urutkanManifest(rincianAktif.rincian) : []
-  // 25 baris/halaman: menyisakan ruang blok tanda tangan Kapten & Syahbandar
-  // pada halaman terakhir agar tetap muat di satu lembar A4.
+  // 25 baris/halaman: baris cetak dirapatkan (line-height 1.35 di CSS print)
+  // supaya tabel + blok tanda tangan yang menempel di dasar lembar halaman
+  // terakhir tetap muat di satu lembar A4.
   const barisPerHalaman = 25
   const halamanData: BarisManifest[][] = []
 
@@ -331,9 +332,15 @@ function ManifestSuperadminContent() {
           .print-hidden { display: none !important; }
           html, body { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
           table { font-size: 11px !important; width: 100%; border-collapse: collapse; }
-          th, td { padding: 3px 6px !important; }
+          /* line-height dirapatkan: teks tabel 11px tidak butuh 20px, sehingga
+             25 baris + blok tanda tangan di dasar lembar muat 1 lembar A4. */
+          th, td { padding: 3px 6px !important; line-height: 1.35; }
           tr { page-break-inside: avoid; }
-          .page-break { page-break-after: always; break-after: page; position: relative; min-height: 100vh; box-sizing: border-box; }
+          /* Lembar cetak: A4 297mm - margin 15mm atas - 20mm bawah = 262mm.
+             Tinggi dipatok 250mm (bukan min-height: 100vh) supaya tiap blok
+             TIDAK meluber ke lembar kosong berikutnya; nomor halaman
+             ("1", "2", ...) jadi konsisten di tiap lembar. */
+          .page-break { page-break-after: always; break-after: page; position: relative; height: 250mm; box-sizing: border-box; }
           .page-break:last-child { page-break-after: auto; break-after: auto; }
           .nomor-halaman { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font-size: 12px; color: #000; }
         }
