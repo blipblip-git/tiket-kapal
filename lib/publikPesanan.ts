@@ -63,7 +63,7 @@ type BarisPesananDb = {
 }
 
 const KOLOM_PESANAN =
-  'id, nama_penumpang, kode_tiket, status, jadwal_id, kursi_id, is_balita, induk_id, grup_transaksi_id, kanal'
+  'id, nama_penumpang, jenis_kelamin, kode_tiket, status, jadwal_id, kursi_id, is_balita, induk_id, grup_transaksi_id, kanal'
 
 /**
  * Samakan bentuk data dari RPC lama/baru maupun SELECT tabel.
@@ -108,10 +108,16 @@ export async function ambilPesananPublik(ids: string[]): Promise<{ data: Pesanan
   }
 
   // Jaga-jaga kalau RPC/SQL belum diperbarui: ambil balita yang menempel
-  // pada tiket dewasa yang ada di URL. Kalau anon tidak punya izin SELECT
-  // (setelah security tahap 3), hasilnya kosong dan diabaikan.
+  // pada tiket dewasa yang ada di URL.
+  //
+  // HANYA dijalankan saat RPC gagal (SQL tahap 3 belum dijalankan). Setelah
+  // tahap 3, anon tidak boleh SELECT tabel pesanan, jadi query ini selalu
+  // dijawab 401 dan hanya mengotori Console browser
+  // ("Failed to load resource: 401 ... /rest/v1/pesanan") pada halaman
+  // e-tiket/pembayaran. RPC versi baru (publik-etiket-balita.sql) sudah
+  // mengembalikan baris balita beserta induknya sendiri.
   const dewasaIds = data.filter((x) => !x.is_balita).map((x) => x.id)
-  if (dewasaIds.length > 0) {
+  if (rpc.error && dewasaIds.length > 0) {
     const { data: anak } = await supabase
       .from('pesanan')
       .select(KOLOM_PESANAN)
@@ -166,7 +172,7 @@ export async function cariTiketPublik(
   const lama = await supabase
     .from('pesanan')
     .select(`
-      id, nama_penumpang, kode_tiket, status, waktu_pesan, grup_transaksi_id, jadwal_id,
+      id, nama_penumpang, jenis_kelamin, kode_tiket, status, waktu_pesan, grup_transaksi_id, jadwal_id,
       is_balita, induk_id,
       jadwal:jadwal_id (rute_asal, rute_tujuan, tanggal, jam_berangkat)
     `)

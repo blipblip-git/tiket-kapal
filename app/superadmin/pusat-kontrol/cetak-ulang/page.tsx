@@ -7,6 +7,7 @@ import { kodeDaerah } from '@/lib/fee'
 import QRCode from 'qrcode'
 import { toPng } from 'html-to-image'
 import { cetakTiketThermal } from '@/lib/thermalPrinter'
+import { namaBerkode, daftarBalitaBerkode } from '@/lib/kodePenumpang'
 import { hpTanpaBluetooth } from '@/lib/bukaChrome'
 import BukaDiChrome from '@/components/BukaDiChrome'
 import MemuatPenuh from '@/components/MemuatPenuh'
@@ -15,6 +16,7 @@ import SpinWarna from '@/components/SpinWarna'
 type HasilPencarian = {
   id: string
   nama_penumpang: string
+  jenis_kelamin: string | null
   kode_tiket: string
   kanal: string
   kursi: string
@@ -75,7 +77,7 @@ function CetakUlangSuperadminContent() {
     let query = supabase
       .from('pesanan')
       .select(`
-        id, nama_penumpang, kode_tiket, kanal, is_balita, petugas_jual,
+        id, nama_penumpang, jenis_kelamin, kode_tiket, kanal, is_balita, petugas_jual,
         jadwal:jadwal_id (rute_asal, rute_tujuan, tanggal, jam_berangkat, harga, operator_id, kapal:kapal_id(nama)),
         kursi:kursi_id (nomor_kursi)
       `)
@@ -156,6 +158,7 @@ function CetakUlangSuperadminContent() {
         return {
           id: item.id,
           nama_penumpang: item.nama_penumpang,
+          jenis_kelamin: item.jenis_kelamin || null,
           kode_tiket: item.kode_tiket,
           kanal: item.kanal,
           kursi: item.kursi?.nomor_kursi || '-',
@@ -315,8 +318,7 @@ function CetakUlangSuperadminContent() {
                   <div key={h.id} className="p-3 hover:bg-gray-50 transition flex justify-between items-center gap-3">
                     <div className="min-w-0">
                       <p className="font-bold text-sm text-gray-900 truncate">
-                        {h.nama_penumpang}
-                        {h.is_balita && <span className="text-[10px] text-orange-600 ml-1">(Balita)</span>}
+                        {namaBerkode(h.nama_penumpang, h)}
                       </p>
                       <p className="text-[10px] text-gray-600 font-mono truncate">{h.kode_tiket}</p>
                       <p className="text-[10px] text-gray-600 truncate">{h.jadwal}</p>
@@ -377,14 +379,13 @@ function CetakUlangSuperadminContent() {
                   <div className="flex justify-between">
                     <span className="text-gray-500">Nama</span>
                     <span className="font-bold text-gray-900 text-right">
-                      {detailPilih.nama_penumpang}
-                      {detailPilih.is_balita && <span className="text-[9px] text-orange-600 ml-1">(Balita)</span>}
+                      {namaBerkode(detailPilih.nama_penumpang, detailPilih)}
                     </span>
                   </div>
                   {detailPilih.nama_balita && detailPilih.nama_balita.length > 0 && (
                     <div className="flex justify-between">
                       <span className="text-gray-500">Nama Balita</span>
-                      <span className="font-medium text-gray-900 text-right">{detailPilih.nama_balita.join(', ')}</span>
+                      <span className="font-medium text-gray-900 text-right">{daftarBalitaBerkode(detailPilih.nama_balita)}</span>
                     </div>
                   )}
                   <div className="flex justify-between">

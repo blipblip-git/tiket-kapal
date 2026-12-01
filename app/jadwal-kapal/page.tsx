@@ -221,7 +221,7 @@ function KartuRute({
             <tr>
               <th className="px-4 py-2 font-semibold">Nama Kapal</th>
               <th className="px-2 py-2 font-semibold whitespace-nowrap">Jam</th>
-              <th className="px-4 py-2 font-semibold text-right">Status</th>
+              <th className="px-2 py-2 font-semibold text-right sr-only">Pilih kursi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -257,17 +257,12 @@ function KartuRute({
                   <td className="px-2 py-2.5 whitespace-nowrap tabular-nums">
                     {jamTampil(j.jam_berangkat)}
                   </td>
-                  <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                    <span
-                      className={`inline-block text-[10px] font-bold px-2 py-1 rounded-full ${
-                        tutup ? 'bg-gray-200 text-gray-500' : 'bg-green-100 text-green-700'
-                      }`}
-                    >
-                      {tutup ? 'Close' : 'Open'}
-                    </span>
-                    {!tutup && (
+                  <td className="px-2 py-2.5 text-right whitespace-nowrap">
+                    {tutup ? (
+                      <span className="text-[10px] font-medium text-gray-400">ditutup</span>
+                    ) : (
                       <svg
-                        className="inline-block w-3.5 h-3.5 ml-1.5 -mt-0.5 text-purple-600"
+                        className="inline-block w-3.5 h-3.5 -mt-0.5 text-purple-600"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -472,8 +467,8 @@ export default function JadwalKapalPage() {
         ) : (
           <>
             <p className="mb-3 text-[11px] sm:text-xs text-white/85">
-              Ketuk nama rute untuk melihat semua kapal &amp; jam keberangkatan,
-              atau ketuk nama kapal untuk langsung memilih kursi.
+              Ketuk jam kapal yang ingin dinaiki untuk memilih kursi.
+              Panah <span className="font-bold">&#8646;</span> memutar arah rute.
             </p>
             <div className="space-y-4">
               {grup.map((g) => (
@@ -491,10 +486,18 @@ export default function JadwalKapalPage() {
         )}
 
         <p className="mt-5 text-[11px] text-white/70 leading-relaxed">
-          Status <span className="font-bold">Close</span> berarti tiket sudah ditutup (60 menit
-          sebelum berangkat atau kapal sudah berangkat). Jadwal diperbarui otomatis tiap menit.
+          Baris berwarna abu-abu berarti tiket sudah ditutup (60 menit sebelum
+          berangkat atau kapal sudah berangkat). Jadwal diperbarui otomatis tiap menit.
           {diperbarui && <> Terakhir diperbarui {diperbarui} WITA.</>}
         </p>
+
+        <button
+          type="button"
+          onClick={() => router.push('/')}
+          className="mt-4 w-full rounded-xl bg-white/10 border border-white/30 py-2.5 text-sm font-bold text-white hover:bg-white/20 transition-colors"
+        >
+          &larr; Beranda
+        </button>
       </div>
     </div>
   )

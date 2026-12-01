@@ -1,4 +1,5 @@
 import QRCode from 'qrcode'
+import { namaBerkode, daftarBalitaBerkode } from '@/lib/kodePenumpang'
 
 const LEBAR_BARIS_THERMAL = 32
 
@@ -107,9 +108,9 @@ export async function cetakTiketThermal(tiket: any) {
       textData += `${tiket.kode_tiket}\n` 
       textData += '\x1B\x61\x00' 
       textData += '--------------------------------\n'
-      textData += `Nama / Kursi : ${tiket.nama_penumpang} / ${tiket.kursi}\n`
+      textData += `Nama / Kursi : ${namaBerkode(tiket.nama_penumpang, tiket)} / ${tiket.kursi}\n`
       if (tiket.nama_balita && tiket.nama_balita.length > 0) {
-        textData += `Nama Balita  : ${tiket.nama_balita.join(', ')}\n`
+        textData += `Nama Balita  : ${daftarBalitaBerkode(tiket.nama_balita)}\n`
       }
       const jamPotong = tiket.jam.substring(0, 5) 
       textData += `Tgl/Jam      : ${tiket.tanggal}/${jamPotong}\n` 
@@ -234,9 +235,9 @@ export async function cetakTiketThermal(tiket: any) {
     textData += `${tiket.kode_tiket}\n` 
     textData += '\x1B\x61\x00' 
     textData += '--------------------------------\n'
-    textData += `Nama / Kursi : ${tiket.nama_penumpang} / ${tiket.kursi}\n`
+    textData += `Nama / Kursi : ${namaBerkode(tiket.nama_penumpang, tiket)} / ${tiket.kursi}\n`
     if (tiket.nama_balita && tiket.nama_balita.length > 0) {
-      textData += `Nama Balita  : ${tiket.nama_balita.join(', ')}\n`
+      textData += `Nama Balita  : ${daftarBalitaBerkode(tiket.nama_balita)}\n`
     }
     const jamPotong = tiket.jam.substring(0, 5) 
     textData += `Tgl/Jam      : ${tiket.tanggal}/${jamPotong}\n` 

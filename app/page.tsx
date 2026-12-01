@@ -551,31 +551,53 @@ function BerandaContent() {
           </button>
         </form>
 
-        <div className="mt-[clamp(6px,1.5vh,18px)] pt-[clamp(6px,1.3vh,14px)] border-t border-gray-100 text-center">
-          <p className="text-[clamp(10px,1.7vh,12px)] text-gray-500 mb-[clamp(4px,1vh,8px)]">Lupa atau belum cetak e-tiket?</p>
-          <button
-            onClick={() => router.push('/cek-tiket')}
-            className="w-full bg-gray-50 text-gray-700 py-[clamp(6px,1.3vh,10px)] rounded-lg font-medium text-[clamp(11px,1.8vh,14px)] border border-gray-200 hover:bg-gray-100 transition-colors"
-          >
-            Cek Transaksi / Tiket Anda
-          </button>
-        </div>
       </div>
 
-      {/* Kartu Jadwal Kapal: mengisi ruang kosong di bawah kartu pencarian.
-          Gambar kapal dihapus atas permintaan pemilik — cukup teks + panah. */}
+      {/* Kartu Cek Transaksi / Tiket: dipisah dari kartu pencarian (permintaan
+          pemilik) sekaligus menggabungkan tautan "Lupa atau belum cetak
+          e-tiket?" supaya cukup satu kartu. */}
+      <button
+        type="button"
+        onClick={() => router.push('/cek-tiket')}
+        className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm px-[clamp(14px,4vw,20px)] py-[clamp(10px,1.8vh,16px)] flex items-center justify-center gap-[clamp(6px,1.2vh,10px)] text-center hover:shadow-xl transition-shadow"
+      >
+        <span className="min-w-0">
+          <span className="block text-[clamp(13px,2.2vh,16px)] font-bold text-gray-900">
+            Cek Transaksi / Tiket Anda
+          </span>
+          <span className="block text-[clamp(10px,1.7vh,12px)] text-gray-500">
+            Lupa atau belum cetak e-tiket? Cek di sini
+          </span>
+        </span>
+        <svg
+          className="w-[clamp(16px,2.6vh,18px)] h-[clamp(16px,2.6vh,18px)] text-gray-400 shrink-0"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+        </svg>
+      </button>
+
+      {/* Kartu Jadwal Kapal: diletakkan paling bawah (permintaan pemilik) dan
+          judulnya di tengah. Gambar kapal dihapus — cukup teks + panah. */}
       <button
         type="button"
         onClick={() => router.push('/jadwal-kapal')}
-        className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm px-[clamp(14px,4vw,20px)] py-[clamp(10px,1.8vh,16px)] flex items-center gap-[clamp(8px,1.4vh,12px)] text-left hover:shadow-xl transition-shadow"
+        className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm px-[clamp(14px,4vw,20px)] py-[clamp(10px,1.8vh,16px)] flex items-center justify-center gap-[clamp(6px,1.2vh,10px)] text-center hover:shadow-xl transition-shadow"
       >
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0">
           <span className="block text-[clamp(13px,2.2vh,16px)] font-bold text-gray-900">Cek Tiket Speed Hari Ini</span>
           <span className="block text-[clamp(10px,1.7vh,12px)] text-gray-500">
             Semua rute &amp; jam keberangkatan
           </span>
         </span>
-        <svg className="w-[clamp(18px,3vh,20px)] h-[clamp(18px,3vh,20px)] text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg
+          className="w-[clamp(16px,2.6vh,18px)] h-[clamp(16px,2.6vh,18px)] text-gray-400 shrink-0"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
         </svg>
       </button>

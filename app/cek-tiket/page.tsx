@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
+import { namaBerkode, daftarBalitaBerkode } from '@/lib/kodePenumpang'
 
 type Tiket = {
   id: string
@@ -211,11 +212,7 @@ function CekTiketContent() {
               <div key={utama.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
                 <div className="flex justify-between items-center mb-1">
                   <span className="font-bold text-gray-900">
-                    {utama.nama_penumpang}
-                    {!utama.is_balita && (utama.jenis_kelamin === 'L' || utama.jenis_kelamin === 'P') && (
-                      <span className="font-bold"> ({utama.jenis_kelamin})</span>
-                    )}
-                    {utama.is_balita && <span className="text-[10px] text-orange-600 ml-1">(Balita)</span>}
+                    {namaBerkode(utama.nama_penumpang, utama)}
                   </span>
                   <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${
                     semuaLunas ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
@@ -227,7 +224,7 @@ function CekTiketContent() {
 
                 {balita.length > 0 && (
                   <div className="text-[11px] text-orange-700 bg-orange-50 border border-orange-100 rounded px-2 py-1 mb-2">
-                    <p className="font-semibold">Balita: {balita.map((b) => b.nama_penumpang).join(', ')}</p>
+                    <p className="font-semibold">Balita: {daftarBalitaBerkode(balita.map((b) => b.nama_penumpang))}</p>
                     <p className="text-[10px] text-orange-600">{jumlahOrang} orang (1 dewasa + {balita.length} balita)</p>
                   </div>
                 )}

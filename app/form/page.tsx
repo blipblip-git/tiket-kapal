@@ -353,14 +353,11 @@ function FormContent() {
                               : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
                           }`}
                         >
-                          {opsi.nilai} - {opsi.label}
+                          {opsi.nilai} ({opsi.label})
                         </button>
                       )
                     })}
                   </div>
-                  <p className="mt-1 text-[10px] text-gray-500">
-                    Dipakai untuk kolom L/P/B di manifest kapal.
-                  </p>
                 </div>
 
                 <div>

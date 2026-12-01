@@ -10,6 +10,8 @@ import { cetakTiketThermal } from '@/lib/thermalPrinter'
 import { hpTanpaBluetooth } from '@/lib/bukaChrome'
 import BukaDiChrome from '@/components/BukaDiChrome'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import ToastSingkat from '@/components/ToastSingkat'
+import { namaBerkode, daftarBalitaBerkode } from '@/lib/kodePenumpang'
 
 type Pesanan = {
   id: string
@@ -65,6 +67,9 @@ function EtiketSuperadminContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [pesanShare, setPesanShare] = useState('')
+  // Pesan singkat yang hilang sendiri setelah aksi simpan (pengganti pesan
+  // kuning yang menetap di layar).
+  const [toast, setToast] = useState('')
   const [butuhChrome, setButuhChrome] = useState(false)
   // Browser tanpa Web Share berkas (browser bawaan Huawei, WebView WhatsApp)
   // tidak bisa mengirim gambar sama sekali. Daripada berhenti di pesan error,
@@ -312,7 +317,8 @@ function EtiketSuperadminContent() {
       const dataUrl = await tangkapDariRender(t)
       const namaDepan = namaPenumpang.split(' ')[0] || 'Tiket'
       await simpanTiketKePdf(dataUrl, `${namaDepan}.pdf`)
-      setPesanShare('PDF berhasil diunduh. Silakan cek folder Unduhan/File di HP Anda.')
+      setPesanShare('')
+      setToast('E-tiket berhasil disimpan')
     } catch (err) {
       console.error('Gagal generate gambar:', err)
     }
@@ -335,7 +341,8 @@ function EtiketSuperadminContent() {
     }
 
     setRenderData(null)
-    setPesanShare('Semua PDF berhasil diunduh. Silakan cek folder Unduhan/File di HP Anda.')
+    setPesanShare('')
+    setToast(`E-tiket berhasil disimpan (${tiketList.length} tiket)`)
   }
 
   async function shareKe(pesananId: string, kodeTiket: string) {
@@ -480,18 +487,14 @@ function EtiketSuperadminContent() {
           <div className="flex justify-between">
             <span className="text-gray-500">Nama / Kursi</span>
             <span className="font-bold text-gray-900 text-right">
-              {tiket.pesanan.nama_penumpang}
-              {!tiket.pesanan.is_balita && (tiket.pesanan.jenis_kelamin === 'L' || tiket.pesanan.jenis_kelamin === 'P') && (
-                <span className="font-bold"> ({tiket.pesanan.jenis_kelamin})</span>
-              )}
+              {namaBerkode(tiket.pesanan.nama_penumpang, tiket.pesanan)}
               {' / '}{tiket.nomor_kursi}
-              {tiket.pesanan.is_balita && <span className="text-[9px] text-orange-600 ml-1">(Balita)</span>}
             </span>
           </div>
           {tiket.nama_balita.length > 0 && (
             <div className="flex justify-between">
               <span className="text-gray-500">Nama Balita</span>
-              <span className="font-medium text-gray-900 text-right">{tiket.nama_balita.join(', ')}</span>
+              <span className="font-medium text-gray-900 text-right">{daftarBalitaBerkode(tiket.nama_balita)}</span>
             </div>
           )}
           <div className="flex justify-between">
@@ -654,6 +657,8 @@ function EtiketSuperadminContent() {
           </div>
         )}
       </div>
+
+      <ToastSingkat teks={toast} onSelesai={() => setToast('')} />
 
       {pratinjau && (
         <div
