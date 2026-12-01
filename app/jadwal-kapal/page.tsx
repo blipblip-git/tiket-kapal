@@ -152,6 +152,12 @@ function KartuRute({
       a.nama_kapal.localeCompare(b.nama_kapal)
   )
 
+  // Denyut tombol putar hanya hidup selama masih ada kapal Open di rute ini
+  // (dicek kedua arah rute), lalu mati otomatis begitu semua kapal Close.
+  const adaOpen = grup.arah.some((r) =>
+    r.jadwal.some((j) => statusTampil(j, sekarang) === 'open')
+  )
+
   return (
     <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
       <div className="flex flex-nowrap items-center gap-x-2 px-3 py-2.5 sm:px-4 sm:py-3 border-b border-gray-100 bg-gray-50">
@@ -186,31 +192,31 @@ function KartuRute({
         {/* Panah + arah kebalikan dibungkus supaya tetap satu baris. Teks arah
             kebalikan dipotong rapi kalau layar benar-benar sempit. */}
         <div className="flex min-w-0 items-center gap-1.5">
-          {/* Tombol putar arah: ikon dua panah berwarna ungu, dikelilingi
-              cincin ungu yang berdenyut seperti detak jantung sebagai tanda
-              tombol ini bisa diklik (cincinnya saja yang berdenyut). */}
-          <span className="relative inline-flex shrink-0 items-center justify-center">
-            <span
-              aria-hidden="true"
-              className="putar-denyut pointer-events-none absolute -inset-1 rounded-full border-2 border-purple-500"
-            />
-            <button
-              type="button"
-              onClick={onPutar}
-              title="Putar arah rute"
-              aria-label={`Putar arah rute ${asal} - ${tujuan}`}
-              className="relative shrink-0 w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center rounded-full border border-purple-300 bg-white text-purple-600 hover:bg-purple-50 hover:border-purple-500 hover:text-purple-700 transition-colors"
-            >
-              <svg className="w-3 h-3 sm:w-3.5 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 8h13m0 0l-3.5-3.5M17 8l-3.5 3.5M20 16H7m0 0l3.5-3.5M7 16l3.5 3.5"
-                />
-              </svg>
-            </button>
-          </span>
+          {/* Tombol putar arah: satu lingkaran saja (border + ikon dua panah).
+              Selama masih ada kapal Open di rute ini, seluruh lingkaran beserta
+              panah di dalamnya berdenyut seperti detak jantung dengan warna
+              hijau (senada badge Open). Kalau semua kapal sudah Close, denyut
+              mati otomatis dan lingkaran jadi abu-abu. */}
+          <button
+            type="button"
+            onClick={onPutar}
+            title="Putar arah rute"
+            aria-label={`Putar arah rute ${asal} - ${tujuan}`}
+            className={`shrink-0 w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center rounded-full border transition-colors ${
+              adaOpen
+                ? 'putar-denyut border-green-500 bg-green-100 text-green-700 hover:bg-green-200 hover:border-green-600'
+                : 'border-gray-200 bg-white text-gray-400 hover:text-purple-700 hover:border-purple-300'
+            }`}
+          >
+            <svg className="w-3 h-3 sm:w-3.5 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 8h13m0 0l-3.5-3.5M17 8l-3.5 3.5M20 16H7m0 0l3.5-3.5M7 16l3.5 3.5"
+              />
+            </svg>
+          </button>
           <span
             key={`${tujuan}-${asal}`}
             className="rute-geser min-w-0 truncate text-[10px] sm:text-xs font-semibold text-gray-400 whitespace-nowrap"
@@ -387,17 +393,20 @@ export default function JadwalKapalPage() {
             }
             .rute-geser { animation: rute-geser-masuk 0.28s ease-out; }
 
-            /* Cincin ungu berdenyut seperti detak jantung (lub-dub) di tombol
-               putar arah rute. HANYA cincinnya yang berdenyut; ikon dua panah
-               di dalamnya diam supaya tetap mudah diklik dan tidak goyang. */
+            /* Denyut jantung (lub-dub) untuk TOMBOL putar arah rute: seluruh
+               lingkaran (border + ikon panah di dalamnya) ikut membesar-mengecil
+               dengan lembut. Tidak ada ring luar — hanya satu lingkaran. */
             @keyframes putar-denyut {
-              0%, 100% { transform: scale(1); opacity: 0.55; }
-              12%      { transform: scale(1.32); opacity: 1; }
-              24%      { transform: scale(1); opacity: 0.55; }
-              36%      { transform: scale(1.2); opacity: 0.9; }
-              48%      { transform: scale(1); opacity: 0.55; }
+              0%, 100% { transform: scale(1); }
+              14%      { transform: scale(1.18); }
+              28%      { transform: scale(1); }
+              42%      { transform: scale(1.12); }
+              56%      { transform: scale(1); }
             }
-            .putar-denyut { animation: putar-denyut 1.6s ease-in-out infinite; }
+            .putar-denyut {
+              transform-origin: center;
+              animation: putar-denyut 1.6s ease-in-out infinite;
+            }
 
             @media (prefers-reduced-motion: reduce) {
               .rute-geser { animation: none; }
