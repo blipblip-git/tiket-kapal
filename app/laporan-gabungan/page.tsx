@@ -317,8 +317,6 @@ function LaporanGabunganContent() {
   const totalDewasaL = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.dewasaL || 0), 0)
   const totalDewasaP = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.dewasaP || 0), 0)
   const totalBalita = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.balita || 0), 0)
-  const totalBalitaL = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.balitaL || 0), 0)
-  const totalBalitaP = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.balitaP || 0), 0)
 
   // Satu lembar cetak = satu halaman; nomor halaman ditulis manual di bawah.
   const halamanRingkasan = bagiHalaman(daerahList, BARIS_RINGKASAN_PER_HALAMAN)
@@ -328,12 +326,12 @@ function LaporanGabunganContent() {
   return (
     <div className="min-h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white">
       <style dangerouslySetInnerHTML={{__html: `
+        /* Orientasi ditentukan tombol cetak yang dipakai: ringkasan SELALU
+           portrait, rincian per jam & kapal landscape (kolomnya banyak).
+           Aturan @page ditulis langsung di sini — bukan named page — supaya
+           Chrome/Edge/Safari benar-benar menghormati orientasinya. */
+        @page { size: A4 ${printMode === 'rincian' ? 'landscape' : 'portrait'}; margin: ${printMode === 'rincian' ? '8mm' : '10mm'}; }
         @media print {
-          /* Ringkasan per Daerah WAJIB portrait, rincian tetap landscape.
-             Named page dipakai supaya orientasi tiap bagian berbeda. */
-          @page { size: A4 portrait; margin: 10mm; }
-          @page ringkasan { size: A4 portrait; margin: 10mm; }
-          @page rincian { size: A4 landscape; margin: 10mm; }
           body { background: white; margin: 0; }
           .print-hidden { display: none !important; }
           .lembar {
@@ -343,8 +341,8 @@ function LaporanGabunganContent() {
             box-sizing: border-box;
           }
           .lembar:last-child { page-break-after: auto; break-after: auto; }
-          .lembar-ringkasan { page: ringkasan; min-height: 272mm; }
-          .lembar-rincian { page: rincian; min-height: 185mm; }
+          .lembar-ringkasan { min-height: 272mm; }
+          .lembar-rincian { min-height: 185mm; }
           .nomor-halaman {
             position: absolute;
             bottom: 0;
@@ -407,7 +405,7 @@ function LaporanGabunganContent() {
                   <th className="border p-1 text-[10px] md:text-xs text-center w-[38px] whitespace-nowrap" rowSpan={2}>No</th>
                   <th className="border p-1 text-[10px] md:text-xs text-center" rowSpan={2}>Daerah</th>
                   <th className="border p-1 text-[10px] md:text-xs text-center" colSpan={3}>DEWASA</th>
-                  <th className="border p-1 text-[10px] md:text-xs text-center" colSpan={3}>BALITA</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center" rowSpan={2}>BALITA</th>
                   <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>PENDAPATAN</th>
                   <th className="border p-1 text-[10px] md:text-xs text-center w-[64px]" rowSpan={2}>Aksi</th>
                 </tr>
@@ -415,14 +413,11 @@ function LaporanGabunganContent() {
                   <th className="border p-1 text-[10px] md:text-xs text-center w-[38px]">L</th>
                   <th className="border p-1 text-[10px] md:text-xs text-center w-[38px]">P</th>
                   <th className="border p-1 text-[10px] md:text-xs text-center w-[44px]">T</th>
-                  <th className="border p-1 text-[10px] md:text-xs text-center w-[38px]">L</th>
-                  <th className="border p-1 text-[10px] md:text-xs text-center w-[38px]">P</th>
-                  <th className="border p-1 text-[10px] md:text-xs text-center w-[44px]">T</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {daerahList.length === 0 ? (
-                  <tr><td colSpan={10} className="p-4 text-center text-xs text-gray-500">Belum ada rute/penjualan pada tanggal ini.</td></tr>
+                  <tr><td colSpan={8} className="p-4 text-center text-xs text-gray-500">Belum ada rute/penjualan pada tanggal ini.</td></tr>
                 ) : daerahList.map((daerah, idx) => {
                   const sel = ringkasan[daerah] || selKosong()
                   return (
@@ -432,10 +427,8 @@ function LaporanGabunganContent() {
                       <td className="border p-1 text-[10px] md:text-sm text-center">{sel.dewasaL}</td>
                       <td className="border p-1 text-[10px] md:text-sm text-center">{sel.dewasaP}</td>
                       <td className="border p-1 text-[10px] md:text-sm text-center font-bold">{sel.dewasa}</td>
-                      <td className="border p-1 text-[10px] md:text-sm text-center">{sel.balitaL}</td>
-                      <td className="border p-1 text-[10px] md:text-sm text-center">{sel.balitaP}</td>
                       <td className="border p-1 text-[10px] md:text-sm text-center font-bold">{sel.balita}</td>
-                      <td className="border p-1 text-[10px] md:text-sm text-right font-bold whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
+                      <td className="border p-1 text-[10px] md:text-sm text-left font-bold whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
                       <td className="border p-1 text-center print-hidden">
                         <button
                           onClick={() => router.push(`/laporan?view=penjualan&lokasi=${encodeURIComponent(daerah)}&tanggal=${tanggal}`)}
@@ -452,10 +445,8 @@ function LaporanGabunganContent() {
                   <td className="border p-1 text-[10px] md:text-sm text-center">{totalDewasaL}</td>
                   <td className="border p-1 text-[10px] md:text-sm text-center">{totalDewasaP}</td>
                   <td className="border p-1 text-[10px] md:text-sm text-center">{totalDewasa}</td>
-                  <td className="border p-1 text-[10px] md:text-sm text-center">{totalBalitaL}</td>
-                  <td className="border p-1 text-[10px] md:text-sm text-center">{totalBalitaP}</td>
                   <td className="border p-1 text-[10px] md:text-sm text-center">{totalBalita}</td>
-                  <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
+                  <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
                   <td className="border p-1 text-[10px] md:text-sm text-center print-hidden">-</td>
                 </tr>
               </tfoot>
@@ -487,7 +478,7 @@ function LaporanGabunganContent() {
                   {daerahList.map((daerah) => (
                     <Fragment key={daerah}>
                       <th className="border p-1 text-[9px] md:text-[11px] text-center leading-tight whitespace-nowrap">DEWASA<div className="text-[8px] md:text-[10px] text-gray-600">L/P/T</div></th>
-                      <th className="border p-1 text-[9px] md:text-[11px] text-center leading-tight whitespace-nowrap">BALITA<div className="text-[8px] md:text-[10px] text-gray-600">L/P/T</div></th>
+                      <th className="border p-1 text-[9px] md:text-[11px] text-center leading-tight whitespace-nowrap">BALITA</th>
                       <th className="border p-1 text-[9px] md:text-[11px] text-center leading-tight whitespace-nowrap">Pendapatan</th>
                     </Fragment>
                   ))}
@@ -507,12 +498,12 @@ function LaporanGabunganContent() {
                       return (
                         <Fragment key={daerah}>
                           <td className={`border p-1 text-[10px] md:text-xs whitespace-nowrap ${ada ? 'text-blue-700 font-bold' : 'text-gray-400'}`}>{sel.dewasaL}/{sel.dewasaP}/{sel.dewasa}</td>
-                          <td className={`border p-1 text-[10px] md:text-xs whitespace-nowrap ${ada ? 'text-blue-700 font-bold' : 'text-gray-400'}`}>{sel.balitaL}/{sel.balitaP}/{sel.balita}</td>
-                          <td className={`border p-1 text-[10px] md:text-xs text-right whitespace-nowrap ${sel.pendapatan > 0 ? '' : 'text-gray-400'}`}>{formatRupiah(sel.pendapatan)}</td>
+                          <td className={`border p-1 text-[10px] md:text-xs whitespace-nowrap ${ada ? 'text-blue-700 font-bold' : 'text-gray-400'}`}>{sel.balita}</td>
+                          <td className={`border p-1 text-[10px] md:text-xs text-left whitespace-nowrap ${sel.pendapatan > 0 ? '' : 'text-gray-400'}`}>{formatRupiah(sel.pendapatan)}</td>
                         </Fragment>
                       )
                     })}
-                    <td className={`border p-1 text-[10px] md:text-xs font-bold text-right whitespace-nowrap ${baris.total > 0 ? 'text-blue-700' : 'text-gray-400'}`}>{formatRupiah(baris.total)}</td>
+                    <td className={`border p-1 text-[10px] md:text-xs font-bold text-left whitespace-nowrap ${baris.total > 0 ? 'text-blue-700' : 'text-gray-400'}`}>{formatRupiah(baris.total)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -524,18 +515,18 @@ function LaporanGabunganContent() {
                     return (
                       <Fragment key={daerah}>
                         <td className="border p-1 text-[10px] md:text-xs whitespace-nowrap">{sel.dewasaL}/{sel.dewasaP}/{sel.dewasa}</td>
-                        <td className="border p-1 text-[10px] md:text-xs whitespace-nowrap">{sel.balitaL}/{sel.balitaP}/{sel.balita}</td>
-                        <td className="border p-1 text-[10px] md:text-xs text-right whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
+                        <td className="border p-1 text-[10px] md:text-xs whitespace-nowrap">{sel.balita}</td>
+                        <td className="border p-1 text-[10px] md:text-xs text-left whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
                       </Fragment>
                     )
                   })}
-                  <td className="border p-1 text-[10px] md:text-xs text-right whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
+                  <td className="border p-1 text-[10px] md:text-xs text-left whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
                 </tr>
               </tfoot>
             </table>
           </div>
           <p className="px-3 py-2 text-[10px] md:text-xs text-gray-600 border-t">
-            Kolom DEWASA dan BALITA ditulis <b>L/P/T</b> = Laki-laki / Perempuan / Total penumpang.
+            Kolom DEWASA ditulis <b>L/P/T</b> = Laki-laki / Perempuan / Total penumpang. Kolom BALITA berisi total balita.
           </p>
         </section>
 
@@ -557,13 +548,10 @@ function LaporanGabunganContent() {
                         <th className="border border-gray-400 px-1 py-1" rowSpan={2} style={{ width: '32px' }}>NO</th>
                         <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2}>DAERAH</th>
                         <th className="border border-gray-400 px-1 py-1" colSpan={3}>DEWASA</th>
-                        <th className="border border-gray-400 px-1 py-1" colSpan={3}>BALITA</th>
-                        <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2} style={{ width: '150px' }}>PENDAPATAN</th>
+                        <th className="border border-gray-400 px-1 py-1" rowSpan={2} style={{ width: '58px' }}>BALITA</th>
+                        <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2} style={{ width: '130px' }}>PENDAPATAN</th>
                       </tr>
                       <tr className="bg-gray-200 text-center text-gray-900">
-                        <th className="border border-gray-400 px-1 py-1" style={{ width: '40px' }}>L</th>
-                        <th className="border border-gray-400 px-1 py-1" style={{ width: '40px' }}>P</th>
-                        <th className="border border-gray-400 px-1 py-1" style={{ width: '46px' }}>T</th>
                         <th className="border border-gray-400 px-1 py-1" style={{ width: '40px' }}>L</th>
                         <th className="border border-gray-400 px-1 py-1" style={{ width: '40px' }}>P</th>
                         <th className="border border-gray-400 px-1 py-1" style={{ width: '46px' }}>T</th>
@@ -572,7 +560,7 @@ function LaporanGabunganContent() {
                     <tbody>
                       {daftarDaerah.length === 0 ? (
                         <tr>
-                          <td colSpan={9} className="border border-gray-400 px-2 py-3 text-center italic text-gray-700">
+                          <td colSpan={7} className="border border-gray-400 px-2 py-3 text-center italic text-gray-700">
                             Belum ada rute/penjualan pada tanggal ini.
                           </td>
                         </tr>
@@ -585,10 +573,8 @@ function LaporanGabunganContent() {
                             <td className="border border-gray-400 px-1 py-1 text-center">{sel.dewasaL}</td>
                             <td className="border border-gray-400 px-1 py-1 text-center">{sel.dewasaP}</td>
                             <td className="border border-gray-400 px-1 py-1 text-center font-bold">{sel.dewasa}</td>
-                            <td className="border border-gray-400 px-1 py-1 text-center">{sel.balitaL}</td>
-                            <td className="border border-gray-400 px-1 py-1 text-center">{sel.balitaP}</td>
                             <td className="border border-gray-400 px-1 py-1 text-center font-bold">{sel.balita}</td>
-                            <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
                           </tr>
                         )
                       })}
@@ -598,16 +584,14 @@ function LaporanGabunganContent() {
                           <td className="border border-gray-400 px-1 py-1">{totalDewasaL}</td>
                           <td className="border border-gray-400 px-1 py-1">{totalDewasaP}</td>
                           <td className="border border-gray-400 px-1 py-1">{totalDewasa}</td>
-                          <td className="border border-gray-400 px-1 py-1">{totalBalitaL}</td>
-                          <td className="border border-gray-400 px-1 py-1">{totalBalitaP}</td>
                           <td className="border border-gray-400 px-1 py-1">{totalBalita}</td>
-                          <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
+                          <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
                         </tr>
                       )}
                     </tbody>
                   </table>
                   <div className="mt-1 text-[9px] text-gray-700">
-                    DEWASA / BALITA: L = Laki-laki, P = Perempuan, T = Total penumpang.
+                    DEWASA: L = Laki-laki, P = Perempuan, T = Total penumpang. BALITA: total balita.
                   </div>
                   <div className="nomor-halaman">{formatNomorHalaman(idxHalaman + 1, halamanRingkasan.length)}</div>
                 </section>
@@ -642,7 +626,7 @@ function LaporanGabunganContent() {
                         {daerahList.map((daerah) => (
                           <Fragment key={daerah}>
                             <th className="border border-gray-400 px-1 py-1 leading-tight whitespace-nowrap">DEWASA<br />L/P/T</th>
-                            <th className="border border-gray-400 px-1 py-1 leading-tight whitespace-nowrap">BALITA<br />L/P/T</th>
+                            <th className="border border-gray-400 px-1 py-1 leading-tight whitespace-nowrap">BALITA</th>
                             <th className="border border-gray-400 px-1 py-1">PENDAPATAN</th>
                           </Fragment>
                         ))}
@@ -665,12 +649,12 @@ function LaporanGabunganContent() {
                             return (
                               <Fragment key={daerah}>
                                 <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{sel.dewasaL}/{sel.dewasaP}/{sel.dewasa}</td>
-                                <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{sel.balitaL}/{sel.balitaP}/{sel.balita}</td>
-                                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
+                                <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{sel.balita}</td>
+                                <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
                               </Fragment>
                             )
                           })}
-                          <td className="border border-gray-400 px-1 py-1 text-right font-bold whitespace-nowrap">{formatRupiah(baris.total)}</td>
+                          <td className="border border-gray-400 px-1 py-1 text-left font-bold whitespace-nowrap">{formatRupiah(baris.total)}</td>
                         </tr>
                       ))}
                       {halamanTerakhir && (
@@ -681,18 +665,18 @@ function LaporanGabunganContent() {
                             return (
                               <Fragment key={daerah}>
                                 <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{sel.dewasaL}/{sel.dewasaP}/{sel.dewasa}</td>
-                                <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{sel.balitaL}/{sel.balitaP}/{sel.balita}</td>
-                                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
+                                <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{sel.balita}</td>
+                                <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
                               </Fragment>
                             )
                           })}
-                          <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
+                          <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
                         </tr>
                       )}
                     </tbody>
                   </table>
                   <div className="mt-1 text-[9px] text-gray-700">
-                    DEWASA / BALITA: L = Laki-laki, P = Perempuan, T = Total penumpang.
+                    DEWASA: L = Laki-laki, P = Perempuan, T = Total penumpang. BALITA: total balita.
                   </div>
                   <div className="nomor-halaman">{formatNomorHalaman(idxHalaman + 1, halamanRincian.length)}</div>
                 </section>
