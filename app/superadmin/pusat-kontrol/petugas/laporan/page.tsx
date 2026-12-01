@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, formatDaftarAbk, type Profile } from '@/lib/supabase'
 import { beroperasiPada } from '@/lib/hari'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import { formatNomorHalaman } from '@/lib/laporanCetak'
 
 type RincianPenumpang = {
   id: string
@@ -450,7 +451,7 @@ function PetugasLaporanContent() {
                 </table>
 
                 <div className="nomor-halaman">
-                  {nomorHalaman}
+                  {formatNomorHalaman(nomorHalaman, halamanData.length)}
                 </div>
               </div>
             )

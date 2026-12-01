@@ -8,10 +8,18 @@ import { muatRutePemilik, ujungRute, type RuteKapal } from '@/lib/rute'
 import { urutkanLokasi } from '@/lib/lokasi'
 import { kodeDaerah } from '@/lib/fee'
 import { tanggalCetakSekarang } from '@/lib/periode'
+import { formatNomorHalaman } from '@/lib/laporanCetak'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
+// Penumpang dipisah Laki-laki / Perempuan / Total (L/P/T). `jenis_kelamin`
+// hanya ada untuk tiket baru; data lama bernilai NULL sehingga L dan P = 0
+// sementara T tetap total sebenarnya.
 type SelDaerah = {
+  dewasaL: number
+  dewasaP: number
   dewasa: number
+  balitaL: number
+  balitaP: number
   balita: number
   pendapatan: number
 }
@@ -29,6 +37,7 @@ type JadwalRingkas = {
 type PesananRingkas = {
   id: string
   is_balita: boolean | null
+  jenis_kelamin?: string | null
   jadwal: JadwalRingkas | null
 }
 
@@ -67,7 +76,7 @@ function labelTanggal(tanggal: string): string {
 }
 
 function selKosong(): SelDaerah {
-  return { dewasa: 0, balita: 0, pendapatan: 0 }
+  return { dewasaL: 0, dewasaP: 0, dewasa: 0, balitaL: 0, balitaP: 0, balita: 0, pendapatan: 0 }
 }
 
 function formatRupiah(nilai: number): string {
@@ -138,7 +147,7 @@ function LaporanGabunganContent() {
         supabase
           .from('pesanan')
           .select(`
-            id, is_balita,
+            id, is_balita, jenis_kelamin,
             jadwal:jadwal_id!inner (id, rute_asal, rute_tujuan, harga, tanggal, jam_berangkat, kapal_id, operator_id)
           `)
           .eq('status', 'paid')
@@ -233,10 +242,18 @@ function LaporanGabunganContent() {
 
         const sel = mapRingkasan[daerah]
         const selBaris = baris.perDaerah[daerah]
+        const jenisKelamin = String(item.jenis_kelamin || '').trim().toUpperCase()
 
         if (item.is_balita) {
           sel.balita += 1
           selBaris.balita += 1
+          if (jenisKelamin === 'L') {
+            sel.balitaL += 1
+            selBaris.balitaL += 1
+          } else if (jenisKelamin === 'P') {
+            sel.balitaP += 1
+            selBaris.balitaP += 1
+          }
         } else {
           const harga = Number(jadwal.harga || 0)
           sel.dewasa += 1
@@ -244,6 +261,13 @@ function LaporanGabunganContent() {
           selBaris.dewasa += 1
           selBaris.pendapatan += harga
           baris.total += harga
+          if (jenisKelamin === 'L') {
+            sel.dewasaL += 1
+            selBaris.dewasaL += 1
+          } else if (jenisKelamin === 'P') {
+            sel.dewasaP += 1
+            selBaris.dewasaP += 1
+          }
         }
       })
 
@@ -290,7 +314,11 @@ function LaporanGabunganContent() {
   }, 0)
 
   const totalDewasa = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.dewasa || 0), 0)
+  const totalDewasaL = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.dewasaL || 0), 0)
+  const totalDewasaP = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.dewasaP || 0), 0)
   const totalBalita = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.balita || 0), 0)
+  const totalBalitaL = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.balitaL || 0), 0)
+  const totalBalitaP = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.balitaP || 0), 0)
 
   // Satu lembar cetak = satu halaman; nomor halaman ditulis manual di bawah.
   const halamanRingkasan = bagiHalaman(daerahList, BARIS_RINGKASAN_PER_HALAMAN)
@@ -376,28 +404,42 @@ function LaporanGabunganContent() {
             <table className="w-full border-collapse text-gray-900">
               <thead className="bg-gray-100 border-b">
                 <tr>
-                  <th className="border p-2 text-[10px] md:text-xs text-left">Daerah</th>
-                  <th className="border p-2 text-[10px] md:text-xs text-center">Dewasa</th>
-                  <th className="border p-2 text-[10px] md:text-xs text-center">Balita</th>
-                  <th className="border p-2 text-[10px] md:text-xs text-right">Pendapatan</th>
-                  <th className="border p-2 text-[10px] md:text-xs text-center print-hidden">Aksi</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center w-[38px] whitespace-nowrap" rowSpan={2}>No</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center" rowSpan={2}>Daerah</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center" colSpan={3}>DEWASA</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center" colSpan={3}>BALITA</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>PENDAPATAN</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center w-[64px]" rowSpan={2}>Aksi</th>
+                </tr>
+                <tr className="bg-gray-100">
+                  <th className="border p-1 text-[10px] md:text-xs text-center w-[38px]">L</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center w-[38px]">P</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center w-[44px]">T</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center w-[38px]">L</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center w-[38px]">P</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center w-[44px]">T</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {daerahList.length === 0 ? (
-                  <tr><td colSpan={5} className="p-4 text-center text-xs text-gray-500">Belum ada rute/penjualan pada tanggal ini.</td></tr>
-                ) : daerahList.map((daerah) => {
+                  <tr><td colSpan={10} className="p-4 text-center text-xs text-gray-500">Belum ada rute/penjualan pada tanggal ini.</td></tr>
+                ) : daerahList.map((daerah, idx) => {
                   const sel = ringkasan[daerah] || selKosong()
                   return (
                     <tr key={daerah} className="hover:bg-gray-50">
-                      <td className="border p-2 text-xs md:text-sm font-bold">{daerah}</td>
-                      <td className="border p-2 text-xs md:text-sm text-center">{sel.dewasa}</td>
-                      <td className="border p-2 text-xs md:text-sm text-center">{sel.balita}</td>
-                      <td className="border p-2 text-xs md:text-sm text-right font-bold">{formatRupiah(sel.pendapatan)}</td>
-                      <td className="border p-2 text-center print-hidden">
+                      <td className="border p-1 text-[10px] md:text-sm text-center">{idx + 1}</td>
+                      <td className="border p-1 text-xs md:text-sm font-bold text-left break-words">{daerah}</td>
+                      <td className="border p-1 text-[10px] md:text-sm text-center">{sel.dewasaL}</td>
+                      <td className="border p-1 text-[10px] md:text-sm text-center">{sel.dewasaP}</td>
+                      <td className="border p-1 text-[10px] md:text-sm text-center font-bold">{sel.dewasa}</td>
+                      <td className="border p-1 text-[10px] md:text-sm text-center">{sel.balitaL}</td>
+                      <td className="border p-1 text-[10px] md:text-sm text-center">{sel.balitaP}</td>
+                      <td className="border p-1 text-[10px] md:text-sm text-center font-bold">{sel.balita}</td>
+                      <td className="border p-1 text-[10px] md:text-sm text-right font-bold whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
+                      <td className="border p-1 text-center print-hidden">
                         <button
                           onClick={() => router.push(`/laporan?view=penjualan&lokasi=${encodeURIComponent(daerah)}&tanggal=${tanggal}`)}
-                          className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-[10px] md:text-xs font-bold"
+                          className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-[10px] md:text-xs font-bold whitespace-nowrap"
                         >Rinci</button>
                       </td>
                     </tr>
@@ -406,11 +448,15 @@ function LaporanGabunganContent() {
               </tbody>
               <tfoot className="bg-blue-600 text-white font-bold">
                 <tr>
-                  <td className="border p-2 text-xs md:text-sm">TOTAL</td>
-                  <td className="border p-2 text-xs md:text-sm text-center">{totalDewasa}</td>
-                  <td className="border p-2 text-xs md:text-sm text-center">{totalBalita}</td>
-                  <td className="border p-2 text-xs md:text-sm text-right">{formatRupiah(totalKeseluruhan)}</td>
-                  <td className="border p-2 text-xs md:text-sm text-center print-hidden">-</td>
+                  <td colSpan={2} className="border p-1 text-xs md:text-sm text-center">TOTAL</td>
+                  <td className="border p-1 text-[10px] md:text-sm text-center">{totalDewasaL}</td>
+                  <td className="border p-1 text-[10px] md:text-sm text-center">{totalDewasaP}</td>
+                  <td className="border p-1 text-[10px] md:text-sm text-center">{totalDewasa}</td>
+                  <td className="border p-1 text-[10px] md:text-sm text-center">{totalBalitaL}</td>
+                  <td className="border p-1 text-[10px] md:text-sm text-center">{totalBalitaP}</td>
+                  <td className="border p-1 text-[10px] md:text-sm text-center">{totalBalita}</td>
+                  <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
+                  <td className="border p-1 text-[10px] md:text-sm text-center print-hidden">-</td>
                 </tr>
               </tfoot>
             </table>
@@ -429,61 +475,68 @@ function LaporanGabunganContent() {
             <table className="w-full min-w-[900px] border-collapse text-gray-900">
               <thead className="bg-gray-100 border-b">
                 <tr>
-                  <th className="border p-1 text-[9px] md:text-xs text-center" rowSpan={2}>Jam</th>
-                  <th className="border p-1 text-[9px] md:text-xs text-center" rowSpan={2}>Kapal</th>
-                  <th className="border p-1 text-[9px] md:text-xs text-center" rowSpan={2}>Rute</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>Jam</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center" rowSpan={2}>Kapal</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center" rowSpan={2}>Rute</th>
                   {daerahList.map((daerah) => (
-                    <th key={daerah} colSpan={2} className="border p-1 text-[9px] md:text-xs text-center whitespace-nowrap">{daerah}</th>
+                    <th key={daerah} colSpan={3} className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap">{daerah}</th>
                   ))}
-                  <th className="border p-1 text-[9px] md:text-xs text-center" rowSpan={2}>Total</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>Total</th>
                 </tr>
                 <tr className="bg-gray-100">
                   {daerahList.map((daerah) => (
                     <Fragment key={daerah}>
-                      <th className="border p-1 text-[8px] md:text-xs text-center">D/B</th>
-                      <th className="border p-1 text-[8px] md:text-xs text-center">Pendapatan</th>
+                      <th className="border p-1 text-[9px] md:text-[11px] text-center leading-tight whitespace-nowrap">DEWASA<div className="text-[8px] md:text-[10px] text-gray-600">L/P/T</div></th>
+                      <th className="border p-1 text-[9px] md:text-[11px] text-center leading-tight whitespace-nowrap">BALITA<div className="text-[8px] md:text-[10px] text-gray-600">L/P/T</div></th>
+                      <th className="border p-1 text-[9px] md:text-[11px] text-center leading-tight whitespace-nowrap">Pendapatan</th>
                     </Fragment>
                   ))}
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {keberangkatan.length === 0 ? (
-                  <tr><td colSpan={4 + daerahList.length * 2} className="p-4 text-center text-xs text-gray-500">Belum ada jadwal/penjualan pada tanggal ini.</td></tr>
+                  <tr><td colSpan={4 + daerahList.length * 3} className="p-4 text-center text-xs text-gray-500">Belum ada jadwal/penjualan pada tanggal ini.</td></tr>
                 ) : keberangkatan.map((baris) => (
                   <tr key={baris.kunci} className="hover:bg-gray-50 text-center">
-                    <td className="border p-1 text-[9px] md:text-xs font-bold whitespace-nowrap">{baris.jam}</td>
-                    <td className="border p-1 text-[9px] md:text-xs font-medium text-left" style={{ minWidth: 120 }}>{baris.kapal}</td>
-                    <td className="border p-1 text-[9px] md:text-xs text-center" style={{ minWidth: 130 }}>{baris.rute || '-'}</td>
+                    <td className="border p-1 text-[10px] md:text-xs font-bold whitespace-nowrap">{baris.jam}</td>
+                    <td className="border p-1 text-[10px] md:text-xs font-medium text-left break-words">{baris.kapal}</td>
+                    <td className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap">{baris.rute || '-'}</td>
                     {daerahList.map((daerah) => {
                       const sel = baris.perDaerah[daerah] || selKosong()
+                      const ada = sel.dewasa > 0 || sel.balita > 0
                       return (
                         <Fragment key={daerah}>
-                          <td className={`border p-1 text-[9px] md:text-xs font-bold ${sel.dewasa > 0 || sel.balita > 0 ? 'text-blue-700' : 'text-gray-400'}`}>{sel.dewasa}/{sel.balita}</td>
-                          <td className={`border p-1 text-[9px] md:text-xs text-right whitespace-nowrap ${sel.pendapatan > 0 ? '' : 'text-gray-400'}`}>{formatRupiah(sel.pendapatan)}</td>
+                          <td className={`border p-1 text-[10px] md:text-xs whitespace-nowrap ${ada ? 'text-blue-700 font-bold' : 'text-gray-400'}`}>{sel.dewasaL}/{sel.dewasaP}/{sel.dewasa}</td>
+                          <td className={`border p-1 text-[10px] md:text-xs whitespace-nowrap ${ada ? 'text-blue-700 font-bold' : 'text-gray-400'}`}>{sel.balitaL}/{sel.balitaP}/{sel.balita}</td>
+                          <td className={`border p-1 text-[10px] md:text-xs text-right whitespace-nowrap ${sel.pendapatan > 0 ? '' : 'text-gray-400'}`}>{formatRupiah(sel.pendapatan)}</td>
                         </Fragment>
                       )
                     })}
-                    <td className={`border p-1 text-[9px] md:text-xs font-bold text-right whitespace-nowrap ${baris.total > 0 ? 'text-blue-700' : 'text-gray-400'}`}>{formatRupiah(baris.total)}</td>
+                    <td className={`border p-1 text-[10px] md:text-xs font-bold text-right whitespace-nowrap ${baris.total > 0 ? 'text-blue-700' : 'text-gray-400'}`}>{formatRupiah(baris.total)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot className="bg-blue-600 text-white font-bold text-center">
                 <tr>
-                  <td colSpan={3} className="border p-1 text-[9px] md:text-xs">TOTAL</td>
+                  <td colSpan={3} className="border p-1 text-[10px] md:text-xs">TOTAL</td>
                   {daerahList.map((daerah) => {
                     const sel = ringkasan[daerah] || selKosong()
                     return (
                       <Fragment key={daerah}>
-                        <td className="border p-1 text-[9px] md:text-xs">{sel.dewasa}/{sel.balita}</td>
-                        <td className="border p-1 text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
+                        <td className="border p-1 text-[10px] md:text-xs whitespace-nowrap">{sel.dewasaL}/{sel.dewasaP}/{sel.dewasa}</td>
+                        <td className="border p-1 text-[10px] md:text-xs whitespace-nowrap">{sel.balitaL}/{sel.balitaP}/{sel.balita}</td>
+                        <td className="border p-1 text-[10px] md:text-xs text-right whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
                       </Fragment>
                     )
                   })}
-                  <td className="border p-1 text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
+                  <td className="border p-1 text-[10px] md:text-xs text-right whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
                 </tr>
               </tfoot>
             </table>
           </div>
+          <p className="px-3 py-2 text-[10px] md:text-xs text-gray-600 border-t">
+            Kolom DEWASA dan BALITA ditulis <b>L/P/T</b> = Laki-laki / Perempuan / Total penumpang.
+          </p>
         </section>
 
         {/* AREA CETAK: satu section = satu halaman, nomor halaman manual */}
@@ -501,41 +554,62 @@ function LaporanGabunganContent() {
                   <table className="tabel-ringkasan w-full border-collapse border border-gray-400">
                     <thead>
                       <tr className="bg-gray-200 text-center text-gray-900">
-                        <th className="border border-gray-400 px-2 py-1 text-left">DAERAH</th>
-                        <th className="border border-gray-400 px-2 py-1" style={{ width: '70px' }}>DEWASA</th>
-                        <th className="border border-gray-400 px-2 py-1" style={{ width: '70px' }}>BALITA</th>
-                        <th className="border border-gray-400 px-2 py-1" style={{ width: '150px' }}>PENDAPATAN</th>
+                        <th className="border border-gray-400 px-1 py-1" rowSpan={2} style={{ width: '32px' }}>NO</th>
+                        <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2}>DAERAH</th>
+                        <th className="border border-gray-400 px-1 py-1" colSpan={3}>DEWASA</th>
+                        <th className="border border-gray-400 px-1 py-1" colSpan={3}>BALITA</th>
+                        <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2} style={{ width: '150px' }}>PENDAPATAN</th>
+                      </tr>
+                      <tr className="bg-gray-200 text-center text-gray-900">
+                        <th className="border border-gray-400 px-1 py-1" style={{ width: '40px' }}>L</th>
+                        <th className="border border-gray-400 px-1 py-1" style={{ width: '40px' }}>P</th>
+                        <th className="border border-gray-400 px-1 py-1" style={{ width: '46px' }}>T</th>
+                        <th className="border border-gray-400 px-1 py-1" style={{ width: '40px' }}>L</th>
+                        <th className="border border-gray-400 px-1 py-1" style={{ width: '40px' }}>P</th>
+                        <th className="border border-gray-400 px-1 py-1" style={{ width: '46px' }}>T</th>
                       </tr>
                     </thead>
                     <tbody>
                       {daftarDaerah.length === 0 ? (
                         <tr>
-                          <td colSpan={4} className="border border-gray-400 px-2 py-3 text-center italic text-gray-700">
+                          <td colSpan={9} className="border border-gray-400 px-2 py-3 text-center italic text-gray-700">
                             Belum ada rute/penjualan pada tanggal ini.
                           </td>
                         </tr>
-                      ) : daftarDaerah.map((daerahCetak) => {
+                      ) : daftarDaerah.map((daerahCetak, idxDaerah) => {
                         const sel = ringkasan[daerahCetak] || selKosong()
                         return (
                           <tr key={daerahCetak} className="text-gray-900">
-                            <td className="border border-gray-400 px-2 py-1 font-bold text-left">{daerahCetak}</td>
-                            <td className="border border-gray-400 px-2 py-1 text-center">{sel.dewasa}</td>
-                            <td className="border border-gray-400 px-2 py-1 text-center">{sel.balita}</td>
-                            <td className="border border-gray-400 px-2 py-1 text-right whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-center">{idxHalaman * BARIS_RINGKASAN_PER_HALAMAN + idxDaerah + 1}</td>
+                            <td className="border border-gray-400 px-1 py-1 font-bold text-left break-words">{daerahCetak}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-center">{sel.dewasaL}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-center">{sel.dewasaP}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-center font-bold">{sel.dewasa}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-center">{sel.balitaL}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-center">{sel.balitaP}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-center font-bold">{sel.balita}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
                           </tr>
                         )
                       })}
                       {halamanTerakhir && (
                         <tr className="bg-gray-300 font-bold text-center text-gray-900">
-                          <td className="border border-gray-400 px-2 py-1 text-left">TOTAL</td>
-                          <td className="border border-gray-400 px-2 py-1">{totalDewasa}</td>
-                          <td className="border border-gray-400 px-2 py-1">{totalBalita}</td>
-                          <td className="border border-gray-400 px-2 py-1 text-right whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
+                          <td colSpan={2} className="border border-gray-400 px-1 py-1 text-center">TOTAL</td>
+                          <td className="border border-gray-400 px-1 py-1">{totalDewasaL}</td>
+                          <td className="border border-gray-400 px-1 py-1">{totalDewasaP}</td>
+                          <td className="border border-gray-400 px-1 py-1">{totalDewasa}</td>
+                          <td className="border border-gray-400 px-1 py-1">{totalBalitaL}</td>
+                          <td className="border border-gray-400 px-1 py-1">{totalBalitaP}</td>
+                          <td className="border border-gray-400 px-1 py-1">{totalBalita}</td>
+                          <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
                         </tr>
                       )}
                     </tbody>
                   </table>
-                  <div className="nomor-halaman">Halaman {idxHalaman + 1} dari {halamanRingkasan.length}</div>
+                  <div className="mt-1 text-[9px] text-gray-700">
+                    DEWASA / BALITA: L = Laki-laki, P = Perempuan, T = Total penumpang.
+                  </div>
+                  <div className="nomor-halaman">{formatNomorHalaman(idxHalaman + 1, halamanRingkasan.length)}</div>
                 </section>
               )
             })}
@@ -560,14 +634,15 @@ function LaporanGabunganContent() {
                         <th className="border border-gray-400 px-1 py-1 text-left" rowSpan={2}>KAPAL</th>
                         <th className="border border-gray-400 px-1 py-1" rowSpan={2}>RUTE</th>
                         {daerahList.map((daerah) => (
-                          <th key={daerah} colSpan={2} className="border border-gray-400 px-1 py-1 whitespace-nowrap">{daerah}</th>
+                          <th key={daerah} colSpan={3} className="border border-gray-400 px-1 py-1 whitespace-nowrap">{daerah}</th>
                         ))}
                         <th className="border border-gray-400 px-1 py-1" rowSpan={2}>TOTAL</th>
                       </tr>
                       <tr className="bg-gray-200 text-center text-gray-900">
                         {daerahList.map((daerah) => (
                           <Fragment key={daerah}>
-                            <th className="border border-gray-400 px-1 py-1">D/B</th>
+                            <th className="border border-gray-400 px-1 py-1 leading-tight whitespace-nowrap">DEWASA<br />L/P/T</th>
+                            <th className="border border-gray-400 px-1 py-1 leading-tight whitespace-nowrap">BALITA<br />L/P/T</th>
                             <th className="border border-gray-400 px-1 py-1">PENDAPATAN</th>
                           </Fragment>
                         ))}
@@ -576,20 +651,21 @@ function LaporanGabunganContent() {
                     <tbody>
                       {daftarBaris.length === 0 ? (
                         <tr>
-                          <td colSpan={4 + daerahList.length * 2} className="border border-gray-400 px-2 py-3 text-center italic text-gray-700">
+                          <td colSpan={4 + daerahList.length * 3} className="border border-gray-400 px-2 py-3 text-center italic text-gray-700">
                             Belum ada jadwal/penjualan pada tanggal ini.
                           </td>
                         </tr>
                       ) : daftarBaris.map((baris) => (
                         <tr key={baris.kunci} className="text-center text-gray-900">
                           <td className="border border-gray-400 px-1 py-1 font-bold whitespace-nowrap">{baris.jam}</td>
-                          <td className="border border-gray-400 px-1 py-1 text-left">{baris.kapal}</td>
+                          <td className="border border-gray-400 px-1 py-1 text-left break-words">{baris.kapal}</td>
                           <td className="border border-gray-400 px-1 py-1 text-center whitespace-nowrap">{baris.rute || '-'}</td>
                           {daerahList.map((daerah) => {
                             const sel = baris.perDaerah[daerah] || selKosong()
                             return (
                               <Fragment key={daerah}>
-                                <td className="border border-gray-400 px-1 py-1">{sel.dewasa}/{sel.balita}</td>
+                                <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{sel.dewasaL}/{sel.dewasaP}/{sel.dewasa}</td>
+                                <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{sel.balitaL}/{sel.balitaP}/{sel.balita}</td>
                                 <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
                               </Fragment>
                             )
@@ -604,7 +680,8 @@ function LaporanGabunganContent() {
                             const sel = ringkasan[daerah] || selKosong()
                             return (
                               <Fragment key={daerah}>
-                                <td className="border border-gray-400 px-1 py-1">{sel.dewasa}/{sel.balita}</td>
+                                <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{sel.dewasaL}/{sel.dewasaP}/{sel.dewasa}</td>
+                                <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{sel.balitaL}/{sel.balitaP}/{sel.balita}</td>
                                 <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
                               </Fragment>
                             )
@@ -614,7 +691,10 @@ function LaporanGabunganContent() {
                       )}
                     </tbody>
                   </table>
-                  <div className="nomor-halaman">Halaman {idxHalaman + 1} dari {halamanRincian.length}</div>
+                  <div className="mt-1 text-[9px] text-gray-700">
+                    DEWASA / BALITA: L = Laki-laki, P = Perempuan, T = Total penumpang.
+                  </div>
+                  <div className="nomor-halaman">{formatNomorHalaman(idxHalaman + 1, halamanRincian.length)}</div>
                 </section>
               )
             })}

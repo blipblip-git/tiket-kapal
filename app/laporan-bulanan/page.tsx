@@ -18,6 +18,7 @@ import {
   tanggalCetakSekarang
 } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import { formatNomorHalaman } from '@/lib/laporanCetak'
 
 type BarisBulanan = {
   tanggal: string
@@ -45,7 +46,9 @@ function bagiHalaman<T>(daftar: T[], perHalaman: number): T[][] {
   return hasil
 }
 
-const BARIS_CETAK_PER_HALAMAN = 22
+// Semua tanggal 1–31 harus muat dalam 1 lembar cetak (A4) supaya petugas tidak
+// perlu menyambung halaman hanya karena jumlah hari dalam bulan.
+const BARIS_CETAK_PER_HALAMAN = 31
 
 function LaporanBulananContent() {
   const router = useRouter()
@@ -58,15 +61,15 @@ function LaporanBulananContent() {
   const [error, setError] = useState('')
   const [baris, setBaris] = useState<BarisBulanan[]>([])
   const [rekapNet, setRekapNet] = useState<RekapNetPenjualan | null>(null)
-  const [tujuanRute, setTujuanRute] = useState('')
 
   const bulanAktif = parseBulan(bulanParam) ? (bulanParam as string) : bulanSekarang()
   const infoBulan = parseBulan(bulanAktif)
   const tahunAktif = infoBulan ? infoBulan.tahun : new Date().getFullYear()
   const nomorBulanAktif = infoBulan ? infoBulan.bulan : new Date().getMonth() + 1
 
-  // Rute diambil dari data penjualan itu sendiri, bukan nama daerah bawaan.
-  const ruteLengkap = tujuanRute ? `${lokasiParam} - ${tujuanRute}` : (lokasiParam || '-')
+  // Laporan daerah selalu dibuka untuk 1 daerah terpilih, jadi judul cukup
+  // memakai nama daerah (tidak digabung dengan tujuan rute).
+  const judulDaerah = lokasiParam || '-'
   const menuKembali = lokasiParam ? `kota:${encodeURIComponent(lokasiParam)}` : ''
 
   useEffect(() => {
@@ -95,7 +98,6 @@ function LaporanBulananContent() {
 
       if (!lokasiParam) {
         setBaris([])
-        setTujuanRute('')
         setLoading(false)
         return
       }
@@ -129,14 +131,10 @@ function LaporanBulananContent() {
       tanggalList.forEach((t) => {
         mapTanggal[t] = { tanggal: t, kursi: 0, tiket: 0, feeAgen: {}, feePlatform: 0, net: 0 }
       })
-      const kumpulanTujuan = new Set<string>()
-
       ;(data || []).forEach((item: any) => {
         const jadwal = item.jadwal
         if (!jadwal || !jadwal.tanggal) return
         if (!cocokOperator(jadwal, operatorId, petaOperatorKapal)) return
-
-        if (jadwal.rute_tujuan) kumpulanTujuan.add(jadwal.rute_tujuan)
 
         if (!mapTanggal[jadwal.tanggal]) {
           mapTanggal[jadwal.tanggal] = { tanggal: jadwal.tanggal, kursi: 0, tiket: 0, feeAgen: {}, feePlatform: 0, net: 0 }
@@ -156,13 +154,14 @@ function LaporanBulananContent() {
       // Superadmin, jadi aman menampilkan Fee Platform.
       let daftarProfil: any[] = []
       if (profile.role !== 'superadmin' || operatorId) {
-        let kueriProfil = supabase.from('profiles').select('nama, email, nomor_hp, role, fee')
+        let kueriProfil = supabase.from('profiles').select('nama, email, nomor_hp, role, fee, lokasi')
         if (operatorId) {
           kueriProfil = kueriProfil.or(`operator_id.eq.${operatorId},operator_id.is.null`)
         }
         const { data: profilData, error: errProfil } = await kueriProfil
         daftarProfil = (profilData || []) as any[]
-        if (errProfil && /\bfee\b/i.test(errProfil.message || '')) {
+        // Cadangan: kolom fee / lokasi mungkin belum ada di database lama.
+        if (errProfil) {
           let cadangan = supabase.from('profiles').select('nama, email, nomor_hp, role')
           if (operatorId) {
             cadangan = cadangan.or(`operator_id.eq.${operatorId},operator_id.is.null`)
@@ -172,6 +171,16 @@ function LaporanBulananContent() {
       }
 
       const penjual = petaPenjualProfil(daftarProfil)
+      // Kolom FEE AGEN hanya milik agen daerah ini: laporan daerah tidak boleh
+      // menampilkan agen daerah lain. Fee tetap dihitung dari semua profil
+      // (penjual.agen) supaya tiket lama tidak kehilangan komisinya.
+      const kunciDaerah = lokasiParam.trim().toLowerCase()
+      const agenDaerah = (daftarProfil || [])
+        .filter((p: any) => String(p.role || '').toLowerCase() === 'agen')
+        .filter((p: any) => String(p.lokasi || '').trim().toLowerCase() === kunciDaerah)
+        .map((p: any) => String(p.nama || '').trim())
+        .filter(Boolean)
+        .sort((a: string, b: string) => a.localeCompare(b))
       const feePemilik = await ambilFeePenyewa(operatorId)
       const rekap = rekapNetPenjualan(
         (data || [])
@@ -194,7 +203,7 @@ function LaporanBulananContent() {
           namaPenjual: penjual.namaPenjual,
           feeAgenBawaan: penjual.feeAgenBawaan,
           feeOfflinePenyewa: feePemilik.offline,
-          agen: penjual.agen,
+          agen: agenDaerah,
         }
       )
       rekap.baris.forEach((b) => {
@@ -207,7 +216,6 @@ function LaporanBulananContent() {
       setRekapNet(rekap)
 
       setBaris(tanggalList.map((t) => mapTanggal[t]))
-      setTujuanRute(Array.from(kumpulanTujuan).join(' / '))
       setLoading(false)
     }
     fetchData()
@@ -273,8 +281,8 @@ function LaporanBulananContent() {
 
         <div className="flex justify-between items-start mb-3 bg-white p-3 rounded shadow-sm border border-gray-200 print-hidden flex-shrink-0">
           <div>
-            <h1 className="text-sm md:text-xl font-bold text-gray-900 leading-tight">Laporan Penjualan Bulanan</h1>
-            <p className="text-[10px] md:text-sm font-bold text-blue-600 mt-0.5">{ruteLengkap} &bull; {labelBulan(bulanAktif)}</p>
+            <h1 className="text-sm md:text-xl font-bold text-gray-900 leading-tight">Laporan Rekapan Bulanan {judulDaerah}</h1>
+            <p className="text-[10px] md:text-sm font-bold text-blue-600 mt-0.5">{judulDaerah} &bull; {labelBulan(bulanAktif)}</p>
           </div>
           <div className="flex gap-2 flex-shrink-0">
             <button onClick={handlePrint} className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition shadow-sm">🖨️ Cetak</button>
@@ -375,9 +383,9 @@ function LaporanBulananContent() {
             const halamanTerakhir = idxHalaman === halamanCetak.length - 1
             return (
               <section key={`bulanan-${idxHalaman}`} className="lembar lembar-bulanan">
-                <h1 className="text-xl font-bold text-center mb-6">LAPORAN REKAPAN BULANAN</h1>
+                <h1 className="text-xl font-bold text-center mb-6">LAPORAN REKAPAN BULANAN {judulDaerah.toUpperCase()}</h1>
                 <div className="mb-4 text-sm grid grid-cols-[110px_10px_1fr] gap-y-1 text-gray-900">
-                  <span>Rute</span><span>:</span><span>{ruteLengkap}</span>
+                  <span>Daerah</span><span>:</span><span>{judulDaerah}</span>
                   <span>Periode</span><span>:</span><span>{labelBulan(bulanAktif)}</span>
                   <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>
                 </div>
@@ -445,15 +453,7 @@ function LaporanBulananContent() {
                     )}
                   </tbody>
                 </table>
-                {halamanTerakhir && (
-                  <p className="text-[10px] text-gray-700 mt-1">
-                    Net Penjualan = Total Penjualan - Fee Agen - Fee Platform (offline). Fee per tiket dewasa.
-                    {rekapNet && rekapNet.feeOnlinePembeli > 0
-                      ? ` Fee online ${formatRupiah(rekapNet.feeOnlinePembeli)} dibayar pembeli di atas harga tiket (tidak memotong net).`
-                      : ''}
-                  </p>
-                )}
-                <div className="nomor-halaman">Halaman {idxHalaman + 1} dari {halamanCetak.length}</div>
+                <div className="nomor-halaman">{formatNomorHalaman(idxHalaman + 1, halamanCetak.length)}</div>
               </section>
             )
           })}

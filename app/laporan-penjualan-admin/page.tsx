@@ -97,7 +97,7 @@ function LaporanPenjualanAdminContent() {
 
   // Panel kanan untuk menu "Laporan Penjualan Daerah".
   const menuDaerah: Kartu[] = kotaList.map((kota, idx) => ({
-    label: `Laporan ${kota}`,
+    label: `Laporan Rekapan ${kota}`,
     deskripsi: `Rekap penjualan keberangkatan dari ${kota}`,
     color: warnaKota(idx),
     link: `/laporan-penjualan-admin?menu=kota:${encodeURIComponent(kota)}`
@@ -116,17 +116,17 @@ function LaporanPenjualanAdminContent() {
 
   kotaList.forEach((kota, idx) => {
     subMenu[`kota:${kota}`] = {
-      judul: `Laporan ${kota}`,
+      judul: `Laporan Rekapan ${kota}`,
       deskripsi: `Keberangkatan dari ${kota}`,
       kartu: [
         {
-          label: 'Laporan Penjualan Harian',
+          label: `Laporan Rekapan Harian ${kota}`,
           deskripsi: 'Rekap per jam, petugas, dan rincian penumpang untuk 1 tanggal',
           color: warnaKota(idx),
           link: `/laporan?view=penjualan&lokasi=${encodeURIComponent(kota)}`
         },
         {
-          label: 'Laporan Penjualan Bulanan',
+          label: `Laporan Rekapan Bulanan ${kota}`,
           deskripsi: 'Ringkasan per tanggal dalam 1 bulan (tanggal 1 s/d akhir bulan)',
           color: 'bg-indigo-50 border-indigo-200 text-indigo-800 hover:bg-indigo-100',
           link: `/laporan-bulanan?lokasi=${encodeURIComponent(kota)}&bulan=${bulanAktif}`

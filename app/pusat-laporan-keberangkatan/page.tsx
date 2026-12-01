@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile, formatDaftarAbk, type Profile } from '@/lib/supabase'
 import { idOperator, cocokOperator } from '@/lib/tenant'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import { formatNomorHalaman } from '@/lib/laporanCetak'
 
 type RincianPenumpang = {
   id: string
@@ -555,7 +556,7 @@ function PusatLaporanContent() {
                 </table>
 
                 <div className="nomor-halaman">
-                  {nomorHalaman}
+                  {formatNomorHalaman(nomorHalaman, halamanData.length)}
                 </div>
               </div>
             )

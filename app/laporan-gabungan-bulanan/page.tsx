@@ -15,6 +15,7 @@ import {
   tanggalCetakSekarang
 } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import { formatNomorHalaman } from '@/lib/laporanCetak'
 
 type SelLokasi = {
   kursi: number
@@ -325,17 +326,17 @@ function LaporanGabunganBulananContent() {
                 <table className="tabel-bulanan w-full border-collapse border border-gray-400">
                   <thead>
                     <tr className="bg-gray-200 text-center text-gray-900">
-                      <th className="border border-gray-400 px-1 py-1" rowSpan={2}>Tanggal</th>
+                      <th className="border border-gray-400 px-1 py-1" rowSpan={2} style={{ width: '58px' }}>Tanggal</th>
                       {lokasiList.map((lokasi) => (
-                        <th key={lokasi} colSpan={2} className="border border-gray-400 px-1 py-1">{lokasi}</th>
+                        <th key={lokasi} colSpan={2} className="border border-gray-400 px-1 py-1 break-words">{lokasi}</th>
                       ))}
-                      <th className="border border-gray-400 px-1 py-1" rowSpan={2}>Total</th>
+                      <th className="border border-gray-400 px-1 py-1" rowSpan={2} style={{ width: '110px' }}>TOTAL</th>
                     </tr>
                     <tr className="bg-gray-200 text-center text-gray-900">
                       {lokasiList.map((lokasi) => (
                         <Fragment key={lokasi}>
-                          <th className="border border-gray-400 px-1 py-1">Kursi</th>
-                          <th className="border border-gray-400 px-1 py-1">Tiket</th>
+                          <th className="border border-gray-400 px-1 py-1" style={{ width: '42px' }}>KURSI</th>
+                          <th className="border border-gray-400 px-1 py-1">TIKET</th>
                         </Fragment>
                       ))}
                     </tr>
@@ -370,7 +371,7 @@ function LaporanGabunganBulananContent() {
                     )}
                   </tbody>
                 </table>
-                <div className="nomor-halaman">Halaman {idxHalaman + 1} dari {halamanCetak.length}</div>
+                <div className="nomor-halaman">{formatNomorHalaman(idxHalaman + 1, halamanCetak.length)}</div>
               </section>
             )
           })}

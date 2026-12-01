@@ -27,12 +27,22 @@ type RincianPenumpang = {
   nama_petugas: string
   metode_bayar: string
   is_balita: boolean
+  /** 'L' / 'P' dari form penjualan. Data lama & balita bisa kosong. */
+  jenis_kelamin: string | null
 }
 
 type LaporanPerJam = {
   jam: string
   total_dewasa: number
+  /** Dewasa laki-laki (sub-kolom L). */
+  total_dewasa_l: number
+  /** Dewasa perempuan (sub-kolom P). */
+  total_dewasa_p: number
   total_balita: number
+  /** Balita laki-laki (sub-kolom L). */
+  total_balita_l: number
+  /** Balita perempuan (sub-kolom P). */
+  total_balita_p: number
   total_pendapatan: number
   total_cash: number
   total_qris: number
@@ -138,7 +148,7 @@ function LaporanContent() {
         let query = supabase
           .from('pesanan')
           .select(`
-            id, nama_penumpang, kode_tiket, kanal, status, status_boarding, waktu_boarding, petugas_jual, is_balita${pakaiSnapshotFee ? ', fee_agen, fee_platform' : ''},
+            id, nama_penumpang, kode_tiket, kanal, status, status_boarding, waktu_boarding, petugas_jual, jenis_kelamin, is_balita${pakaiSnapshotFee ? ', fee_agen, fee_platform' : ''},
             jadwal:jadwal_id (rute_asal, rute_tujuan, harga, tanggal, jam_berangkat, status_jadwal, kapal_id, operator_id),
             kursi:kursi_id (nomor_kursi)
           `)
@@ -205,7 +215,7 @@ function LaporanContent() {
         const petugasMap = new Map<string, string>()
         let queryProfiles = supabase
           .from('profiles')
-          .select('nama, email, nomor_hp, role, fee')
+          .select('nama, email, nomor_hp, role, fee, lokasi')
 
         if (profile.role !== 'superadmin') {
           // Sertakan akun lama yang operator_id-nya masih NULL.
@@ -216,7 +226,7 @@ function LaporanContent() {
 
         // DB lama tanpa kolom `fee`: ulangi tanpa fee (fee agen dianggap 0).
         if (errProfiles && /\bfee\b/i.test(errProfiles.message || '')) {
-          let cadangan = supabase.from('profiles').select('nama, email, nomor_hp, role')
+          let cadangan = supabase.from('profiles').select('nama, email, nomor_hp, role, lokasi')
           if (profile.role !== 'superadmin') {
             cadangan = cadangan.or(`operator_id.eq.${operatorId},operator_id.is.null`)
           }
@@ -271,7 +281,11 @@ function LaporanContent() {
           groupedByJam[jam] = {
             jam: jam,
             total_dewasa: 0,
+            total_dewasa_l: 0,
+            total_dewasa_p: 0,
             total_balita: 0,
+            total_balita_l: 0,
+            total_balita_p: 0,
             total_pendapatan: 0,
             total_cash: 0,
             total_qris: 0,
@@ -288,7 +302,11 @@ function LaporanContent() {
             groupedByJam[jam] = {
               jam: jam,
               total_dewasa: 0,
+              total_dewasa_l: 0,
+              total_dewasa_p: 0,
               total_balita: 0,
+              total_balita_l: 0,
+              total_balita_p: 0,
               total_pendapatan: 0,
               total_cash: 0,
               total_qris: 0,
@@ -300,10 +318,17 @@ function LaporanContent() {
 
           const group = groupedByJam[jam]
           
+          const jenisKelamin = String(item.jenis_kelamin || '').trim().toUpperCase()
           if (item.is_balita) {
             group.total_balita += 1
+            if (jenisKelamin === 'L') group.total_balita_l += 1
+            else if (jenisKelamin === 'P') group.total_balita_p += 1
           } else {
             group.total_dewasa += 1
+            // Sub-kolom L/P memakai data jenis kelamin; data lama yang kosong
+            // tetap masuk ke total (T) supaya angka tetap konsisten.
+            if (jenisKelamin === 'L') group.total_dewasa_l += 1
+            else if (jenisKelamin === 'P') group.total_dewasa_p += 1
           }
 
           const hargaAktual = item.is_balita ? 0 : (item.jadwal.harga || 0)
@@ -335,7 +360,8 @@ function LaporanContent() {
             petugas_jual: item.petugas_jual || null,
             nama_petugas: namaPetugas,
             metode_bayar: labelMetode,
-            is_balita: item.is_balita || false
+            is_balita: item.is_balita || false,
+            jenis_kelamin: item.jenis_kelamin || null
           })
 
           if (item.jadwal.status_jadwal === 'berangkat') {
@@ -357,7 +383,17 @@ function LaporanContent() {
           const profilAgen = (profilesData || []).filter(
             (p: any) => String(p.role || '').trim().toLowerCase() === 'agen'
           )
-          const agenBawaan = profilAgen.map((p: any) => String(p.nama || '').trim()).filter(Boolean)
+          // Laporan ini laporan 1 daerah (bukan gabungan): kolom FEE AGEN hanya
+          // untuk agen yang lokasinya sama dengan daerah laporan. Kalau dibuka
+          // tanpa ?lokasi= (mis. semua daerah), semua agen tetap ditampilkan.
+          const lokasiLaporan = String(isAdmin ? lokasiParam || '' : lokasiTarget || '').trim().toLowerCase()
+          const agenBawaan = profilAgen
+            .filter((p: any) => {
+              if (!lokasiLaporan) return true
+              return String(p.lokasi || '').trim().toLowerCase() === lokasiLaporan
+            })
+            .map((p: any) => String(p.nama || '').trim())
+            .filter(Boolean)
           const feeAgenBawaan = (nama: string) => {
             const cari = String(nama || '').trim().toLowerCase()
             const ketemu = profilAgen.find(
@@ -408,11 +444,14 @@ function LaporanContent() {
   if (error) return <p className="p-6 text-center text-red-600">{error}</p>
   if (!profile) return null
 
-  // Rute diambil dari data penjualan, bukan nama daerah bawaan.
-  const ruteDariData = Array.from(new Set(
-    laporan.flatMap(l => l.rincian.map(r => r.rute)).filter(Boolean)
-  ))
-  const ruteLengkap = ruteDariData.length > 0 ? ruteDariData.join(' / ') : (lokasiParam || profile.lokasi || '-')
+  // Laporan ini laporan SATU daerah (bukan gabungan), jadi judul memakai nama
+  // daerah yang dibuka — bukan daftar semua rute tujuan.
+  const lokasiTampil = String(
+    profile.role === 'admin_utama' || profile.role === 'superadmin'
+      ? lokasiParam || ''
+      : profile.lokasi || ''
+  ).trim()
+  const judulDaerah = lokasiTampil ? ` ${lokasiTampil}` : ''
 
   // Nama kapal & rute untuk jam yang sedang dibuka. Satu jam bisa berisi lebih
   // dari satu kapal, jadi semua nilai unik digabung agar tidak ada yang hilang.
@@ -444,15 +483,20 @@ function LaporanContent() {
   const getRekapPetugas = (jam: string) => {
     const dataJam = laporan.find(l => l.jam === jam)
     if (!dataJam) return []
-    const petugasMap: { [key: string]: { nama: string, total: number, cash: number, qris: number, dewasa: number, balita: number } } = {}
+    const petugasMap: { [key: string]: { nama: string, total: number, cash: number, qris: number, dewasa: number, dewasaL: number, dewasaP: number, balita: number, balitaL: number, balitaP: number } } = {}
     dataJam.rincian.forEach(p => {
-      if (!petugasMap[p.nama_petugas]) petugasMap[p.nama_petugas] = { nama: p.nama_petugas, total: 0, cash: 0, qris: 0, dewasa: 0, balita: 0 }
+      if (!petugasMap[p.nama_petugas]) petugasMap[p.nama_petugas] = { nama: p.nama_petugas, total: 0, cash: 0, qris: 0, dewasa: 0, dewasaL: 0, dewasaP: 0, balita: 0, balitaL: 0, balitaP: 0 }
       const pt = petugasMap[p.nama_petugas]
-      
+
+      const jenisKelamin = String(p.jenis_kelamin || '').trim().toUpperCase()
       if (p.is_balita) {
         pt.balita += 1
+        if (jenisKelamin === 'L') pt.balitaL += 1
+        else if (jenisKelamin === 'P') pt.balitaP += 1
       } else {
         pt.dewasa += 1
+        if (jenisKelamin === 'L') pt.dewasaL += 1
+        else if (jenisKelamin === 'P') pt.dewasaP += 1
       }
       
       pt.total += p.harga
@@ -471,7 +515,11 @@ function LaporanContent() {
   const totalCashHarian = laporan.reduce((sum, item) => sum + item.total_cash, 0)
   const totalQrisHarian = laporan.reduce((sum, item) => sum + item.total_qris, 0)
   const totalDewasa = laporan.reduce((sum, item) => sum + item.total_dewasa, 0)
+  const totalDewasaL = laporan.reduce((sum, item) => sum + item.total_dewasa_l, 0)
+  const totalDewasaP = laporan.reduce((sum, item) => sum + item.total_dewasa_p, 0)
   const totalBalita = laporan.reduce((sum, item) => sum + item.total_balita, 0)
+  const totalBalitaL = laporan.reduce((sum, item) => sum + item.total_balita_l, 0)
+  const totalBalitaP = laporan.reduce((sum, item) => sum + item.total_balita_p, 0)
   const totalBoarding = laporan.reduce((sum, item) => sum + item.rincian.filter(p => p.status_boarding === 'sudah').length, 0)
 
   const isOperator = profile.role === 'terminal_keberangkatan' || profile.role === 'agen'
@@ -521,7 +569,7 @@ function LaporanContent() {
         
         <div className="flex justify-between items-start mb-4 bg-white p-3 md:p-4 rounded shadow-sm border border-gray-200 print-hidden flex-shrink-0">
           <div>
-            <h1 className="text-lg md:text-2xl font-bold text-gray-900">Laporan Rekapan</h1>
+            <h1 className="text-lg md:text-2xl font-bold text-gray-900">Laporan Rekapan{judulDaerah}</h1>
             <p className="text-xs md:text-sm font-bold text-blue-600 mt-0.5">{tanggalFormatHeader}</p>
           </div>
           <button onClick={() => router.push(adalahKolektor(profile) ? '/dashboard/kolektor' : '/laporan-penjualan-admin')} className="text-[10px] md:text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-md font-medium transition">
@@ -543,36 +591,32 @@ function LaporanContent() {
               {!selectedJam && (
                 <div className="bg-white rounded shadow border border-gray-200 overflow-hidden mb-6 flex flex-col flex-1 min-h-0">
                   <div className="bg-blue-600 px-3 md:px-4 py-2 md:py-3 border-b flex justify-between items-center flex-shrink-0">
-                    <h2 className="text-white font-bold text-xs md:text-base">Laporan Rekapan Harian</h2>
+                    <h2 className="text-white font-bold text-xs md:text-base">Laporan Rekapan Harian{judulDaerah}</h2>
                     <button onClick={() => handlePrint('rekap-harian')} className="bg-white text-blue-700 px-2 md:px-3 py-1 rounded text-[10px] md:text-sm font-bold hover:bg-gray-100">🖨️ Cetak</button>
                   </div>
                   
                   <div className="overflow-x-auto flex-1">
-                    <table className="w-full table-fixed border-collapse text-gray-900">
-                      <colgroup>
-                        <col className="w-[5%]" />
-                        <col className="w-[24%]" />
-                        <col className="w-[12%]" />
-                        <col className="w-[18%]" />
-                        <col className="w-[18%]" />
-                        <col className="w-[15%]" />
-                        <col className="w-[8%]" />
-                      </colgroup>
-                      <thead>
-                        <tr className="bg-gray-200 border-b">
-                          <th className="border p-1 text-[9px] md:text-xs" rowSpan={2}>No</th>
-                          <th className="border p-1 text-[9px] md:text-xs text-center" rowSpan={2}>Jam / Kapal</th>
-                          <th className="border p-1 text-[9px] md:text-xs" colSpan={4}>Total</th>
-                          <th className="border p-1 text-[9px] md:text-xs" rowSpan={2}>Aksi</th>
+                    <table className="w-full border-collapse text-gray-900">
+                      <thead className="bg-gray-200 text-gray-900">
+                        {/* DEWASA & BALITA dipecah jadi sub-kolom L / P / T. */}
+                        <tr className="border-b">
+                          <th className="border p-1 text-[10px] md:text-sm font-bold" rowSpan={2}>No</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap" rowSpan={2}>Jam / Kapal</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold" colSpan={3}>DEWASA</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold" colSpan={3}>BALITA</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap" colSpan={3}>PENDAPATAN</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold" rowSpan={2}>AKSI</th>
                         </tr>
-                        <tr className="bg-gray-200 border-b">
-                          <th className="border p-1 text-[9px] md:text-xs leading-tight">
-                            <div>Kursi</div>
-                            <div>Dewasa/Balita</div>
-                          </th>
-                          <th className="border p-1 text-[9px] md:text-xs">Cash</th>
-                          <th className="border p-1 text-[9px] md:text-xs">Qris</th>
-                          <th className="border p-1 text-[9px] md:text-xs">Jual</th>
+                        <tr className="border-b">
+                          <th className="border px-1 py-0.5 text-[9px] md:text-xs font-bold">L</th>
+                          <th className="border px-1 py-0.5 text-[9px] md:text-xs font-bold">P</th>
+                          <th className="border px-1 py-0.5 text-[9px] md:text-xs font-bold">T</th>
+                          <th className="border px-1 py-0.5 text-[9px] md:text-xs font-bold">L</th>
+                          <th className="border px-1 py-0.5 text-[9px] md:text-xs font-bold">P</th>
+                          <th className="border px-1 py-0.5 text-[9px] md:text-xs font-bold">T</th>
+                          <th className="border p-1 text-[9px] md:text-xs font-bold">CASH</th>
+                          <th className="border p-1 text-[9px] md:text-xs font-bold">QRIS</th>
+                          <th className="border p-1 text-[9px] md:text-xs font-bold">JUAL</th>
                         </tr>
                       </thead>
                       <tbody className="bg-white divide-y divide-gray-200">
@@ -587,10 +631,15 @@ function LaporanContent() {
                                 </>
                               )}
                             </td>
-                            <td className="border p-1 text-[9px] md:text-xs font-bold text-blue-600 whitespace-nowrap">{l.total_dewasa}/{l.total_balita}</td>
-                            <td className="border p-1 text-[9px] md:text-xs font-medium">Rp {l.total_cash.toLocaleString('id-ID')}</td>
-                            <td className="border p-1 text-[9px] md:text-xs font-medium">Rp {l.total_qris.toLocaleString('id-ID')}</td>
-                            <td className="border p-1 text-[9px] md:text-xs font-bold">Rp {l.total_pendapatan.toLocaleString('id-ID')}</td>
+                            <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{l.total_dewasa_l}</td>
+                            <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{l.total_dewasa_p}</td>
+                            <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{l.total_dewasa}</td>
+                            <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-emerald-600">{l.total_balita_l}</td>
+                            <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-emerald-600">{l.total_balita_p}</td>
+                            <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-emerald-600">{l.total_balita}</td>
+                            <td className="border p-1 text-[10px] md:text-sm font-medium whitespace-nowrap">Rp {l.total_cash.toLocaleString('id-ID')}</td>
+                            <td className="border p-1 text-[10px] md:text-sm font-medium whitespace-nowrap">Rp {l.total_qris.toLocaleString('id-ID')}</td>
+                            <td className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap">Rp {l.total_pendapatan.toLocaleString('id-ID')}</td>
                             <td className="border p-1 text-center">
                               <button onClick={() => setSelectedJam(l.jam)} className="bg-blue-100 text-blue-700 px-1 py-0.5 rounded text-[9px] md:text-xs font-bold hover:bg-blue-200">Rincian</button>
                             </td>
@@ -599,11 +648,16 @@ function LaporanContent() {
                       </tbody>
                       <tfoot className="bg-blue-600 text-white font-bold text-center">
                         <tr>
-                          <td colSpan={2} className="p-1 border text-[9px] md:text-xs">TOTAL</td>
-                          <td className="p-1 border text-[9px] md:text-xs whitespace-nowrap">{totalDewasa}/{totalBalita}</td>
-                          <td className="p-1 border text-[9px] md:text-xs">Rp {totalCashHarian.toLocaleString('id-ID')}</td>
-                          <td className="p-1 border text-[9px] md:text-xs">Rp {totalQrisHarian.toLocaleString('id-ID')}</td>
-                          <td className="p-1 border text-[9px] md:text-xs">Rp {totalPenjualanHarian.toLocaleString('id-ID')}</td>
+                          <td colSpan={2} className="p-1 border text-[10px] md:text-sm">TOTAL</td>
+                          <td className="p-1 border text-[10px] md:text-sm">{totalDewasaL}</td>
+                          <td className="p-1 border text-[10px] md:text-sm">{totalDewasaP}</td>
+                          <td className="p-1 border text-[10px] md:text-sm">{totalDewasa}</td>
+                          <td className="p-1 border text-[10px] md:text-sm">{totalBalitaL}</td>
+                          <td className="p-1 border text-[10px] md:text-sm">{totalBalitaP}</td>
+                          <td className="p-1 border text-[10px] md:text-sm">{totalBalita}</td>
+                          <td className="p-1 border text-[10px] md:text-sm whitespace-nowrap">Rp {totalCashHarian.toLocaleString('id-ID')}</td>
+                          <td className="p-1 border text-[10px] md:text-sm whitespace-nowrap">Rp {totalQrisHarian.toLocaleString('id-ID')}</td>
+                          <td className="p-1 border text-[10px] md:text-sm whitespace-nowrap">Rp {totalPenjualanHarian.toLocaleString('id-ID')}</td>
                           <td className="p-1 border"></td>
                         </tr>
                       </tfoot>
@@ -616,7 +670,7 @@ function LaporanContent() {
               {!selectedJam && profile?.role === 'admin_utama' && rekapNet && (
                 <div className="bg-white rounded shadow border border-gray-200 overflow-hidden mb-6">
                   <div className="bg-emerald-700 px-3 md:px-4 py-2 md:py-3 border-b">
-                    <h2 className="text-white font-bold text-xs md:text-base">Rekap Fee &amp; Net Penjualan</h2>
+                    <h2 className="text-white font-bold text-xs md:text-base">Rekap Fee &amp; Net Penjualan Harian{judulDaerah}</h2>
                     <p className="text-[10px] md:text-xs text-emerald-100 font-medium mt-0.5">
                       Fee per tiket dewasa. Net = Total Penjualan &minus; Fee Agen &minus; Fee Platform (offline).
                     </p>
@@ -716,44 +770,44 @@ function LaporanContent() {
                     </div>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full table-fixed border-collapse text-gray-900">
-                      <colgroup>
-                        <col className="w-[5%]" />
-                        <col className="w-[24%]" />
-                        <col className="w-[12%]" />
-                        <col className="w-[18%]" />
-                        <col className="w-[18%]" />
-                        <col className="w-[15%]" />
-                        <col className="w-[8%]" />
-                      </colgroup>
-                      <thead>
-                        <tr className="bg-gray-200 border-b">
-                          <th className="border p-1 text-[9px] md:text-xs" rowSpan={2}>No</th>
-                          <th className="border p-1 text-[9px] md:text-xs text-center uppercase" rowSpan={2}>Petugas</th>
-                          <th className="border p-1 text-[9px] md:text-xs" colSpan={4}>Total</th>
-                          <th className="border p-1 text-[9px] md:text-xs" rowSpan={2}>Aksi</th>
+                    <table className="w-full border-collapse text-gray-900">
+                      <thead className="bg-gray-200 text-gray-900">
+                        <tr className="border-b">
+                          <th className="border p-1 text-[10px] md:text-sm font-bold" rowSpan={2}>No</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold uppercase" rowSpan={2}>Petugas</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold" colSpan={3}>DEWASA</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold" colSpan={3}>BALITA</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap" colSpan={3}>PENDAPATAN</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold" rowSpan={2}>AKSI</th>
                         </tr>
-                        <tr className="bg-gray-200 border-b">
-                          <th className="border p-1 text-[9px] md:text-xs leading-tight">
-                            <div>Kursi</div>
-                            <div>Dewasa/Balita</div>
-                          </th>
-                          <th className="border p-1 text-[9px] md:text-xs">Cash</th>
-                          <th className="border p-1 text-[9px] md:text-xs">Qris</th>
-                          <th className="border p-1 text-[9px] md:text-xs">Jual</th>
+                        <tr className="border-b">
+                          <th className="border px-1 py-0.5 text-[9px] md:text-xs font-bold">L</th>
+                          <th className="border px-1 py-0.5 text-[9px] md:text-xs font-bold">P</th>
+                          <th className="border px-1 py-0.5 text-[9px] md:text-xs font-bold">T</th>
+                          <th className="border px-1 py-0.5 text-[9px] md:text-xs font-bold">L</th>
+                          <th className="border px-1 py-0.5 text-[9px] md:text-xs font-bold">P</th>
+                          <th className="border px-1 py-0.5 text-[9px] md:text-xs font-bold">T</th>
+                          <th className="border p-1 text-[9px] md:text-xs font-bold">CASH</th>
+                          <th className="border p-1 text-[9px] md:text-xs font-bold">QRIS</th>
+                          <th className="border p-1 text-[9px] md:text-xs font-bold">JUAL</th>
                         </tr>
                       </thead>
                       <tbody className="bg-white divide-y divide-gray-200">
                         {getRekapPetugas(selectedJam).map((pt, idx) => (
                           <tr key={pt.nama} className="hover:bg-gray-50 text-center">
-                            <td className="border p-1 text-[9px] md:text-xs">{idx + 1}</td>
-                            <td className="border p-1 text-[9px] md:text-xs font-bold text-left leading-tight">{pt.nama}</td>
-                            <td className="border p-1 text-[9px] md:text-xs font-bold text-blue-600 whitespace-nowrap">{pt.dewasa}/{pt.balita}</td>
-                            <td className="border p-1 text-[9px] md:text-xs font-medium">Rp {pt.cash.toLocaleString('id-ID')}</td>
-                            <td className="border p-1 text-[9px] md:text-xs font-medium">Rp {pt.qris.toLocaleString('id-ID')}</td>
-                            <td className="border p-1 text-[9px] md:text-xs font-bold">Rp {pt.total.toLocaleString('id-ID')}</td>
+                            <td className="border p-1 text-[10px] md:text-sm">{idx + 1}</td>
+                            <td className="border p-1 text-[10px] md:text-sm font-bold text-left leading-tight">{pt.nama}</td>
+                            <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{pt.dewasaL}</td>
+                            <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{pt.dewasaP}</td>
+                            <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{pt.dewasa}</td>
+                            <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-emerald-600">{pt.balitaL}</td>
+                            <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-emerald-600">{pt.balitaP}</td>
+                            <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-emerald-600">{pt.balita}</td>
+                            <td className="border p-1 text-[10px] md:text-sm font-medium whitespace-nowrap">Rp {pt.cash.toLocaleString('id-ID')}</td>
+                            <td className="border p-1 text-[10px] md:text-sm font-medium whitespace-nowrap">Rp {pt.qris.toLocaleString('id-ID')}</td>
+                            <td className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap">Rp {pt.total.toLocaleString('id-ID')}</td>
                             <td className="border p-1 text-center">
-                              <button onClick={() => setSelectedPetugas(pt.nama)} className="bg-green-100 text-green-700 px-1 py-0.5 rounded text-[9px] md:text-xs font-bold hover:bg-green-200">Rincian</button>
+                              <button onClick={() => setSelectedPetugas(pt.nama)} className="bg-green-100 text-green-700 px-1 py-0.5 rounded text-[9px] md:text-xs font-bold hover:bg-green-200 whitespace-nowrap">Rincian</button>
                             </td>
                           </tr>
                         ))}
@@ -761,18 +815,27 @@ function LaporanContent() {
                       <tfoot className="bg-blue-600 text-white font-bold text-center">
                         {(() => {
                           const dataPt = getRekapPetugas(selectedJam);
+                          const tDewasaL = dataPt.reduce((s, x) => s + x.dewasaL, 0);
+                          const tDewasaP = dataPt.reduce((s, x) => s + x.dewasaP, 0);
                           const tDewasa = dataPt.reduce((s, x) => s + x.dewasa, 0);
+                          const tBalitaL = dataPt.reduce((s, x) => s + x.balitaL, 0);
+                          const tBalitaP = dataPt.reduce((s, x) => s + x.balitaP, 0);
                           const tBalita = dataPt.reduce((s, x) => s + x.balita, 0);
                           const tCash = dataPt.reduce((s, x) => s + x.cash, 0);
                           const tQris = dataPt.reduce((s, x) => s + x.qris, 0);
                           const tTotal = dataPt.reduce((s, x) => s + x.total, 0);
                           return (
                             <tr>
-                              <td colSpan={2} className="p-1 border text-[9px] md:text-xs">TOTAL</td>
-                              <td className="p-1 border text-[9px] md:text-xs whitespace-nowrap">{tDewasa}/{tBalita}</td>
-                              <td className="p-1 border text-[9px] md:text-xs">Rp {tCash.toLocaleString('id-ID')}</td>
-                              <td className="p-1 border text-[9px] md:text-xs">Rp {tQris.toLocaleString('id-ID')}</td>
-                              <td className="p-1 border text-[9px] md:text-xs">Rp {tTotal.toLocaleString('id-ID')}</td>
+                              <td colSpan={2} className="p-1 border text-[10px] md:text-sm">TOTAL</td>
+                              <td className="p-1 border text-[10px] md:text-sm">{tDewasaL}</td>
+                              <td className="p-1 border text-[10px] md:text-sm">{tDewasaP}</td>
+                              <td className="p-1 border text-[10px] md:text-sm">{tDewasa}</td>
+                              <td className="p-1 border text-[10px] md:text-sm">{tBalitaL}</td>
+                              <td className="p-1 border text-[10px] md:text-sm">{tBalitaP}</td>
+                              <td className="p-1 border text-[10px] md:text-sm">{tBalita}</td>
+                              <td className="p-1 border text-[10px] md:text-sm whitespace-nowrap">Rp {tCash.toLocaleString('id-ID')}</td>
+                              <td className="p-1 border text-[10px] md:text-sm whitespace-nowrap">Rp {tQris.toLocaleString('id-ID')}</td>
+                              <td className="p-1 border text-[10px] md:text-sm whitespace-nowrap">Rp {tTotal.toLocaleString('id-ID')}</td>
                               <td className="p-1 border"></td>
                             </tr>
                           )
@@ -803,26 +866,18 @@ function LaporanContent() {
                   </div>
                   
                   <div className="overflow-y-auto flex-1">
-                    <table className="w-full table-fixed border-collapse text-gray-900">
-                      <colgroup>
-                        <col className="w-[5%] md:w-[48px]" />
-                        <col />
-                        <col className="w-[15%] md:w-[140px]" />
-                        <col className="w-[14%] md:w-[118px]" />
-                        <col className="w-[14%] md:w-[118px]" />
-                        <col className="w-[14%] md:w-[118px]" />
-                      </colgroup>
+                    <table className="w-full border-collapse text-gray-900">
                       <thead className="bg-gray-200 border-b sticky top-0 z-10">
                         <tr>
-                          <th className="border p-1 text-[9px] md:text-xs w-[5%] md:w-[48px]" rowSpan={2}>No</th>
-                          <th className="border p-1 text-[9px] md:text-xs text-left" rowSpan={2}>Nama / Kursi</th>
-                          <th className="border p-1 text-[9px] md:text-xs w-[15%] md:w-[140px]" rowSpan={2}>Kode</th>
-                          <th className="border p-1 text-[9px] md:text-xs" colSpan={3}>Penjualan</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap" rowSpan={2}>No</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold text-left" rowSpan={2}>Nama / Kursi</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap" rowSpan={2}>Kode</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold" colSpan={3}>PENJUALAN</th>
                         </tr>
                         <tr>
-                          <th className="border p-1 text-[9px] md:text-xs w-[14%] md:w-[118px]">Cash</th>
-                          <th className="border p-1 text-[9px] md:text-xs w-[14%] md:w-[118px]">Qris</th>
-                          <th className="border p-1 text-[9px] md:text-xs w-[14%] md:w-[118px]">Total</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap">CASH</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap">QRIS</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap">TOTAL</th>
                         </tr>
                       </thead>
                       <tbody className="bg-white divide-y divide-gray-200">
@@ -830,35 +885,37 @@ function LaporanContent() {
                           const isCash = p.metode_bayar === 'Cash';
                           return (
                             <tr key={p.id} className="hover:bg-gray-50 text-center">
-                              <td className="border p-1 text-[9px] md:text-xs">{idx + 1}</td>
-                              <td className="border p-1 text-[9px] md:text-xs font-bold text-left break-words">
+                              <td className="border p-1 text-[10px] md:text-sm">{idx + 1}</td>
+                              <td className="border p-1 text-[10px] md:text-sm font-bold text-left break-words">
                                 {p.nama} / {p.kursi}
-                                {p.is_balita && <span className="text-[8px] md:text-[10px] text-orange-600 ml-1">(Balita)</span>}
+                                {p.jenis_kelamin ? <span className="text-[9px] md:text-[11px] text-gray-500 ml-1">({p.jenis_kelamin})</span> : null}
+                                {p.is_balita && <span className="text-[9px] md:text-[11px] text-orange-600 ml-1">(Balita)</span>}
                               </td>
-                              <td className="border p-1 text-[9px] md:text-xs">{potongKode(p.kode_tiket)}</td>
-                              <td className="border p-1 text-[9px] md:text-xs font-bold">{isCash && p.harga > 0 ? `Rp ${p.harga.toLocaleString('id-ID')}` : '-'}</td>
-                              <td className="border p-1 text-[9px] md:text-xs font-bold">{!isCash && p.harga > 0 ? `Rp ${p.harga.toLocaleString('id-ID')}` : '-'}</td>
-                              <td className="border p-1 text-[9px] md:text-xs font-bold">{p.harga > 0 ? `Rp ${p.harga.toLocaleString('id-ID')}` : '-'}</td>
+                              <td className="border p-1 text-[10px] md:text-sm whitespace-nowrap">{potongKode(p.kode_tiket)}</td>
+                              <td className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap">{isCash && p.harga > 0 ? `Rp ${p.harga.toLocaleString('id-ID')}` : '-'}</td>
+                              <td className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap">{!isCash && p.harga > 0 ? `Rp ${p.harga.toLocaleString('id-ID')}` : '-'}</td>
+                              <td className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap">{p.harga > 0 ? `Rp ${p.harga.toLocaleString('id-ID')}` : '-'}</td>
                             </tr>
                           )
                         })}
                       </tbody>
+                      {/* Footer dibuat sebagai tfoot supaya lebar kolom selalu
+                          sejajar dengan isi tabel (tidak tumpang tindih). */}
+                      <tfoot className="bg-blue-600 text-white font-bold text-center">
+                        <tr>
+                          <td colSpan={3} className="p-1 border text-[10px] md:text-sm">TOTAL</td>
+                          <td className="p-1 border text-[10px] md:text-sm whitespace-nowrap">
+                            Rp {dataRincianAktif.filter(r => r.metode_bayar === 'Cash').reduce((s, x) => s + x.harga, 0).toLocaleString('id-ID')}
+                          </td>
+                          <td className="p-1 border text-[10px] md:text-sm whitespace-nowrap">
+                            Rp {dataRincianAktif.filter(r => r.metode_bayar === 'QRIS').reduce((s, x) => s + x.harga, 0).toLocaleString('id-ID')}
+                          </td>
+                          <td className="p-1 border text-[10px] md:text-sm whitespace-nowrap">
+                            Rp {dataRincianAktif.reduce((s, x) => s + x.harga, 0).toLocaleString('id-ID')}
+                          </td>
+                        </tr>
+                      </tfoot>
                     </table>
-                  </div>
-
-                  <div className="bg-blue-600 text-white font-bold text-center flex-shrink-0 w-full">
-                    <div className="flex w-full">
-                      <div className="p-2 border text-[9px] md:text-xs text-center flex-1">TOTAL</div>
-                      <div className="p-2 border text-[9px] md:text-xs text-center w-[14%] md:w-[118px]">
-                        Rp {dataRincianAktif.filter(r => r.metode_bayar === 'Cash').reduce((s, x) => s + x.harga, 0).toLocaleString('id-ID')}
-                      </div>
-                      <div className="p-2 border text-[9px] md:text-xs text-center w-[14%] md:w-[118px]">
-                        Rp {dataRincianAktif.filter(r => r.metode_bayar === 'QRIS').reduce((s, x) => s + x.harga, 0).toLocaleString('id-ID')}
-                      </div>
-                      <div className="p-2 border text-[9px] md:text-xs text-center w-[14%] md:w-[118px]">
-                        Rp {dataRincianAktif.reduce((s, x) => s + x.harga, 0).toLocaleString('id-ID')}
-                      </div>
-                    </div>
                   </div>
                 </div>
               )}
@@ -1013,58 +1070,62 @@ function LaporanContent() {
         
         <div className="hidden print-rekap-harian mt-8">
           <div className="text-center mb-6">
-            <h1 className="text-xl font-bold text-gray-900">Rekapan Laporan Penjualan {ruteLengkap}</h1>
+            <h1 className="text-xl font-bold text-gray-900 uppercase">Laporan Rekapan Harian {lokasiTampil || '-'}</h1>
             <div className="text-sm text-left mt-4 grid grid-cols-[100px_10px_1fr] gap-y-1 print-info">
-              <span>Petugas</span><span>:</span><span>{profile.nama}</span>
-              <span>Tanggal</span><span>:</span><span>{tanggal}</span>
-              <span>Rute</span><span>:</span><span>{ruteLengkap}</span>
+              <span>Daerah</span><span>:</span><span>{lokasiTampil || '-'}</span>
+              <span>Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
             </div>
           </div>
           <table className="w-full text-sm border-collapse border border-gray-400">
-            <colgroup>
-              <col style={{ width: '5%' }} />
-              <col style={{ width: '9%' }} />
-              <col style={{ width: '22%' }} />
-              <col style={{ width: '16%' }} />
-              <col style={{ width: '17%' }} />
-              <col style={{ width: '17%' }} />
-              <col style={{ width: '14%' }} />
-            </colgroup>
             <thead>
               <tr className="bg-gray-200 text-center text-gray-900">
-                <th className="border border-gray-400 px-2 py-2" rowSpan={2}>No</th>
-                <th className="border border-gray-400 px-2 py-2" rowSpan={2}>Jam</th>
-                <th className="border border-gray-400 px-2 py-2" rowSpan={2}>Kapal</th>
-                <th className="border border-gray-400 px-2 py-2 leading-tight" rowSpan={2}>
-                  <div>Kursi</div>
-                  <div>Dewasa/Balita</div>
-                </th>
-                <th className="border border-gray-400 px-2 py-2" colSpan={3}>Penjualan</th>
+                <th className="border border-gray-400 px-1 py-2" rowSpan={2}>No</th>
+                <th className="border border-gray-400 px-1 py-2 whitespace-nowrap" rowSpan={2}>Jam</th>
+                <th className="border border-gray-400 px-1 py-2" rowSpan={2}>Kapal</th>
+                <th className="border border-gray-400 px-1 py-2" colSpan={3}>DEWASA</th>
+                <th className="border border-gray-400 px-1 py-2" colSpan={3}>BALITA</th>
+                <th className="border border-gray-400 px-1 py-2" colSpan={3}>PENJUALAN</th>
               </tr>
               <tr className="bg-gray-200 text-center text-gray-900">
-                <th className="border border-gray-400 px-2 py-1">Cash</th>
-                <th className="border border-gray-400 px-2 py-1">Qris</th>
-                <th className="border border-gray-400 px-2 py-1">Jual</th>
+                <th className="border border-gray-400 px-1 py-1">L</th>
+                <th className="border border-gray-400 px-1 py-1">P</th>
+                <th className="border border-gray-400 px-1 py-1">T</th>
+                <th className="border border-gray-400 px-1 py-1">L</th>
+                <th className="border border-gray-400 px-1 py-1">P</th>
+                <th className="border border-gray-400 px-1 py-1">T</th>
+                <th className="border border-gray-400 px-1 py-1">Cash</th>
+                <th className="border border-gray-400 px-1 py-1">Qris</th>
+                <th className="border border-gray-400 px-1 py-1">Jual</th>
               </tr>
             </thead>
             <tbody>
               {[...laporanBelumClosed, ...laporanSudahClosed].sort((a,b)=>a.jam.localeCompare(b.jam)).map((l, idx) => (
                 <tr key={l.jam} className="text-center text-gray-900">
-                  <td className="border border-gray-400 px-2 py-1">{idx + 1}</td>
-                  <td className="border border-gray-400 px-2 py-1 font-bold">{l.jam}</td>
-                  <td className="border border-gray-400 px-2 py-1">{l.nama_kapal}</td>
-                  <td className="border border-gray-400 px-2 py-1">{l.total_dewasa}/{l.total_balita}</td>
-                  <td className="border border-gray-400 px-2 py-1 text-right">Rp {l.total_cash.toLocaleString('id-ID')}</td>
-                  <td className="border border-gray-400 px-2 py-1 text-right">Rp {l.total_qris.toLocaleString('id-ID')}</td>
-                  <td className="border border-gray-400 px-2 py-1 text-right font-bold">Rp {l.total_pendapatan.toLocaleString('id-ID')}</td>
+                  <td className="border border-gray-400 px-1 py-1">{idx + 1}</td>
+                  <td className="border border-gray-400 px-1 py-1 font-bold whitespace-nowrap">{l.jam}</td>
+                  <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{l.nama_kapal}</td>
+                  <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{l.total_dewasa_l}</td>
+                  <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{l.total_dewasa_p}</td>
+                  <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{l.total_dewasa}</td>
+                  <td className="border border-gray-400 px-1 py-1 font-bold text-emerald-700">{l.total_balita_l}</td>
+                  <td className="border border-gray-400 px-1 py-1 font-bold text-emerald-700">{l.total_balita_p}</td>
+                  <td className="border border-gray-400 px-1 py-1 font-bold text-emerald-700">{l.total_balita}</td>
+                  <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">Rp {l.total_cash.toLocaleString('id-ID')}</td>
+                  <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">Rp {l.total_qris.toLocaleString('id-ID')}</td>
+                  <td className="border border-gray-400 px-1 py-1 text-right font-bold whitespace-nowrap">Rp {l.total_pendapatan.toLocaleString('id-ID')}</td>
                 </tr>
               ))}
               <tr className="font-bold bg-gray-300 text-center text-gray-900">
-                <td className="border border-gray-400 px-2 py-1" colSpan={3}>TOTAL</td>
-                <td className="border border-gray-400 px-2 py-1">{totalDewasa}/{totalBalita}</td>
-                <td className="border border-gray-400 px-2 py-1 text-right">Rp {totalCashHarian.toLocaleString('id-ID')}</td>
-                <td className="border border-gray-400 px-2 py-1 text-right">Rp {totalQrisHarian.toLocaleString('id-ID')}</td>
-                <td className="border border-gray-400 px-2 py-1 text-right">Rp {totalPenjualanHarian.toLocaleString('id-ID')}</td>
+                <td className="border border-gray-400 px-1 py-1" colSpan={3}>TOTAL</td>
+                <td className="border border-gray-400 px-1 py-1">{totalDewasaL}</td>
+                <td className="border border-gray-400 px-1 py-1">{totalDewasaP}</td>
+                <td className="border border-gray-400 px-1 py-1">{totalDewasa}</td>
+                <td className="border border-gray-400 px-1 py-1">{totalBalitaL}</td>
+                <td className="border border-gray-400 px-1 py-1">{totalBalitaP}</td>
+                <td className="border border-gray-400 px-1 py-1">{totalBalita}</td>
+                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">Rp {totalCashHarian.toLocaleString('id-ID')}</td>
+                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">Rp {totalQrisHarian.toLocaleString('id-ID')}</td>
+                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">Rp {totalPenjualanHarian.toLocaleString('id-ID')}</td>
               </tr>
             </tbody>
           </table>
@@ -1072,7 +1133,7 @@ function LaporanContent() {
           {/* Rekap Fee & Net — hanya pemilik kapal (Admin Utama) */}
           {profile?.role === 'admin_utama' && rekapNet && (
             <>
-              <h2 className="text-sm font-bold text-gray-900 mt-6 mb-2">Rekap Fee &amp; Net Penjualan</h2>
+              <h2 className="text-sm font-bold text-gray-900 mt-6 mb-2">Rekap Fee &amp; Net Penjualan Harian {lokasiTampil || '-'}</h2>
               <table className="w-full text-sm border-collapse border border-gray-400">
                 <thead>
                   <tr className="bg-gray-200 text-center text-gray-900">
@@ -1153,60 +1214,74 @@ function LaporanContent() {
         {selectedJam && (
           <div className="hidden print-rekap-petugas mt-8">
             <div className="text-center mb-6">
-              <h1 className="text-xl font-bold text-gray-900">Rekap Laporan Per Jam {selectedJam}</h1>
+              <h1 className="text-xl font-bold text-gray-900 uppercase">Rekap Laporan Per Jam {selectedJam}</h1>
               <div className="text-sm text-left mt-4 grid grid-cols-[100px_10px_1fr] gap-y-1 print-info">
+                <span>Daerah</span><span>:</span><span>{lokasiTampil || '-'}</span>
                 <span>Nama Kapal</span><span>:</span><span>{namaKapalJam}</span>
                 <span>Rute</span><span>:</span><span>{ruteJam}</span>
-                <span>Tanggal</span><span>:</span><span>{tanggal}</span>
+                <span>Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
               </div>
             </div>
             <table className="w-full text-sm border-collapse border border-gray-400">
-              <colgroup>
-                <col style={{ width: '6%' }} />
-                <col style={{ width: '26%' }} />
-                <col style={{ width: '16%' }} />
-                <col style={{ width: '18%' }} />
-                <col style={{ width: '18%' }} />
-                <col style={{ width: '16%' }} />
-              </colgroup>
               <thead>
                 <tr className="bg-gray-200 text-center text-gray-900">
-                  <th className="border border-gray-400 px-2 py-2">No</th>
-                  <th className="border border-gray-400 px-2 py-2">Petugas</th>
-                  <th className="border border-gray-400 px-2 py-2 leading-tight">
-                    <div>Kursi</div>
-                    <div>Dewasa/Balita</div>
-                  </th>
-                  <th className="border border-gray-400 px-2 py-2">Cash</th>
-                  <th className="border border-gray-400 px-2 py-2">Qris</th>
-                  <th className="border border-gray-400 px-2 py-2">Jual</th>
+                  <th className="border border-gray-400 px-1 py-2" rowSpan={2}>No</th>
+                  <th className="border border-gray-400 px-1 py-2" rowSpan={2}>Petugas</th>
+                  <th className="border border-gray-400 px-1 py-2" colSpan={3}>DEWASA</th>
+                  <th className="border border-gray-400 px-1 py-2" colSpan={3}>BALITA</th>
+                  <th className="border border-gray-400 px-1 py-2" colSpan={3}>PENJUALAN</th>
+                </tr>
+                <tr className="bg-gray-200 text-center text-gray-900">
+                  <th className="border border-gray-400 px-1 py-1">L</th>
+                  <th className="border border-gray-400 px-1 py-1">P</th>
+                  <th className="border border-gray-400 px-1 py-1">T</th>
+                  <th className="border border-gray-400 px-1 py-1">L</th>
+                  <th className="border border-gray-400 px-1 py-1">P</th>
+                  <th className="border border-gray-400 px-1 py-1">T</th>
+                  <th className="border border-gray-400 px-1 py-1">Cash</th>
+                  <th className="border border-gray-400 px-1 py-1">Qris</th>
+                  <th className="border border-gray-400 px-1 py-1">Jual</th>
                 </tr>
               </thead>
               <tbody>
                 {getRekapPetugas(selectedJam).map((pt, idx) => (
                   <tr key={pt.nama} className="text-center text-gray-900">
-                    <td className="border border-gray-400 px-2 py-1">{idx + 1}</td>
-                    <td className="border border-gray-400 px-2 py-1 font-bold text-left">{pt.nama}</td>
-                    <td className="border border-gray-400 px-2 py-1">{pt.dewasa}/{pt.balita}</td>
-                    <td className="border border-gray-400 px-2 py-1 text-right">Rp {pt.cash.toLocaleString('id-ID')}</td>
-                    <td className="border border-gray-400 px-2 py-1 text-right">Rp {pt.qris.toLocaleString('id-ID')}</td>
-                    <td className="border border-gray-400 px-2 py-1 text-right font-bold">Rp {pt.total.toLocaleString('id-ID')}</td>
+                    <td className="border border-gray-400 px-1 py-1">{idx + 1}</td>
+                    <td className="border border-gray-400 px-1 py-1 font-bold text-left">{pt.nama}</td>
+                    <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{pt.dewasaL}</td>
+                    <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{pt.dewasaP}</td>
+                    <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{pt.dewasa}</td>
+                    <td className="border border-gray-400 px-1 py-1 font-bold text-emerald-700">{pt.balitaL}</td>
+                    <td className="border border-gray-400 px-1 py-1 font-bold text-emerald-700">{pt.balitaP}</td>
+                    <td className="border border-gray-400 px-1 py-1 font-bold text-emerald-700">{pt.balita}</td>
+                    <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">Rp {pt.cash.toLocaleString('id-ID')}</td>
+                    <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">Rp {pt.qris.toLocaleString('id-ID')}</td>
+                    <td className="border border-gray-400 px-1 py-1 text-right font-bold whitespace-nowrap">Rp {pt.total.toLocaleString('id-ID')}</td>
                   </tr>
                 ))}
                 {(() => {
                   const dataPt = getRekapPetugas(selectedJam);
+                  const tDewasaL = dataPt.reduce((s, x) => s + x.dewasaL, 0);
+                  const tDewasaP = dataPt.reduce((s, x) => s + x.dewasaP, 0);
                   const tDewasa = dataPt.reduce((s, x) => s + x.dewasa, 0);
+                  const tBalitaL = dataPt.reduce((s, x) => s + x.balitaL, 0);
+                  const tBalitaP = dataPt.reduce((s, x) => s + x.balitaP, 0);
                   const tBalita = dataPt.reduce((s, x) => s + x.balita, 0);
                   const tCash = dataPt.reduce((s, x) => s + x.cash, 0);
                   const tQris = dataPt.reduce((s, x) => s + x.qris, 0);
                   const tTotal = dataPt.reduce((s, x) => s + x.total, 0);
                   return (
                     <tr className="font-bold bg-gray-300 text-center text-gray-900">
-                      <td className="border border-gray-400 px-2 py-1 text-center" colSpan={2}>TOTAL</td>
-                      <td className="border border-gray-400 px-2 py-1">{tDewasa}/{tBalita}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-right">Rp {tCash.toLocaleString('id-ID')}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-right">Rp {tQris.toLocaleString('id-ID')}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-right">Rp {tTotal.toLocaleString('id-ID')}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-center" colSpan={2}>TOTAL</td>
+                      <td className="border border-gray-400 px-1 py-1">{tDewasaL}</td>
+                      <td className="border border-gray-400 px-1 py-1">{tDewasaP}</td>
+                      <td className="border border-gray-400 px-1 py-1">{tDewasa}</td>
+                      <td className="border border-gray-400 px-1 py-1">{tBalitaL}</td>
+                      <td className="border border-gray-400 px-1 py-1">{tBalitaP}</td>
+                      <td className="border border-gray-400 px-1 py-1">{tBalita}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">Rp {tCash.toLocaleString('id-ID')}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">Rp {tQris.toLocaleString('id-ID')}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">Rp {tTotal.toLocaleString('id-ID')}</td>
                     </tr>
                   )
                 })()}
@@ -1254,15 +1329,15 @@ function LaporanContent() {
             <table className="w-full text-sm border-collapse border border-gray-400">
               <thead>
                 <tr className="bg-gray-200 text-center text-gray-900">
-                  <th className="border border-gray-400 px-2 py-2 w-[5%]" rowSpan={2}>No</th>
-                  <th className="border border-gray-400 px-2 py-2 text-left w-[35%]" rowSpan={2}>Nama / Kursi</th>
-                  <th className="border border-gray-400 px-2 py-2 w-[15%]" rowSpan={2}>Kode Tiket</th>
-                  <th className="border border-gray-400 px-2 py-2" colSpan={3}>Penjualan</th>
+                  <th className="border border-gray-400 px-1 py-2 whitespace-nowrap" rowSpan={2}>No</th>
+                  <th className="border border-gray-400 px-1 py-2 text-left" rowSpan={2}>Nama / Kursi</th>
+                  <th className="border border-gray-400 px-1 py-2 whitespace-nowrap" rowSpan={2}>Kode Tiket</th>
+                  <th className="border border-gray-400 px-1 py-2" colSpan={3}>Penjualan</th>
                 </tr>
                 <tr className="bg-gray-200 text-center text-gray-900">
-                  <th className="border border-gray-400 px-2 py-1 w-[15%]">Cash</th>
-                  <th className="border border-gray-400 px-2 py-1 w-[15%]">Qris</th>
-                  <th className="border border-gray-400 px-2 py-1 w-[15%]">Total</th>
+                  <th className="border border-gray-400 px-1 py-1 whitespace-nowrap">Cash</th>
+                  <th className="border border-gray-400 px-1 py-1 whitespace-nowrap">Qris</th>
+                  <th className="border border-gray-400 px-1 py-1 whitespace-nowrap">Total</th>
                 </tr>
               </thead>
               <tbody>
@@ -1270,15 +1345,15 @@ function LaporanContent() {
                   const isCash = d.metode_bayar === 'Cash';
                   return (
                     <tr key={d.id} className="text-center text-gray-900">
-                      <td className="border border-gray-400 px-2 py-1">{idx + 1}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-left font-bold">
+                      <td className="border border-gray-400 px-1 py-1">{idx + 1}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-left font-bold">
                         {d.nama} / {d.kursi}
                         {d.is_balita && <span className="text-xs text-orange-600 ml-1">(Balita)</span>}
                       </td>
-                      <td className="border border-gray-400 px-2 py-1 text-xs">{potongKode(d.kode_tiket)}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-right">{isCash && d.harga > 0 ? `Rp ${d.harga.toLocaleString('id-ID')}` : '-'}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-right">{!isCash && d.harga > 0 ? `Rp ${d.harga.toLocaleString('id-ID')}` : '-'}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-right font-bold">{d.harga > 0 ? `Rp ${d.harga.toLocaleString('id-ID')}` : '-'}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-xs whitespace-nowrap">{potongKode(d.kode_tiket)}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{isCash && d.harga > 0 ? `Rp ${d.harga.toLocaleString('id-ID')}` : '-'}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{!isCash && d.harga > 0 ? `Rp ${d.harga.toLocaleString('id-ID')}` : '-'}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right font-bold whitespace-nowrap">{d.harga > 0 ? `Rp ${d.harga.toLocaleString('id-ID')}` : '-'}</td>
                     </tr>
                   )
                 })}
@@ -1305,7 +1380,6 @@ function LaporanContent() {
           <h1 className="text-xl font-bold text-center mb-6">LAPORAN MANIFEST PENUMPANG JAM {selectedJam}</h1>
           <div className="mb-4 text-sm grid grid-cols-[150px_10px_1fr] gap-y-1 print-info">
             <span>Tanggal</span><span>:</span><span>{tanggal}</span>
-            <span>Rute</span><span>:</span><span>{ruteLengkap}</span>
             <span>Kapal</span><span>:</span><span>{laporan.find(l => l.jam === selectedJam)?.nama_kapal || '-'}</span>
             <span>Kapten</span><span>:</span><span>{laporan.find(l => l.jam === selectedJam)?.rincian[0]?.nama_kapten || '-'}</span>
             <span>Jumlah Penumpang</span><span>:</span><span>{((laporan.find(l => l.jam === selectedJam)?.total_dewasa || 0) + (laporan.find(l => l.jam === selectedJam)?.total_balita || 0))} Orang</span>
@@ -1344,8 +1418,8 @@ function LaporanContent() {
         <div className="hidden print-rekap-boarding mt-8">
           <h1 className="text-xl font-bold text-center mb-6">LAPORAN REKAP SCAN BOARDING</h1>
           <div className="mb-4 text-sm grid grid-cols-[100px_10px_1fr] gap-y-1 print-info">
-            <span>Per Tanggal</span><span>:</span><span>{tanggal}</span>
-            <span>Rute</span><span>:</span><span>{ruteLengkap}</span>
+            <span>Per Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
+            <span>Daerah</span><span>:</span><span>{lokasiTampil || '-'}</span>
           </div>
           <table className="w-full text-sm border-collapse border border-gray-400">
             <thead>
@@ -1379,8 +1453,8 @@ function LaporanContent() {
           <div className="hidden print-rincian-boarding mt-8">
             <h1 className="text-xl font-bold text-center mb-6">LAPORAN RINCIAN SCAN BOARDING JAM {expandedJam}</h1>
             <div className="mb-4 text-sm grid grid-cols-[100px_10px_1fr] gap-y-1 print-info">
-              <span>Tanggal</span><span>:</span><span>{tanggal}</span>
-              <span>Rute</span><span>:</span><span>{ruteLengkap}</span>
+              <span>Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
+              <span>Daerah</span><span>:</span><span>{lokasiTampil || '-'}</span>
             </div>
             <table className="w-full text-sm border-collapse border border-gray-400">
               <thead>

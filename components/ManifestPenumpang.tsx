@@ -11,6 +11,8 @@
 // dengan kepala manifest: tanggal, pelabuhan asal/tujuan, kapal, nomor voy,
 // operator, kapten, ABK, dan rekap Dewasa/Balita.
 
+import { formatNomorHalaman } from '@/lib/laporanCetak'
+
 export type BarisManifest = {
   id: string
   nama: string
@@ -315,7 +317,7 @@ export function BlokCetakManifest({
       )}
 
       <div className="nomor-halaman">
-        Halaman {nomorHalaman} dari {jumlahHalaman}
+        {formatNomorHalaman(nomorHalaman, jumlahHalaman)}
       </div>
     </>
   )
