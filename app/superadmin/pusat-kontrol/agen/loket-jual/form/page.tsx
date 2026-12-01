@@ -5,7 +5,9 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import SpinTombol from '@/components/SpinTombol'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import PeringatanModal from '@/components/PeringatanModal'
 import { keJudul } from '@/lib/teks'
+import { bersihkanNik, nikTersamar, pesanNikTidakValid, pesanNomorHpWajib } from '@/lib/nik'
 
 type Kursi = {
   id: string
@@ -15,6 +17,11 @@ type Kursi = {
 
 type Penumpang = {
   nama: string
+  /**
+   * NIK opsional untuk penjualan offline (sistem Syahbandar belum aktif).
+   * Kalau diisi harus 16 digit; yang disimpan ke database versi tersamar.
+   */
+  nik: string
   /** 'L' | 'P' - wajib, dipakai cetak tiket & kolom manifest. */
   jenis_kelamin: string
   balita: string[]
@@ -36,6 +43,8 @@ function FormAgenSuperadminContent() {
 
   const [penumpangList, setPenumpangList] = useState<Penumpang[]>([])
   const [noHp, setNoHp] = useState('')
+  /** Popup peringatan (mis. Nomor HP belum diisi) — transaksi ditahan. */
+  const [peringatan, setPeringatan] = useState<{ judul: string; pesan: string } | null>(null)
 
   const kursiIds = kursiIdStr ? kursiIdStr.split(',') : []
 
@@ -74,7 +83,7 @@ function FormAgenSuperadminContent() {
         if (!kData || kData.length === 0) throw new Error('Kursi tidak ditemukan.')
 
         setJadwal(jData)
-        setPenumpangList(kData.map(() => ({ nama: '', jenis_kelamin: '', balita: [] as string[] })))
+        setPenumpangList(kData.map(() => ({ nama: '', nik: '', jenis_kelamin: '', balita: [] as string[] })))
         setKursiList(kData)
       } catch (err: any) {
         setError(err.message)
@@ -137,6 +146,12 @@ function FormAgenSuperadminContent() {
         setError(`Nama penumpang #${i + 1} wajib diisi.`)
         return
       }
+      // NIK opsional: hanya diperiksa kalau penjual memang mengisinya.
+      const pesanNik = pesanNikTidakValid(penumpangList[i].nik, `penumpang #${i + 1}`)
+      if (pesanNik) {
+        setError(pesanNik)
+        return
+      }
       if (penumpangList[i].jenis_kelamin !== 'L' && penumpangList[i].jenis_kelamin !== 'P') {
         setError(`Jenis kelamin penumpang #${i + 1} wajib dipilih (L/P).`)
         return
@@ -148,7 +163,19 @@ function FormAgenSuperadminContent() {
         return
       }
     }
-    
+
+    // Nomor HP WAJIB untuk semua penjualan offline (petugas & agen):
+    // kalau kosong/tidak valid, transaksi ditahan dan muncul popup peringatan.
+    const pesanHp = pesanNomorHpWajib(noHp)
+    if (pesanHp) {
+      setError(pesanHp)
+      setPeringatan({
+        judul: !noHp.trim() ? 'Nomor HP Wajib Diisi' : 'Nomor HP Tidak Valid',
+        pesan: pesanHp,
+      })
+      return
+    }
+
     setProses(true)
     setError('')
 
@@ -174,7 +201,9 @@ function FormAgenSuperadminContent() {
           kursi_id: kursiId,
           nama_penumpang: keJudul(p.nama),
           jenis_kelamin: p.jenis_kelamin,
-          nik: null,
+          // NIK opsional (Syahbandar belum aktif): null kalau kosong,
+          // tersamar ****************1234 kalau diisi 16 digit.
+          nik: nikTersamar(p.nik),
           nomor_hp: noHp,
           kanal: 'agen',
           status: 'pending',
@@ -307,6 +336,26 @@ function FormAgenSuperadminContent() {
                   </div>
                 </div>
 
+                {/* NIK opsional: sistem Syahbandar belum aktif. Kalau diisi
+                    harus 16 digit; tersimpan tersamar (****1234). */}
+                <div className="mt-3">
+                  <label className="block text-xs font-medium text-gray-700">
+                    NIK (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={16}
+                    className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-gray-900 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                    value={p.nik}
+                    onChange={(e) => updatePenumpang(idx, 'nik', bersihkanNik(e.target.value))}
+                    placeholder="16 digit KTP — boleh dikosongkan"
+                  />
+                  <p className="mt-1 text-[11px] text-gray-500">
+                    Belum wajib (Syahbandar belum aktif). Kalau diisi harus 16 digit.
+                  </p>
+                </div>
+
                 <div className="mt-3">
                   <label className="block text-xs font-medium text-gray-700">
                     Jenis Kelamin <span className="text-red-600">*</span>
@@ -370,15 +419,20 @@ function FormAgenSuperadminContent() {
           ))}
 
           <div className="border-t pt-4">
-            <label className="block text-sm font-medium text-gray-700">Nomor HP (Aktif)</label>
+            <label className="block text-sm font-medium text-gray-700">
+              Nomor HP <span className="text-red-600">*</span>
+            </label>
             <input
+              id="input-nomor-hp"
               type="tel"
-              required
+              inputMode="numeric"
+              maxLength={15}
               className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-gray-900 focus:ring-blue-500 focus:border-blue-500"
               value={noHp}
-              onChange={(e) => setNoHp(e.target.value.replace(/\D/g, ''))}
+              onChange={(e) => setNoHp(e.target.value.replace(/\D/g, '').slice(0, 15))}
               placeholder="Contoh: 081234567890"
             />
+            <p className="mt-1 text-[11px] text-gray-500">Wajib diisi — tanpa nomor HP tiket tidak bisa diproses.</p>
           </div>
 
           {error && <p className="text-red-500 text-sm">{error}</p>}
@@ -398,6 +452,16 @@ function FormAgenSuperadminContent() {
           </a>
         </div>
       </div>
+
+      {/* POPUP PERINGATAN — transaksi ditahan sampai data wajib diisi. */}
+      {peringatan && (
+        <PeringatanModal
+          judul={peringatan.judul}
+          pesan={peringatan.pesan}
+          idFokus="input-nomor-hp"
+          onTutup={() => setPeringatan(null)}
+        />
+      )}
     </div>
   )
 }

@@ -7,7 +7,9 @@ import { snapshotFee } from '@/lib/fee'
 import { kunciKursi, lepasKunciKursi, nomorKursiTerpakai } from '@/lib/segmen'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
+import PeringatanModal from '@/components/PeringatanModal'
 import { keJudul } from '@/lib/teks'
+import { bersihkanNik, nikTersamar, pesanNikTidakValid, pesanNomorHpWajib } from '@/lib/nik'
 
 type ProfilePetugas = {
   id: string
@@ -41,6 +43,11 @@ type JadwalInfo = {
 
 type Penumpang = {
   nama: string
+  /**
+   * NIK opsional untuk penjualan offline (sistem Syahbandar belum aktif).
+   * Kalau diisi harus 16 digit; yang disimpan ke database versi tersamar.
+   */
+  nik: string
   jenis_kelamin: string
   balita: string[]
 }
@@ -60,6 +67,8 @@ function LoketJualContent() {
   const [loading, setLoading] = useState(true)
   const [loadingSubmit, setLoadingSubmit] = useState(false)
   const [error, setError] = useState('')
+  /** Popup peringatan (mis. Nomor HP belum diisi) — transaksi ditahan. */
+  const [peringatan, setPeringatan] = useState<{ judul: string; pesan: string } | null>(null)
   const [step, setStep] = useState<'pilih-kursi' | 'form'>('pilih-kursi')
   
   const [metodeBayar, setMetodeBayar] = useState<'cash' | 'qris'>('cash')
@@ -214,7 +223,7 @@ function LoketJualContent() {
       alert('Pilih minimal 1 kursi dulu bray.')
       return
     }
-    setPenumpangList(kursiDipilih.map(() => ({ nama: '', jenis_kelamin: '', balita: [] as string[] })))
+    setPenumpangList(kursiDipilih.map(() => ({ nama: '', nik: '', jenis_kelamin: '', balita: [] as string[] })))
     setStep('form')
   }
 
@@ -292,6 +301,12 @@ function LoketJualContent() {
         setError(`Nama penumpang ${i + 1} wajib diisi`)
         return
       }
+      // NIK opsional: hanya diperiksa kalau penjual memang mengisinya.
+      const pesanNik = pesanNikTidakValid(penumpangList[i].nik, `penumpang ${i + 1}`)
+      if (pesanNik) {
+        setError(pesanNik)
+        return
+      }
       if (penumpangList[i].jenis_kelamin !== 'L' && penumpangList[i].jenis_kelamin !== 'P') {
         setError(`Jenis kelamin penumpang ${i + 1} wajib dipilih (L/P).`)
         return
@@ -304,11 +319,19 @@ function LoketJualContent() {
       }
     }
 
-    if (!noHp) {
-      setError('Nomor HP wajib diisi.')
+    // Nomor HP WAJIB untuk semua penjualan offline: kalau kosong/tidak valid,
+    // transaksi ditahan dan muncul popup peringatan.
+    const pesanHp = pesanNomorHpWajib(noHp)
+    if (pesanHp) {
+      setError(pesanHp)
+      setPeringatan({
+        judul: !noHp.trim() ? 'Nomor HP Wajib Diisi' : 'Nomor HP Tidak Valid',
+        pesan: pesanHp,
+      })
       return
     }
     setError('')
+    setPeringatan(null)
 
     if (metodeBayar === 'qris') {
       setShowQrisModal(true)
@@ -356,6 +379,8 @@ function LoketJualContent() {
           jadwal_id: jadwal.id,
           kursi_id: kursiDipilih[idx],
           nama_penumpang: namaRapi,
+          // NIK opsional: null kalau tidak diisi, tersamar kalau 16 digit.
+          nik: nikTersamar(p.nik),
           jenis_kelamin: p.jenis_kelamin,
           nomor_hp: noHp,
           kanal: kanalPesanan, 
@@ -674,6 +699,26 @@ function LoketJualContent() {
                       </div>
                     </div>
 
+                    {/* NIK opsional: sistem Syahbandar belum aktif. Kalau
+                        diisi harus 16 digit; tersimpan tersamar (****1234). */}
+                    <div className="mt-2">
+                      <label className="block mb-1 text-[10px] md:text-xs font-medium text-gray-700">
+                        NIK (Opsional)
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={16}
+                        value={p.nik}
+                        onChange={(e) => updatePenumpang(idx, 'nik', bersihkanNik(e.target.value))}
+                        className="w-full border border-gray-300 rounded px-3 py-1.5 md:py-2 text-xs md:text-sm text-gray-900"
+                        placeholder="16 digit KTP — boleh dikosongkan"
+                      />
+                      <p className="mt-0.5 text-[9px] md:text-[10px] text-gray-500">
+                        Belum wajib (Syahbandar belum aktif). Kalau diisi harus 16 digit.
+                      </p>
+                    </div>
+
                     <div className="mt-2">
                       <label className="block mb-1 text-[10px] md:text-xs font-medium text-gray-700">
                         Jenis Kelamin <span className="text-red-600">*</span>
@@ -737,8 +782,20 @@ function LoketJualContent() {
               })}
 
               <div className="bg-white p-3 md:p-4 rounded-lg shadow-sm border border-gray-200">
-                <label className="block mb-1 text-[10px] md:text-xs font-medium text-gray-700">Nomor HP</label>
-                <input type="tel" value={noHp} onChange={(e) => setNoHp(e.target.value)} className="w-full border border-gray-300 rounded px-3 py-1.5 md:py-2 text-xs md:text-sm text-gray-900" placeholder="08xxxxxxxxxx" required />
+                <label className="block mb-1 text-[10px] md:text-xs font-medium text-gray-700">
+                  Nomor HP <span className="text-red-600">*</span>
+                </label>
+                <input
+                  id="input-nomor-hp"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={15}
+                  value={noHp}
+                  onChange={(e) => setNoHp(e.target.value.replace(/\D/g, '').slice(0, 15))}
+                  className="w-full border border-gray-300 rounded px-3 py-1.5 md:py-2 text-xs md:text-sm text-gray-900"
+                  placeholder="08xxxxxxxxxx"
+                />
+                <p className="mt-0.5 text-[9px] md:text-[10px] text-gray-500">Wajib diisi — tanpa nomor HP tiket tidak bisa diproses.</p>
               </div>
 
               {error && <p className="text-red-600 text-xs md:text-sm font-bold bg-red-50 p-2 rounded">{error}</p>}
@@ -850,6 +907,16 @@ function LoketJualContent() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* POPUP PERINGATAN — transaksi ditahan sampai data wajib diisi. */}
+      {peringatan && (
+        <PeringatanModal
+          judul={peringatan.judul}
+          pesan={peringatan.pesan}
+          idFokus="input-nomor-hp"
+          onTutup={() => setPeringatan(null)}
+        />
       )}
 
     </div>
