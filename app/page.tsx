@@ -553,6 +553,39 @@ function BerandaContent() {
 
       </div>
 
+      {/* Kartu Cek Jadwal Speed: diletakkan di ATAS kartu Cek Transaksi
+          (permintaan pemilik). Kartu luar tetap putih berisi judul, lalu di
+          dalamnya ada kartu kedua berwarna ungu yang bisa diklik — selebar
+          tombol "Cari Jadwal" di kartu pencarian supaya rupanya sama.
+          Tinggi dijaga ringkas supaya beranda tetap muat satu layar. */}
+      <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm px-[clamp(14px,4vw,20px)] py-[clamp(8px,1.4vh,12px)]">
+        <p className="text-center text-[clamp(13px,2.2vh,16px)] font-bold text-gray-900">
+          Cek Jadwal Speed Hari Ini
+        </p>
+        <button
+          type="button"
+          onClick={() => router.push('/jadwal-kapal')}
+          title="Semua rute & jam keberangkatan hari ini"
+          className="mt-[clamp(5px,1vh,8px)] w-full flex items-center justify-center gap-2 bg-purple-600 text-white py-[clamp(6px,1.2vh,10px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-purple-700 shadow-md transition-colors"
+        >
+          <svg
+            className="w-[clamp(15px,2.4vh,18px)] h-[clamp(15px,2.4vh,18px)] shrink-0"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M8 7V3m8 4V3m-8 8h8M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+            />
+          </svg>
+          Cari Jadwal
+        </button>
+      </div>
+
       {/* Kartu Cek Transaksi / Tiket: dipisah dari kartu pencarian (permintaan
           pemilik) sekaligus menggabungkan tautan "Lupa atau belum cetak
           e-tiket?" supaya cukup satu kartu. */}
@@ -567,29 +600,6 @@ function BerandaContent() {
           </span>
           <span className="block text-[clamp(10px,1.7vh,12px)] text-gray-500">
             Lupa atau belum cetak e-tiket? Cek di sini
-          </span>
-        </span>
-        <svg
-          className="w-[clamp(16px,2.6vh,18px)] h-[clamp(16px,2.6vh,18px)] text-gray-400 shrink-0"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-        </svg>
-      </button>
-
-      {/* Kartu Jadwal Kapal: diletakkan paling bawah (permintaan pemilik) dan
-          judulnya di tengah. Gambar kapal dihapus — cukup teks + panah. */}
-      <button
-        type="button"
-        onClick={() => router.push('/jadwal-kapal')}
-        className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm px-[clamp(14px,4vw,20px)] py-[clamp(10px,1.8vh,16px)] flex items-center justify-center gap-[clamp(6px,1.2vh,10px)] text-center hover:shadow-xl transition-shadow"
-      >
-        <span className="min-w-0">
-          <span className="block text-[clamp(13px,2.2vh,16px)] font-bold text-gray-900">Cek Tiket Speed Hari Ini</span>
-          <span className="block text-[clamp(10px,1.7vh,12px)] text-gray-500">
-            Semua rute &amp; jam keberangkatan
           </span>
         </span>
         <svg

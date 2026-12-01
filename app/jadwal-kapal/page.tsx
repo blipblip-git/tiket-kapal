@@ -294,7 +294,6 @@ export default function JadwalKapalPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [sekarang, setSekarang] = useState(0)
-  const [diperbarui, setDiperbarui] = useState('')
   // Arah rute yang sedang diputar. Disimpan di halaman (bukan di kartu) supaya
   // tombol Reset di kanan atas bisa mengembalikan SEMUA kartu ke arah awal.
   const [dibalik, setDibalik] = useState<Record<string, boolean>>({})
@@ -305,14 +304,9 @@ export default function JadwalKapalPage() {
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data?.error || 'Gagal memuat jadwal.')
 
-    const wita = new Date(Date.now() + 8 * 60 * 60 * 1000)
-
     return {
       rute: Array.isArray(data?.rute) ? (data.rute as Rute[]) : [],
-      tanggal: String(data?.tanggal || ''),
-      diperbarui: `${String(wita.getUTCHours()).padStart(2, '0')}:${String(
-        wita.getUTCMinutes()
-      ).padStart(2, '0')}`
+      tanggal: String(data?.tanggal || '')
     }
   }, [])
 
@@ -321,7 +315,6 @@ export default function JadwalKapalPage() {
       const hasil = await ambilData()
       setRute(hasil.rute)
       setTanggal(hasil.tanggal)
-      setDiperbarui(hasil.diperbarui)
       setSekarang(Date.now())
       setError('')
     } catch (err) {
@@ -339,7 +332,6 @@ export default function JadwalKapalPage() {
         if (!aktif) return
         setRute(hasil.rute)
         setTanggal(hasil.tanggal)
-        setDiperbarui(hasil.diperbarui)
         setSekarang(Date.now())
         setError('')
       } catch (err) {
@@ -467,8 +459,7 @@ export default function JadwalKapalPage() {
         ) : (
           <>
             <p className="mb-3 text-[11px] sm:text-xs text-white/85">
-              Ketuk jam kapal yang ingin dinaiki untuk memilih kursi.
-              Panah <span className="font-bold">&#8646;</span> memutar arah rute.
+              Klik Rute untuk semua kapal atau Nama Kapal untuk pilih kursi
             </p>
             <div className="space-y-4">
               {grup.map((g) => (
@@ -484,12 +475,6 @@ export default function JadwalKapalPage() {
             </div>
           </>
         )}
-
-        <p className="mt-5 text-[11px] text-white/70 leading-relaxed">
-          Baris berwarna abu-abu berarti tiket sudah ditutup (60 menit sebelum
-          berangkat atau kapal sudah berangkat). Jadwal diperbarui otomatis tiap menit.
-          {diperbarui && <> Terakhir diperbarui {diperbarui} WITA.</>}
-        </p>
 
         <button
           type="button"
