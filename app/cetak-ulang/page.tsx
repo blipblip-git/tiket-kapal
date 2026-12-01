@@ -82,6 +82,13 @@ function CetakUlangContent() {
     setHasil([])
     setDetailPilih(null)
 
+    // Kode tiket diterima UTUH seperti di etiket (TKT-1796014938212-A0-523)
+    // maupun potongan belakangnya (A0-523). Dulu dipakai `kode_tiket.eq`
+    // sehingga petugas yang mengetik kode lengkap/berbeda spasi tidak dapat
+    // hasil. Karakter khusus PostgREST , ( ) % * dibuang supaya filter .or()
+    // tidak pecah (bukan bagian dari kode tiket).
+    const kunciAman = kunci.replace(/[,()%*]/g, ' ').trim() || kunci
+
     const { data, error } = await supabase
       .from('pesanan')
       .select(`
@@ -89,7 +96,7 @@ function CetakUlangContent() {
         jadwal:jadwal_id (rute_asal, rute_tujuan, tanggal, jam_berangkat, harga, kapal:kapal_id(nama)),
         kursi:kursi_id (nomor_kursi)
       `)
-      .or(`nama_penumpang.ilike.%${kunci}%,kode_tiket.eq.${kunci}`)
+      .or(`nama_penumpang.ilike.%${kunciAman}%,kode_tiket.ilike.%${kunciAman}%`)
       .eq('status', 'paid')
       .is('induk_id', null) // balita yang menempel di tiket dewasa tidak dicetak ulang sendiri
 

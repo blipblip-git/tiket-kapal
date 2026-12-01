@@ -156,10 +156,10 @@ export default function LaporanAgenPage() {
 
   const dataTerpilih = laporan.find((l) => l.jam === jamTerpilih)
 
-  const potongKode = (kode: string) => {
-    if (!kode) return '-'
-    return kode.length > 6 ? kode.slice(-6) : kode
-  }
+  // Kode tiket ditampilkan UTUH (TKT-1796014938212-A0-523) supaya sama dengan
+  // yang tercetak di etiket. Dulu hanya 6 karakter terakhir (mis. "A0-523")
+  // sehingga petugas tidak bisa mencocokkan laporan dengan etiket.
+  const potongKode = (kode: string) => (kode ? kode : '-')
 
   const formatTanggal = (tgl: string) => {
     if (!tgl) return '-'
