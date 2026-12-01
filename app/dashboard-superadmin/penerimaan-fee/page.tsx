@@ -86,16 +86,45 @@ function PenerimaanFeeContent() {
   useEffect(() => {
     async function loadData() {
       const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { router.push('/superadmin'); return }
+      if (!user) {
+        setError(
+          'Sesi Superadmin tidak ditemukan di browser ini. Supabase hanya menyimpan satu sesi login per browser, ' +
+          'jadi login Admin Utama / agen / petugas di browser yang sama menimpa sesi Superadmin. Login Superadmin lagi, ' +
+          'atau pakai jendela incognito terpisah khusus Superadmin.'
+        )
+        setLoading(false)
+        return
+      }
 
-      const { data: p, error: errP } = await supabase
+      // Akun staf memakai Supabase Auth terpisah (profiles.auth_user_id), jadi
+      // yang muncul di sini bisa saja sesi staf — bukan Superadmin.
+      type ProfilSesi = { id: string; role: string | null; nama: string | null; nama_perusahaan: string | null }
+      const kolomProfil = 'id, role, nama, nama_perusahaan'
+
+      const { data: langsung } = await supabase
         .from('profiles')
-        .select('id, role')
+        .select(kolomProfil)
         .eq('id', user.id)
-        .single()
+        .maybeSingle()
 
-      if (errP || !p || (p.role || '').trim().toLowerCase() !== 'superadmin') {
-        setError('Akses ditolak. Halaman ini khusus Superadmin.')
+      let profil = (langsung as ProfilSesi | null) || null
+      if (!profil) {
+        const { data: viaAuth } = await supabase
+          .from('profiles')
+          .select(kolomProfil)
+          .eq('auth_user_id', user.id)
+          .maybeSingle()
+        profil = (viaAuth as ProfilSesi | null) || null
+      }
+
+      if ((profil?.role || '').trim().toLowerCase() !== 'superadmin') {
+        const siapa = profil
+          ? `${String(profil.nama_perusahaan || profil.nama || 'akun lain').trim()} (role ${profil.role || '-'})`
+          : 'akun lain'
+        setError(
+          `Browser ini sedang login sebagai ${siapa}, bukan Superadmin. ` +
+          'Disimpan hanya satu sesi per browser: logout dulu, lalu login Superadmin untuk membuka halaman ini.'
+        )
         setLoading(false)
         return
       }
@@ -138,7 +167,22 @@ function PenerimaanFeeContent() {
 
 
   if (loading) return <MemuatPenuh gelap />
-  if (error) return <p className="p-6 text-center text-red-500 bg-gray-900 min-h-screen">{error}</p>
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-900 p-6 text-white flex items-center justify-center">
+        <div className="w-full max-w-lg bg-red-950 border border-red-800 rounded-xl p-5">
+          <p className="text-sm font-bold text-red-200">Akses ditolak</p>
+          <p className="text-xs text-red-100 mt-2 leading-relaxed">{error}</p>
+          <button
+            onClick={() => router.push('/superadmin')}
+            className="mt-4 bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded text-xs font-bold"
+          >
+            Login Superadmin
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   const daftarRingkas = Object.entries(ringkas)
 
@@ -274,6 +318,10 @@ function PenerimaanFeeContent() {
           <p className="mt-2 text-[11px] text-gray-400">
             Fee offline = potongan penjualan pemilik. Fee online = biaya admin yang dibayar pembeli (pendapatan platform, bukan potongan pemilik).
             Nilai dibekukan di setiap transaksi; transaksi lama tanpa catatan fee dihitung memakai fee penyewa yang berlaku sekarang.
+          </p>
+          <p className="mt-1 text-[11px] text-amber-200">
+            Catatan: tiket dihitung menurut <span className="font-bold">tanggal keberangkatan</span> untuk seluruh bulan ini, bukan tanggal pembelian.
+            Jadi total tiket di sini bisa lebih banyak daripada laporan harian 1 tanggal (contoh: tiket yang berangkat 25 Desember ikut terhitung walau dibeli 25 November).
           </p>
         </div>
 

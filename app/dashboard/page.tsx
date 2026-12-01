@@ -43,6 +43,11 @@ function DashboardAdminContent() {
   const [reloadKey, setReloadKey] = useState(0)
   const [error, setError] = useState('')
   const [totalPenjualan, setTotalPenjualan] = useState(0)
+  // Jumlah penumpang dipisah: tiket dewasa (yang menghasilkan pendapatan) dan
+  // balita (gratis). Angkanya harus sama dengan kolom T / BALITA di Laporan
+  // Gabungan Harian, supaya admin bisa mencocokkan sendiri tanpa buka laporan.
+  const [totalTiket, setTotalTiket] = useState(0)
+  const [totalBalita, setTotalBalita] = useState(0)
   const [tanggal, setTanggal] = useState(() => tanggalWITA())
 
   const [teks, setTeks] = useState({
@@ -115,14 +120,20 @@ function DashboardAdminContent() {
       )
 
       let total = 0
+      let jumlahTiket = 0
+      let jumlahBalita = 0
       daftarPesanan.forEach((item) => {
         if (!item.jadwal) return
         if (!cocokOperator(item.jadwal, operatorId, petaOperatorKapal)) return
-        // Balita tidak menambah pendapatan; hanya tiket dewasa yang dihitung.
-        if (!item.is_balita) total += Number(item.jadwal.harga || 0)
+        // Balita tidak menambah pendapatan: dihitung terpisah.
+        if (item.is_balita) { jumlahBalita += 1; return }
+        jumlahTiket += 1
+        total += Number(item.jadwal.harga || 0)
       })
 
       setTotalPenjualan(total)
+      setTotalTiket(jumlahTiket)
+      setTotalBalita(jumlahBalita)
       setRefreshing(false)
       setLoading(false)
     }
@@ -259,9 +270,19 @@ function DashboardAdminContent() {
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <p className="text-2xl md:text-3xl font-extrabold text-gray-900">
-              {formatRupiah(totalPenjualan)}
-            </p>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p className="text-2xl md:text-3xl font-extrabold text-gray-900">
+                {formatRupiah(totalPenjualan)}
+              </p>
+              <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs md:text-sm font-bold text-blue-800 whitespace-nowrap">
+                {totalTiket} tiket
+              </span>
+              {totalBalita > 0 && (
+                <span className="text-xs md:text-sm font-bold text-gray-500 whitespace-nowrap">
+                  + {totalBalita} balita
+                </span>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => router.push(`/laporan-gabungan?tanggal=${tanggal}`)}

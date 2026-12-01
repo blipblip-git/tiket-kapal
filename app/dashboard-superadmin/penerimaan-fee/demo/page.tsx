@@ -29,6 +29,14 @@ type HasilFeeDemo = {
   penyewa: RingkasPenyewa[]
 }
 
+/** Profil yang sedang dipegang browser (Superadmin, atau staf hasil /login). */
+type ProfilSesi = {
+  id: string
+  role: string | null
+  nama: string | null
+  nama_perusahaan: string | null
+}
+
 export default function PenerimaanFeeDemoPage() {
   const router = useRouter()
   // Server snapshot kosong supaya prerender tidak memanggil new Date(); browser
@@ -42,6 +50,9 @@ export default function PenerimaanFeeDemoPage() {
   const bulan = bulanPilihan ?? bulanBrowser
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  // Alasan sesi ditolak (bukan error baca data). Ditampilkan sebagai penjelasan
+  // + tombol login, bukan tendangan diam-diam ke /superadmin seperti dulu.
+  const [pesanSesi, setPesanSesi] = useState('')
   const [hasil, setHasil] = useState<HasilFeeDemo | null>(null)
 
   useEffect(() => {
@@ -50,21 +61,49 @@ export default function PenerimaanFeeDemoPage() {
     async function loadData() {
       setLoading(true)
       setError('')
+      setPesanSesi('')
 
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) {
-        router.push('/superadmin')
+        setPesanSesi(
+          'Browser ini tidak memegang sesi Superadmin. Supabase hanya menyimpan SATU sesi login per browser: ' +
+          'kalau tadi kamu login sebagai Admin Utama / agen / petugas di browser yang sama, sesi Superadmin ikut tertimpa. ' +
+          'Login Superadmin lagi, atau pakai jendela incognito terpisah khusus Superadmin.'
+        )
+        setLoading(false)
         return
       }
 
-      const { data: profil } = await supabase
+      // Akun staf memakai Supabase Auth terpisah (profiles.auth_user_id), jadi
+      // sesi staf pun bisa muncul di sini. Keduanya sama-sama bukan Superadmin.
+      const kolomProfil = 'id, role, nama, nama_perusahaan'
+      const { data: profilId } = await supabase
         .from('profiles')
-        .select('id, role')
+        .select(kolomProfil)
         .eq('id', session.user.id)
         .maybeSingle()
 
-      if (!profil || (profil.role || '').trim().toLowerCase() !== 'superadmin') {
-        router.push('/superadmin')
+      let profil = (profilId as ProfilSesi | null) || null
+      if (!profil) {
+        const { data: profilAuth } = await supabase
+          .from('profiles')
+          .select(kolomProfil)
+          .eq('auth_user_id', session.user.id)
+          .maybeSingle()
+        profil = (profilAuth as ProfilSesi | null) || null
+      }
+
+      const role = (profil?.role || '').trim().toLowerCase()
+      if (role !== 'superadmin') {
+        const siapa = profil
+          ? `${String(profil.nama_perusahaan || profil.nama || 'akun lain').trim()} (role ${profil.role || '-'})`
+          : 'akun lain'
+        setPesanSesi(
+          `Browser ini sedang login sebagai ${siapa}, bukan Superadmin. ` +
+          'Supabase hanya menyimpan satu sesi per browser, jadi login penyewa/staf tadi menimpa sesi Superadmin. ' +
+          'Logout dulu, lalu login Superadmin untuk membuka halaman ini.'
+        )
+        setLoading(false)
         return
       }
 
@@ -127,7 +166,26 @@ export default function PenerimaanFeeDemoPage() {
           <p className="text-xs text-gray-400">Data demo dihitung ulang saat bulan diganti.</p>
         </div>
 
-        {loading ? (
+        {pesanSesi ? (
+          <div className="bg-red-950 border border-red-800 rounded-xl p-5">
+            <p className="text-sm font-bold text-red-200">Sesi Superadmin tidak aktif di browser ini</p>
+            <p className="text-xs text-red-100 mt-2 leading-relaxed">{pesanSesi}</p>
+            <div className="flex flex-wrap gap-2 mt-4">
+              <button
+                onClick={() => router.push('/superadmin')}
+                className="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded text-xs font-bold"
+              >
+                Login Superadmin
+              </button>
+              <button
+                onClick={() => router.push('/dashboard-superadmin/penerimaan-fee')}
+                className="bg-gray-800 text-white px-3 py-2 rounded text-xs font-bold border border-gray-700 hover:bg-gray-700"
+              >
+                &larr; Kembali ke Penerimaan Fee
+              </button>
+            </div>
+          </div>
+        ) : loading ? (
           <MemuatPenuh teks="Memuat fee demo..." />
         ) : error ? (
           <div className="bg-red-950 border border-red-800 rounded-xl p-5">
