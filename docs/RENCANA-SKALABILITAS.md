@@ -177,8 +177,15 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
   - **Pemicu:** `app/api/cron/bersih/route.ts` + `vercel.json` (`30 17 * * *` UTC =
     **01:30 WITA**). Jendela dipilih karena semua keberangkatan 08:40–15:20, loket
     tutup 17:00, masa bayar online 15 menit — online tetap 24 jam tanpa terganggu.
-    Pengaman: `CRON_SECRET` (kalau diset) atau penanda `x-vercel-cron`/UA
-    `vercel-cron`; tanpa itu endpoint menolak 403.
+    Pengaman: `CRON_SECRET` (kalau diset, Vercel Cron mengirim
+    `Authorization: Bearer …` dan **hanya** header itu yang diterima) atau
+    penanda `x-vercel-cron`/UA `vercel-cron` sebagai cadangan; tanpa keduanya
+    endpoint menolak 403. Penanda itu bisa dipalsukan siapa pun
+    (`curl -H 'x-vercel-cron: 1'` dari laptop berhasil), jadi begitu
+    `CRON_SECRET` ada, cabang penanda ditutup — kode: `diizinkan()`. Selama
+    `CRON_SECRET` belum diset, pemalsuan itu tidak merusak data: kursi hanya
+    dihapus kalau kosong **dan** tak dirujuk pesanan, kunci hanya dilepas kalau
+    memang sudah lewat masa bayar.
   - **Bukti uji (DEMO `wymrqolithdsreganqpr`, 2 Des 2026):** uji di DEMO dalam transaksi
     lalu `rollback` — jadwal dibuat tua + 3 kursi kosong buatan: 53 kursi →
     **7 tersisa** (semua kursi yang dirujuk pesanan tetap ada), 46 kosong

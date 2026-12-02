@@ -13,9 +13,11 @@
 // request per 100 baris. Di 8.000 kursi/hari itu tumbuh jadi ribuan request dan
 // job bisa berjalan puluhan menit. Satu perintah SQL selesai dalam hitungan detik.
 //
-// Pengaman: CRON_SECRET (kalau diset di Vercel, Vercel Cron mengirim header
-// Authorization otomatis) atau penanda x-vercel-cron/user-agent vercel-cron.
-// Tanpa itu endpoint menolak, supaya tidak bisa dipicu sembarang orang.
+// Pengaman: CRON_SECRET. Kalau diset di Vercel, Vercel Cron mengirim header
+// Authorization otomatis dan hanya header itu yang diterima. Kalau belum diset,
+// penanda x-vercel-cron/user-agent vercel-cron dipakai sebagai cadangan (header
+// itu bisa dipalsukan, jadi sebaiknya CRON_SECRET diisi). Tanpa keduanya
+// endpoint menolak, supaya tidak bisa dipicu sembarang orang.
 
 import { NextResponse } from 'next/server'
 import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
@@ -35,10 +37,20 @@ function diizinkan(request: Request): { ok: boolean; cara: string } {
   const rahasia = String(process.env.CRON_SECRET || '').trim()
   const otorisasi = String(request.headers.get('authorization') || '')
 
-  if (rahasia && otorisasi === `Bearer ${rahasia}`) return { ok: true, cara: 'secret' }
+  // Kalau CRON_SECRET diset, HANYA header Authorization yang diterima. Penanda
+  // `x-vercel-cron` sengaja tidak dipakai di cabang ini karena siapa pun bisa
+  // mengirim header itu sendiri (sudah dibuktikan dengan `curl -H` dari laptop),
+  // sehingga orang luar bisa memaksa housekeeping jalan kapan saja.
+  // Vercel Cron otomatis mengirim `Authorization: Bearer $CRON_SECRET`.
+  if (rahasia) {
+    if (otorisasi === `Bearer ${rahasia}`) return { ok: true, cara: 'secret' }
+    return { ok: false, cara: 'ditolak' }
+  }
 
-  // Vercel Cron mengirim penanda ini. Dipakai sebagai cadangan supaya job tetap
-  // jalan walau CRON_SECRET belum diisi di dashboard.
+  // Rahasia belum diset: job tetap harus jalan, jadi penanda Vercel dipakai
+  // sebagai cadangan. Celahnya sempit (lihat catatan di atas) dan tidak bisa
+  // merusak data: kursi hanya dihapus kalau kosong DAN tidak dirujuk pesanan,
+  // kunci hanya dilepas kalau memang sudah lewat masa bayar.
   const penanda = String(request.headers.get('x-vercel-cron') || '')
   const agen = String(request.headers.get('user-agent') || '').toLowerCase()
   if (penanda || agen.includes('vercel-cron')) return { ok: true, cara: 'vercel-cron' }
