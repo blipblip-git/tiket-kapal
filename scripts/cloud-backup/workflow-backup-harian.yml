@@ -1,0 +1,74 @@
+# ============================================================================
+# BACKUP HARIAN SUPABASE DI CLOUD — GRATIS (Rp0)
+# ----------------------------------------------------------------------------
+# JANGAN taruh file ini di .github/workflows/ repo APLIKASI (repo publik →
+# artifact-nya bisa diunduh siapa saja, isinya NIK/HP/hash password).
+#
+# Cara pakai (sekali saja, ±5 menit):
+#   1. Buat repo GitHub BARU berstatus PRIVATE, mis. `tiket-kapal-backup`.
+#   2. Di repo privat itu: Settings → Secrets and variables → Actions →
+#      New repository secret, tambahkan DUA secret:
+#        NEXT_PUBLIC_SUPABASE_URL     = https://xxxx.supabase.co
+#        SUPABASE_SERVICE_ROLE_KEY    = service_role key (server-only)
+#   3. Salin file ini ke repo privat itu sebagai `.github/workflows/backup-harian.yml`.
+#   4. Tab Actions → "Backup harian Supabase" → Run workflow (uji manual).
+#   5. Setelah sukses, buka artifact `backup-<nomor>` lalu "Download".
+#      Kalau langkah ini berhasil, jadwal harian 02:07 WITA otomatis jalan.
+#
+# Biaya: repo privat Free = 2.000 menit Actions/bulan (job ini ±2-3 menit/hari
+# ≈ 70-90 menit/bulan) + penyimpanan artifact 500 MB (30 hari × ±3 MB ≈ 90 MB).
+# ============================================================================
+
+name: Backup harian Supabase
+
+on:
+  schedule:
+    # 02:07 WITA = 18:07 UTC hari sebelumnya (WITA = UTC+8)
+    - cron: '7 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Ambil skrip backup dari repo aplikasi (publik, tanpa token)
+        uses: actions/checkout@v4
+        with:
+          repository: blipblip-git/tiket-kapal
+          path: app
+
+      - name: Siapkan Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Jalankan backup (REST + verifikasi jumlah baris per tabel)
+        working-directory: app
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/backup-data.mjs --out "$GITHUB_WORKSPACE/backups" --keep 30
+
+      - name: Periksa manifest (tidak boleh ada tabel galat)
+        run: |
+          set -euo pipefail
+          folder=$(ls -1d "$GITHUB_WORKSPACE"/backups/db-* | tail -1)
+          echo "Folder backup: $folder"
+          cat "$folder/manifest.json"
+          if grep -q '"galat"' "$folder/manifest.json"; then
+            echo "::error::Ada tabel yang gagal dicadangkan — lihat manifest di atas."
+            exit 1
+          fi
+          du -sh "$folder"
+
+      - name: Unggah artifact (retensi 30 hari)
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ github.run_number }}
+          path: backups/
+          retention-days: 30
+          if-no-files-found: error

@@ -1,0 +1,215 @@
+# RENCANA SKALABILITAS — SIAP RATUSAN KAPAL
+
+**Dibuat:** 2 Desember 2026 · **Status:** BACKLOG (belum dikerjakan, menunggu perintah "gas")
+
+Dokumen ini adalah **daftar kerja yang menggantung** supaya kesiapan "ratusan kapal"
+tidak lupa saat pekerjaan lain datang. Isinya hasil audit kode + query produksi,
+bukan perkiraan. Setiap butir punya: bukti, cara perbaiki, dan **definisi selesai**.
+
+> Aturan: satu butir = satu commit. Kalau butir dikerjakan, centang di sini dan
+> tulis commit-nya supaya sesi/agent berikutnya tahu sudah beres.
+
+---
+
+## 1. Posisi hari ini (terukur, 2 Des 2026)
+
+| Ukuran | Nilai sekarang | Kapan mulai bahaya |
+|---|---|---|
+| Kapal | 4 | — |
+| Template jadwal | 8 (Tanjung Selatan ↔ Tarakan, Tanjung Batu ↔ Berau) | — |
+| Jadwal per hari | 8 | 600+ |
+| Baris `kursi` | 1.100 | 1 juta+ |
+| `kursi_pakai` | 25 | — |
+| Pesanan | 30 | 100.000+ |
+| Ukuran database | **14 MB** (free plan 500 MB) | ~60 MB/bulan saat 300 kapal |
+| Halaman publik | `/cari-tiket`, `/jadwal-kapal`, `/api/publik/jadwal-hari-ini` | — |
+
+**Kesimpulan:** hari ini **aman dan cepat**. Yang belum siap adalah **halaman
+internal** (loket, agen, laporan, superadmin) dan **pertumbuhan tabel `kursi`**.
+
+Skala asumsi "ratusan kapal": **300 kapal aktif**, rata-rata 2 jadwal/hari,
+40 kursi → **600 jadwal/hari**, **24.000 baris `kursi`/hari** (~2 MB/hari),
+~2.000 tiket/hari di musim ramai.
+
+---
+
+## 2. Temuan audit (bukti dari kode)
+
+### T1 — Batas 1.000 baris PostgREST terpotong tanpa error 🔴 (paling berbahaya)
+Supabase/PostgREST mengembalikan **maksimal 1000 baris** per request. Halaman yang
+mengambil data tanpa `.range()`/paginasi akan **kehilangan baris tanpa pesan error**.
+Akibatnya laporan omzet/fee/rekap **tampil lebih kecil dari seharusnya** dan tetap
+terlihat "wajar" — ini yang membuat pemilik salah ambil keputusan.
+
+Halaman terdampak (query `pesanan`/`jadwal` tanpa paginasi):
+`app/laporan/page.tsx`, `app/laporan-bulanan/page.tsx`, `app/laporan-kasir/page.tsx`,
+`app/laporan-gabungan/page.tsx`, `app/laporan-gabungan-bulanan/page.tsx`,
+`app/laporan-penjualan-keberangkatan/page.tsx`, `app/laporan-operator/page.tsx`,
+`app/rekap-bagi-hasil/page.tsx`, `app/rekap-bagi-hasil-kapal/page.tsx`,
+`app/agen/laporan/page.tsx`, `app/syahbandar/page.tsx`,
+`app/daftar-penumpang/page.tsx`, `app/superadmin/pusat-kontrol/pembayaran/page.tsx`.
+
+Sudah benar (jangan diubah): `app/backup-data/page.tsx` (memakai `.range()`).
+
+### T2 — N+1 query kursi per jadwal 🔴 (biang kelambatan loket/agen)
+Setiap jadwal memanggil `nomorKursiTerpakai()` → `ambilInfoPerjalanan()` (1 query) +
+`ambilPemakaianKursi()` (1 query), kadang ditambah `select kursi` (1 query).
+Dengan 600 jadwal/hari ⇒ **1.200–1.800 request berurutan** dari browser,
+ditambah latensi internet loket ⇒ halaman bisa 30–60 detik atau terlihat "hang".
+
+Pemakai: `app/dashboard/loket/page.tsx`, `app/cari-tiket/page.tsx` (sudah ada cache
+per keberangkatan, tapi tetap 2 query per keberangkatan unik),
+`app/agen/jual-tiket/page.tsx`, `app/agen/loket-jual/page.tsx`, `app/loket-jual/page.tsx`,
+`app/kursi/page.tsx`.
+
+### T3 — `pastikanKursi()` cek kursi satu per satu 🟠
+`lib/jadwalHarian.ts` → untuk **setiap** jadwal: `select id from kursi where jadwal_id = ? limit 1`.
+600 jadwal ⇒ 600 query hanya untuk bertanya "kursi sudah dibuat?".
+
+### T4 — `siapkan-jadwal` membuat kursi seharian dalam satu payload 🟠
+`app/api/publik/siapkan-jadwal/route.ts` membuat kursi untuk **semua** jadwal hari itu
+(600 × 40 = 24.000 baris dalam satu `insert`). Risiko timeout/payload terlalu besar,
+dan endpoint publik bisa dipanggil siapa saja (walau sudah ada rate limit + guard origin).
+
+### T5 — Tabel `kursi` tumbuh tanpa batas 🟠
+24.000 baris/hari ≈ 60 MB/bulan. Skrip pembersih **sudah ada**
+(`scripts/bersih-kursi.mjs`, `npm run bersih:kursi`) tapi **belum ada cron** dan belum
+pernah dijalankan di produksi.
+
+### T6 — Kuota penyedia (bukan bug, tapi perlu keputusan uang)
+- Supabase Free: DB 500 MB, **project di-pause setelah 1 minggu tanpa aktivitas**,
+  **tanpa backup otomatis**.
+- Vercel Hobby: 100 GB transfer, 1 juta invocation, log hanya 1 jam, lewat kuota =
+  fitur berhenti (bukan ditagih).
+
+### T7 — Yang sudah benar (jangan "diperbaiki")
+- `app/api/publik/jadwal-hari-ini/route.ts`: jumlah query **tetap** (4–5), tidak
+  tergantung jumlah kapal → halaman publik tetap ringan.
+- `sinkronJadwalHarian()` memakai batch `upsert`, bukan insert per baris.
+- Index penting sudah ada (`supabase/index-tambahan.sql`, `kursi_pakai` di
+  `supabase/kursi-segmen.sql`): `jadwal(tanggal,rute_asal,status)`,
+  `jadwal(operator_id,tanggal)`, `kursi(jadwal_id,status)`,
+  `pesanan(kode_tiket)`, `pesanan(nomor_hp)`, `pembayaran(pesanan_id)`,
+  `kursi_pakai(keberangkatan_key,nomor_kursi)`.
+- Penjagaan API publik: rate limit bersama, `lib/publikGuard.ts`, RLS + GRANT.
+
+
+---
+
+## 3. DAFTAR TODO (belum dikerjakan)
+
+Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan.
+
+### P0 — wajib sebelum kapal menembus ~50 (menyelamatkan kebenaran angka)
+
+- [ ] **P0-1 Paginasi semua query laporan** (T1)
+  - Buat helper bersama `lib/ambilSemua.ts` → `ambilSemuaPaginasi(query, {halaman:1000})`
+    yang melakukan loop `.range(dari, sampai)` sampai habis (aman untuk 0 baris).
+  - Pakai di 13 halaman pada T1 (khusus `pesanan` & `jadwal`; query detail per 1
+    jadwal/tiket tidak perlu diubah).
+  - **Selesai bila:** dibuat 1.200 pesanan uji di DEMO → total baris di
+    `/laporan-bulanan` = 1.200 (sebelumnya berhenti di 1.000), dan angka omzet
+    sama dengan `select count(*)` di SQL Editor.
+
+- [ ] **P0-2 Hilangkan N+1 kursi di loket/agen** (T2)
+  - Tambah satu fungsi `pemakaianKursiBanyak(sb, daftarJadwal[])`:
+    1 query `kursi_pakai` untuk semua `keberangkatan_key` (`in (...)`), lalu hitung
+    nomor terpakai per kunci di memori. Tidak perlu RPC dulu.
+  - Ganti pemanggilan `nomorKursiTerpakai()` di dalam loop pada
+    `dashboard/loket`, `cari-tiket`, `agen/jual-tiket`, `agen/loket-jual`,
+    `loket-jual` menjadi 1 panggilan batch sebelum loop.
+  - **Selesai bila:** `/dashboard/loket` dengan 600 jadwal uji memakai
+    ≤ 10 request Supabase (cek tab Network) dan tampil < 3 detik.
+
+### P1 — wajib sebelum 100 kapal
+
+- [ ] **P1-1 `pastikanKursi()` satu query** (T3): ambil semua `jadwal_id` yang sudah
+  punya kursi lewat `.in('jadwal_id', ids)`, lalu insert sisanya **dibatch 1.000 baris**.
+- [ ] **P1-2 `siapkan-jadwal` tidak lagi membuat kursi seharian** (T4): buat kursi
+  hanya untuk `jadwal_id` yang diminta (atau pindahkan pembuatan kursi ke server saat
+  jadwal dibuat), batch 1.000 baris/insert.
+- [ ] **P1-3 Cron pembersih kursi** (T5): jalankan `npm run bersih:kursi -- --hari 180`
+  (dry-run dulu, lihat angkanya, baru `--jalankan`), lalu pasang cron harian/mingguan
+  di mesin lokal **dan** tambahkan langkah yang sama di workflow backup cloud
+  (`docs/BACKUP-CLOUD.md`) supaya tetap jalan walau laptop mati.
+- [ ] **P1-4 Index tambahan** (ukur dulu dengan `explain analyze`):
+  `kursi_pakai(keberangkatan_key)` sudah ada; kandidat berikutnya
+  `pesanan(jadwal_id, status)` dan `template_jadwal(aktif, rute_asal)`.
+  Jangan tambah index tanpa query yang terbukti lambat.
+- [ ] **P1-5 Halaman laporan: tampilkan jumlah & batas** — kalau data > 5.000 baris,
+  jangan render semua ke tabel browser; tampilkan ringkasan + tombol "unduh CSV".
+
+### P2 — sebelum 300 kapal / sebelum ramai
+
+- [ ] **P2-1 Uji beban di DEMO**: isi project demo dengan 300 kapal + 600 jadwal/hari
+  (skrip seed), lalu ukur waktu muat `/cari-tiket`, `/dashboard/loket`,
+  `/agen/jual-tiket`, `/laporan-bulanan`. Target: **semua < 3 detik**.
+- [ ] **P2-2 Naik paket** (keputusan uang, lihat §6): Supabase Pro (backup harian,
+  tanpa pause, DB 8 GB) dan Vercel Pro (log 1 hari, support, spend cap).
+- [ ] **P2-3 Pantau query lambat**: Supabase → Reports/Query Performance, simpan
+  `explain analyze` query terberat ke dokumen ini setiap bulan.
+- [ ] **P2-4 Cache halaman publik**: `/jadwal-kapal` dan `/cari-tiket` boleh
+  `revalidate` 30–60 detik (harga/jadwal tidak berubah per detik) untuk memotong
+  beban DB saat musim ramai.
+
+### P3 — kalau kapal sudah benar-benar ratusan
+
+- [ ] **P3-1 Berhenti materialisasi tabel `kursi`**: hitung kursi dari
+  `kapasitas kapal` + `kursi_pakai` (model segmen sudah mendukung). Ini menghapus
+  pertumbuhan terbesar di database.
+- [ ] **P3-2 Arsip pesanan lama**: tabel `pesanan` 1 tahun > 500.000 baris →
+  pisahkan arsip per tahun atau ringkas ke tabel rekap bulanan.
+- [ ] **P3-3 Realtime/websocket** untuk ketersediaan kursi (kalau loket & agen jual
+  bersamaan dan saling butuh angka live).
+
+---
+
+## 4. Definisi "siap ratusan kapal"
+
+Semua ini harus benar **sekaligus**:
+
+1. Laporan & rekap = angka SQL (`count(*)`, `sum`) untuk rentang tanggal yang sama.
+2. Tidak ada halaman internal yang butuh > 3 detik pada 600 jadwal/hari.
+3. Jumlah request Supabase per halaman ≤ 10 dan **tidak tumbuh** mengikuti jumlah kapal.
+4. `/api/publik/jadwal-hari-ini` tetap ≤ 5 query.
+5. Database tidak tumbuh > 50 MB/bulan pada 300 kapal (kursi lama dibersihkan).
+6. Backup harian ada **di luar laptop** dan sudah pernah diuji restore 1 tabel.
+7. Ada catatan kapasitas: berapa kapal/jadwal/hari yang sudah diuji, tanggal uji.
+
+---
+
+## 5. Cara menguji tanpa mengganggu produksi
+
+1. Pakai project **DEMO** (`demo.lintasair.com` + Supabase terpisah), bukan produksi.
+2. Seed: 300 kapal, 600 `template_jadwal`, lalu panggil `sinkronJadwalHarian` untuk
+   1 tanggal (menghasilkan ~600 jadwal + ~24.000 kursi).
+3. Ukur: DevTools → Network (jumlah request & waktu), dan
+   `select count(*) from kursi` di SQL Editor.
+4. Sesudah uji, bersihkan (`npm run bersih:kursi -- --hari 1 --paksa --jalankan`)
+   supaya project demo tidak ikut membengkak.
+
+---
+
+## 6. Keputusan uang yang menunggu (belum diputuskan)
+
+| Item | Biaya | Kapan perlu |
+|---|---|---|
+| Supabase Pro (backup harian + tanpa pause) | $25/bln | Sebelum jualan sungguhan (Free bisa di-pause 1 minggu idle) |
+| Vercel Pro (log 1 hari, support, spend cap) | $20/bln | Saat trafik harian mulai ramai / butuh investigasi error |
+| Cloud backup Rp0 | Rp0 | **Sekarang** — lihat `docs/BACKUP-CLOUD.md` |
+
+---
+
+## 7. Butir lain yang masih menggantung (di luar skala kapal)
+
+- [ ] **Data rute Tanjung Batu → Tarakan**: template produksi `hari_operasi` hanya
+  `selasa, kamis, sabtu` sehingga rute tidak muncul di hari lain (bukan bug kode).
+  Perlu keputusan pemilik: jadikan 7 hari atau biarkan 3 hari.
+- [ ] **Payment gateway asli** (QRIS masih simulasi; status `paid` bisa dibuat manual).
+- [ ] **Drop `password_plain`** setelah fallback plaintext dibersihkan.
+- [ ] **Rate limit bersama** (Redis/Upstash) supaya tidak reset saat deploy.
+- [ ] **OTP nomor HP pembeli online** (sekarang nomor belum diverifikasi).
+- [ ] **Kunci Superadmin saat produksi** (filter `operator_id` juga untuk Superadmin).
+- [ ] **Verifikasi mobile** tiket 4 kolom (nama kapal–harga–jam–status) di HP asli
+  setelah deploy berikutnya, termasuk nama kapal panjang.
+

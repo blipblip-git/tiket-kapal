@@ -6,6 +6,10 @@ Backup otomatis untuk project **tiket-kapal** (Supabase). Dua metode, satu perin
 bash scripts/backup-db.sh      # atau: npm run backup (khusus metode REST)
 ```
 
+> **Salinan di cloud (Rp0):** backup harian yang tetap jalan walau laptop mati ada di
+> **`docs/BACKUP-CLOUD.md`** (GitHub Actions + repo privat). Dokumen ini hanya mengurus
+> backup di mesin lokal.
+
 | Metode | Kapan dipakai | Isi yang dicadangkan |
 |---|---|---|
 | `pg_dump` | `pg_dump` terpasang **dan** env `SUPABASE_DB_URL` diisi | Skema + seluruh data (kecuali `auth.users`) |
@@ -103,5 +107,7 @@ pg_restore --no-owner --no-privileges --data-only --dbname "$SUPABASE_DB_URL" db
 - [ ] `bash scripts/backup-db.sh` selesai tanpa baris `GAGAL`.
 - [ ] `manifest.json` menunjukkan `baris` = `dicek` untuk semua tabel.
 - [ ] Cron sudah terpasang dan log muncul keesokan harinya.
-- [ ] Salinan disimpan juga di luar mesin ini (flashdisk/Google Drive) minimal 1×/minggu —
-      backup yang hanya ada di laptop yang sama tidak menolong saat laptop rusak/hilang.
+- [ ] Salinan disimpan juga di luar mesin ini minimal 1×/minggu — backup yang hanya ada
+      di laptop yang sama tidak menolong saat laptop rusak/hilang.
+- [ ] Backup otomatis di cloud (Rp0: GitHub Actions + repo privat) sudah aktif dan
+      run manual pertamanya hijau → **`docs/BACKUP-CLOUD.md`**.
