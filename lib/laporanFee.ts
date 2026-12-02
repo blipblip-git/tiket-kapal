@@ -281,10 +281,15 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
   if (penjualList.length === 0) return kosong
 
   const pakaiSnapshot = await feePesananAda()
+  // `!inner` WAJIB: di PostgREST, filter `jadwal.tanggal` pada embed tanpa
+  // `!inner` hanya mengosongkan objek jadwal (left join) — baris induk tetap
+  // terambil semua. Dengan `!inner` penyaringan benar-benar dilakukan di SQL,
+  // jadi laporan tidak menyeret seluruh riwayat pesanan (batas 1000 baris
+  // PostgREST bisa memotong data tanpa error).
   const kolom = [
     'id, is_balita, kanal, petugas_jual',
     pakaiSnapshot ? 'fee_agen, fee_platform' : '',
-    'jadwal:jadwal_id (tanggal, jam_berangkat, rute_asal, operator_id, kapal_id, harga, kapal:kapal_id(nama))',
+    'jadwal:jadwal_id!inner (tanggal, jam_berangkat, rute_asal, operator_id, kapal_id, harga, kapal:kapal_id(nama))',
     'pembayaran:pembayaran (metode)'
   ]
     .filter(Boolean)
@@ -621,7 +626,7 @@ export async function muatRincianFee(opts: {
       `
       id, nama_penumpang, kode_tiket, is_balita, petugas_jual, created_at,
       ${pakaiSnapshot ? 'fee_agen,' : ''}
-      jadwal:jadwal_id (tanggal, jam_berangkat, kapal_id, harga, kapal:kapal_id(nama)),
+      jadwal:jadwal_id!inner (tanggal, jam_berangkat, kapal_id, harga, kapal:kapal_id(nama)),
       kursi:kursi_id (nomor_kursi),
       pembayaran:pembayaran (metode)
     `
@@ -721,7 +726,7 @@ export async function muatLaporanFeePlatform(opts: {
   const kolom = [
     'id, is_balita, kanal, petugas_jual',
     pakaiSnapshot ? 'fee_platform' : '',
-    'jadwal:jadwal_id (tanggal, jam_berangkat, rute_asal, operator_id, kapal_id, kapal:kapal_id(nama))'
+    'jadwal:jadwal_id!inner (tanggal, jam_berangkat, rute_asal, operator_id, kapal_id, kapal:kapal_id(nama))'
   ]
     .filter(Boolean)
     .join(', ')
@@ -842,7 +847,7 @@ export async function muatRincianPlatform(opts: {
   const kolom = [
     'id, is_balita, kanal, petugas_jual',
     pakaiSnapshot ? 'fee_platform' : '',
-    'jadwal:jadwal_id (tanggal, jam_berangkat, operator_id, kapal_id, kapal:kapal_id(nama))'
+    'jadwal:jadwal_id!inner (tanggal, jam_berangkat, operator_id, kapal_id, kapal:kapal_id(nama))'
   ]
     .filter(Boolean)
     .join(', ')
