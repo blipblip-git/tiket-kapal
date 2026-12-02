@@ -70,6 +70,29 @@ tail -30 ~/backup-tiket-kapal/backup.log
 ls -1 ~/backup-tiket-kapal | tail -3
 ```
 
+### Penting: cron 02:07 TIDAK PERNAH jalan di mesin ini (temuan 2 Des 2026)
+
+Diperiksa dari `~/backup-tiket-kapal/backup.log` (284 baris, 25 Nov – 2 Des):
+
+- **Tidak ada satu pun entri jam 02:xx.** Jam yang muncul: 03, 04, 05, 07, 08, 09, 11, 13,
+  14, 15, 16, 18, 19, 20 — semuanya **tepat ±3 menit setelah boot**
+  (mis. `last reboot` 03:29 → log 03:32; boot 07:43 → log 07:46; boot 14:42 → log 14:45).
+- Artinya yang selama ini menjalankan backup adalah baris **`@reboot`**, bukan
+  `7 2 * * *`. Laptop selalu dalam keadaan mati/tidur jam 02:07, dan cron **tidak**
+  mengejar jadwal yang terlewat (tidak ada `anacron`).
+
+Konsekuensi praktis:
+
+- Selama laptop dinyalakan/di-reboot tiap hari (polanya 2–3×/hari), cadangan tetap
+  terbentuk — bahkan lebih sering daripada sekali sehari. Aman.
+- **Risiko nyata:** kalau laptop dibiarkan menyala berhari-hari tanpa reboot, tidak ada
+  backup sama sekali (cron 02:07 tidak akan jalan juga). Penutupnya sekarang adalah
+  **backup cloud** (`docs/BACKUP-CLOUD.md`) yang jalan di server GitHub tiap 02:07 WITA
+  tanpa bergantung pada laptop.
+- Kalau ingin cron lokal benar-benar mengikuti jadwal tanpa mengganggu: ganti menjadi
+  `@hourly` + penjaga "lewati kalau backup terakhir < 20 jam" (belum dipasang — masuk
+  daftar butir menggantung di `docs/RENCANA-SKALABILITAS.md` §7).
+
 ## Cara memulihkan (restore)
 
 **Satu tabel dari backup REST** — ambil baris yang hilang, lalu masukkan lewat SQL Editor

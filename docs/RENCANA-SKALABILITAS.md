@@ -227,6 +227,10 @@ Semua ini harus benar **sekaligus**:
 - [ ] **Data rute Tanjung Batu → Tarakan**: template produksi `hari_operasi` hanya
   `selasa, kamis, sabtu` sehingga rute tidak muncul di hari lain (bukan bug kode).
   Perlu keputusan pemilik: jadikan 7 hari atau biarkan 3 hari.
+- [ ] **Backup lokal: cron `7 2 * * *` tidak pernah jalan** (laptop selalu mati jam 02:07;
+  yang bekerja hanya `@reboot`, terbukti dari log — lihat `docs/BACKUP.md`).
+  Opsi: `@hourly` + penjaga "lewati kalau backup terakhir < 20 jam", atau `anacron`.
+  Tidak mendesak selama cloud backup aktif.
 - [ ] **Payment gateway asli** (QRIS masih simulasi; status `paid` bisa dibuat manual).
 - [ ] **Drop `password_plain`** setelah fallback plaintext dibersihkan.
 - [ ] **Rate limit bersama** (Redis/Upstash) supaya tidak reset saat deploy.
@@ -263,6 +267,11 @@ Semua ini harus benar **sekaligus**:
   (berkas yang lebih awal menang, jadi default = REAL).
   Bukti jalan lagi: `Selesai: 18/18 tabel, 5575 baris, 0.23 MB`.
   **Pelajaran:** backup yang gagal tidak berbunyi. Cek `backup.log` minimal 1×/minggu.
+  **Pelajaran kedua (temuan 2 Des, belum diperbaiki):** cron `7 2 * * *` ternyata
+  **tidak pernah** jalan — semua entri log terjadi ±3 menit setelah boot, jadi
+  selama ini hanya `@reboot` yang bekerja (laptop selalu mati jam 02:07 dan cron tidak
+  mengejar jadwal terlewat). Kalau laptop dibiarkan hidup berhari-hari, cadangan lokal
+  berhenti tanpa suara. Lihat `docs/BACKUP.md` bagian jadwal + butir §7.
 - **2 Des 2026 — harga & kolom tiket di kartu mobile** (commit `1f35ddc`):
   kolom Harga di antara nama kapal dan jam, 4 kolom, API publik mengirim `harga` +
   `hari_operasi` untuk rute arah sebaliknya.
