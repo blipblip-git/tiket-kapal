@@ -10,6 +10,12 @@ bash scripts/backup-db.sh      # atau: npm run backup (khusus metode REST)
 > **`docs/BACKUP-CLOUD.md`** (GitHub Actions + repo privat). Dokumen ini hanya mengurus
 > backup di mesin lokal.
 
+**Dari mana kunci dibaca:** `scripts/backup-data.mjs` mencari kunci di environment,
+lalu `.env.local`, lalu `.env.production.local` (REAL), lalu `.env.development.local`
+(DEMO). Berkas yang lebih awal menang, jadi tanpa env tambahan backup mengarah ke
+**REAL**. Sejak 30 Nov 2026 `.env.local` hanya berisi `VERCEL_OIDC_TOKEN` — karena itu
+skrip diberi fallback (sebelumnya cron gagal diam-diam 30 Nov–2 Des 2026).
+
 | Metode | Kapan dipakai | Isi yang dicadangkan |
 |---|---|---|
 | `pg_dump` | `pg_dump` terpasang **dan** env `SUPABASE_DB_URL` diisi | Skema + seluruh data (kecuali `auth.users`) |

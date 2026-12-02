@@ -8,8 +8,9 @@
  *   node scripts/backup-data.mjs --out /path     # folder lain
  *   node scripts/backup-data.mjs --keep 30       # simpan 30 backup terakhir
  *
- * Kunci dibaca dari environment (SUPABASE_SERVICE_ROLE_KEY / NEXT_PUBLIC_SUPABASE_URL),
- * kalau tidak ada baru dibaca dari .env.local. Kunci TIDAK pernah dicetak ke log.
+ * Kunci dibaca dari environment (SUPABASE_SERVICE_ROLE_KEY / NEXT_PUBLIC_SUPABASE_URL);
+ * kalau tidak ada dibaca dari .env.local, lalu .env.production.local, lalu
+ * .env.development.local (berkas yang lebih awal menang). Kunci TIDAK pernah dicetak.
  *
  * Batasan yang harus diketahui:
  * - Ini backup ISI TABEL (public schema), bukan skema. Skema ada di supabase/*.sql.
@@ -60,13 +61,19 @@ function bacaDotEnv(teks) {
 }
 
 async function ambilKonfigurasi() {
+  // Urutan berkas env yang dicoba: yang paling spesifik menang.
+  // Sejak 30 Nov 2026 `.env.local` hanya berisi VERCEL_OIDC_TOKEN, sehingga kunci
+  // Supabase harus dibaca dari berkas lain; tanpa ini backup harian gagal diam-diam
+  // (hanya terlihat di ~/backup-tiket-kapal/backup.log).
+  const BERKAS_ENV = ['.env.local', '.env.production.local', '.env.development.local'];
   let dariFile = {};
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  for (const namaBerkas of BERKAS_ENV) {
     try {
-      const envPath = path.join(import.meta.dirname, '..', '.env.local');
-      dariFile = bacaDotEnv(await readFile(envPath, 'utf8'));
+      const envPath = path.join(import.meta.dirname, '..', namaBerkas);
+      const isi = bacaDotEnv(await readFile(envPath, 'utf8'));
+      dariFile = { ...isi, ...dariFile }; // nilai dari berkas yang lebih awal dipakai
     } catch {
-      // biarkan kosong; dicek di bawah
+      // berkas tidak ada / tidak terbaca: lanjut ke berikutnya
     }
   }
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || dariFile.NEXT_PUBLIC_SUPABASE_URL || '')
@@ -75,7 +82,8 @@ async function ambilKonfigurasi() {
   if (!url || !kunci) {
     console.error(
       'GAGAL: NEXT_PUBLIC_SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY harus tersedia\n' +
-        '(environment atau .env.local). Backup tidak dijalankan.'
+        '(environment, atau .env.local / .env.production.local / .env.development.local).\n' +
+        'Backup tidak dijalankan.'
     );
     process.exit(2);
   }

@@ -13,16 +13,22 @@ bukan perkiraan. Setiap butir punya: bukti, cara perbaiki, dan **definisi selesa
 
 ## 1. Posisi hari ini (terukur, 2 Des 2026)
 
+Diukur langsung dari project **REAL** (`bhbxupwrkyuymzozgvvv`, www.lintasair.com)
+lewat REST + `Prefer: count=exact`:
+
 | Ukuran | Nilai sekarang | Kapan mulai bahaya |
 |---|---|---|
-| Kapal | 4 | — |
-| Template jadwal | 8 (Tanjung Selatan ↔ Tarakan, Tanjung Batu ↔ Berau) | — |
-| Jadwal per hari | 8 | 600+ |
-| Baris `kursi` | 1.100 | 1 juta+ |
-| `kursi_pakai` | 25 | — |
-| Pesanan | 30 | 100.000+ |
-| Ukuran database | **14 MB** (free plan 500 MB) | ~60 MB/bulan saat 300 kapal |
-| Halaman publik | `/cari-tiket`, `/jadwal-kapal`, `/api/publik/jadwal-hari-ini` | — |
+| Kapal | 8 | — |
+| Template jadwal | 20 | — |
+| Jadwal (semua tanggal) | 181 | 10.000+ |
+| Baris `kursi` | 4.640 | 1 juta+ |
+| `kursi_pakai` | 148 | 100.000+ |
+| Pesanan | 272 | 100.000+ |
+| Pembayaran | 150 | — |
+| Profiles (akun) | 20 | — |
+| Tabel di schema `public` | 18 | — |
+| Backup penuh (gzip) | **0,23 MB** (18 tabel, 5.575 baris) | 100 MB |
+| Database (free plan 500 MB) | ~14 MB | 60 MB/bulan saat 300 kapal |
 
 **Kesimpulan:** hari ini **aman dan cepat**. Yang belum siap adalah **halaman
 internal** (loket, agen, laporan, superadmin) dan **pertumbuhan tabel `kursi`**.
@@ -93,6 +99,18 @@ pernah dijalankan di produksi.
   `kursi_pakai(keberangkatan_key,nomor_kursi)`.
 - Penjagaan API publik: rate limit bersama, `lib/publikGuard.ts`, RLS + GRANT.
 
+### T8 — Skema REAL tertinggal dari DEMO 🟠 (temuan 2 Des 2026)
+Schema `public` di REAL berisi **18 tabel**; DEMO **27 tabel**. Yang **tidak ada di REAL**:
+`metode_bayar`, `tagihan`, `tagihan_split`, `rekening_penerima` (dari
+`supabase/tagihan-online.sql`) dan `transfer_pemilik`, `transfer_pemilik_item`,
+`v_wadah_kapal`, `v_wadah_pemilik` (dari `supabase/wadah-kapal.sql`).
+
+Akibatnya di REAL: daftar kanal pembayaran memakai tarif bawaan (mode simulasi, sudah
+ada fallback di `lib/payment/`), dan menu yang butuh rekening/transfer pemilik tidak
+punya tabelnya. Ini bukan bug kode, tapi **migrasi yang belum dijalankan**. Perlu
+keputusan: jalankan `tagihan-online.sql` + `wadah-kapal.sql` di REAL atau memang
+fiturnya tidak dipakai.
+
 
 ---
 
@@ -138,6 +156,10 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
   Jangan tambah index tanpa query yang terbukti lambat.
 - [ ] **P1-5 Halaman laporan: tampilkan jumlah & batas** — kalau data > 5.000 baris,
   jangan render semua ke tabel browser; tampilkan ringkasan + tombol "unduh CSV".
+- [ ] **P1-6 Migrasi REAL yang belum jalan** (T8): putuskan lalu jalankan
+  `supabase/tagihan-online.sql` dan `supabase/wadah-kapal.sql` di project REAL
+  (`bhbxupwrkyuymzozgvvv`), atau hapus menu yang membutuhkannya. Jangan dibiarkan
+  menggantung: beda skema REAL vs DEMO membuat bug tidak bisa direproduksi.
 
 ### P2 — sebelum 300 kapal / sebelum ramai
 
@@ -212,4 +234,23 @@ Semua ini harus benar **sekaligus**:
 - [ ] **Kunci Superadmin saat produksi** (filter `operator_id` juga untuk Superadmin).
 - [ ] **Verifikasi mobile** tiket 4 kolom (nama kapal–harga–jam–status) di HP asli
   setelah deploy berikutnya, termasuk nama kapal panjang.
+
+
+---
+
+## 8. Sudah diperbaiki (jangan dikerjakan ulang)
+
+- **2 Des 2026 — backup lokal mati diam-diam sejak 30 Nov 2026.** Gejala: folder
+  `~/backup-tiket-kapal/` terakhir terisi 27 Nov, `backup.log` berisi
+  `GAGAL: NEXT_PUBLIC_SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY harus tersedia`.
+  Sebab: `.env.local` kini hanya berisi `VERCEL_OIDC_TOKEN`, sedangkan kunci Supabase
+  pindah ke `.env.production.local` (REAL) dan `.env.development.local` (DEMO).
+  `scripts/backup-data.mjs` sekarang membaca berurutan: environment →
+  `.env.local` → `.env.production.local` → `.env.development.local`
+  (berkas yang lebih awal menang, jadi default = REAL).
+  Bukti jalan lagi: `Selesai: 18/18 tabel, 5575 baris, 0.23 MB`.
+  **Pelajaran:** backup yang gagal tidak berbunyi. Cek `backup.log` minimal 1×/minggu.
+- **2 Des 2026 — harga & kolom tiket di kartu mobile** (commit `1f35ddc`):
+  kolom Harga di antara nama kapal dan jam, 4 kolom, API publik mengirim `harga` +
+  `hari_operasi` untuk rute arah sebaliknya.
 
