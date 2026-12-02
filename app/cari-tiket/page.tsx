@@ -5,13 +5,8 @@ import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { kunciRuteJadwal, sinkronJadwalHarian } from '@/lib/jadwalHarian'
 import {
-  ambilInfoPerjalanan,
-  ambilPemakaianKursi,
-  intervalBentrok,
-  intervalSegmen,
-  kunciKeberangkatan,
-  SEGMEN_PENUH_DARI,
-  SEGMEN_PENUH_SAMPAI,
+  nomorKursiTerpakaiBanyak,
+  type KursiTerpakaiSegmen,
 } from '@/lib/segmen'
 import SpinWarna from '@/components/SpinWarna'
 import MemuatPenuh from '@/components/MemuatPenuh'
@@ -27,17 +22,6 @@ type JadwalTampil = {
   kursi_kosong: number
   total_kursi: number
   status_waktu: 'lewat' | 'sekarang'
-}
-
-type PemakaianCache = {
-  aktif: boolean
-  data: Array<{
-    nomor_kursi: string
-    segmen_dari: number
-    segmen_sampai: number
-    pesanan_id?: string | null
-    keberangkatan_key: string
-  }>
 }
 
 function CariTiketContent() {
@@ -151,10 +135,29 @@ function CariTiketContent() {
     const menitSekarangWITA = witaTime.getUTCMinutes()
 
     if (jadwalData) {
-      // Cache per keberangkatan (kapal|tanggal|jam) supaya tidak query berulang
-      // untuk rute-rute yang berangkat bersamaan.
-      const cacheInfo = new Map<string, { kunci: string; kunciLama: string[]; urutan: Map<string, number> | null }>()
-      const cachePakai = new Map<string, PemakaianCache>()
+      // Kursi terpakai dihitung SEKALI untuk semua jadwal. Pola lama = 2
+      // permintaan per keberangkatan (cache hanya menolong rute yang berangkat
+      // pada jam yang sama), sehingga jam sibuk bisa menembak ratusan permintaan.
+      const daftarKursi = jadwalData.filter((j) => {
+        const kapal = kapalMap.get(j.kapal_id)
+        if (!kapal) return false
+        // Kapal nonaktif tetap disaring di loop di bawah; tidak perlu dihitung.
+        return String((kapal as { status?: string }).status || 'aktif') !== 'nonaktif'
+      })
+
+      const hasilKursi = await nomorKursiTerpakaiBanyak(
+        supabase,
+        daftarKursi.map((j) => ({
+          kapal_id: j.kapal_id,
+          tanggal: tgl,
+          jam_berangkat: j.jam_berangkat,
+          rute_asal: j.rute_asal,
+          rute_tujuan: j.rute_tujuan,
+        }))
+      )
+
+      const petaKursi = new Map<string, KursiTerpakaiSegmen>()
+      daftarKursi.forEach((j, i) => petaKursi.set(String(j.id), hasilKursi[i]))
 
       for (const j of jadwalData) {
         const kapal = kapalMap.get(j.kapal_id)
@@ -163,50 +166,17 @@ function CariTiketContent() {
         // walaupun masih ada baris jadwal lama yang tertinggal.
         if (String((kapal as { status?: string }).status || 'aktif') === 'nonaktif') continue
 
-        const infoSegmen = {
-          kapal_id: j.kapal_id,
-          tanggal: tgl,
-          jam_berangkat: j.jam_berangkat,
-          rute_asal: j.rute_asal,
-          rute_tujuan: j.rute_tujuan,
-        }
-        const kunciAwal = kunciKeberangkatan(infoSegmen)
-
-        let info = cacheInfo.get(kunciAwal)
-        if (!info) {
-          info = await ambilInfoPerjalanan(supabase, infoSegmen)
-          cacheInfo.set(kunciAwal, info)
-        }
-        const kunci = info.kunci
-        const urutan = info.urutan
-
-        let pakai = cachePakai.get(kunci)
-        if (!pakai) {
-          pakai = await ambilPemakaianKursi(supabase, [kunci, ...info.kunciLama])
-          cachePakai.set(kunci, pakai)
-        }
+        const pakai = petaKursi.get(String(j.id))
 
         let total = kapal.kapasitas || 0
         let terisi = 0
         let hold = 0
 
-        if (pakai.aktif) {
+        if (pakai?.aktif) {
           // Kursi terpakai = yang intervalnya beririsan dengan rute ini saja.
           // Kunci lama (per jam) dianggap mengunci seluruh perjalanan agar tiket
           // lama tidak bisa oversold setelah pengelompokan trip lintas jam.
-          const { dari, sampai } = intervalSegmen(infoSegmen, urutan)
-          const terpakai = new Set<string>()
-          pakai.data.forEach((p) => {
-            const kunciBaru = String(p.keberangkatan_key || '') === kunci
-            const dariPakai = kunciBaru ? Number(p.segmen_dari) : SEGMEN_PENUH_DARI
-            const sampaiPakai = kunciBaru ? Number(p.segmen_sampai) : SEGMEN_PENUH_SAMPAI
-            if (intervalBentrok(dariPakai, sampaiPakai, dari, sampai)) {
-              // ID pesanan tidak lagi dibaca publik; kunci unik per kursi+trip
-              // tetap cukup untuk menghitung jumlah kursi terpakai.
-              terpakai.add(`${p.nomor_kursi}|${p.keberangkatan_key}`)
-            }
-          })
-          terisi = terpakai.size
+          terisi = pakai.nomor.size
         } else {
           const { data: kursiData } = await supabase.from('kursi').select('status').eq('jadwal_id', j.id)
           total = kursiData?.length || 0

@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { beroperasiPada } from '@/lib/hari'
+import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
 import { useLokasiOperasional, pilihanLokasi } from '@/lib/lokasi'
 import {
   BlokCetakManifest,
@@ -91,11 +92,15 @@ function SyahbandarContent() {
         .from('template_jadwal')
         .select('*')
         .eq('rute_asal', lokasi)
-      const { data: jadwalData } = await supabase
-        .from('jadwal')
-        .select('*')
-        .eq('tanggal', tanggal)
-        .eq('rute_asal', lokasi)
+      const { data: jadwalData } = await ambilSemua<any>((dari, sampai) =>
+        supabase
+          .from('jadwal')
+          .select('*')
+          .eq('tanggal', tanggal)
+          .eq('rute_asal', lokasi)
+          .order('id')
+          .range(dari, sampai)
+      )
 
       const daftarJadwal: any[] = jadwalData || []
       const idJadwal: string[] = daftarJadwal.map((j) => j.id).filter(Boolean)
@@ -106,12 +111,16 @@ function SyahbandarContent() {
       if (idJadwal.length > 0) {
         const hasilRpc = await ambilManifestJadwal(idJadwal)
         if (hasilRpc.error) {
-          const hasilPesanan = await supabase
-            .from('pesanan')
-            .select('id, nama_penumpang, kode_tiket, nomor_hp, status_boarding, waktu_boarding, is_balita, induk_id, grup_transaksi_id, jadwal_id')
-            .eq('status', 'paid')
-            .in('jadwal_id', idJadwal)
-          pesananData = hasilPesanan.data || []
+          const hasilPesanan = await ambilSemuaIn<any>(idJadwal, (sebagian, dari, sampai) =>
+            supabase
+              .from('pesanan')
+              .select('id, nama_penumpang, kode_tiket, nomor_hp, status_boarding, waktu_boarding, is_balita, induk_id, grup_transaksi_id, jadwal_id')
+              .eq('status', 'paid')
+              .in('jadwal_id', sebagian)
+              .order('id')
+              .range(dari, sampai)
+          )
+          pesananData = hasilPesanan.data
         } else {
           pesananData = hasilRpc.data
         }

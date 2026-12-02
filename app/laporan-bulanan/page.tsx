@@ -7,6 +7,7 @@ import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
 import { feePesananAda } from '@/lib/fee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { petaPenjualProfil, rekapNetPenjualan, type RekapNetPenjualan } from '@/lib/laporanFee'
+import { ambilSemua } from '@/lib/ambilSemua'
 import {
   NAMA_BULAN,
   bulanSekarang,
@@ -107,13 +108,19 @@ function LaporanBulananContent() {
       const operatorId = idOperator(profile)
 
       const pakaiSnapshotFee = await feePesananAda()
-      const { data, error: errPesanan } = await supabase
-        .from('pesanan')
-        .select(`id, is_balita, induk_id, kanal, petugas_jual${pakaiSnapshotFee ? ', fee_agen, fee_platform' : ''}, jadwal:jadwal_id(rute_asal, rute_tujuan, harga, tanggal, kapal_id, operator_id)`)
-        .eq('status', 'paid')
-        .eq('jadwal.rute_asal', lokasiParam)
-        .gte('jadwal.tanggal', tanggalList[0])
-        .lte('jadwal.tanggal', tanggalList[tanggalList.length - 1])
+      // Semua baris bulan itu (bukan hanya 1.000 pertama) — omzet bulanan bisa
+      // terpotong diam-diam kalau hanya memakai satu permintaan.
+      const { data, error: errPesanan } = await ambilSemua<any>((dari, sampai) =>
+        supabase
+          .from('pesanan')
+          .select(`id, is_balita, induk_id, kanal, petugas_jual${pakaiSnapshotFee ? ', fee_agen, fee_platform' : ''}, jadwal:jadwal_id(rute_asal, rute_tujuan, harga, tanggal, kapal_id, operator_id)`)
+          .eq('status', 'paid')
+          .eq('jadwal.rute_asal', lokasiParam)
+          .gte('jadwal.tanggal', tanggalList[0])
+          .lte('jadwal.tanggal', tanggalList[tanggalList.length - 1])
+          .order('id')
+          .range(dari, sampai)
+      )
 
       if (errPesanan) {
         setError('Gagal memuat data: ' + errPesanan.message)

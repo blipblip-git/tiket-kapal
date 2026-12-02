@@ -23,6 +23,7 @@
 //    otomatis jatuh ke mode 'legacy' (perilaku lama) supaya penjualan tidak mati.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { ambilSemua, ambilSemuaIn } from './ambilSemua'
 
 export type JadwalSegmen = {
   id?: string
@@ -329,11 +330,22 @@ export async function ambilInfoPerjalanan(
     .eq('tanggal', String(j.tanggal || '').slice(0, 10))
 
   const semua = (error || !data ? [] : (data as unknown as JadwalSegmen[]))
+  return infoPerjalananDariBaris(j, semua)
+}
 
+/**
+ * Bagian murni (tanpa jaringan) dari `ambilInfoPerjalanan`.
+ * `rutes` = semua jadwal kapal itu pada tanggal tersebut (boleh kosong).
+ * Dipisah supaya versi banyak-jadwal cukup mengambil `rutes` sekali saja.
+ */
+export function infoPerjalananDariBaris(
+  j: JadwalSegmen,
+  rutes: JadwalSegmen[]
+): InfoPerjalanan {
   // Kalau jadwal belum ada di tabel (mis. baru dari template), tetap bisa
   // dihitung dari rute yang sedang dibuka.
-  const rutes = semua.length > 0 ? semua : [{ ...j }]
-  const grup = kelompokkanPerjalanan(rutes)
+  const sumber = rutes.length > 0 ? rutes : [{ ...j }]
+  const grup = kelompokkanPerjalanan(sumber)
 
   const jamDicari = jamPendek(j.jam_berangkat)
   const asalDicari = String(j.rute_asal || '').trim()
@@ -421,41 +433,57 @@ export async function ambilPemakaianKursi(
   // kursi mana yang terpakai, bukan nomor pesanan pemilik kursi. Kalau ID
   // pesanan bocor, orang bisa memakai /api/publik/batal atau /api/publik/bayar
   // atas pesanan orang lain.
-  const { data, error } = await sb
-    .from('kursi_pakai')
-    .select('keberangkatan_key, nomor_kursi, segmen_dari, segmen_sampai')
-    .in('keberangkatan_key', unik)
-    .eq('status', 'aktif')
+  //
+  // Dibaca lewat `ambilSemuaIn`: daftar kunci dipotong (URL tidak kepanjangan)
+  // dan tiap potongan di-paging, supaya kapal besar (>1.000 kursi terpakai
+  // sehari) tidak terpotong diam-diam.
+  const hasil = await ambilSemuaIn<PemakaianKursi & { keberangkatan_key: string }>(
+    unik,
+    (sebagian, dari, sampai) =>
+      sb
+        .from('kursi_pakai')
+        .select('keberangkatan_key, nomor_kursi, segmen_dari, segmen_sampai')
+        .in('keberangkatan_key', sebagian)
+        .eq('status', 'aktif')
+        // Urutan harus unik agar paging tidak melewatkan/mengulang baris.
+        // (kunci + kursi + segmen_dari unik: satu kursi tidak boleh punya dua
+        // interval aktif yang mulai di titik yang sama)
+        .order('keberangkatan_key')
+        .order('nomor_kursi')
+        .order('segmen_dari')
+        .range(dari, sampai)
+  )
 
-  if (error) {
-    if (galatTabelHilang(error)) return { aktif: false, data: [] }
+  if (hasil.error) {
+    if (galatTabelHilang(hasil.error)) return { aktif: false, data: [] }
     // Galat lain (mis. izin) diperlakukan legacy supaya penjualan tidak ikut mati,
     // tapi tetap dicatat untuk penelusuran.
-    console.warn('ambilPemakaianKursi:', error.message)
+    console.warn('ambilPemakaianKursi:', hasil.error.message)
     return { aktif: false, data: [] }
   }
 
-  return {
-    aktif: true,
-    data: (data || []) as unknown as (PemakaianKursi & { keberangkatan_key: string })[],
-  }
+  return { aktif: true, data: hasil.data }
 }
 
 
-/**
- * Nomor kursi yang SUDAH terpakai untuk potongan jalan jadwal ini.
- * Dipakai peta kursi (online/loket/agen) supaya yang terkunci = kursi yang
- * intervalnya beririsan saja, bukan seluruh kapal.
- */
-export async function nomorKursiTerpakai(
-  sb: SupabaseClient,
-  j: JadwalSegmen
-): Promise<{ aktif: boolean; nomor: Set<string>; dari: number; sampai: number }> {
-  const info = await ambilInfoPerjalanan(sb, j)
-  const { dari, sampai } = intervalSegmen(j, info.urutan)
-  const { aktif, data } = await ambilPemakaianKursi(sb, [info.kunci, ...info.kunciLama])
+export type KursiTerpakaiSegmen = {
+  aktif: boolean
+  nomor: Set<string>
+  dari: number
+  sampai: number
+}
 
+/** Bagian murni: dari baris `kursi_pakai` yang sudah di memori, tentukan nomor
+ *  kursi mana yang intervalnya beririsan dengan jadwal ini. */
+function hitungNomorTerpakai(
+  aktif: boolean,
+  data: (PemakaianKursi & { keberangkatan_key: string })[],
+  info: InfoPerjalanan,
+  j: Pick<JadwalSegmen, 'rute_asal' | 'rute_tujuan'>
+): KursiTerpakaiSegmen {
+  const { dari, sampai } = intervalSegmen(j, info.urutan)
   const nomor = new Set<string>()
+
   if (aktif) {
     for (const p of data) {
       // Kunci lama belum punya koordinat segmen global. Anggap seluruh
@@ -470,6 +498,101 @@ export async function nomorKursiTerpakai(
   }
 
   return { aktif, nomor, dari, sampai }
+}
+
+/**
+ * Nomor kursi yang SUDAH terpakai untuk potongan jalan jadwal ini.
+ * Dipakai peta kursi (online/loket/agen) supaya yang terkunci = kursi yang
+ * intervalnya beririsan saja, bukan seluruh kapal.
+ */
+export async function nomorKursiTerpakai(
+  sb: SupabaseClient,
+  j: JadwalSegmen
+): Promise<KursiTerpakaiSegmen> {
+  const info = await ambilInfoPerjalanan(sb, j)
+  const { aktif, data } = await ambilPemakaianKursi(sb, [info.kunci, ...info.kunciLama])
+  return hitungNomorTerpakai(aktif, data, info, j)
+}
+
+/**
+ * Versi BANYAK jadwal sekaligus — pengganti pola "panggil nomorKursiTerpakai di
+ * dalam for-loop" yang boros (tiap panggilan = 2 permintaan berurutan).
+ *
+ * Untuk 600 jadwal/hari pola lama bisa menembak ±1.200–1.800 permintaan dan
+ * membuat halaman loket/agen timeout. Di sini cukup:
+ *   1 query jadwal (semua kapal+tanggal yang terlibat) + 1 query kursi_pakai.
+ *
+ * Urutan hasil SAMA dengan urutan `daftar`, jadi pemanggil tinggal memakai
+ * indeksnya.
+ */
+export async function nomorKursiTerpakaiBanyak(
+  sb: SupabaseClient,
+  daftar: JadwalSegmen[]
+): Promise<KursiTerpakaiSegmen[]> {
+  if (daftar.length === 0) return []
+
+  const kapalIds = Array.from(new Set(daftar.map((j) => String(j.kapal_id || '')).filter(Boolean)))
+  const tanggal = Array.from(
+    new Set(daftar.map((j) => String(j.tanggal || '').slice(0, 10)).filter(Boolean))
+  )
+
+  // Satu permintaan untuk semua rangkaian rute yang dibutuhkan. Query jadwal
+  // tidak boleh menggagalkan penjualan: kalau error, jatuh ke rute jadwal itu
+  // sendiri (sama seperti ambilInfoPerjalanan).
+  const petaRutes = new Map<string, JadwalSegmen[]>()
+  if (kapalIds.length > 0 && tanggal.length > 0) {
+    const hasil = await ambilSemua<JadwalSegmen>((dari, sampai) =>
+      sb
+        .from('jadwal')
+        .select('id, kapal_id, tanggal, rute_asal, rute_tujuan, jam_berangkat')
+        .in('kapal_id', kapalIds)
+        .in('tanggal', tanggal)
+        .order('id')
+        .range(dari, sampai)
+    )
+
+    if (hasil.error) {
+      if (!galatTabelHilang(hasil.error)) {
+        console.warn('nomorKursiTerpakaiBanyak(jadwal):', hasil.error.message)
+      }
+    } else {
+      for (const r of hasil.data) {
+        const kunciRute = `${r.kapal_id}|${String(r.tanggal || '').slice(0, 10)}`
+        const sudah = petaRutes.get(kunciRute)
+        if (sudah) sudah.push(r)
+        else petaRutes.set(kunciRute, [r])
+      }
+    }
+  }
+
+  const info = daftar.map((j) =>
+    infoPerjalananDariBaris(
+      j,
+      petaRutes.get(`${j.kapal_id}|${String(j.tanggal || '').slice(0, 10)}`) || []
+    )
+  )
+
+  // Satu permintaan untuk semua kursi_pakai (dipotong + di-paging di dalam).
+  const semuaKunci = info.flatMap((i) => [i.kunci, ...i.kunciLama])
+  const { aktif, data } = await ambilPemakaianKursi(sb, semuaKunci)
+
+  const perKunci = new Map<string, (PemakaianKursi & { keberangkatan_key: string })[]>()
+  for (const p of data) {
+    const k = String(p.keberangkatan_key || '')
+    const sudah = perKunci.get(k)
+    if (sudah) sudah.push(p)
+    else perKunci.set(k, [p])
+  }
+
+  return daftar.map((j, i) => {
+    const infoJ = info[i]
+    const baris: (PemakaianKursi & { keberangkatan_key: string })[] = []
+    for (const k of [infoJ.kunci, ...infoJ.kunciLama]) {
+      const potongan = perKunci.get(k)
+      if (potongan) baris.push(...potongan)
+    }
+    return hitungNomorTerpakai(aktif, baris, infoJ, j)
+  })
 }
 
 export type HasilKunci =

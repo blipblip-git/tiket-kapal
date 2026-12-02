@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
 import { beroperasiPada } from '@/lib/hari'
+import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 type RincianPenumpang = {
@@ -86,7 +87,11 @@ function LaporanOperatorContent() {
         queryPesanan = queryPesanan.eq('jadwal.operator_id', operatorId)
       }
 
-      const { data, error } = await queryPesanan
+      // Semua baris (bukan hanya 1.000 pertama) supaya total laporan tidak
+      // kurang diam-diam saat penjualan ramai.
+      const { data, error } = await ambilSemua<any>((dari, sampai) =>
+        queryPesanan.order('id').range(dari, sampai)
+      )
 
       if (error) { setError('Gagal memuat laporan: ' + error.message); return }
 

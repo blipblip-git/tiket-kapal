@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, type Profile } from '@/lib/supabase'
+import { ambilSemua } from '@/lib/ambilSemua'
 import SpinWarna from '@/components/SpinWarna'
 
 type LaporanDetail = {
@@ -59,17 +60,21 @@ export default function LaporanAgenPage() {
     if (!profile) return
     setLoading(true)
 
-    const { data, error } = await supabase
-      .from('pesanan')
-      .select(`
-        id, nama_penumpang, kode_tiket, is_balita, petugas_jual, created_at,
-        jadwal:jadwal_id (harga, rute_asal, rute_tujuan, jam_berangkat, tanggal),
-        kursi:kursi_id (nomor_kursi),
-        pembayaran:pembayaran (metode)
-      `)
-      .eq('status', 'paid')
-      .eq('petugas_jual', profile.email)
-      .order('created_at', { ascending: true })
+    const { data, error } = await ambilSemua<any>((dari, sampai) =>
+      supabase
+        .from('pesanan')
+        .select(`
+          id, nama_penumpang, kode_tiket, is_balita, petugas_jual, created_at,
+          jadwal:jadwal_id (harga, rute_asal, rute_tujuan, jam_berangkat, tanggal),
+          kursi:kursi_id (nomor_kursi),
+          pembayaran:pembayaran (metode)
+        `)
+        .eq('status', 'paid')
+        .eq('petugas_jual', profile.email)
+        .order('created_at', { ascending: true })
+        .order('id') // tie-break: paging tidak melewatkan baris berjam sama
+        .range(dari, sampai)
+    )
 
     if (error) {
       console.error('Gagal load laporan:', error)

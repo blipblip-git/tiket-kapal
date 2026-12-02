@@ -16,6 +16,7 @@ import {
 } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
+import { ambilSemua } from '@/lib/ambilSemua'
 
 type SelLokasi = {
   kursi: number
@@ -106,13 +107,17 @@ function LaporanGabunganBulananContent() {
         .lte('tanggal', akhir)
 
       const [hasilPesanan, hasilJadwal] = await Promise.all([
-        supabase
-          .from('pesanan')
-          .select('id, is_balita, induk_id, jadwal:jadwal_id(rute_asal, harga, tanggal, kapal_id, operator_id)')
-          .eq('status', 'paid')
-          .gte('jadwal.tanggal', awal)
-          .lte('jadwal.tanggal', akhir),
-        queryJadwal
+        ambilSemua<any>((dari, sampai) =>
+          supabase
+            .from('pesanan')
+            .select('id, is_balita, induk_id, jadwal:jadwal_id(rute_asal, harga, tanggal, kapal_id, operator_id)')
+            .eq('status', 'paid')
+            .gte('jadwal.tanggal', awal)
+            .lte('jadwal.tanggal', akhir)
+            .order('id')
+            .range(dari, sampai)
+        ),
+        ambilSemua<any>((dari, sampai) => queryJadwal.order('id').range(dari, sampai)),
       ])
 
       if (hasilPesanan.error) {

@@ -8,6 +8,7 @@ import { adalahKolektor } from '@/lib/kolektor'
 import { feePesananAda } from '@/lib/fee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { rekapNetPenjualan, type RekapNetPenjualan } from '@/lib/laporanFee'
+import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 type RincianPenumpang = {
@@ -165,7 +166,11 @@ function LaporanContent() {
           query = query.ilike('petugas_jual', `%${profile.nomor_hp}%`)
         }
 
-        const hasil = await query
+        // Ambil SEMUA baris (bukan hanya 1.000 pertama): PostgREST memotong
+        // hasil tanpa error, sehingga omzet laporan bisa kurang diam-diam.
+        const hasil = await ambilSemua<any>((dari, sampai) =>
+          query.order('id').range(dari, sampai)
+        )
         if (hasil.error) { setError('Gagal memuat laporan: ' + hasil.error.message); return }
         data = hasil.data
       }
@@ -199,11 +204,16 @@ function LaporanContent() {
 
         const pesananIds = filtered.map((p: any) => p.id)
         if (!isKolektor && pesananIds.length > 0) {
-          const { data: dataPembayaran } = await supabase
-            .from('pembayaran')
-            .select('pesanan_id, metode')
-            .in('pesanan_id', pesananIds)
-          pembayaranData = dataPembayaran
+          // Daftar ID bisa ribuan → dipotong + di-paging oleh ambilSemuaIn.
+          const hasilBayar = await ambilSemuaIn<any>(pesananIds, (sebagian, dari, sampai) =>
+            supabase
+              .from('pembayaran')
+              .select('pesanan_id, metode')
+              .in('pesanan_id', sebagian)
+              .order('id')
+              .range(dari, sampai)
+          )
+          pembayaranData = hasilBayar.data
         }
 
         const metodeMap = new Map()

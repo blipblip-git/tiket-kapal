@@ -9,6 +9,7 @@ import { urutkanLokasi } from '@/lib/lokasi'
 import { kodeDaerah } from '@/lib/fee'
 import { tanggalCetakSekarang } from '@/lib/periode'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
+import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 // Penumpang dipisah Laki-laki / Perempuan / Total (L/P/T). `jenis_kelamin`
@@ -164,18 +165,26 @@ function LaporanGabunganContent() {
       const operatorId = idOperator(profile)
 
       const [hasilPesanan, hasilJadwal] = await Promise.all([
-        supabase
-          .from('pesanan')
-          .select(`
-            id, is_balita, jenis_kelamin,
-            jadwal:jadwal_id!inner (id, rute_asal, rute_tujuan, harga, tanggal, jam_berangkat, kapal_id, operator_id)
-          `)
-          .eq('status', 'paid')
-          .eq('jadwal.tanggal', tanggal),
-        supabase
-          .from('jadwal')
-          .select('id, rute_asal, rute_tujuan, jam_berangkat, kapal_id, operator_id')
-          .eq('tanggal', tanggal)
+        ambilSemua<any>((dari, sampai) =>
+          supabase
+            .from('pesanan')
+            .select(`
+              id, is_balita, jenis_kelamin,
+              jadwal:jadwal_id!inner (id, rute_asal, rute_tujuan, harga, tanggal, jam_berangkat, kapal_id, operator_id)
+            `)
+            .eq('status', 'paid')
+            .eq('jadwal.tanggal', tanggal)
+            .order('id')
+            .range(dari, sampai)
+        ),
+        ambilSemua<any>((dari, sampai) =>
+          supabase
+            .from('jadwal')
+            .select('id, rute_asal, rute_tujuan, jam_berangkat, kapal_id, operator_id')
+            .eq('tanggal', tanggal)
+            .order('id')
+            .range(dari, sampai)
+        ),
       ])
 
       if (hasilPesanan.error) {

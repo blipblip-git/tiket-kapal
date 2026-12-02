@@ -6,6 +6,7 @@ import { supabase, getOperatorSession, type Profile } from '@/lib/supabase'
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
 import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
+import { ambilSemua } from '@/lib/ambilSemua'
 import SpinWarna from '@/components/SpinWarna'
 
 type LaporanDetail = {
@@ -87,14 +88,19 @@ export default function LaporanPenjualanKeberangkatanPage() {
         pembayaran:pembayaran (metode)
       `
 
-    const ambilPesanan = (kolom: string) => supabase
-      .from('pesanan')
-      .select(kolom)
-      .eq('status', 'paid')
-      // 'petugas' = kanal baru untuk semua akun staf; 'keberangkatan' = data lama.
-      .in('kanal', ['petugas', 'keberangkatan'])
-      .ilike('petugas_jual', `%${identitasPenjual}%`)
-      .order('created_at', { ascending: true })
+    const ambilPesanan = (kolom: string) =>
+      ambilSemua<any>((dari, sampai) =>
+        supabase
+          .from('pesanan')
+          .select(kolom)
+          .eq('status', 'paid')
+          // 'petugas' = kanal baru untuk semua akun staf; 'keberangkatan' = data lama.
+          .in('kanal', ['petugas', 'keberangkatan'])
+          .ilike('petugas_jual', `%${identitasPenjual}%`)
+          .order('created_at', { ascending: true })
+          .order('id') // tie-break: paging tidak melewatkan baris berjam sama
+          .range(dari, sampai)
+      )
 
     let { data, error } = await ambilPesanan(kolomDasar.replace('petugas_jual,', 'petugas_jual, fee_agen, fee_platform,'))
     if (error && /fee_agen|fee_platform|column|schema cache|does not exist/i.test(error.message || '')) {

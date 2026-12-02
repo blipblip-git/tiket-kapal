@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
+import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 function LaporanKeuanganContent() {
@@ -70,7 +71,9 @@ function LaporanKeuanganContent() {
         if (profile.role !== 'superadmin') {
           q = q.eq('jadwal.operator_id', profile.id) // KUNCI MULTI-TENANT
         }
-        return q
+
+        // Ambil semua baris (melewati batas 1.000 PostgREST).
+        return ambilSemua<any>((dari, sampai) => q.order('id').range(dari, sampai))
       }
 
       // Snapshot fee ikut dibaca; kalau kolomnya belum ada (DB lama), ulangi

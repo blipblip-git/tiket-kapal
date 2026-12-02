@@ -4,7 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getOperatorSession, bolehModePratinjau, type Profile } from '@/lib/supabase'
 import { kunciRuteJadwal, sinkronJadwalHarian } from '@/lib/jadwalHarian'
-import { nomorKursiTerpakai } from '@/lib/segmen'
+import { nomorKursiTerpakaiBanyak, type KursiTerpakaiSegmen } from '@/lib/segmen'
 import SpinWarna from '@/components/SpinWarna'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
@@ -129,25 +129,35 @@ function JualTiketAgenContent() {
         new Map(jadwalData.map((j) => [kunciRuteJadwal(j), j])).values()
       )
 
-      for (const j of uniqueJadwal) {
-        const kapal = kapalMap.get(j.kapal_id)
-        if (!kapal) continue
-
-        // Kursi terpakai dihitung per potongan jalan (segmen), bukan seluruh kursi jadwal.
-        const infoSegmen = {
+      // Kursi terpakai dihitung SEKALI untuk semua jadwal (hindari N+1: pola
+      // lama = 2 permintaan berurutan per jadwal).
+      const daftarUntukKursi = uniqueJadwal.filter((j) => kapalMap.has(j.kapal_id))
+      const hasilSegmen = await nomorKursiTerpakaiBanyak(
+        supabase,
+        daftarUntukKursi.map((j) => ({
           kapal_id: j.kapal_id,
           tanggal: String(j.tanggal || tgl),
           jam_berangkat: j.jam_berangkat,
           rute_asal: j.rute_asal,
           rute_tujuan: j.rute_tujuan,
-        }
-        const segmen = await nomorKursiTerpakai(supabase, infoSegmen)
+        }))
+      )
+
+      const petaSegmen = new Map<string, KursiTerpakaiSegmen>()
+      daftarUntukKursi.forEach((j, i) => petaSegmen.set(kunciRuteJadwal(j), hasilSegmen[i]))
+
+      for (const j of uniqueJadwal) {
+        const kapal = kapalMap.get(j.kapal_id)
+        if (!kapal) continue
+
+        // Kursi terpakai dihitung per potongan jalan (segmen), bukan seluruh kursi jadwal.
+        const segmen = petaSegmen.get(kunciRuteJadwal(j))
 
         let total = kapal.kapasitas || 0
         let terisi = 0
         let hold = 0
 
-        if (segmen.aktif) {
+        if (segmen?.aktif) {
           terisi = segmen.nomor.size
         } else {
           const { data: kursiData } = await supabase.from('kursi').select('status').eq('jadwal_id', j.id)

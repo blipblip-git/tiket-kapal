@@ -6,6 +6,7 @@ import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/su
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
 import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
+import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 type RincianPenumpang = {
@@ -89,11 +90,15 @@ export default function LaporanKasirPage() {
 
       // 1. Ambil jadwal tanggal ini, lalu saring pemiliknya (data lama bisa
       //    operator_id NULL sehingga pemilik dilihat dari kapal).
-      const { data: jadwalSemua, error: errJadwal } = await supabase
-        .from('jadwal')
-        .select('id, harga, tanggal, jam_berangkat, rute_asal, rute_tujuan, kapal_id, operator_id')
-        .eq('tanggal', tanggal)
-        .eq('rute_asal', profile.lokasi)
+      const { data: jadwalSemua, error: errJadwal } = await ambilSemua<any>((dari, sampai) =>
+        supabase
+          .from('jadwal')
+          .select('id, harga, tanggal, jam_berangkat, rute_asal, rute_tujuan, kapal_id, operator_id')
+          .eq('tanggal', tanggal)
+          .eq('rute_asal', profile.lokasi)
+          .order('id')
+          .range(dari, sampai)
+      )
 
       if (errJadwal) {
         setError('Gagal memuat jadwal: ' + errJadwal.message)
@@ -118,11 +123,17 @@ export default function LaporanKasirPage() {
       //    Snapshot fee ikut dibaca; kalau kolomnya belum ada (DB lama), ulangi
       //    tanpa kolom fee supaya laporan tetap tampil.
       const kolomDasar = 'id, nama_penumpang, kode_tiket, jadwal_id, kursi_id, kanal, petugas_jual, is_balita'
-      const ambilPesanan = (kolom: string) => supabase
-        .from('pesanan')
-        .select(kolom)
-        .eq('status', 'paid')
-        .in('jadwal_id', jadwalIds) // KUNCI: Hanya pesanan dari jadwal milik operator ini
+      // ID jadwal bisa ratusan → dipotong + di-paging (bukan hanya 1.000 baris).
+      const ambilPesanan = (kolom: string) =>
+        ambilSemuaIn<any>(jadwalIds, (sebagian, dari, sampai) =>
+          supabase
+            .from('pesanan')
+            .select(kolom)
+            .eq('status', 'paid')
+            .in('jadwal_id', sebagian) // KUNCI: Hanya pesanan dari jadwal milik operator ini
+            .order('id')
+            .range(dari, sampai)
+        )
 
       let { data: pesananData, error: errPesanan } = await ambilPesanan(`${kolomDasar}, fee_agen, fee_platform`)
       if (errPesanan && /fee_agen|fee_platform|column|schema cache|does not exist/i.test(errPesanan.message || '')) {
@@ -142,19 +153,29 @@ export default function LaporanKasirPage() {
       }
 
       const pesananIds = pesananData.map((p: any) => p.id)
-      const { data: pembayaranData } = await supabase
-        .from('pembayaran')
-        .select('pesanan_id, metode')
-        .in('pesanan_id', pesananIds)
+      const hasilBayar = await ambilSemuaIn<any>(pesananIds, (sebagian, dari, sampai) =>
+        supabase
+          .from('pembayaran')
+          .select('pesanan_id, metode')
+          .in('pesanan_id', sebagian)
+          .order('id')
+          .range(dari, sampai)
+      )
+      const pembayaranData = hasilBayar.data
 
       const metodeMap = new Map()
       pembayaranData?.forEach((p: any) => metodeMap.set(p.pesanan_id, p.metode))
 
       const kursiIds = pesananData.map((p: any) => p.kursi_id).filter(Boolean)
-      const { data: kursiData } = await supabase
-        .from('kursi')
-        .select('id, nomor_kursi')
-        .in('id', kursiIds)
+      const hasilKursi = await ambilSemuaIn<any>(kursiIds, (sebagian, dari, sampai) =>
+        supabase
+          .from('kursi')
+          .select('id, nomor_kursi')
+          .in('id', sebagian)
+          .order('id')
+          .range(dari, sampai)
+      )
+      const kursiData = hasilKursi.data
       
       const kursiMap = new Map(kursiData?.map(k => [k.id, k.nomor_kursi]) || [])
       const jadwalMap = new Map(jadwalData?.map(j => [j.id, j]) || [])

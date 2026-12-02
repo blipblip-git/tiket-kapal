@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase, getProfile, type Profile } from '@/lib/supabase'
 import { feePesananAda, feePlatformBaris } from '@/lib/fee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
+import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 type LaporanBulanan = {
@@ -90,11 +91,17 @@ function RekapBagiHasilContent() {
       .filter(Boolean)
       .join(', ')
 
-    const { data: pesananData, error: errPesanan } = await supabase
-      .from('pesanan')
-      .select(kolom)
-      .eq('status', 'paid')
-      .eq('jadwal.operator_id', operatorId) // KUNCI MULTI-TENANT
+    // Seluruh pesanan operator (dipakai untuk rekap bulanan) — wajib lewat
+    // paging, kalau tidak hanya 1.000 baris terakhir yang ikut dihitung.
+    const { data: pesananData, error: errPesanan } = await ambilSemua<any>((dari, sampai) =>
+      supabase
+        .from('pesanan')
+        .select(kolom)
+        .eq('status', 'paid')
+        .eq('jadwal.operator_id', operatorId) // KUNCI MULTI-TENANT
+        .order('id')
+        .range(dari, sampai)
+    )
 
     if (errPesanan) {
       setError('Gagal memuat data: ' + errPesanan.message)
@@ -147,11 +154,15 @@ function RekapBagiHasilContent() {
       .filter(Boolean)
       .join(', ')
 
-    const { data: pesananData } = await supabase
-      .from('pesanan')
-      .select(kolom)
-      .eq('status', 'paid')
-      .eq('jadwal.operator_id', operatorId) // KUNCI MULTI-TENANT
+    const { data: pesananData } = await ambilSemua<any>((dari, sampai) =>
+      supabase
+        .from('pesanan')
+        .select(kolom)
+        .eq('status', 'paid')
+        .eq('jadwal.operator_id', operatorId) // KUNCI MULTI-TENANT
+        .order('id')
+        .range(dari, sampai)
+    )
 
     const groupedByDate: { [key: string]: LaporanHarian } = {}
     const batasTanggal = getBatasTanggal()
@@ -211,11 +222,15 @@ function RekapBagiHasilContent() {
       .filter(Boolean)
       .join(', ')
 
-    const { data: pesananData } = await supabase
-      .from('pesanan')
-      .select(kolomPesanan)
-      .eq('status', 'paid')
-      .eq('jadwal.operator_id', operatorId) // KUNCI MULTI-TENANT
+    const { data: pesananData } = await ambilSemua<any>((dari, sampai) =>
+      supabase
+        .from('pesanan')
+        .select(kolomPesanan)
+        .eq('status', 'paid')
+        .eq('jadwal.operator_id', operatorId) // KUNCI MULTI-TENANT
+        .order('id')
+        .range(dari, sampai)
+    )
 
     const grouped: { [key: string]: RincianPerJam } = {}
 

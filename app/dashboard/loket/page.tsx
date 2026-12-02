@@ -6,7 +6,7 @@ import { supabase, logoutOperator, catatAudit, getOperatorSession, type Profile 
 import { beroperasiPada } from '@/lib/hari'
 import { kunciRuteJadwal } from '@/lib/jadwalHarian'
 import { idOperator } from '@/lib/tenant'
-import { lepasKunciKursi, nomorKursiTerpakai } from '@/lib/segmen'
+import { lepasKunciKursi, nomorKursiTerpakaiBanyak, type KursiTerpakaiSegmen } from '@/lib/segmen'
 import { formatJam } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
@@ -137,6 +137,32 @@ export default function DashboardLoketPage() {
       jadwalData?.map((j) => [kunciRuteJadwal(j), j]) || []
     )
 
+    // Kursi terpakai dihitung SEKALI untuk semua jadwal (hindari N+1: pola lama
+    // memanggil nomorKursiTerpakai per template = 2 permintaan berurutan tiap
+    // jadwal, sehingga ratusan kapal membuat halaman loket timeout).
+    const daftarJadwal = (templates || [])
+      .filter((t: any) => {
+        if (!kapalMap.has(t.kapal_id)) return false
+        if (!beroperasiPada(tgl, t.hari_operasi)) return false
+        return String(t.jam_berangkat).slice(0, 5).includes(':')
+      })
+      .map((t: any) => jadwalMap.get(kunciRuteJadwal(t)))
+      .filter((j: any) => j && j.status_jadwal !== 'berangkat')
+
+    const hasilSegmen = await nomorKursiTerpakaiBanyak(
+      supabase,
+      daftarJadwal.map((j: any) => ({
+        kapal_id: j.kapal_id,
+        tanggal: String(j.tanggal || tgl),
+        jam_berangkat: j.jam_berangkat,
+        rute_asal: j.rute_asal,
+        rute_tujuan: j.rute_tujuan,
+      }))
+    )
+
+    const petaSegmen = new Map<string, KursiTerpakaiSegmen>()
+    daftarJadwal.forEach((j: any, i: number) => petaSegmen.set(String(j.id), hasilSegmen[i]))
+
     if (templates) {
       for (const t of templates) {
         const kapal = kapalMap.get(t.kapal_id)
@@ -161,20 +187,15 @@ export default function DashboardLoketPage() {
         if (existingJadwal) {
           if (existingJadwal.status_jadwal === 'berangkat') continue
 
-          // Kursi terpakai dihitung per potongan jalan (segmen).
-          const segmen = await nomorKursiTerpakai(supabase, {
-            kapal_id: existingJadwal.kapal_id,
-            tanggal: String(existingJadwal.tanggal || tgl),
-            jam_berangkat: existingJadwal.jam_berangkat,
-            rute_asal: existingJadwal.rute_asal,
-            rute_tujuan: existingJadwal.rute_tujuan,
-          })
+          // Kursi terpakai dihitung per potongan jalan (segmen) — hasilnya sudah
+          // diambil sekaligus sebelum loop.
+          const segmen = petaSegmen.get(String(existingJadwal.id))
 
           let total = kapal.kapasitas || 0
           let terisi = 0
           let hold = 0
 
-          if (segmen.aktif) {
+          if (segmen?.aktif) {
             terisi = segmen.nomor.size
           } else {
             const { data: kursiData } = await supabase.from('kursi').select('status').eq('jadwal_id', existingJadwal.id)

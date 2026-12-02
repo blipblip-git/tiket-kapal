@@ -6,6 +6,7 @@ import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/su
 import { cocokOperator } from '@/lib/tenant'
 import { muatRutePemilik, urutkanRute, ujungRute, type RuteKapal } from '@/lib/rute'
 import { urutkanLokasi } from '@/lib/lokasi'
+import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
 import {
   BlokCetakManifest,
   TabelManifestLayar,
@@ -121,7 +122,9 @@ function ManifestSuperadminContent() {
         .eq('tanggal', tanggal)
         .eq('rute_asal', lokasi)
       if (tujuan) queryJadwal = queryJadwal.eq('rute_tujuan', tujuan)
-      const { data: jadwalData } = await queryJadwal
+      const { data: jadwalData } = await ambilSemua<any>((dari, sampai) =>
+        queryJadwal.order('id').range(dari, sampai)
+      )
       const daftarJadwal = (jadwalData || []) as unknown as JadwalManifest[]
 
       // 2. Ambil data kapal lebih dulu: nama/kapten + pemilik untuk data lama
@@ -148,12 +151,16 @@ function ManifestSuperadminContent() {
       if (idJadwal.length > 0) {
         const hasilRpc = await ambilManifestJadwal(idJadwal)
         if (hasilRpc.error) {
-          const hasilPesanan = await supabase
-            .from('pesanan')
-            .select('id, nama_penumpang, kode_tiket, nomor_hp, status_boarding, waktu_boarding, is_balita, induk_id, grup_transaksi_id, jadwal_id')
-            .eq('status', 'paid')
-            .in('jadwal_id', idJadwal)
-          pesananData = hasilPesanan.data || []
+          const hasilPesanan = await ambilSemuaIn<any>(idJadwal, (sebagian, dari, sampai) =>
+            supabase
+              .from('pesanan')
+              .select('id, nama_penumpang, kode_tiket, nomor_hp, status_boarding, waktu_boarding, is_balita, induk_id, grup_transaksi_id, jadwal_id')
+              .eq('status', 'paid')
+              .in('jadwal_id', sebagian)
+              .order('id')
+              .range(dari, sampai)
+          )
+          pesananData = hasilPesanan.data
         } else {
           pesananData = hasilRpc.data
         }
