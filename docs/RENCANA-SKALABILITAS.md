@@ -143,6 +143,9 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
     memang hanya untuk satu jadwal.
   - **Bukti uji (DB asli, 19 jadwal):** hasil identik dengan versi per-jadwal
     (beda = 0), 38 → **2 permintaan**, ~4,9 s → **~0,3 s**.
+  - **Bukti uji beban:** 600 jadwal sekaligus → **2 permintaan**, 549 ms
+    (kriteria ≤10 permintaan & <3 detik terpenuhi; kunci `.in()` dipotong
+    150/batch sehingga URL tidak melebihi batas gateway).
 
 
 ### P1 — wajib sebelum 100 kapal
