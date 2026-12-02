@@ -160,9 +160,14 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
     100 baris (DELETE via REST). Di 8.000 kursi/hari, backlog 180 hari = ±1,4 juta
     baris = ±25.000 request (20–40 menit) — tidak layak jadi cron.
   - **Sekarang:** satu fungsi SQL `public.bersih_harian(p_hari, p_maks, p_jalankan)`
-    di `supabase/bersih-harian.sql` (sudah dijalankan di REAL 2 Des 2026). Dalam
-    satu transaksi: (1) hapus kursi jadwal >180 hari yang `kosong` **dan** tidak
-    dirujuk `pesanan.kursi_id` (FK-nya CASCADE — satu salah hapus = tiket ikut
+    di `supabase/bersih-harian.sql` (sudah dijalankan di **DEMO** 2 Des 2026;
+    **REAL BELUM** — jalankan sekali di SQL Editor project REAL
+    `bhbxupwrkyuymzozgvvv`, agent tidak punya jalur DDL ke REAL). Selama belum
+    dijalankan, cron REAL memakai jalur cadangan REST (lepas kunci kedaluwarsa +
+    tutup pesanan ditinggal) dan menjawab `ok:false, rpc:'belum-dipasang'`.
+    Dalam satu transaksi fungsi ini: (1) hapus kursi jadwal >180 hari yang
+    `kosong` **dan** tidak dirujuk `pesanan.kursi_id` (FK-nya CASCADE — satu
+    salah hapus = tiket ikut
     hilang, jadi syarat ini wajib), (2) hapus `kursi_pakai` untuk keberangkatan
     yang sudah >180 hari, (3) lepas kunci online yang lewat masa bayar 15 menit,
     (4) tandai `batal` pesanan online yang ditinggal >1 hari (bukan DELETE —
@@ -173,11 +178,12 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
     tutup 17:00, masa bayar online 15 menit — online tetap 24 jam tanpa terganggu.
     Pengaman: `CRON_SECRET` (kalau diset) atau penanda `x-vercel-cron`/UA
     `vercel-cron`; tanpa itu endpoint menolak 403.
-  - **Bukti uji (REAL, 2 Des 2026):** uji di dalam transaksi lalu `rollback` —
-    jadwal dibuat tua + 3 kursi kosong buatan: 53 kursi → **7 tersisa** (semua
-    kursi yang dirujuk pesanan tetap ada), 46 kosong terhapus, `kursi_pakai` lama
-    7 terhapus, **9 pesanan tetap utuh**, 0 pesanan hilang. Dry-run produksi
-    (data sekarang masih muda): `kandidat_kursi = 0`, `batas_tanggal = 2026-06-05`.
+  - **Bukti uji (DEMO `wymrqolithdsreganqpr`, 2 Des 2026):** uji di DEMO dalam transaksi
+    lalu `rollback` — jadwal dibuat tua + 3 kursi kosong buatan: 53 kursi →
+    **7 tersisa** (semua kursi yang dirujuk pesanan tetap ada), 46 kosong
+    terhapus, `kursi_pakai` lama 7 terhapus, **9 pesanan tetap utuh**, 0 pesanan
+    hilang. Dry-run DEMO: `kandidat_kursi = 0`, `batas_tanggal = 2026-06-05`;
+    endpoint live `demo.lintasair.com/api/cron/bersih?dry=1` → `ok:true`, 776 ms.
     `npx tsc --noEmit` = 0, `npx next build` = 0 (hanya 2 galat prarender
     `/api/superadmin/demo/*` yang sudah ada sebelumnya), rute muncul di build
     sebagai `ƒ /api/cron/bersih`.

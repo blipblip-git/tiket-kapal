@@ -66,22 +66,44 @@ async function jalankan(request: Request) {
   })
 
   if (error) {
-    // Fungsi SQL belum dipasang di database ini (mis. project demo baru).
-    // Minimal lepas kunci kedaluwarsa supaya kursi yang ditinggal pembeli tidak
-    // mengunci jadwal berhari-hari.
+    // Fungsi SQL belum dipasang di database ini. Ini kondisi NYATA saat ini di
+    // project REAL: skrip `supabase/bersih-harian.sql` harus dijalankan sekali di
+    // SQL Editor Supabase (agent tidak punya jalur DDL ke REAL).
+    //
+    // Supaya cron tetap berguna, jalankan bagian yang bisa lewat REST: lepas
+    // kunci online kedaluwarsa + tutup pesanan online yang ditinggal >1 hari.
+    // Kursi jadwal lama TIDAK dibersihkan di jalur ini (butuh volume besar).
     const holdDilepas = kering ? 0 : await lepasKunciKedaluwarsa(admin, 1000)
 
-    return NextResponse.json(
-      {
-        ok: false,
-        rpc: 'belum-dipasang',
-        pesan: error.message,
-        perbaikan: 'Jalankan supabase/bersih-harian.sql di SQL Editor Supabase.',
-        hold_kedaluwarsa_dilepas: holdDilepas,
-        ms: Date.now() - mulai
-      },
-      { status: 501 }
-    )
+    let pendingDibatalkan = 0
+    if (!kering) {
+      const batas = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+      const { data: lawas } = await admin
+        .from('pesanan')
+        .select('id')
+        .eq('status', 'pending')
+        .eq('kanal', 'online')
+        .not('waktu_expired', 'is', null)
+        .lt('waktu_expired', batas)
+        .limit(500)
+
+      const ids = (lawas || []).map((r: { id?: string }) => String(r?.id || '')).filter(Boolean)
+      if (ids.length > 0) {
+        const { error: errBatal } = await admin.from('pesanan').update({ status: 'batal' }).in('id', ids)
+        if (!errBatal) pendingDibatalkan = ids.length
+      }
+    }
+
+    return NextResponse.json({
+      ok: false,
+      lengkap: false,
+      rpc: 'belum-dipasang',
+      pesan: error.message,
+      perbaikan: 'Jalankan supabase/bersih-harian.sql di SQL Editor Supabase (project REAL).',
+      hold_kedaluwarsa_dilepas: holdDilepas,
+      pending_dibatalkan: pendingDibatalkan,
+      ms: Date.now() - mulai
+    })
   }
 
   return NextResponse.json({
