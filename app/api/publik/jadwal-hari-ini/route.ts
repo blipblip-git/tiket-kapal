@@ -12,17 +12,18 @@
 
 import { NextResponse } from 'next/server'
 import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
-import { beroperasiPada } from '@/lib/hari'
+import { beroperasiPada, gabungHariOperasi, type NamaHari } from '@/lib/hari'
 import { jamPendek, kunciRuteJadwal } from '@/lib/jadwalHarian'
 import { catatPermintaan, kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
+import { petaFeeOnline } from '@/lib/feePenyewa'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 const BATAS = 120
 const JENDELA = 10 * 60 * 1000
 
 const KOLOM_JADWAL =
-  'id, kapal_id, rute_asal, rute_tujuan, jam_berangkat, status_jadwal, operator_id'
+  'id, kapal_id, rute_asal, rute_tujuan, jam_berangkat, harga, status_jadwal, operator_id'
 
 type BarisJadwal = {
   id: string
@@ -30,6 +31,7 @@ type BarisJadwal = {
   rute_asal: string | null
   rute_tujuan: string | null
   jam_berangkat: string | null
+  harga: number | string | null
   status_jadwal: string | null
   operator_id: string | null
 }
@@ -38,12 +40,16 @@ type JadwalRingkas = {
   id: string
   nama_kapal: string
   jam_berangkat: string
+  /** Harga yang DIBAYAR pembeli online (harga tiket + biaya admin penyewa). */
+  harga: number
   status_jadwal: string
 }
 
 type RuteRingkas = {
   asal: string
   tujuan: string
+  /** Hari operasi arah ini (dari template) -> dipakai saat arah tidak jalan hari ini. */
+  hari_operasi: NamaHari[]
   jadwal: JadwalRingkas[]
 }
 
@@ -60,6 +66,22 @@ type TemplateRingkas = {
 /** Tanggal hari ini menurut WITA (UTC+8), bukan zona waktu server. */
 function tanggalHariIniWita(): string {
   return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10)
+}
+
+/**
+ * Kunci satu ARAH rute (bukan pasangan): huruf kecil + spasi dirapikan supaya
+ * "Tanjung Batu" dan "tanjung  batu" dianggap sama. String kosong kalau asal
+ * atau tujuan tidak lengkap.
+ */
+function kunciArah(asal: string | null | undefined, tujuan: string | null | undefined): string {
+  const a = String(asal || '').trim().toLowerCase().replace(/\s+/g, ' ')
+  const t = String(tujuan || '').trim().toLowerCase().replace(/\s+/g, ' ')
+  return a && t ? `${a}|${t}` : ''
+}
+
+/** Kunci PASANGAN rute (dua arah dianggap satu kartu). */
+function kunciPasangan(asal: string, tujuan: string): string {
+  return [asal.trim().toLowerCase(), tujuan.trim().toLowerCase()].sort().join('|')
 }
 
 async function ambilJadwal(admin: SupabaseClient, tanggal: string): Promise<BarisJadwal[]> {
@@ -95,9 +117,34 @@ export async function GET(request: Request) {
 
     if (errTemplate) throw new Error('Gagal membaca template jadwal: ' + errTemplate.message)
 
-    const templatesOperasi = ((templateData || []) as unknown as TemplateRingkas[]).filter(
-      (t) => beroperasiPada(tanggal, t.hari_operasi) && Number(t.harga) > 0
+    // Template aktif yang benar-benar bisa dijual (harga > 0 dan punya kapal).
+    const semuaTemplate = ((templateData || []) as unknown as TemplateRingkas[]).filter(
+      (t) => Number(t.harga) > 0 && t.kapal_id
     )
+
+    const templatesOperasi = semuaTemplate.filter((t) =>
+      beroperasiPada(tanggal, t.hari_operasi)
+    )
+
+    // Hari operasi per ARAH rute (dari template). Dipakai untuk menjelaskan ke
+    // pembeli kenapa satu arah tidak ada kapal hari ini (mis. Tanjung Batu -
+    // Tarakan hanya Selasa/Kamis/Sabtu).
+    const daftarHariArah = new Map<string, (string[] | null)[]>()
+    const hargaTemplate = new Map<string, number>()
+
+    for (const t of semuaTemplate) {
+      hargaTemplate.set(kunciRuteJadwal(t), Number(t.harga))
+      const kunci = kunciArah(t.rute_asal, t.rute_tujuan)
+      if (!kunci) continue
+      const daftar = daftarHariArah.get(kunci) || []
+      daftar.push(t.hari_operasi)
+      daftarHariArah.set(kunci, daftar)
+    }
+
+    const hariArah = (asal: string, tujuan: string): NamaHari[] => {
+      const daftar = daftarHariArah.get(kunciArah(asal, tujuan))
+      return daftar ? gabungHariOperasi(daftar) : []
+    }
 
     // 2. Jadwal yang sudah ada hari ini. HANYA yang masih punya template aktif
     //    (dan berharga) pada tanggal ini: baris yatim dari template yang sudah
@@ -155,7 +202,14 @@ export async function GET(request: Request) {
       })
     }
 
-    // 5. Kelompokkan per arah rute, buang duplikat kapal+jam.
+    // 5. Biaya admin online per penyewa (sama dengan yang ditagih /pilih-jadwal
+    //    & /api/publik/pesan): harga tampil = harga tiket + fee online penyewa.
+    const petaFee = await petaFeeOnline(
+      baris.map((j) => j.operator_id),
+      admin
+    )
+
+    // 6. Kelompokkan per arah rute, buang duplikat kapal+jam.
     const peta = new Map<string, RuteRingkas>()
     const sudahTampil = new Set<string>()
 
@@ -169,13 +223,43 @@ export async function GET(request: Request) {
       if (sudahTampil.has(kunciBaris)) continue
       sudahTampil.add(kunciBaris)
 
-      if (!peta.has(kunciRute)) peta.set(kunciRute, { asal, tujuan, jadwal: [] })
+      if (!peta.has(kunciRute)) {
+        peta.set(kunciRute, { asal, tujuan, hari_operasi: hariArah(asal, tujuan), jadwal: [] })
+      }
+
+      // Harga baris `jadwal` otoritatif; kalau kosong (DB lama) pakai harga
+      // template yang cocok. Biaya admin online ditambahkan di atasnya.
+      const hargaTiket =
+        Number(j.harga) > 0 ? Number(j.harga) : hargaTemplate.get(kunciRuteJadwal(j)) || 0
+      const fee = petaFee[String(j.operator_id || '')] || 0
+
       peta.get(kunciRute)!.jadwal.push({
         id: String(j.id),
         nama_kapal: kapalMap.get(String(j.kapal_id)) || '-',
         jam_berangkat: jamPendek(j.jam_berangkat),
+        harga: Math.round(hargaTiket + fee),
         status_jadwal: String(j.status_jadwal || 'open')
       })
+    }
+
+    // 7. Arah kebalikan yang template-nya aktif tapi TIDAK beroperasi hari ini
+    //    tetap dikirim (jadwal kosong + hari_operasi) supaya halaman bisa
+    //    menjelaskan "beroperasi Selasa, Kamis, Sabtu" saat arah diputar.
+    const pasanganTampil = new Set(
+      [...peta.values()].map((r) => kunciPasangan(r.asal, r.tujuan))
+    )
+
+    for (const t of semuaTemplate) {
+      const asal = String(t.rute_asal || '').trim()
+      const tujuan = String(t.rute_tujuan || '').trim()
+      if (!asal || !tujuan) continue
+
+      const kunciRute = `${asal}|${tujuan}`
+      if (peta.has(kunciRute)) continue
+      if (!pasanganTampil.has(kunciPasangan(asal, tujuan))) continue
+      if (beroperasiPada(tanggal, t.hari_operasi)) continue
+
+      peta.set(kunciRute, { asal, tujuan, hari_operasi: hariArah(asal, tujuan), jadwal: [] })
     }
 
     const rute = [...peta.values()]

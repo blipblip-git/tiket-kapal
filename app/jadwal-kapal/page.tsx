@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { fetchPublik } from '@/lib/publikFetch'
-import { formatTanggalPanjang } from '@/lib/hari'
+import { formatTanggalPanjang, labelHari } from '@/lib/hari'
 import IkonKapal from '@/components/IkonKapal'
 import SpinWarna from '@/components/SpinWarna'
 
@@ -16,12 +16,16 @@ type Jadwal = {
   id: string
   nama_kapal: string
   jam_berangkat: string
+  /** Harga yang dibayar pembeli online (harga tiket + biaya admin). */
+  harga: number
   status_jadwal: string
 }
 
 type Rute = {
   asal: string
   tujuan: string
+  /** Hari operasi arah ini dari template (kosong kalau data lama). */
+  hari_operasi?: string[]
   jadwal: Jadwal[]
 }
 
@@ -158,6 +162,13 @@ function KartuRute({
     r.jadwal.some((j) => statusTampil(j, sekarang) === 'open')
   )
 
+  // Info hari operasi arah ini: hanya dipakai saat tidak ada kapal hari ini,
+  // supaya pembeli tahu rutenya memang tidak jalan hari ini (bukan hilang).
+  const infoHari =
+    arahAktif?.hari_operasi && arahAktif.hari_operasi.length > 0
+      ? labelHari(arahAktif.hari_operasi)
+      : ''
+
   return (
     <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
       <div className="flex flex-nowrap items-center gap-x-2 px-3 py-2.5 sm:px-4 sm:py-3 border-b border-gray-100 bg-gray-50">
@@ -227,14 +238,20 @@ function KartuRute({
       </div>
 
       {baris.length === 0 ? (
-        <p className="px-4 py-6 text-center text-sm text-gray-500">
-          Belum ada jadwal arah ini hari ini.
-        </p>
+        <div className="px-4 py-5 text-center">
+          <p className="text-sm text-gray-500">Tidak ada kapal arah ini hari ini.</p>
+          {infoHari && (
+            <p className="mt-1 text-[11px] sm:text-xs text-gray-400">Beroperasi: {infoHari}.</p>
+          )}
+        </div>
       ) : (
         <table className="w-full text-sm text-left">
-          <thead className="text-[11px] uppercase tracking-wide text-gray-500 border-b border-gray-100">
+          <thead className="text-[10px] sm:text-[11px] uppercase tracking-wide text-gray-500 border-b border-gray-100">
             <tr>
-              <th className="px-4 py-2 font-semibold">Nama Kapal</th>
+              <th className="px-3 sm:px-4 py-2 font-semibold">Nama Kapal</th>
+              {/* Harga taruh di antara nama kapal dan jam: di HP kolom ini
+                  yang bikin pembeli langsung tahu tarif tanpa membuka kursi. */}
+              <th className="px-2 py-2 font-semibold text-right whitespace-nowrap">Harga</th>
               <th className="px-2 py-2 font-semibold whitespace-nowrap">Jam</th>
               <th className="px-2 py-2 font-semibold text-right">Status</th>
             </tr>
@@ -242,6 +259,7 @@ function KartuRute({
           <tbody className="divide-y divide-gray-100">
             {baris.map((j) => {
               const tutup = statusTampil(j, sekarang) === 'close'
+              const harga = Number(j.harga) || 0
               return (
                 <tr
                   key={j.id}
@@ -268,8 +286,19 @@ function KartuRute({
                       : 'text-gray-800 cursor-pointer hover:bg-purple-50 focus:bg-purple-50 focus:outline-none'
                   }
                 >
-                  <td className="px-4 py-2.5 font-medium">{j.nama_kapal}</td>
-                  <td className="px-2 py-2.5 whitespace-nowrap tabular-nums">
+                  {/* Nama kapal font lebih kecil di HP supaya 4 kolom tetap muat
+                      satu baris dan tidak mendorong harga/jam keluar layar. */}
+                  <td className="px-3 sm:px-4 py-2.5 text-[11px] sm:text-sm font-medium leading-tight">
+                    {j.nama_kapal}
+                  </td>
+                  <td
+                    className={`px-2 py-2.5 text-right whitespace-nowrap tabular-nums text-[11px] sm:text-sm font-bold ${
+                      tutup ? 'text-gray-400' : 'text-purple-700'
+                    }`}
+                  >
+                    {harga > 0 ? `Rp ${harga.toLocaleString('id-ID')}` : '—'}
+                  </td>
+                  <td className="px-2 py-2.5 whitespace-nowrap tabular-nums text-[12px] sm:text-sm">
                     {jamTampil(j.jam_berangkat)}
                   </td>
                   <td className="px-2 py-2.5 text-right whitespace-nowrap">
