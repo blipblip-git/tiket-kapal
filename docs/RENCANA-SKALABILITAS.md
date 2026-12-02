@@ -99,17 +99,46 @@ pernah dijalankan di produksi.
   `kursi_pakai(keberangkatan_key,nomor_kursi)`.
 - Penjagaan API publik: rate limit bersama, `lib/publikGuard.ts`, RLS + GRANT.
 
-### T8 — Skema REAL tertinggal dari DEMO 🟠 (temuan 2 Des 2026)
-Schema `public` di REAL berisi **18 tabel**; DEMO **27 tabel**. Yang **tidak ada di REAL**:
-`metode_bayar`, `tagihan`, `tagihan_split`, `rekening_penerima` (dari
-`supabase/tagihan-online.sql`) dan `transfer_pemilik`, `transfer_pemilik_item`,
-`v_wadah_kapal`, `v_wadah_pemilik` (dari `supabase/wadah-kapal.sql`).
+### T8 — Skema REAL tertinggal dari DEMO 🟠 (temuan 2 Des 2026, diukur ulang)
 
-Akibatnya di REAL: daftar kanal pembayaran memakai tarif bawaan (mode simulasi, sudah
-ada fallback di `lib/payment/`), dan menu yang butuh rekening/transfer pemilik tidak
-punya tabelnya. Ini bukan bug kode, tapi **migrasi yang belum dijalankan**. Perlu
-keputusan: jalankan `tagihan-online.sql` + `wadah-kapal.sql` di REAL atau memang
-fiturnya tidak dipakai.
+Angka di bawah **bukan perkiraan**: diperiksa 2 Des 2026 dengan kunci `service_role`
+REAL (`bhbxupwrkyuymzozgvvv`) lewat REST PostgREST — `GET /rest/v1/<tabel>?select=*&limit=0`
+untuk tabel/view, `GET /rest/v1/<tabel>?select=<kolom>&limit=0` (`42703` = kolom tidak ada),
+dan daftar RPC dari `GET /rest/v1/` (OpenAPI).
+
+Schema `public`: **DEMO 27 tabel/view, REAL 18**. Sembilan objek yang **tidak ada di REAL**:
+
+| Objek | Jenis | Dari migrasi |
+|---|---|---|
+| `metode_bayar` | tabel | `supabase/tagihan-online.sql` |
+| `tagihan` | tabel | `supabase/tagihan-online.sql` |
+| `tagihan_split` | tabel | `supabase/tagihan-online.sql` |
+| `rekening_penerima` | tabel | `supabase/tagihan-online.sql` |
+| `closing_kapal` | tabel | `supabase/wadah-kapal.sql` |
+| `transfer_pemilik` | tabel | `supabase/wadah-kapal.sql` |
+| `transfer_pemilik_item` | tabel | `supabase/wadah-kapal.sql` |
+| `v_wadah_kapal` | view | `supabase/wadah-kapal.sql` |
+| `v_wadah_pemilik` | view | `supabase/wadah-kapal.sql` |
+
+Kolom yang juga belum ada di REAL: `pengaturan_platform.biaya_layanan_aktif`,
+`pesanan.tagihan_id`, `pesanan.total_bayar`, `pesanan.biaya_layanan`, `kapal.kode`.
+
+RPC: dari **10** fungsi yang dipanggil kode, **7 sudah ada** di REAL (`bersih_harian`,
+`fn_rate_limit`, `hapus_penyewa_total`, `publik_fee_online`, `publik_manifest_jadwal`,
+`publik_pesanan_ids`, `publik_tiket_hp` — semuanya ada, jadi **cron harian aman**), dan
+**3 belum**: `hitung_wadah_kapal`, `tutup_wadah_kapal`, `siapkan_transfer_pemilik`.
+
+Akibat yang **sudah** terasa di REAL (tidak fatal, ada fallback di `lib/payment/`):
+daftar kanal `/api/publik/metode` memakai tarif bawaan `tarifBawaanAktif()` di kode, bukan
+tabel `metode_bayar`, sehingga Superadmin **tidak bisa** mengubah biaya layanan per kanal
+lewat database; saklar darurat `biaya_layanan_aktif = false` (harga online disamakan
+dengan loket) **tidak tersedia** — `lib/payment/biayaAdmin.ts` jatuh ke perilaku lama.
+Akibat yang **belum** terasa: `lib/payment/layanan.ts` (`catatPembayaran`), seluruh
+`lib/payment/wadah.ts`, dan RPC wadah belum dipanggil route/halaman mana pun — jadi saat
+ini belum ada menu yang benar-benar mati karena migrasi ini. Kalau nanti gateway dinyalakan,
+`catatPembayaran` akan langsung gagal (`kodeBayarBebas` membaca `tagihan`, melempar
+`Gagal memeriksa kode bayar`), jadi migrasi ini **wajib jalan sebelum** pembayaran online
+diaktifkan di REAL. Ini bukan bug kode, tapi **migrasi yang belum dijalankan**.
 
 
 ---
@@ -217,6 +246,39 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
   `supabase/tagihan-online.sql` dan `supabase/wadah-kapal.sql` di project REAL
   (`bhbxupwrkyuymzozgvvv`), atau hapus menu yang membutuhkannya. Jangan dibiarkan
   menggantung: beda skema REAL vs DEMO membuat bug tidak bisa direproduksi.
+  - **Isi `tagihan-online.sql`** (aman diulang, semua `if not exists`): tabel
+    `metode_bayar` (daftar kanal + biaya layanan + MDR) **beserta 7 baris contoh**
+    `qris`, `qris_instan` (nonaktif), `va_h2`, `va_h0` (nonaktif), `retail`,
+    `ewallet`, `transfer_manual` dengan `on conflict do nothing`; tabel `tagihan`
+    (satu tagihan online bisa banyak tiket, kolom gateway sengaja generik `pg_*`),
+    `tagihan_split` (pembagian pemilik/platform/agen), `rekening_penerima`
+    (rekening pemilik + status verifikasi); kolom `pengaturan_platform.biaya_layanan_aktif`,
+    `pesanan.tagihan_id`, `pesanan.total_bayar`, `pesanan.biaya_layanan`; index;
+    RLS + policy + GRANT untuk 4 tabel baru.
+  - **Isi `wadah-kapal.sql`** (jalankan **sesudah** tagihan-online, juga aman diulang):
+    kolom `kapal.kode` (awalan kode bayar, mis. `SDW-261127-K7Q2`) + unique index
+    `(operator_id, kode)`; kolom `tagihan.kapal_id/jadwal_id/kode_kapal/nama_kapal/
+    nama_pt/closing_kapal_id`; tabel `closing_kapal` (unique `kapal_id+tanggal`),
+    `transfer_pemilik`, `transfer_pemilik_item` (unique `closing_kapal_id` → anti
+    bayar 2x); trigger `cek_tagihan_kapal` (tolak tagihan yang kapalnya beda PT);
+    fungsi `hitung_wadah_kapal`, `tutup_wadah_kapal`, `siapkan_transfer_pemilik`
+    (execute hanya untuk `service_role`); view `v_wadah_kapal`, `v_wadah_pemilik`.
+  - **Cara jalan:** Supabase → project REAL → SQL Editor → tempel isi
+    `supabase/tagihan-online.sql` → Run (harus `Success. No rows returned`) → ulangi
+    untuk `supabase/wadah-kapal.sql`. Tidak ada perubahan pada tabel `pembayaran`
+    (kasir loket) — migrasi ini **tidak menyentuh** data penjualan yang sudah ada.
+  - **Bukti sudah jalan:** di SQL Editor jalankan
+    `select count(*) from information_schema.tables where table_schema='public';`
+    → **27** (sebelumnya 18), tidak ada baris `Success` yang diikuti error, dan
+    aplikasi tetap normal: `/`, `/jadwal-kapal`, `/api/publik/metode` (dengan header
+    kanal) → 200, `/loket-jual` bisa jual tiket.
+  - **Risiko:** rendah. Semua `create table if not exists` / `add column if not
+    exists`; tidak ada `drop table`; `kapal.kode` diisi otomatis dari nama kapal untuk
+    baris yang masih kosong (3 huruf + urutan, unik per operator).
+  - **Kenapa jangan ditunda:** begitu `PAYMENT_PROVIDER` bukan `manual` atau
+    `catatPembayaran()` disambungkan ke route checkout, REAL akan gagal total di
+    langkah pertama (`tagihan` belum ada) — dan bug-nya tidak bisa direproduksi di
+    DEMO karena DEMO sudah punya skemanya.
 - [x] **P1-7 Jaga hari 00:00 + pagar "keberangkatan sudah lewat"** — 2 Des 2026
   - **Bug yang ditutup:** setiap halaman menghitung "hari ini" SEKALI saat mount
     (`getHariIniLokal()` di `dashboard/loket`, `witaTime` manual di `cari-tiket`
