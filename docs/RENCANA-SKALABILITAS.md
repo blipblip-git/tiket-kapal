@@ -226,7 +226,10 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
     dihitung segar), jadi tidak ada efek samping; yang ditolak hanya
     keberangkatan yang memang sudah berangkat. Online tetap 24 jam — jam kerja
     06:00–17:00 hanya berlaku untuk login staf (`app/api/auth/login/route.ts`).
-  - **Bukti:** `npx tsc --noEmit` = 0, `npx next build` = 0.
+  - **Bukti:** `npx tsc --noEmit` = 0, `npx next build` = 0; uji logika
+    `npx tsx /tmp/uji-hari.mts` → **13/13 lulus** (00:30 WITA sudah tanggal baru,
+    tepat jam berangkat = sudah berangkat, 1 menit sebelum = belum, toleransi 5
+    menit, tanggal lampau, data jam kosong).
 
 ### P2 — sebelum 300 kapal / sebelum ramai
 

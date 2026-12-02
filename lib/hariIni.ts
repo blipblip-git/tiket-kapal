@@ -64,10 +64,10 @@ export function sudahBerangkat(
   jam?: string | null,
   opsi: { sekarang?: Date; toleransiMenit?: number } = {}
 ): boolean {
-  const sisa = menitKeBerangkatan(tanggal, jam, opsi.sekarang)
-  if (sisa === null) return false
+  const berangkat = waktuBerangkatWITA(tanggal, jam)
+  if (!berangkat) return false
   const toleransi = Math.max(0, Math.round(opsi.toleransiMenit ?? 0))
-  return sisa < -toleransi
+  return (opsi.sekarang ?? new Date()).getTime() >= berangkat.getTime() + toleransi * 60_000
 }
 
 /** Tanggal lebih lampau dari hari ini (WITA). Dipakai untuk menutup tab yang basi. */
