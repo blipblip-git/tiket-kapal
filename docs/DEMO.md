@@ -422,7 +422,8 @@ Langkahnya:
 | Domain | `demo.lintasair.com` **aktif** (CNAME terbit, HTTPS valid) |
 | CNAME di Rumahweb | tipe `CNAME`, host `demo`, value `77d179e112f27c60.vercel-dns-017.com` |
 | Deployment Protection | **dimatikan** (kalau aktif, semua halaman 302 ke login Vercel) |
-| Deploy ulang | `bash scripts/demo-deploy.sh` (butuh `~/.vercel-token`) |
+| Deploy ulang | `bash scripts/demo-deploy.sh` (butuh `~/.vercel-token-demo`, Project Access Token khusus project demo) |
+| Target deploy | dikunci di skrip lewat `VERCEL_PROJECT_ID=prj_HssG104nNDH2dyAWV3psFBE5KJvL` + `VERCEL_ORG_ID=team_LALPkKqFvfplThtGWFIcbY6H`; **tidak** memakai `vercel link`, jadi tidak mungkin salah mendarat di project REAL |
 
 Kalau `demo.lintasair.com` muncul sebagai "Could not resolve host" / "server IP
 address could not be found" — di WiFi **maupun** data seluler — berarti record

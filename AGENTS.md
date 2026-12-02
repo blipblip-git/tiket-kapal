@@ -26,7 +26,10 @@ Setiap kali selesai revisi kode, langsung jalankan berurutan di `~/projects/tike
    project Vercel `lintasair-demo`). **Push GitHub TIDAK selalu men-deploy demo**;
    kalau langkah ini dilewat, demo tetap memakai build lama (pernah terjadi:
    perbaikan beranda sudah live di REAL tapi demo masih ikon lama).
-   Token ada di `~/.vercel-token` (chmod 600), jangan pernah di-commit.
+   Token ada di `~/.vercel-token-demo` (Project Access Token khusus project
+   `lintasair-demo`, chmod 600), jangan pernah di-commit. Token lama
+   `~/.vercel-token` hanya ber-scope project REAL, jadi tidak bisa dipakai
+   men-deploy demo (skrip akan berhenti dengan "Project not found").
 6. Verifikasi kedua domain benar-benar sudah memuat kode baru, contoh:
    `curl -sL https://www.lintasair.com/ | grep -c '<penanda di HTML>'`
    `curl -sL https://demo.lintasair.com/ | grep -c '<penanda di HTML>'`
