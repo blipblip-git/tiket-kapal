@@ -171,13 +171,21 @@ function LaporanPenjualanAdminContent() {
 
   subMenu['fee:agen'] = {
     judul: 'Laporan Fee Agen',
-    deskripsi: 'Pilih daerah untuk melihat fee agen',
-    kartu: lokasiFee.map((lokasi, idx) => ({
-      label: `Laporan Fee ${lokasi}`,
-      deskripsi: 'Fee harian & bulanan semua agen di daerah ini',
-      color: WARNA_FEE[idx % WARNA_FEE.length],
-      link: `/laporan-penjualan-admin?menu=fee:agen:${encodeURIComponent(lokasi)}`
-    })),
+    deskripsi: 'Pilih daerah untuk melihat fee agen, atau lihat rekap semua daerah sekaligus',
+    kartu: [
+      {
+        label: 'Rekap Semua Daerah',
+        deskripsi: 'Semua daerah dalam satu tabel: tiket & penjualan CASH/QRIS, total fee, penjualan bersih',
+        color: 'bg-gray-50 border-gray-400 text-gray-900 hover:bg-gray-100',
+        link: '/laporan-fee-daerah?mode=harian'
+      },
+      ...lokasiFee.map((lokasi, idx) => ({
+        label: `Laporan Fee ${lokasi}`,
+        deskripsi: 'Fee harian & bulanan semua agen di daerah ini',
+        color: WARNA_FEE[idx % WARNA_FEE.length],
+        link: `/laporan-penjualan-admin?menu=fee:agen:${encodeURIComponent(lokasi)}`
+      }))
+    ],
     kosong: 'Belum ada agen terdaftar. Tambahkan agen di Manajemen Agen untuk melihat laporan fee agen.'
   }
 

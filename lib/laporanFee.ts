@@ -12,7 +12,9 @@ import {
   feePesananAda,
   feeProfil,
   kodeUntukLokasi,
-  petaKodeKota
+  kelompokMetode,
+  petaKodeKota,
+  type KelompokBayar
 } from './fee'
 import { daftarTanggalBulan, parseBulan } from './periode'
 import { petaFeePenyewa, type FeePenyewaProfil } from './feePenyewa'
@@ -27,31 +29,96 @@ export type PenjualFee = {
   kode: string
 }
 
+/**
+ * Uang pada SATU metode bayar (CASH / QRIS / LAIN).
+ * `bersih` = penjualan - fee, yaitu uang yang menjadi hak pemilik kapal.
+ */
+export type KelompokUang = {
+  tiket: number
+  penjualan: number
+  fee: number
+  bersih: number
+}
+
+/** Kelompok uang kosong (semua nol). */
+export function kelompokUangKosong(): KelompokUang {
+  return { tiket: 0, penjualan: 0, fee: 0, bersih: 0 }
+}
+
+/** Tambah 1 tiket ke satu kelompok uang. */
+function tambahKelompok(target: KelompokUang, penjualan: number, fee: number) {
+  target.tiket += 1
+  target.penjualan += penjualan
+  target.fee += fee
+  target.bersih = target.penjualan - target.fee
+}
+
+/** Jumlahkan 2 kelompok uang (dipakai untuk total). */
+export function gabungKelompok(target: KelompokUang, sumber: KelompokUang) {
+  target.tiket += sumber.tiket
+  target.penjualan += sumber.penjualan
+  target.fee += sumber.fee
+  target.bersih = target.penjualan - target.fee
+}
+
 export type BarisFee = {
   kunci: string
   tanggal: string
   jam: string
+  /** Nama kapal (mode harian). Bulanan digabung per tanggal: lihat kapalList. */
   kapal: string
+  /** Semua kapal yang tergabung di baris ini (bulanan dijumlah per tanggal). */
+  kapalList: string[]
   tiket: number
+  /** Fee 1 tiket pada baris ini (bisa beda antar tiket kalau tarif berubah). */
   fee: number
+  /** Total fee seluruh tiket di baris ini. */
   total: number
+  /** Total harga tiket dewasa (uang yang dibayar pembeli). */
+  penjualan: number
+  cash: KelompokUang
+  qris: KelompokUang
+  lain: KelompokUang
 }
 
 export type BlokFee = {
   penjual: PenjualFee
   baris: BarisFee[]
   tiket: number
+  /** Total fee agen (dipakai laporan fee lama). */
   total: number
+  /** Total penjualan = penjualan cash + qris + lain. */
+  penjualan: number
+  cash: KelompokUang
+  qris: KelompokUang
+  lain: KelompokUang
+  /** Fee per tiket terendah & tertinggi yang benar-benar dipakai (snapshot). */
+  feeMin: number
+  feeMax: number
 }
 
 export type HasilLaporanFee = {
   blok: BlokFee[]
   totalTiket: number
   totalFee: number
+  /** Total penjualan semua agen (cash + qris + lain). */
+  totalPenjualan: number
+  cash: KelompokUang
+  qris: KelompokUang
+  lain: KelompokUang
+  feeMin: number
+  feeMax: number
+  /**
+   * Info fee PLATFORM (bukan fee agen). Ditampilkan sebagai catatan saja —
+   * sesuai aturan lib/laporanFee.ts, fee platform TIDAK mengurangi
+   * PENJUALAN BERSIH karena bukan uang agen/pemilik kapal.
+   */
+  feePlatform: { total: number; min: number; max: number }
   /** Tiket yang penjualnya tidak dikenali (mis. akun agen sudah dihapus). */
   tiketTanpaPenjual: number
   error?: string
 }
+
 
 export type OpsiLaporanFee = {
   profile: Profile
@@ -175,19 +242,40 @@ type BarisPesananFee = {
   kanal: string | null
   fee_agen?: number | null
   fee_platform?: number | null
+  /** Baris pembayaran tiket (metode = cash / cash_loket / simulasi_online). */
+  pembayaran?: { metode: string | null }[] | { metode: string | null } | null
   jadwal: {
     tanggal: string | null
     jam_berangkat: string | null
     rute_asal: string | null
     operator_id: string | null
     kapal_id: string | null
+    harga?: number | null
     kapal?: { nama: string | null } | null
   } | null
 }
 
+/** Ambil metode bayar dari relasi `pembayaran` (array atau objek tunggal). */
+function metodePesanan(pembayaran: BarisPesananFee['pembayaran']): string {
+  if (Array.isArray(pembayaran)) return String(pembayaran[0]?.metode || '')
+  return String((pembayaran as { metode?: string | null } | null)?.metode || '')
+}
+
 export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporanFee> {
   const { profile, mode, tanggal, bulan, sayaSendiri, lokasi } = opts
-  const kosong: HasilLaporanFee = { blok: [], totalTiket: 0, totalFee: 0, tiketTanpaPenjual: 0 }
+  const kosong: HasilLaporanFee = {
+    blok: [],
+    totalTiket: 0,
+    totalFee: 0,
+    totalPenjualan: 0,
+    cash: kelompokUangKosong(),
+    qris: kelompokUangKosong(),
+    lain: kelompokUangKosong(),
+    feeMin: 0,
+    feeMax: 0,
+    feePlatform: { total: 0, min: 0, max: 0 },
+    tiketTanpaPenjual: 0
+  }
 
   const penjualList = await muatPenjualFee({ profile, lokasi, sayaSendiri })
   if (penjualList.length === 0) return kosong
@@ -195,11 +283,13 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
   const pakaiSnapshot = await feePesananAda()
   const kolom = [
     'id, is_balita, kanal, petugas_jual',
-    pakaiSnapshot ? 'fee_agen' : '',
-    'jadwal:jadwal_id (tanggal, jam_berangkat, rute_asal, operator_id, kapal_id, kapal:kapal_id(nama))'
+    pakaiSnapshot ? 'fee_agen, fee_platform' : '',
+    'jadwal:jadwal_id (tanggal, jam_berangkat, rute_asal, operator_id, kapal_id, harga, kapal:kapal_id(nama))',
+    'pembayaran:pembayaran (metode)'
   ]
     .filter(Boolean)
     .join(', ')
+
 
   let query = supabase.from('pesanan').select(kolom).eq('status', 'paid').eq('kanal', 'agen')
 
@@ -222,10 +312,23 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
   const identitasPerPenjual = penjualList.map((p) => ({ penjual: p, identitas: identitasProfil(p) }))
   const petaBlok = new Map<string, BlokFee>()
   penjualList.forEach((p) => {
-    petaBlok.set(p.id, { penjual: p, baris: [], tiket: 0, total: 0 })
+    petaBlok.set(p.id, {
+      penjual: p,
+      baris: [],
+      tiket: 0,
+      total: 0,
+      penjualan: 0,
+      cash: kelompokUangKosong(),
+      qris: kelompokUangKosong(),
+      lain: kelompokUangKosong(),
+      feeMin: 0,
+      feeMax: 0
+    })
   })
 
   let tiketTanpaPenjual = 0
+  // Fee platform hanya dicatat untuk catatan (bukan bagian PENJUALAN BERSIH).
+  const infoPlatform = { total: 0, min: 0, max: 0 }
 
   ;((data || []) as unknown as BarisPesananFee[]).forEach((pesanan) => {
     if (pesanan.is_balita) return // balita gratis: tidak kena fee
@@ -247,18 +350,57 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
     const kapal = String(jadwal.kapal?.nama || 'Kapal').trim() || 'Kapal'
     const snapshot = Number(pesanan.fee_agen || 0)
     const feeBaris = snapshot > 0 ? Math.round(snapshot) : cocok.penjual.fee
+    const harga = Math.max(0, Math.round(Number(jadwal.harga || 0)))
+    // Dua domain uang: CASH (tunai di agen) & QRIS (non-tunai). Tiket tanpa
+    // baris pembayaran masuk LAIN, tidak dipaksa jadi CASH.
+    const kelompok: KelompokBayar = kelompokMetode(metodePesanan(pesanan.pembayaran))
 
-    const kunci = mode === 'harian' ? `${jam}|${kapal}` : `${jadwal.tanggal}|${kapal}`
+    // Harian: per jam + kapal. Bulanan: per tanggal (kapal dijumlah, daftarnya
+    // disimpan di kapalList) supaya tabel bulanan tetap ringkas.
+    const kunci = mode === 'harian' ? `${jam}|${kapal}` : jadwal.tanggal
     let baris = blok.baris.find((b) => b.kunci === kunci)
     if (!baris) {
-      baris = { kunci, tanggal: jadwal.tanggal, jam, kapal, tiket: 0, fee: feeBaris, total: 0 }
+      baris = {
+        kunci,
+        tanggal: jadwal.tanggal,
+        jam,
+        kapal,
+        kapalList: [],
+        tiket: 0,
+        fee: feeBaris,
+        total: 0,
+        penjualan: 0,
+        cash: kelompokUangKosong(),
+        qris: kelompokUangKosong(),
+        lain: kelompokUangKosong()
+      }
       blok.baris.push(baris)
     }
+    if (kapal && !baris.kapalList.includes(kapal)) baris.kapalList.push(kapal)
+
+    const kelompokBaris = kelompok === 'cash' ? baris.cash : kelompok === 'qris' ? baris.qris : baris.lain
+    const kelompokBlok = kelompok === 'cash' ? blok.cash : kelompok === 'qris' ? blok.qris : blok.lain
 
     baris.tiket += 1
-    baris.total = baris.tiket * baris.fee
+    baris.penjualan += harga
+    baris.fee = feeBaris
+    tambahKelompok(kelompokBaris, harga, feeBaris)
+
     blok.tiket += 1
-    blok.total += baris.fee
+    blok.penjualan += harga
+    blok.total += feeBaris
+    tambahKelompok(kelompokBlok, harga, feeBaris)
+
+    // Fee bisa berubah di tengah periode (snapshot), jadi rentangnya dicatat.
+    blok.feeMin = blok.feeMin > 0 ? Math.min(blok.feeMin, feeBaris) : feeBaris
+    blok.feeMax = Math.max(blok.feeMax, feeBaris)
+
+    const feePlatformBaris = Math.round(Number(pesanan.fee_platform || 0))
+    if (feePlatformBaris > 0) {
+      infoPlatform.total += feePlatformBaris
+      infoPlatform.min = infoPlatform.min > 0 ? Math.min(infoPlatform.min, feePlatformBaris) : feePlatformBaris
+      infoPlatform.max = Math.max(infoPlatform.max, feePlatformBaris)
+    }
   })
 
   const blok = Array.from(petaBlok.values())
@@ -271,27 +413,196 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
         ? x.jam.localeCompare(y.jam) || x.kapal.localeCompare(y.kapal)
         : x.tanggal.localeCompare(y.tanggal) || x.kapal.localeCompare(y.kapal)
     )
-    // Fee bisa berubah di tengah periode (snapshot), jadi total dihitung
-    // ulang dari baris.
-    b.total = b.baris.reduce((sum, x) => sum + x.total, 0)
+    // Baris & blok dihitung ulang dari kelompok uang, supaya CASH + QRIS + LAIN
+    // selalu sama dengan totalnya.
+    b.baris.forEach((x) => {
+      x.total = x.cash.fee + x.qris.fee + x.lain.fee
+      x.penjualan = x.cash.penjualan + x.qris.penjualan + x.lain.penjualan
+    })
+    b.total = b.cash.fee + b.qris.fee + b.lain.fee
+    b.penjualan = b.cash.penjualan + b.qris.penjualan + b.lain.penjualan
+  })
+
+  // Total seluruh agen (dipakai baris "TOTAL SEMUA AGEN").
+  const total = {
+    cash: kelompokUangKosong(),
+    qris: kelompokUangKosong(),
+    lain: kelompokUangKosong(),
+    feeMin: 0,
+    feeMax: 0
+  }
+  blok.forEach((b) => {
+    gabungKelompok(total.cash, b.cash)
+    gabungKelompok(total.qris, b.qris)
+    gabungKelompok(total.lain, b.lain)
+    total.feeMin = total.feeMin > 0 ? Math.min(total.feeMin, b.feeMin) : b.feeMin
+    total.feeMax = Math.max(total.feeMax, b.feeMax)
   })
 
   return {
     blok,
     totalTiket: blok.reduce((sum, b) => sum + b.tiket, 0),
     totalFee: blok.reduce((sum, b) => sum + b.total, 0),
+    totalPenjualan: blok.reduce((sum, b) => sum + b.penjualan, 0),
+    cash: total.cash,
+    qris: total.qris,
+    lain: total.lain,
+    feeMin: total.feeMin,
+    feeMax: total.feeMax,
+    feePlatform: infoPlatform,
     tiketTanpaPenjual
   }
 }
 
-// ==================== RINCIAN PER JAM (AGEN) ====================
+
+// ==================== REKAP SEMUA DAERAH ====================
+/** Satu baris rekap daerah (seluruh agen di daerah itu digabung). */
+export type BarisDaerahFee = {
+  lokasi: string
+  /** Kode daerah, mis. TRK / NNK. */
+  kode: string
+  /** Jumlah agen yang benar-benar menjual pada periode ini. */
+  agen: number
+  tiket: number
+  penjualan: number
+  cash: KelompokUang
+  qris: KelompokUang
+  lain: KelompokUang
+  feeMin: number
+  feeMax: number
+}
+
+export type HasilDaerahFee = {
+  baris: BarisDaerahFee[]
+  agen: number
+  tiket: number
+  penjualan: number
+  cash: KelompokUang
+  qris: KelompokUang
+  lain: KelompokUang
+  feeMin: number
+  feeMax: number
+  feePlatform: { total: number; min: number; max: number }
+  tiketTanpaPenjual: number
+  error?: string
+}
+
+/**
+ * Rekap fee SEMUA daerah milik penyewa dalam satu periode.
+ *
+ * Tiap daerah tetap dihitung lewat `muatLaporanFee` supaya aturan CASH/QRIS,
+ * snapshot fee, dan pencocokan penjual tidak ditulis dua kali. Jumlah daerah
+ * agen biasanya sedikit (5-10), jadi satu query per daerah masih ringan.
+ */
+export async function muatLaporanFeeDaerah(opts: {
+  profile: Profile
+  mode: 'harian' | 'bulanan'
+  tanggal?: string
+  bulan?: string
+}): Promise<HasilDaerahFee> {
+  const { profile, mode, tanggal, bulan } = opts
+  const kosong: HasilDaerahFee = {
+    baris: [],
+    agen: 0,
+    tiket: 0,
+    penjualan: 0,
+    cash: kelompokUangKosong(),
+    qris: kelompokUangKosong(),
+    lain: kelompokUangKosong(),
+    feeMin: 0,
+    feeMax: 0,
+    feePlatform: { total: 0, min: 0, max: 0 },
+    tiketTanpaPenjual: 0
+  }
+
+  const lokasiList = await muatLokasiAgen(profile)
+  if (lokasiList.length === 0) return kosong
+
+  const petaKota = await petaKodeKota()
+  const hasilList = await Promise.all(
+    lokasiList.map((lokasi) => muatLaporanFee({ profile, mode, tanggal, bulan, lokasi }))
+  )
+
+  const galat = hasilList.find((h) => h.error)?.error
+  const total = {
+    agen: 0,
+    tiket: 0,
+    penjualan: 0,
+    cash: kelompokUangKosong(),
+    qris: kelompokUangKosong(),
+    lain: kelompokUangKosong(),
+    feeMin: 0,
+    feeMax: 0,
+    platform: { total: 0, min: 0, max: 0 },
+    tanpaPenjual: 0
+  }
+
+  const baris: BarisDaerahFee[] = []
+  hasilList.forEach((hasil, idx) => {
+    const lokasi = lokasiList[idx]
+    baris.push({
+      lokasi,
+      kode: kodeUntukLokasi(lokasi, petaKota),
+      agen: hasil.blok.length,
+      tiket: hasil.totalTiket,
+      penjualan: hasil.totalPenjualan,
+      cash: hasil.cash,
+      qris: hasil.qris,
+      lain: hasil.lain,
+      feeMin: hasil.feeMin,
+      feeMax: hasil.feeMax
+    })
+
+    total.agen += hasil.blok.length
+    total.tiket += hasil.totalTiket
+    total.penjualan += hasil.totalPenjualan
+    gabungKelompok(total.cash, hasil.cash)
+    gabungKelompok(total.qris, hasil.qris)
+    gabungKelompok(total.lain, hasil.lain)
+    total.tanpaPenjual += hasil.tiketTanpaPenjual
+    total.platform.total += hasil.feePlatform.total
+    if (hasil.feePlatform.min > 0)
+      total.platform.min =
+        total.platform.min > 0 ? Math.min(total.platform.min, hasil.feePlatform.min) : hasil.feePlatform.min
+    total.platform.max = Math.max(total.platform.max, hasil.feePlatform.max)
+    if (hasil.feeMin > 0) total.feeMin = total.feeMin > 0 ? Math.min(total.feeMin, hasil.feeMin) : hasil.feeMin
+    total.feeMax = Math.max(total.feeMax, hasil.feeMax)
+  })
+
+  // Daerah tanpa penjualan tetap ditampilkan di urutan akhir (tiket 0), supaya
+  // admin tahu daerah itu memang kosong dan bukan tidak terbaca.
+  baris.sort((a, b) => b.tiket - a.tiket || a.lokasi.localeCompare(b.lokasi))
+
+  return {
+    baris,
+    agen: total.agen,
+    tiket: total.tiket,
+    penjualan: total.penjualan,
+    cash: total.cash,
+    qris: total.qris,
+    lain: total.lain,
+    feeMin: total.feeMin,
+    feeMax: total.feeMax,
+    feePlatform: total.platform,
+    tiketTanpaPenjual: total.tanpaPenjual,
+    error: galat
+  }
+}
+
+// ==================== RINCIAN PER TIKET (AGEN) ====================
 export type RincianFee = {
   id: string
   nama_penumpang: string
   kursi: string
   kode_tiket: string
+  /** Metode bayar mentah dari tabel pembayaran ('' kalau tidak ada). */
   metode: string
+  /** CASH / QRIS / LAIN (aturan sama dengan laporan fee). */
+  kelompok: KelompokBayar
+  /** Harga tiket = uang yang dibayar pembeli. */
   harga: number
+  /** Fee agen untuk tiket ini (snapshot kalau ada, kalau tidak tarif profil). */
+  fee: number
 }
 
 export async function muatRincianFee(opts: {
@@ -302,15 +613,19 @@ export async function muatRincianFee(opts: {
 }): Promise<{ baris: RincianFee[]; error?: string }> {
   const { penjual, tanggal, jam, kapal } = opts
   const identitas = identitasProfil(penjual)
+  const pakaiSnapshot = await feePesananAda()
 
   const { data, error } = await supabase
     .from('pesanan')
-    .select(`
+    .select(
+      `
       id, nama_penumpang, kode_tiket, is_balita, petugas_jual, created_at,
+      ${pakaiSnapshot ? 'fee_agen,' : ''}
       jadwal:jadwal_id (tanggal, jam_berangkat, kapal_id, harga, kapal:kapal_id(nama)),
       kursi:kursi_id (nomor_kursi),
       pembayaran:pembayaran (metode)
-    `)
+    `
+    )
     .eq('status', 'paid')
     .eq('kanal', 'agen')
     .eq('jadwal.tanggal', tanggal)
@@ -327,9 +642,14 @@ export async function muatRincianFee(opts: {
     if (jam && jamPesanan !== jam) return
     if (kapal && namaKapal.toLowerCase() !== kapal.toLowerCase()) return
 
-    let metode = 'cash'
-    if (Array.isArray(item.pembayaran) && item.pembayaran.length > 0) metode = item.pembayaran[0].metode
-    else if (item.pembayaran?.metode) metode = item.pembayaran.metode
+    // Kosong = tidak ada baris pembayaran. Jangan dianggap CASH, karena uangnya
+    // tidak diketahui masuk tunai atau tidak.
+    let metode = ''
+    if (Array.isArray(item.pembayaran) && item.pembayaran.length > 0)
+      metode = String(item.pembayaran[0].metode || '')
+    else if (item.pembayaran?.metode) metode = String(item.pembayaran.metode)
+
+    const snapshot = Number(item.fee_agen || 0)
 
     baris.push({
       id: item.id,
@@ -337,12 +657,15 @@ export async function muatRincianFee(opts: {
       kursi: item.kursi?.nomor_kursi || '-',
       kode_tiket: item.kode_tiket,
       metode,
-      harga: Number(item.jadwal?.harga || 0)
+      kelompok: kelompokMetode(metode),
+      harga: Number(item.jadwal?.harga || 0),
+      fee: snapshot > 0 ? Math.round(snapshot) : penjual.fee
     })
   })
 
   return { baris }
 }
+
 
 // ==================== LAPORAN FEE PLATFORM ====================
 export type BarisPlatform = {

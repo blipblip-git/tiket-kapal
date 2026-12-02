@@ -8,8 +8,10 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
 import { muatLaporanFee, type HasilLaporanFee } from '@/lib/laporanFee'
 import { kodeDaerah } from '@/lib/fee'
-import { NAMA_BULAN, bulanSekarang, formatRupiah, formatTanggalPendek, labelBulan, parseBulan } from '@/lib/periode'
+import { NAMA_BULAN, bulanSekarang, formatAngka, formatRupiah, labelBulan, parseBulan } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import TabelRekapFee from '@/components/fee/TabelRekapFee'
+import TabelDetailFee from '@/components/fee/TabelDetailFee'
 
 function LaporanFeeBulananContent() {
   const router = useRouter()
@@ -90,11 +92,22 @@ function LaporanFeeBulananContent() {
     : `${lokasiParam} / ${kodeDaerah(lokasiParam)}`
   const daftarTahun = [tahunAktif - 2, tahunAktif - 1, tahunAktif, tahunAktif + 1]
 
+  // Angka ringkas (dipakai rekap agen dan catatan kaki).
+  const daftarBlok = hasil?.blok || []
+  const tiketCash = hasil?.cash.tiket || 0
+  const tiketQris = hasil?.qris.tiket || 0
+  const nilaiCash = hasil?.cash.penjualan || 0
+  const nilaiQris = hasil?.qris.penjualan || 0
+  const nilaiLain = hasil?.lain.penjualan || 0
+  const totalTiket = hasil?.totalTiket || 0
+  const totalFee = hasil?.totalFee || 0
+  const totalBersih = (hasil?.totalPenjualan || 0) - totalFee
+
   return (
     <div className="print-container min-h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white">
       <style dangerouslySetInnerHTML={{ __html: `
         @media print {
-          @page { size: A4; margin: 12mm; }
+          @page { size: A4 landscape; margin: 10mm; }
           body { background: white; margin: 0; }
           .print-hidden { display: none !important; }
           tr { page-break-inside: avoid; }
@@ -102,12 +115,29 @@ function LaporanFeeBulananContent() {
       `}} />
 
       <div className="max-w-5xl w-full mx-auto">
+        {/* Identitas laporan khusus cetak (header layar disembunyikan saat print). */}
+        <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
+          <p className="text-sm font-bold text-gray-900">Laporan Fee Bulanan — {judulDaerah}</p>
+          <p className="text-[11px] text-gray-700">{labelBulan(bulanAktif)} · Cash &amp; QRIS dipisah · fee per tiket</p>
+        </div>
         <div className="flex justify-between items-start gap-2 mb-3 bg-white p-3 rounded shadow-sm border border-gray-200 print-hidden">
           <div>
             <h1 className="text-sm md:text-xl font-bold text-gray-900 leading-tight">Laporan Fee Bulanan</h1>
             <p className="text-[10px] md:text-sm font-bold text-red-600 mt-0.5">{judulDaerah} &bull; {labelBulan(bulanAktif)}</p>
+            <p className="text-[10px] md:text-xs text-gray-500 mt-0.5">
+              Cash (tunai) dan QRIS dipisah &bull; fee dihitung per tiket dewasa
+              {totalTiket > 0 ? ` · ${totalTiket} tiket` : ''}
+            </p>
           </div>
           <div className="flex gap-2 flex-shrink-0">
+            {profile.role === 'admin_utama' && !sayaSendiri && (
+              <button
+                onClick={() => router.push(`/laporan-fee-daerah?mode=bulanan&bulan=${bulanAktif}`)}
+                className="bg-gray-800 hover:bg-gray-900 text-white px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition shadow-sm"
+              >
+                🗺️ Semua Daerah
+              </button>
+            )}
             <button onClick={() => setTimeout(() => window.print(), 100)} className="bg-red-600 hover:bg-red-700 text-white px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition shadow-sm">🖨️ Cetak</button>
             <button onClick={() => router.push(menuKembali)} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition">Kembali</button>
           </div>
@@ -136,74 +166,76 @@ function LaporanFeeBulananContent() {
           </div>
         )}
 
-        {(hasil?.blok || []).map((blok) => (
-          <div key={blok.penjual.id} className="bg-white rounded-xl shadow-sm border border-gray-200 mb-4 overflow-hidden">
-            <div className="bg-red-50 border-b border-red-100 px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <p className="text-xs md:text-sm font-bold text-gray-900">
-                Agen : {blok.penjual.nama} - {blok.penjual.lokasi || '-'} / {blok.penjual.kode}
-              </p>
-              <span className="text-[10px] md:text-xs text-gray-600">Fee {formatRupiah(blok.penjual.fee)}/tiket</span>
-              <span className="ml-auto text-[10px] md:text-xs font-bold text-gray-900">
-                {blok.tiket} tiket &bull; {formatRupiah(blok.total)}
-              </span>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-[10px] md:text-sm">
-                <thead className="bg-gray-50 text-gray-600">
-                  <tr>
-                    <th className="px-2 py-1.5 text-center w-10">NO</th>
-                    <th className="px-2 py-1.5 text-left">TGL</th>
-                    <th className="px-2 py-1.5 text-left">KAPAL</th>
-                    <th className="px-2 py-1.5 text-right">TIKET</th>
-                    <th className="px-2 py-1.5 text-right">FEE</th>
-                    <th className="px-2 py-1.5 text-right">TOTAL</th>
-                    <th className="px-2 py-1.5 text-center print-hidden">AKSI</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {blok.baris.map((baris, idx) => (
-                    <tr key={baris.kunci} className="border-t border-gray-100">
-                      <td className="px-2 py-1.5 text-center text-gray-500">{idx + 1}</td>
-                      <td className="px-2 py-1.5 font-medium text-gray-900">{formatTanggalPendek(baris.tanggal)}</td>
-                      <td className="px-2 py-1.5 text-gray-900">{baris.kapal}</td>
-                      <td className="px-2 py-1.5 text-right text-gray-900">{baris.tiket}</td>
-                      <td className="px-2 py-1.5 text-right text-gray-700">{formatRupiah(baris.fee)}</td>
-                      <td className="px-2 py-1.5 text-right font-bold text-gray-900">{formatRupiah(baris.total)}</td>
-                      <td className="px-2 py-1.5 text-center print-hidden">
-                        <button
-                          onClick={() => router.push(`/laporan-fee-harian?${sayaSendiri ? 'saya=1&' : `lokasi=${encodeURIComponent(lokasiParam)}&`}tanggal=${baris.tanggal}`)}
-                          className="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-[10px] md:text-xs font-bold transition"
-                        >
-                          RINCI
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  <tr className="border-t-2 border-red-100 bg-red-50/50">
-                    <td colSpan={3} className="px-2 py-1.5 text-right font-bold text-gray-900">Subtotal</td>
-                    <td className="px-2 py-1.5 text-right font-bold text-gray-900">{blok.tiket}</td>
-                    <td className="px-2 py-1.5"></td>
-                    <td className="px-2 py-1.5 text-right font-bold text-red-700">{formatRupiah(blok.total)}</td>
-                    <td className="print-hidden"></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ))}
+        {daftarBlok.length > 0 && (
+          <>
+            <TabelRekapFee
+              judul="Rekap Fee Agen — Cash & Qris"
+              labelBaris="AGEN"
+              labelKolom3="FEE / TIKET"
+              feeMin={hasil?.feeMin || 0}
+              feeMax={hasil?.feeMax || 0}
+              baris={daftarBlok.map((b) => ({
+                kunci: b.penjual.id,
+                nama: b.penjual.nama,
+                kode: b.penjual.kode,
+                kolom3: b.feeMin === b.feeMax ? formatAngka(b.feeMax) : `${formatAngka(b.feeMin)} – ${formatAngka(b.feeMax)}`,
+                tiketCash: b.cash.tiket,
+                nilaiCash: b.cash.penjualan,
+                tiketQris: b.qris.tiket,
+                nilaiQris: b.qris.penjualan,
+                fee: b.total,
+                bersih: b.penjualan - b.total
+              }))}
+              total={{
+                tiketCash,
+                nilaiCash,
+                tiketQris,
+                nilaiQris,
+                fee: totalFee,
+                bersih: totalBersih
+              }}
+              labelTotal="TOTAL SEMUA AGEN"
+              catatanTotal={`${daftarBlok.length} agen`}
+            />
 
-        {(hasil?.blok.length || 0) > 0 && (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-3 flex flex-wrap items-center gap-2">
-            <p className="text-xs md:text-sm font-bold text-gray-900">TOTAL SEMUA AGEN</p>
-            <p className="text-xs md:text-sm text-gray-700">{hasil?.totalTiket || 0} tiket</p>
-            <p className="ml-auto text-sm md:text-lg font-bold text-red-700">{formatRupiah(hasil?.totalFee || 0)}</p>
-          </div>
+            {daftarBlok.map((blok) => (
+              <TabelDetailFee
+                key={blok.penjual.id}
+                blok={blok}
+                mode="bulanan"
+                onRinci={(baris) =>
+                  router.push(
+                    `/laporan-fee-harian?${sayaSendiri ? 'saya=1&' : `lokasi=${encodeURIComponent(lokasiParam)}&`}` +
+                      `tanggal=${baris.tanggal}`
+                  )
+                }
+              />
+            ))}
+          </>
         )}
 
-        {(hasil?.tiketTanpaPenjual || 0) > 0 && (
-          <p className="mt-2 text-[10px] md:text-xs text-gray-500">
-            Catatan: {hasil?.tiketTanpaPenjual} tiket tidak dicocokkan ke agen (akun penjual tidak ditemukan di daftar agen daerah ini).
-          </p>
+        {(nilaiLain > 0 || (hasil?.tiketTanpaPenjual || 0) > 0 || (hasil?.feePlatform.total || 0) > 0) && (
+          <div className="mt-2 space-y-1">
+            {nilaiLain > 0 && (
+              <p className="text-[10px] md:text-xs text-gray-600">
+                Catatan: {hasil?.lain.tiket || 0} tiket tidak punya catatan metode bayar (penjualan{' '}
+                <span className="font-bold">{formatRupiah(nilaiLain)}</span>) — tidak masuk kolom CASH maupun QRIS, tetapi
+                tetap dihitung di PENJUALAN BERSIH.
+              </p>
+            )}
+            {(hasil?.feePlatform.total || 0) > 0 && (
+              <p className="text-[10px] md:text-xs text-gray-600">
+                Info fee platform: {formatRupiah(hasil?.feePlatform.total || 0)} (bukan fee agen, tidak mengurangi
+                PENJUALAN BERSIH).
+              </p>
+            )}
+            {(hasil?.tiketTanpaPenjual || 0) > 0 && (
+              <p className="text-[10px] md:text-xs text-gray-500">
+                Catatan: {hasil?.tiketTanpaPenjual} tiket tidak dicocokkan ke agen (akun penjual tidak ditemukan di daftar
+                agen daerah ini).
+              </p>
+            )}
+          </div>
         )}
       </div>
     </div>

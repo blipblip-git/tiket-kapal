@@ -50,6 +50,15 @@ export function formatRupiah(nilai: number): string {
   return `Rp ${nilai.toLocaleString('id-ID')}`
 }
 
+// 4000000 -> "4.000.000" (tanpa "Rp")
+// Dipakai sel tabel laporan: kolom uang jadi lebih pendek, sedangkan satuan
+// "Rp" sudah ditulis sekali di judul kolom.
+export function formatAngka(nilai: number): string {
+  const n = Number(nilai)
+  if (!Number.isFinite(n)) return '0'
+  return Math.round(n).toLocaleString('id-ID')
+}
+
 // "07:00:00" / "7.00" / "15:30" -> "07:00" / "15:30" (24 jam, tanpa detik & tanpa AM/PM)
 export function formatJam(jam?: string | null): string {
   if (!jam) return '-'

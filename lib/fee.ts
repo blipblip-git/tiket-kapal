@@ -15,6 +15,7 @@
 //   jalan walau SQL migrasi fee belum dijalankan.
 import { supabase } from './supabase'
 import { ambilFeePenyewa } from './feePenyewa'
+import { formatRupiah } from './periode'
 
 // Penjualan hanya punya 3 kanal: 'petugas' (semua akun staf), 'agen', 'online'.
 // Label lama ('loket', 'mobile', 'keberangkatan') tetap didaftarkan supaya
@@ -27,6 +28,52 @@ export const KANAL_ONLINE = ['online'] as const
 // Fee PLATFORM berlaku untuk SEMUA penjualan. Tarifnya BEDA per kanal
 // (offline / online) dan tidak pernah dijumlah: online memakai fee_online saja.
 export const KANAL_FEE_PLATFORM = [...KANAL_OFFLINE, ...KANAL_ONLINE] as const
+
+// ==================== METODE BAYAR: CASH / QRIS ====================
+// Laporan fee agen WAJIB memisahkan CASH (uang tunai yang dipegang agen) dan
+// QRIS (uang masuk non-tunai), karena cara penerimaan uangnya berbeda. Kedua
+// nilai ini adalah "domain" uang pada laporan fee, jadi pengelompokannya
+// dibuat di satu tempat supaya semua halaman memakai aturan yang sama.
+//
+// Nilai `pembayaran.metode` yang ditulis aplikasi:
+// - 'cash_loket'      -> CASH (loket petugas & agen, lihat app/agen/loket-jual)
+// - 'cash'            -> CASH (data lama / tiket manual)
+// - 'simulasi_online' -> QRIS (tombol QRIS di loket agen + pembelian web)
+export type KelompokBayar = 'cash' | 'qris' | 'lain'
+
+/**
+ * Kelompokkan metode bayar mentah menjadi CASH / QRIS / LAIN.
+ * LAIN = tiket `paid` yang tidak punya baris `pembayaran` (tidak diketahui
+ * metodenya). Tidak digabung ke CASH supaya uang tunai agen tidak terlihat
+ * lebih besar dari kenyataan.
+ */
+export function kelompokMetode(metode: string | null | undefined): KelompokBayar {
+  const k = String(metode || '').trim().toLowerCase()
+  if (!k) return 'lain'
+  if (k.includes('qris') || k.includes('online') || k.includes('transfer')) return 'qris'
+  if (k.includes('cash') || k.includes('tunai') || k.includes('lunas')) return 'cash'
+  return 'lain'
+}
+
+/** Label tampilan kelompok bayar: 'cash' -> 'CASH'. */
+export function labelKelompok(kelompok: KelompokBayar): string {
+  if (kelompok === 'cash') return 'CASH'
+  if (kelompok === 'qris') return 'QRIS'
+  return 'LAIN'
+}
+
+/**
+ * Teks asumsi fee per tiket yang dicetak di pojok kiri atas tabel laporan:
+ * "FEE = Rp 5.000 / TIKET" (angka pengali), atau rentang kalau ada agen yang
+ * tarifnya berbeda dalam satu laporan.
+ */
+export function labelFeeTiket(min: number, max: number): string {
+  const a = Math.max(0, Math.round(Number(min) || 0))
+  const b = Math.max(0, Math.round(Number(max) || 0))
+  if (a > 0 && b > 0 && a !== b) return `FEE = ${formatRupiah(a)} – ${formatRupiah(b)} / TIKET`
+  return `FEE = ${formatRupiah(Math.max(a, b))} / TIKET`
+}
+
 
 // ==================== PROBE KOLOM (aman sebelum migrasi) ====================
 let cekKolomProfil: boolean | null = null
