@@ -16,7 +16,7 @@
 #      Kalau langkah ini berhasil, jadwal harian 02:07 WITA otomatis jalan.
 #
 # Biaya: repo privat Free = 2.000 menit Actions/bulan (job ini ±2-3 menit/hari
-# ≈ 70-90 menit/bulan) + penyimpanan artifact 500 MB (30 hari × ±3 MB ≈ 90 MB).
+# ≈ 70-90 menit/bulan) + penyimpanan artifact 500 MB (30 hari × ±250 KB ≈ 8 MB).
 # ============================================================================
 
 name: Backup harian Supabase

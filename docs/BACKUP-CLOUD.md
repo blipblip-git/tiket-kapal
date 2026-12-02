@@ -29,8 +29,8 @@ hash password. Karena itu dipakai repo **privat terpisah**.
 | Sumber daya | Kuota Free | Pemakaian rencana |
 |---|---|---|
 | Menit Actions (repo privat) | 2.000/bulan | ±2–3 menit/hari ≈ **90 menit/bulan** |
-| Penyimpanan artifact | 500 MB | 30 hari × ±150 KB ≈ **5 MB** (sangat aman) |
-| Ukuran backup | — | 14 MB DB → **144 KB** gzip, 27 tabel, 1.311 baris (diuji 2 Des 2026) |
+| Penyimpanan artifact | 500 MB | 30 hari × ±250 KB ≈ **8 MB** (sangat aman) |
+| Ukuran backup REAL | — | **0,23 MB** gzip: 18 tabel, 5.575 baris (diukur 2 Des 2026) |
 
 Retensi artifact diatur **30 hari** (bukan 90) supaya tetap di bawah 500 MB.
 Salinan jangka panjang: **1×/bulan** unduh artifact terakhir → simpan di Google
@@ -53,13 +53,13 @@ Drive/flashdisk. Itu sudah 3 lapis: laptop, GitHub, Drive.
    `scripts/cloud-backup/workflow-backup-harian.yml` dari repo aplikasi → Commit.
 4. Tab **Actions** → pilih **Backup harian Supabase** → **Run workflow** (main).
 5. Tunggu ±2 menit. Harus muncul **centang hijau**, dan di halaman run ada
-   artifact bernama `backup-1` (ukurannya ±150 KB).
+   artifact bernama `backup-1` (ukurannya ±250 KB).
 6. Klik artifact → **Download** → buka zip → harus ada folder `db-YYYYMMDD-…`
-   berisi `manifest.json` + 27 file `.ndjson.gz`.
+   berisi `manifest.json` + 18 file `.ndjson.gz`.
 
 > **Sudah diuji di mesin lokal (2 Des 2026):**
-> `node scripts/backup-data.mjs --out /tmp/uji-backup-cloud` →
-> `Selesai: 27/27 tabel, 1311 baris, 0.05 MB`, tiap tabel "terverifikasi",
+> `bash scripts/backup-db.sh` (jalur cron yang sama) →
+> `Selesai: 18/18 tabel, 5575 baris, 0.23 MB` (project REAL), tiap tabel "terverifikasi",
 > `manifest.json` tanpa `"galat"`. Artinya yang perlu dibuktikan di cloud hanya
 > jalur unggah artifact-nya, bukan skripnya.
 
