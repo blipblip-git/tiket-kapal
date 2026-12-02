@@ -160,11 +160,12 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
     100 baris (DELETE via REST). Di 8.000 kursi/hari, backlog 180 hari = ±1,4 juta
     baris = ±25.000 request (20–40 menit) — tidak layak jadi cron.
   - **Sekarang:** satu fungsi SQL `public.bersih_harian(p_hari, p_maks, p_jalankan)`
-    di `supabase/bersih-harian.sql` (sudah dijalankan di **DEMO** 2 Des 2026;
-    **REAL BELUM** — jalankan sekali di SQL Editor project REAL
-    `bhbxupwrkyuymzozgvvv`, agent tidak punya jalur DDL ke REAL). Selama belum
-    dijalankan, cron REAL memakai jalur cadangan REST (lepas kunci kedaluwarsa +
-    tutup pesanan ditinggal) dan menjawab `ok:false, rpc:'belum-dipasang'`.
+    di `supabase/bersih-harian.sql` — sudah dipasang di **DEMO** (`wymrqolithdsreganqpr`)
+    **dan REAL** (`bhbxupwrkyuymzozgvvv`) pada 2 Des 2026 lewat SQL Editor
+    (agent tidak punya jalur DDL ke REAL; pemilik yang menempel). Kalau suatu saat
+    fungsi ini hilang dari sebuah project, cron tidak mati: ia memakai jalur
+    cadangan REST (lepas kunci kedaluwarsa + tutup pesanan ditinggal) dan
+    menjawab `ok:false, rpc:'belum-dipasang'`.
     Dalam satu transaksi fungsi ini: (1) hapus kursi jadwal >180 hari yang
     `kosong` **dan** tidak dirujuk `pesanan.kursi_id` (FK-nya CASCADE — satu
     salah hapus = tiket ikut
@@ -187,6 +188,14 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
     `npx tsc --noEmit` = 0, `npx next build` = 0 (hanya 2 galat prarender
     `/api/superadmin/demo/*` yang sudah ada sebelumnya), rute muncul di build
     sebagai `ƒ /api/cron/bersih`.
+  - **Bukti REAL (2 Des 2026):** migrasi ditempel pemilik di SQL Editor project
+    REAL; `curl -H 'x-vercel-cron: 1' https://www.lintasair.com/api/cron/bersih?dry=1`
+    → `{"ok":true,"kering":true,...,"kandidat_kursi":0}` 1.561 ms (sebelumnya
+    `ok:false, rpc:'belum-dipasang'`), tanpa penanda → **403**. `kandidat_kursi: 0`
+    wajar: data REAL belum punya jadwal >180 hari (`batas_tanggal 2026-06-05`),
+    jadi pembersihan pertama yang benar-benar menghapus baru akan terjadi
+    sekitar Juni 2027 — sebelum itu cron tetap menjalankan lepas kunci kedaluwarsa
+    + penutupan pesanan online ditinggal tiap malam.
   - Retensi vs kuota: 215 byte/baris nyata (kursi 1.100 baris = 232 kB). 1.100
     kursi/hari × 180 hari ≈ 42 MB (aman di Free 500 MB); 24.000 kursi/hari × 180
     hari ≈ 930 MB (**tidak muat** → turunkan `BERSIH_HARI` ke 30 atau kerjakan
