@@ -115,5 +115,7 @@ pg_restore --no-owner --no-privileges --data-only --dbname "$SUPABASE_DB_URL" db
 - [ ] Cron sudah terpasang dan log muncul keesokan harinya.
 - [ ] Salinan disimpan juga di luar mesin ini minimal 1×/minggu — backup yang hanya ada
       di laptop yang sama tidak menolong saat laptop rusak/hilang.
-- [ ] Backup otomatis di cloud (Rp0: GitHub Actions + repo privat) sudah aktif dan
+- [x] Backup otomatis di cloud (Rp0: GitHub Actions + repo privat) sudah aktif dan
       run manual pertamanya hijau → **`docs/BACKUP-CLOUD.md`**.
+- [ ] Sejak cloud aktif, tetap unduh artifact terakhir ke Drive tanggal 1 tiap bulan
+      (`bash scripts/cloud-backup/cek-backup-cloud.sh --unduh`).

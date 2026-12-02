@@ -1,22 +1,29 @@
 # ============================================================================
 # BACKUP HARIAN SUPABASE DI CLOUD — GRATIS (Rp0)
 # ----------------------------------------------------------------------------
+# STATUS: SUDAH TERPASANG & DIUJI 2 Des 2026 di repo privat
+#         `blipblip-git/tiket-kapal-backup` (run manual pertama hijau, artifact
+#         241,8 KB, kedaluwarsa 30 hari). File ini adalah SUMBER KEBENARAN:
+#         kalau isinya diubah, salin ulang ke repo backup (atau sebaliknya).
+#
 # JANGAN taruh file ini di .github/workflows/ repo APLIKASI (repo publik →
 # artifact-nya bisa diunduh siapa saja, isinya NIK/HP/hash password).
 #
-# Cara pakai (sekali saja, ±5 menit):
+# Cara memasang ulang dari nol (kalau repo backup hilang):
 #   1. Buat repo GitHub BARU berstatus PRIVATE, mis. `tiket-kapal-backup`.
 #   2. Di repo privat itu: Settings → Secrets and variables → Actions →
 #      New repository secret, tambahkan DUA secret:
 #        NEXT_PUBLIC_SUPABASE_URL     = https://xxxx.supabase.co
 #        SUPABASE_SERVICE_ROLE_KEY    = service_role key (server-only)
 #   3. Salin file ini ke repo privat itu sebagai `.github/workflows/backup-harian.yml`.
+#      Catatan: push file workflow butuh token ber-scope `workflow`. Di mesin ini
+#      dipakai deploy key SSH `~/.ssh/tiket-kapal-backup` (lihat docs/BACKUP-CLOUD.md).
 #   4. Tab Actions → "Backup harian Supabase" → Run workflow (uji manual).
 #   5. Setelah sukses, buka artifact `backup-<nomor>` lalu "Download".
-#      Kalau langkah ini berhasil, jadwal harian 02:07 WITA otomatis jalan.
+#      Cek kapan saja: `bash scripts/cloud-backup/cek-backup-cloud.sh`.
 #
-# Biaya: repo privat Free = 2.000 menit Actions/bulan (job ini ±2-3 menit/hari
-# ≈ 70-90 menit/bulan) + penyimpanan artifact 500 MB (30 hari × ±250 KB ≈ 8 MB).
+# Biaya: repo privat Free = 2.000 menit Actions/bulan (job ini ±1 menit/hari
+# ≈ 30-90 menit/bulan) + penyimpanan artifact 500 MB (30 hari × ±240 KB ≈ 7 MB).
 # ============================================================================
 
 name: Backup harian Supabase

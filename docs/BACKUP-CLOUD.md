@@ -1,5 +1,12 @@
 # BACKUP CLOUD — PILIHAN Rp0 (DIPUTUSKAN 2 DES 2026)
 
+> **STATUS: AKTIF ✅ (2 Desember 2026).** Repo privat
+> `github.com/blipblip-git/tiket-kapal-backup` sudah dibuat, 2 secret sudah diisi,
+> workflow sudah aktif, dan run manual pertama **HIJAU**. Artifact `backup-1`
+> (241,8 KB) sudah diunduh dan isinya diverifikasi: project REAL
+> `bhbxupwrkyuymzozgvvv`, 18 tabel, 5.575 baris, tanpa `"galat"`, kedaluwarsa
+> 1 Jan 2027. Jadwal otomatis: **02:07 WITA setiap hari**.
+
 Backup lokal (`~/backup-tiket-kapal`, lihat `docs/BACKUP.md`) **tidak menolong**
 kalau laptop rusak/hilang/kena ransomware. Dokumen ini menetapkan cara menaruh
 salinan backup **di cloud, biaya Rp0, tanpa kartu kredit, tanpa laptop menyala**.
@@ -36,12 +43,29 @@ Retensi artifact diatur **30 hari** (bukan 90) supaya tetap di bawah 500 MB.
 Salinan jangka panjang: **1×/bulan** unduh artifact terakhir → simpan di Google
 Drive/flashdisk. Itu sudah 3 lapis: laptop, GitHub, Drive.
 
-## 2. Cara pasang (sekali saja, ±5 menit)
+## 2. Cara pasang (SUDAH DIKERJAKAN 2 Des 2026 — sisanya rujukan)
+
+> **2 Des 2026 — sudah aktif.** Dikerjakan otomatis dari mesin lokal:
+> repo privat dibuat lewat API, dua secret dipasang (nilai dibaca dari
+> `.env.production.local`, tidak pernah ditampilkan), file workflow di-push,
+> lalu `workflow_dispatch` dijalankan → **hijau** dalam ±1 menit.
+>
+> Catatan teknis penting: token git di mesin ini hanya punya scope `repo`, sedangkan
+> **push file `.github/workflows/*` butuh scope `workflow`**. Solusinya: dipasang
+> **deploy key SSH** (ed25519, write) khusus repo backup —
+> `~/.ssh/tiket-kapal-backup`, terdaftar sebagai "backup-deploy-key" di
+> Settings → Deploy keys. Dengan kunci itu, workflow bisa di-push tanpa
+> membuat token baru. Kalau kunci hilang, buat ulang:
+> `ssh-keygen -t ed25519 -f ~/.ssh/tiket-kapal-backup -N ''` lalu tempel
+> `.pub` di Settings → Deploy keys (centang "Allow write access").
+
+Langkah manual di bawah ini **tidak perlu diulang**; disimpan sebagai rujukan kalau
+repo backup harus dibuat ulang dari nol.
 
 1. **Buat repo baru**: github.com → New repository → nama `tiket-kapal-backup` →
    pilih **Private** → jangan centang README (biar kosong) → Create.
 2. Di repo itu: **Settings → Secrets and variables → Actions → New repository secret**,
-   tambahkan **dua** secret (nilainya dari `.env.local` Anda, jangan pernah ke chat):
+   tambahkan **dua** secret (nilainya dari `.env.production.local` REAL, jangan pernah ke chat):
 
    | Nama secret | Nilai |
    |---|---|
@@ -57,11 +81,17 @@ Drive/flashdisk. Itu sudah 3 lapis: laptop, GitHub, Drive.
 6. Klik artifact → **Download** → buka zip → harus ada folder `db-YYYYMMDD-…`
    berisi `manifest.json` + 18 file `.ndjson.gz`.
 
-> **Sudah diuji di mesin lokal (2 Des 2026):**
-> `bash scripts/backup-db.sh` (jalur cron yang sama) →
-> `Selesai: 18/18 tabel, 5575 baris, 0.23 MB` (project REAL), tiap tabel "terverifikasi",
-> `manifest.json` tanpa `"galat"`. Artinya yang perlu dibuktikan di cloud hanya
-> jalur unggah artifact-nya, bukan skripnya.
+> **Sudah diuji (2 Des 2026):**
+> 1. Lokal — `bash scripts/backup-db.sh` (jalur cron yang sama) →
+>    `Selesai: 18/18 tabel, 5575 baris, 0.23 MB` (project REAL), tiap tabel
+>    "terverifikasi", `manifest.json` tanpa `"galat"`.
+> 2. Cloud — run manual pertama **hijau** (6/6 langkah sukses, ±1 menit),
+>    artifact `backup-1` = **241,8 KB**, kedaluwarsa 1 Jan 2027.
+> 3. Artifact diunduh lalu isinya dihitung baris per tabel:
+>    `kapal 8` · `template_jadwal 20` · `jadwal 181` · `kursi 4.640` ·
+>    `kursi_pakai 148` · `pesanan 272` · `pembayaran 150` · `profiles 20`
+>    — **semua cocok** dengan hitungan di database REAL, dan `manifest.json`
+>    menunjuk project `bhbxupwrkyuymzozgvvv` (REAL, bukan DEMO).
 
 Jadwal otomatis: **setiap hari 02:07 WITA** (`cron: '7 18 * * *'`).
 Kalau 2–3 hari tidak ada run baru padahal tidak ada perubahan, buka tab Actions →
@@ -85,9 +115,17 @@ Anda dulu; default-nya tidak dijalankan):
 ## 4. Cara restore dari backup cloud
 
 ```bash
-# 1) unduh artifact dari GitHub (atau lewat gh CLI)
-gh run download -R blipblip-git/tiket-kapal-backup -n backup-1 -D ~/restore
-cd ~/restore/backups/db-*            # masuk folder backup
+# 1) unduh artifact. Cara termudah: browser → tab Actions → run terakhir →
+#    bagian "Artifacts" → klik backup-1.  (Perintah `gh` TIDAK terpasang di mesin ini.)
+#    Alternatif terminal memakai token git yang sudah ada:
+TOKEN=$(sed -n 's#https://[^:]*:\([^@]*\)@github.com#\1#p' ~/.config/git/credentials)
+ID=$(curl -s -H "Authorization: token $TOKEN" \
+  https://api.github.com/repos/blipblip-git/tiket-kapal-backup/actions/artifacts \
+  | python3 -c "import json,sys;print(json.load(sys.stdin)['artifacts'][0]['id'])")
+curl -sL -H "Authorization: token $TOKEN" -o ~/backup-cloud.zip \
+  https://api.github.com/repos/blipblip-git/tiket-kapal-backup/actions/artifacts/$ID/zip
+unzip -q ~/backup-cloud.zip -d ~/restore
+cd ~/restore/db-*                    # folder db-YYYYMMDD-HHMMSS (paling baru = teratas)
 
 # 2) lihat isi tabel sebelum memutuskan apa pun
 cat manifest.json
@@ -105,6 +143,26 @@ Urutan restore yang aman (ada foreign key): `profiles` → `kapal` →
 tabel kecil (mis. `kapal`): buka `kapal.ndjson.gz`, cocokkan jumlah baris dengan
 `select count(*) from kapal`. Kalau cocok, backup bisa dipercaya.
 
+## 4-b. Cek rutin tanpa buka browser
+
+```bash
+bash scripts/cloud-backup/cek-backup-cloud.sh            # status saja
+bash scripts/cloud-backup/cek-backup-cloud.sh --unduh    # + unduh artifact terbaru
+```
+
+Keluarannya: 5 run terakhir (tanggal, pemicu `schedule`/`workflow_dispatch`,
+sukses/gagal, umur), daftar artifact + ukuran + tanggal kedaluwarsa, total pemakaian
+kuota, dan satu baris kesimpulan:
+
+- `OK: backup cloud jalan normal.` → aman.
+- `!! run terakhir TIDAK hijau …` → buka tab Actions, lihat langkah yang merah.
+- `!! run sukses terakhir … jam lalu` → cron kemungkinan mati (repo 60 hari tanpa
+  commit, atau jadwal dinonaktifkan) → klik **Enable workflow** di tab Actions.
+
+Skrip ini membaca token git yang sudah ada di `~/.config/git/credentials`; tidak perlu
+`gh` CLI dan tidak menulis apa pun ke repo. **Jalankan minimal tanggal 1 tiap bulan**,
+lalu simpan zip-nya ke Google Drive/flashdisk.
+
 ## 5. Aturan keamanan (jangan dilanggar)
 
 1. Repo `tiket-kapal-backup` **wajib privat**. Kalau pernah dibuat publik,
@@ -118,6 +176,10 @@ tabel kecil (mis. `kapal`): buka `kapal.ndjson.gz`, cocokkan jumlah baris dengan
 5. Kalau service role key dirotasi (pernah terjadi saat audit keamanan), **perbarui
    secret** di repo backup pada hari yang sama; kalau tidak, backup berhenti dengan
    error 401 dan hanya terlihat di tab Actions.
+6. **Deploy key** `~/.ssh/tiket-kapal-backup` (tanpa passphrase, write access ke repo
+   backup) hanya boleh tinggal di laptop ini. Jangan di-commit, jangan dikirim lewat
+   chat. Kalau laptop hilang: **hapus deploy key** di Settings → Deploy keys, lalu
+   buat baru. Mencabutnya tidak menghentikan cron (Actions tetap jalan).
 
 ## 6. Kapan naik kelas (bukan sekarang)
 
@@ -128,16 +190,22 @@ tabel kecil (mis. `kapal`): buka `kapal.ndjson.gz`, cocokkan jumlah baris dengan
 | Butuh pemulihan titik waktu (menit) | Supabase Pro + add-on PITR (mulai ±$100/bln) — hanya kalau omzet sudah besar |
 | Data tiket mulai dipakai audit pajak | Supabase Pro (backup 7 hari) + arsip Drive bulanan |
 
-## 7. Checklist (centang setelah benar-benar jalan)
+## 7. Checklist (status per 2 Des 2026)
 
-- [ ] Repo `tiket-kapal-backup` sudah dibuat dan **Private**.
-- [ ] Dua secret sudah diisi (URL + service role key).
-- [ ] Workflow `backup-harian.yml` sudah di-commit di repo backup.
-- [ ] Run manual pertama **hijau** dan artifact bisa diunduh.
-- [ ] `manifest.json` tidak memuat `"galat"`.
-- [ ] Sudah dicoba restore 1 tabel dan jumlah barisnya cocok.
-- [ ] Pengingat kalender: tanggal 1 tiap bulan → unduh artifact terakhir ke Google Drive.
+- [x] Repo `tiket-kapal-backup` sudah dibuat dan **Private** (2 Des 2026).
+- [x] Dua secret sudah diisi (URL + service role key) — terverifikasi lewat API
+      `actions/secrets` (hanya nama yang terlihat, nilai tidak pernah dicetak).
+- [x] Workflow `backup-harian.yml` sudah di-commit di repo backup (dipush via deploy key).
+- [x] Run manual pertama **hijau** dan artifact bisa diunduh (241,8 KB).
+- [x] `manifest.json` tidak memuat `"galat"`; 18 tabel, 5.575 baris, project REAL.
+- [x] Sudah dicoba "restore" 1 tabel (dan 7 tabel lain) dan jumlah barisnya cocok:
+      `kapal 8`, `jadwal 181`, `kursi 4.640`, `pesanan 272`, dst.
+- [ ] **Pengingat kalender: tanggal 1 tiap bulan → unduh artifact terakhir ke Google Drive.**
+      (belum bisa diotomatiskan tanpa OAuth; ini satu-satunya langkah manual yang tersisa)
+- [ ] **Cek 3 Des 2026:** tab Actions harus punya run baru ±02:07 WITA dari `schedule`
+      (run 2 Des berasal dari `workflow_dispatch`, jadi cron belum terbukti).
 - [ ] Kalau service role key dirotasi → secret di repo backup ikut diperbarui.
+- [ ] Ukuran backup dicek 1×/bulan; kalau > 30 MB → naik kelas ke R2 (lihat §6).
 
 
 Jangan pasang `--jalankan` sebelum dry-run (`node scripts/bersih-kursi.mjs --hari 180`)

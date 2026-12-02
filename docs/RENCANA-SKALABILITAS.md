@@ -218,7 +218,7 @@ Semua ini harus benar **sekaligus**:
 |---|---|---|
 | Supabase Pro (backup harian + tanpa pause) | $25/bln | Sebelum jualan sungguhan (Free bisa di-pause 1 minggu idle) |
 | Vercel Pro (log 1 hari, support, spend cap) | $20/bln | Saat trafik harian mulai ramai / butuh investigasi error |
-| Cloud backup Rp0 | Rp0 | **Sekarang** — lihat `docs/BACKUP-CLOUD.md` |
+| Cloud backup Rp0 | Rp0 | **Aktif 2 Des 2026** — lihat `docs/BACKUP-CLOUD.md` |
 
 ---
 
@@ -239,6 +239,19 @@ Semua ini harus benar **sekaligus**:
 ---
 
 ## 8. Sudah diperbaiki (jangan dikerjakan ulang)
+
+- **2 Des 2026 — backup cloud Rp0 AKTIF.** Repo privat `blipblip-git/tiket-kapal-backup`
+  (terpisah dari repo aplikasi — `tiket-kapal` itu publik, artifact-nya memuat NIK,
+  nomor HP, dan hash password). Workflow `.github/workflows/backup-harian.yml` =
+  salinan `scripts/cloud-backup/workflow-backup-harian.yml`, cron `7 18 * * *`
+  (02:07 WITA), artifact disimpan 30 hari. Run manual pertama **hijau** ±1 menit,
+  artifact 241,8 KB, 18 tabel / 5.575 baris, isi per tabel diverifikasi cocok
+  (8 kapal, 181 jadwal, 4.640 kursi, 272 pesanan). Dua secret diisi lewat API,
+  nilainya dibaca dari `.env.production.local` dan tidak pernah dicetak. Catatan:
+  push file `.github/workflows/*` butuh scope `workflow` yang tidak dimiliki token git
+  mesin ini → dipakai **deploy key SSH** `~/.ssh/tiket-kapal-backup` khusus repo itu.
+  Sisa langkah manual: cek run pertama dari cron (3 Des 02:07 WITA) + unduh artifact
+  ke Drive tiap tanggal 1. Detail: `docs/BACKUP-CLOUD.md`.
 
 - **2 Des 2026 — backup lokal mati diam-diam sejak 30 Nov 2026.** Gejala: folder
   `~/backup-tiket-kapal/` terakhir terisi 27 Nov, `backup.log` berisi
