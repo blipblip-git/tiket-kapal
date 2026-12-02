@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, catatAudit } from '@/lib/supabase'
 import { snapshotFee } from '@/lib/fee'
 import { kunciKursi, lepasKunciKursi, nomorKursiTerpakai } from '@/lib/segmen'
+import { sudahBerangkat } from '@/lib/hariIni'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import PeringatanModal from '@/components/PeringatanModal'
@@ -119,6 +120,15 @@ function LoketJualContent() {
 
       if (j.status_jadwal === 'berangkat') {
         setError('Jadwal ini sudah closing — tidak bisa jual tiket lagi.')
+        setLoading(false)
+        return
+      }
+
+      // Tab loket bisa dibiarkan terbuka melewati jam berangkat (atau tengah
+      // malam). Tanpa cek ini, tiket untuk kapal yang sudah berangkat tetap
+      // bisa dicetak dari halaman yang basi.
+      if (sudahBerangkat(j.tanggal, j.jam_berangkat)) {
+        setError('Keberangkatan ini sudah lewat — tiket tidak bisa dijual lagi. Muat ulang halaman untuk jadwal terbaru.')
         setLoading(false)
         return
       }
@@ -345,6 +355,13 @@ function LoketJualContent() {
     setError('')
     setShowQrisModal(false)
     setShowCashModal(false)
+
+    // Penjaga terakhir sebelum uang diterima: jam keberangkatan mungkin sudah
+    // lewat sejak halaman dibuka (kasir menunda, atau tab semalaman).
+    if (sudahBerangkat(jadwal.tanggal, jadwal.jam_berangkat)) {
+      setError('Keberangkatan ini sudah lewat — transaksi dibatalkan. Pilih jadwal lain.')
+      return
+    }
 
     const totalHarga = kursiDipilih.length * jadwal.harga
     setLoadingSubmit(true)

@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, logoutOperator, catatAudit, getOperatorSession, type Profile } from '@/lib/supabase'
 import { beroperasiPada } from '@/lib/hari'
+import { menitKeBerangkatan, tanggalWITA } from '@/lib/hariIni'
+import { useJagaHari } from '@/lib/useJagaHari'
 import { kunciRuteJadwal } from '@/lib/jadwalHarian'
 import { idOperator } from '@/lib/tenant'
 import { lepasKunciKursi, nomorKursiTerpakaiBanyak, type KursiTerpakaiSegmen } from '@/lib/segmen'
@@ -54,13 +56,6 @@ type GrupCash = {
   nomor_hp?: string
 }
 
-function getHariIniLokal() {
-  const d = new Date()
-  const offset = d.getTimezoneOffset()
-  const localDate = new Date(d.getTime() - offset * 60 * 1000)
-  return localDate.toISOString().split('T')[0]
-}
-
 export default function DashboardLoketPage() {
   const router = useRouter()
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -88,7 +83,7 @@ export default function DashboardLoketPage() {
       }
       
       setProfile(p)
-      setTanggalPilihan(getHariIniLokal())
+      setTanggalPilihan(tanggalWITA())
       
       await loadPesananCash()
       setLoading(false)
@@ -102,6 +97,21 @@ export default function DashboardLoketPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tanggalPilihan, profile])
+
+  // Tab loket sering dibiarkan terbuka sampai besok pagi. Tanpa penjaga ini,
+  // tanggalWITA() hanya dihitung sekali saat halaman dimuat sehingga jadwal
+  // kemarin tetap tampil (dan bisa dijual). Saat tanggal berganti: pindah ke
+  // hari baru dan muat ulang. Saat tab kembali aktif: segarkan data cash juga.
+  useJagaHari({
+    saatGantiHari: (tanggalBaru) => {
+      setTanggalPilihan(tanggalBaru)
+      setPesan({ tipe: 'ok', teks: 'Tanggal berganti — jadwal hari ini dimuat ulang.' })
+      void loadPesananCash()
+    },
+    saatAktifKembali: () => {
+      void loadPesananCash()
+    }
+  })
 
   async function loadJadwal(tgl: string) {
     const lokasiOperator = (profile as any)?.lokasi || 'Tarakan'
@@ -127,9 +137,6 @@ export default function DashboardLoketPage() {
     const kapalMap = new Map(kapalData?.map((k) => [k.id, k]) || [])
 
     const finalList: JadwalTampil[] = []
-    const sekarang = new Date()
-    const hariIniLokal = getHariIniLokal()
-    const isHariIni = tgl === hariIniLokal
 
     // Kunci lengkap (kapal + asal + tujuan + jam) supaya dua tujuan dengan
     // kapal & jam yang sama tidak saling menimpa.
@@ -177,12 +184,12 @@ export default function DashboardLoketPage() {
         const key = kunciRuteJadwal(t)
         const existingJadwal = jadwalMap.get(key)
 
-        const [jam, menit] = jamStr.split(':').map(Number)
-        const target = new Date(tgl + 'T00:00:00')
-        target.setHours(jam, menit, 0, 0)
-        
-        const menitTersisa = isHariIni ? Math.floor((target.getTime() - sekarang.getTime()) / 60000) : 999
-        const status = (isHariIni && menitTersisa < 15) ? 'closed' : 'open'
+        // Sisa menit dihitung dari tanggal + jam (WITA), bukan dari zona waktu
+        // mesin. Tanggal lampau otomatis negatif → 'closed', jadi tab yang basi
+        // tidak bisa menjual tiket keberangkatan kemarin.
+        const sisaMenit = menitKeBerangkatan(String(tgl), jamStr)
+        const menitTersisa = sisaMenit === null ? 999 : sisaMenit
+        const status = sisaMenit === null ? 'open' : (sisaMenit < 15 ? 'closed' : 'open')
 
         if (existingJadwal) {
           if (existingJadwal.status_jadwal === 'berangkat') continue

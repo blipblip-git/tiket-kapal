@@ -155,10 +155,36 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
 - [ ] **P1-2 `siapkan-jadwal` tidak lagi membuat kursi seharian** (T4): buat kursi
   hanya untuk `jadwal_id` yang diminta (atau pindahkan pembuatan kursi ke server saat
   jadwal dibuat), batch 1.000 baris/insert.
-- [ ] **P1-3 Cron pembersih kursi** (T5): jalankan `npm run bersih:kursi -- --hari 180`
-  (dry-run dulu, lihat angkanya, baru `--jalankan`), lalu pasang cron harian/mingguan
-  di mesin lokal **dan** tambahkan langkah yang sama di workflow backup cloud
-  (`docs/BACKUP-CLOUD.md`) supaya tetap jalan walau laptop mati.
+- [x] **P1-3 Cron pembersih kursi + housekeeping harian** (T5) — 2 Des 2026
+  - **Kenapa bukan skrip lama:** `scripts/bersih-kursi.mjs` mengirim ±1 request per
+    100 baris (DELETE via REST). Di 8.000 kursi/hari, backlog 180 hari = ±1,4 juta
+    baris = ±25.000 request (20–40 menit) — tidak layak jadi cron.
+  - **Sekarang:** satu fungsi SQL `public.bersih_harian(p_hari, p_maks, p_jalankan)`
+    di `supabase/bersih-harian.sql` (sudah dijalankan di REAL 2 Des 2026). Dalam
+    satu transaksi: (1) hapus kursi jadwal >180 hari yang `kosong` **dan** tidak
+    dirujuk `pesanan.kursi_id` (FK-nya CASCADE — satu salah hapus = tiket ikut
+    hilang, jadi syarat ini wajib), (2) hapus `kursi_pakai` untuk keberangkatan
+    yang sudah >180 hari, (3) lepas kunci online yang lewat masa bayar 15 menit,
+    (4) tandai `batal` pesanan online yang ditinggal >1 hari (bukan DELETE —
+    audit & laporan tetap utuh). Default `p_jalankan = false` (dry-run),
+    `p_maks` 20.000 baris per jalan supaya backlog dikejar bertahap.
+  - **Pemicu:** `app/api/cron/bersih/route.ts` + `vercel.json` (`30 17 * * *` UTC =
+    **01:30 WITA**). Jendela dipilih karena semua keberangkatan 08:40–15:20, loket
+    tutup 17:00, masa bayar online 15 menit — online tetap 24 jam tanpa terganggu.
+    Pengaman: `CRON_SECRET` (kalau diset) atau penanda `x-vercel-cron`/UA
+    `vercel-cron`; tanpa itu endpoint menolak 403.
+  - **Bukti uji (REAL, 2 Des 2026):** uji di dalam transaksi lalu `rollback` —
+    jadwal dibuat tua + 3 kursi kosong buatan: 53 kursi → **7 tersisa** (semua
+    kursi yang dirujuk pesanan tetap ada), 46 kosong terhapus, `kursi_pakai` lama
+    7 terhapus, **9 pesanan tetap utuh**, 0 pesanan hilang. Dry-run produksi
+    (data sekarang masih muda): `kandidat_kursi = 0`, `batas_tanggal = 2026-06-05`.
+    `npx tsc --noEmit` = 0, `npx next build` = 0 (hanya 2 galat prarender
+    `/api/superadmin/demo/*` yang sudah ada sebelumnya), rute muncul di build
+    sebagai `ƒ /api/cron/bersih`.
+  - Retensi vs kuota: 215 byte/baris nyata (kursi 1.100 baris = 232 kB). 1.100
+    kursi/hari × 180 hari ≈ 42 MB (aman di Free 500 MB); 24.000 kursi/hari × 180
+    hari ≈ 930 MB (**tidak muat** → turunkan `BERSIH_HARI` ke 30 atau kerjakan
+    P1-2).
 - [ ] **P1-4 Index tambahan** (ukur dulu dengan `explain analyze`):
   `kursi_pakai(keberangkatan_key)` sudah ada; kandidat berikutnya
   `pesanan(jadwal_id, status)` dan `template_jadwal(aktif, rute_asal)`.
@@ -169,6 +195,32 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
   `supabase/tagihan-online.sql` dan `supabase/wadah-kapal.sql` di project REAL
   (`bhbxupwrkyuymzozgvvv`), atau hapus menu yang membutuhkannya. Jangan dibiarkan
   menggantung: beda skema REAL vs DEMO membuat bug tidak bisa direproduksi.
+- [x] **P1-7 Jaga hari 00:00 + pagar "keberangkatan sudah lewat"** — 2 Des 2026
+  - **Bug yang ditutup:** setiap halaman menghitung "hari ini" SEKALI saat mount
+    (`getHariIniLokal()` di `dashboard/loket`, `witaTime` manual di `cari-tiket`
+    dan `agen/jual-tiket`). Tab loket yang dibiarkan terbuka lewat tengah malam
+    tetap memakai tanggal kemarin; di loket `isHariIni = false` membuat
+    `menitTersisa = 999` dan **semua jadwal tetap `open`**, lalu tombol Jual
+    membawa `jadwal=<id kemarin>` ke `/loket-jual` yang **tidak memeriksa tanggal**
+    → tiket untuk kapal yang sudah berangkat masih bisa dicetak.
+  - **Helper baru:** `lib/hariIni.ts` (`tanggalWITA`, `waktuBerangkatWITA`,
+    `menitKeBerangkatan`, `sudahBerangkat`, `tanggalSudahLewat` — semua memakai
+    offset WITA eksplisit, jadi benar di server UTC maupun browser) dan
+    `lib/useJagaHari.ts` (cek tanggal tiap 60 detik **tanpa request jaringan**;
+    saat tanggal berganti → pindah tanggal + muat ulang; saat tab kembali aktif
+    setelah ≥5 menit → segarkan data).
+  - **Dipasang di:** `dashboard/loket` (status jadwal kini dari
+    `menitKeBerangkatan`, tanggal lampau otomatis `closed`), `cari-tiket` dan
+    `agen/jual-tiket` (`tgl < hari ini` → `status_waktu = 'lewat'`),
+    `loket-jual` (tolak di init **dan** tepat sebelum uang diterima).
+  - **Pagar server (tidak bisa dilewati):** `/api/publik/pesan` dan
+    `/api/integrasi/pesan` menolak jadwal yang `tanggal + jam_berangkat` sudah
+    lewat, walau `status_jadwal` masih `open`.
+  - **Aman untuk online:** pembeli online selalu memuat halaman baru (tanggal
+    dihitung segar), jadi tidak ada efek samping; yang ditolak hanya
+    keberangkatan yang memang sudah berangkat. Online tetap 24 jam — jam kerja
+    06:00–17:00 hanya berlaku untuk login staf (`app/api/auth/login/route.ts`).
+  - **Bukti:** `npx tsc --noEmit` = 0, `npx next build` = 0.
 
 ### P2 — sebelum 300 kapal / sebelum ramai
 

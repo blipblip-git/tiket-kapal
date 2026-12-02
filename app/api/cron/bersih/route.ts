@@ -1,0 +1,103 @@
+// app/api/cron/bersih/route.ts
+// Housekeeping harian (Vercel Cron, 01:30 WITA = 17:30 UTC).
+//
+// Yang dikerjakan: satu panggilan RPC `bersih_harian` (supabase/bersih-harian.sql)
+// yang membuang kursi jadwal lama, melepas kunci kursi kedaluwarsa, dan menutup
+// pesanan online yang ditinggal pembeli.
+//
+// Kenapa jam 01:30 WITA: semua keberangkatan berangkat 08:40-15:20, loket tutup
+// 17:00, dan masa bayar online 15 menit. Jendela ini paling sepi, jadi tidak
+// bentrok dengan pembeli online (online tetap buka 24 jam).
+//
+// Kenapa satu RPC, bukan skrip REST: `scripts/bersih-kursi.mjs` mengirim ±1
+// request per 100 baris. Di 8.000 kursi/hari itu tumbuh jadi ribuan request dan
+// job bisa berjalan puluhan menit. Satu perintah SQL selesai dalam hitungan detik.
+//
+// Pengaman: CRON_SECRET (kalau diset di Vercel, Vercel Cron mengirim header
+// Authorization otomatis) atau penanda x-vercel-cron/user-agent vercel-cron.
+// Tanpa itu endpoint menolak, supaya tidak bisa dipicu sembarang orang.
+
+import { NextResponse } from 'next/server'
+import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
+import { lepasKunciKedaluwarsa } from '@/lib/segmen'
+
+export const maxDuration = 60
+
+// Retensi kursi lama. 180 hari aman untuk e-tiket cetak ulang (baris kursi yang
+// dirujuk pesanan tetap dilindungi), tetapi kuota Free 500 MB hanya cukup untuk
+// ±2.000 kursi/hari. Kalau volume naik, turunkan lewat env BERSIH_HARI (min 30).
+const HARI = Math.max(30, Number(process.env.BERSIH_HARI) || 180)
+// Batas baris per pemanggilan: job harian mengejar backlog bertahap, tidak
+// pernah berubah menjadi operasi raksasa yang kena timeout.
+const MAKS = Math.max(1, Number(process.env.BERSIH_MAKS) || 20000)
+
+function diizinkan(request: Request): { ok: boolean; cara: string } {
+  const rahasia = String(process.env.CRON_SECRET || '').trim()
+  const otorisasi = String(request.headers.get('authorization') || '')
+
+  if (rahasia && otorisasi === `Bearer ${rahasia}`) return { ok: true, cara: 'secret' }
+
+  // Vercel Cron mengirim penanda ini. Dipakai sebagai cadangan supaya job tetap
+  // jalan walau CRON_SECRET belum diisi di dashboard.
+  const penanda = String(request.headers.get('x-vercel-cron') || '')
+  const agen = String(request.headers.get('user-agent') || '').toLowerCase()
+  if (penanda || agen.includes('vercel-cron')) return { ok: true, cara: 'vercel-cron' }
+
+  return { ok: false, cara: 'ditolak' }
+}
+
+async function jalankan(request: Request) {
+  const izin = diizinkan(request)
+  if (!izin.ok) {
+    return NextResponse.json({ error: 'Tidak diizinkan.' }, { status: 403 })
+  }
+
+  const admin = buatClientAdmin()
+  if (!admin) return pesanServiceKeyKosong()
+
+  const url = new URL(request.url)
+  const kering = url.searchParams.get('dry') === '1'
+  const mulai = Date.now()
+
+  const { data, error } = await admin.rpc('bersih_harian', {
+    p_hari: HARI,
+    p_maks: MAKS,
+    p_jalankan: !kering
+  })
+
+  if (error) {
+    // Fungsi SQL belum dipasang di database ini (mis. project demo baru).
+    // Minimal lepas kunci kedaluwarsa supaya kursi yang ditinggal pembeli tidak
+    // mengunci jadwal berhari-hari.
+    const holdDilepas = kering ? 0 : await lepasKunciKedaluwarsa(admin, 1000)
+
+    return NextResponse.json(
+      {
+        ok: false,
+        rpc: 'belum-dipasang',
+        pesan: error.message,
+        perbaikan: 'Jalankan supabase/bersih-harian.sql di SQL Editor Supabase.',
+        hold_kedaluwarsa_dilepas: holdDilepas,
+        ms: Date.now() - mulai
+      },
+      { status: 501 }
+    )
+  }
+
+  return NextResponse.json({
+    ok: true,
+    cara: izin.cara,
+    kering,
+    hasil: data,
+    ms: Date.now() - mulai
+  })
+}
+
+// Vercel Cron memakai GET; POST disediakan untuk pemanggilan manual dari server.
+export async function GET(request: Request) {
+  return jalankan(request)
+}
+
+export async function POST(request: Request) {
+  return jalankan(request)
+}

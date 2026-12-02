@@ -4,6 +4,8 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { kunciRuteJadwal, sinkronJadwalHarian } from '@/lib/jadwalHarian'
+import { tanggalWITA } from '@/lib/hariIni'
+import { useJagaHari } from '@/lib/useJagaHari'
 import {
   nomorKursiTerpakaiBanyak,
   type KursiTerpakaiSegmen,
@@ -37,10 +39,8 @@ function CariTiketContent() {
   useEffect(() => {
     async function init() {
       // Default tanggal MURNI HARI INI (WITA), tidak loncat ke besok
-      const now = new Date()
-      const witaTime = new Date(now.getTime() + (8 * 60 * 60 * 1000))
-      const hariIniWITA = witaTime.toISOString().split('T')[0]
-      
+      const hariIniWITA = tanggalWITA()
+
       setTanggal(hariIniWITA)
 
       let userProfile = getOperatorSession()
@@ -87,6 +87,15 @@ function CariTiketContent() {
     }
   }, [lokasiAktif, tanggal])
 
+  // Tab yang dibiarkan terbuka lewat tengah malam harus pindah ke tanggal baru;
+  // kalau tidak, jadwal kemarin tetap tampil dan status "lewat" tidak dihitung.
+  useJagaHari({
+    saatGantiHari: (tanggalBaru) => setTanggal(tanggalBaru),
+    saatAktifKembali: () => {
+      if (lokasiAktif) loadJadwal(tanggalWITA(), lokasiAktif)
+    }
+  })
+
   async function loadJadwal(tgl: string, lokasi: string) {
     setIsRefreshing(true)
     
@@ -127,10 +136,12 @@ function CariTiketContent() {
 
     const finalList: JadwalTampil[] = []
     
-    // --- PERBAIKAN LOGIKA WAKTU WITA (UTC+8) ---
+    // --- LOGIKA WAKTU WITA (UTC+8) ---
+    // Tanggal hari ini SELALU dari lib/hariIni, bukan hitungan lokal, supaya
+    // tab yang dibiarkan terbuka lewat tengah malam tidak memakai tanggal lama.
     const now = new Date()
     const witaTime = new Date(now.getTime() + (8 * 60 * 60 * 1000))
-    const hariIniWITA = witaTime.toISOString().split('T')[0]
+    const hariIniWITA = tanggalWITA(now)
     const jamSekarangWITA = witaTime.getUTCHours()
     const menitSekarangWITA = witaTime.getUTCMinutes()
 
@@ -188,7 +199,11 @@ function CariTiketContent() {
 
         let status_waktu: 'lewat' | 'sekarang' = 'sekarang'
         
-        if (tgl === hariIniWITA) {
+        // Tanggal lampau SELALU 'lewat'. Dulu hanya dicek saat tgl === hari ini,
+        // sehingga halaman yang masih memegang tanggal kemarin tetap bisa menjual.
+        if (tgl < hariIniWITA) {
+          status_waktu = 'lewat'
+        } else if (tgl === hariIniWITA) {
           const totalMenitBerangkat = (jamB * 60) + menitB;
           const totalMenitSekarang = (jamSekarangWITA * 60) + menitSekarangWITA;
           

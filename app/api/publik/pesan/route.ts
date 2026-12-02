@@ -9,6 +9,7 @@ import { catatPermintaan, kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
 import { kunciKursi, lepasKunciKursi, lepasKunciKedaluwarsa, nomorKursiTerpakai } from '@/lib/segmen'
 import { biayaAdminPenyewa } from '@/lib/payment/biayaAdmin'
+import { sudahBerangkat } from '@/lib/hariIni'
 import { varianNomorHp } from '@/lib/nomorHp'
 import { keJudul } from '@/lib/teks'
 
@@ -147,6 +148,13 @@ export async function POST(request: Request) {
     const statusUmum = String((jadwal as any).status || '').toLowerCase()
     if (['berangkat', 'batal', 'dibatalkan'].includes(statusJadwal) || ['nonaktif', 'batal'].includes(statusUmum)) {
       throw new Error('Jadwal ini sudah ditutup, silakan pilih jadwal lain.')
+    }
+
+    // Keberangkatan yang jamnya sudah lewat tidak boleh dijual, walau status
+    // jadwalnya masih 'open' (mis. operator lupa menutup, atau klien memakai
+    // id jadwal lama yang disimpan di sistemnya sendiri).
+    if (sudahBerangkat(String((jadwal as any).tanggal || ''), String((jadwal as any).jam_berangkat || ''))) {
+      throw new Error('Keberangkatan ini sudah lewat, silakan pilih jadwal lain.')
     }
 
     const { data: kursiData, error: errKursi } = await admin

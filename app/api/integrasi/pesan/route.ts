@@ -17,6 +17,7 @@
 
 import { NextResponse } from 'next/server'
 import { wajibApiKey, catatIntegrasi, jadwalMilikTenant } from '@/lib/integrasiAuth'
+import { sudahBerangkat } from '@/lib/hariIni'
 import { kunciKursi, lepasKunciKursi, lepasKunciKedaluwarsa, nomorKursiTerpakai } from '@/lib/segmen'
 import { keJudul } from '@/lib/teks'
 
@@ -103,6 +104,12 @@ export async function POST(request: Request) {
     const statusUmum = String(jadwal.status || '').toLowerCase()
     if (['berangkat', 'batal', 'dibatalkan'].includes(statusJadwal) || ['nonaktif', 'batal'].includes(statusUmum)) {
       return NextResponse.json({ error: 'Jadwal ini sudah ditutup.' }, { status: 400 })
+    }
+
+    // Keberangkatan yang jamnya sudah lewat tidak boleh dijual, walau status
+    // jadwalnya masih 'open' (klien bisa menyimpan jadwal_id lama).
+    if (sudahBerangkat(String(jadwal.tanggal || ''), String(jadwal.jam_berangkat || ''))) {
+      return NextResponse.json({ error: 'Keberangkatan ini sudah lewat.' }, { status: 400 })
     }
 
     const { data: kursiData, error: errKursi } = await admin

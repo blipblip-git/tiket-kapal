@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getOperatorSession, bolehModePratinjau, type Profile } from '@/lib/supabase'
 import { kunciRuteJadwal, sinkronJadwalHarian } from '@/lib/jadwalHarian'
 import { nomorKursiTerpakaiBanyak, type KursiTerpakaiSegmen } from '@/lib/segmen'
+import { tanggalWITA } from '@/lib/hariIni'
+import { useJagaHari } from '@/lib/useJagaHari'
 import SpinWarna from '@/components/SpinWarna'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
@@ -48,9 +50,7 @@ function JualTiketAgenContent() {
   }, [])
 
   useEffect(() => {
-    const now = new Date()
-    const witaTime = new Date(now.getTime() + (8 * 60 * 60 * 1000))
-    const tanggalHariIni = witaTime.toISOString().split('T')[0]
+    const tanggalHariIni = tanggalWITA()
 
     if (isPreview) {
       // Pratinjau hanya untuk Superadmin yang benar-benar login. Tanpa cek ini,
@@ -95,6 +95,14 @@ function JualTiketAgenContent() {
     }
   }, [tanggal, profile])
 
+  // Tanggal harus ikut berganti kalau tab dibiarkan terbuka melewati tengah malam.
+  useJagaHari({
+    saatGantiHari: (tanggalBaru) => setTanggal(tanggalBaru),
+    saatAktifKembali: () => {
+      if (profile?.lokasi) loadJadwal(tanggalWITA(), profile.lokasi)
+    }
+  })
+
   async function loadJadwal(tgl: string, lokasiAgen: string) {
     setIsRefreshing(true)
     
@@ -120,7 +128,7 @@ function JualTiketAgenContent() {
     
     const now = new Date()
     const witaTime = new Date(now.getTime() + (8 * 60 * 60 * 1000))
-    const hariIniWITA = witaTime.toISOString().split('T')[0]
+    const hariIniWITA = tanggalWITA(now)
     const jamSekarangWITA = witaTime.getUTCHours()
     const menitSekarangWITA = witaTime.getUTCMinutes()
 
@@ -170,7 +178,11 @@ function JualTiketAgenContent() {
 
         let status_waktu: 'lewat' | 'sekarang' = 'sekarang'
         
-        if (tgl === hariIniWITA) {
+        // Tanggal lampau SELALU 'lewat'. Dulu hanya dicek saat tgl === hari ini,
+        // sehingga halaman yang masih memegang tanggal kemarin tetap bisa menjual.
+        if (tgl < hariIniWITA) {
+          status_waktu = 'lewat'
+        } else if (tgl === hariIniWITA) {
           const totalMenitBerangkat = (jamB * 60) + menitB;
           const totalMenitSekarang = (jamSekarangWITA * 60) + menitSekarangWITA;
           
