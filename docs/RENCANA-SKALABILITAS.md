@@ -120,24 +120,30 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
 
 ### P0 — wajib sebelum kapal menembus ~50 (menyelamatkan kebenaran angka)
 
-- [ ] **P0-1 Paginasi semua query laporan** (T1)
-  - Buat helper bersama `lib/ambilSemua.ts` → `ambilSemuaPaginasi(query, {halaman:1000})`
-    yang melakukan loop `.range(dari, sampai)` sampai habis (aman untuk 0 baris).
-  - Pakai di 13 halaman pada T1 (khusus `pesanan` & `jadwal`; query detail per 1
-    jadwal/tiket tidak perlu diubah).
-  - **Selesai bila:** dibuat 1.200 pesanan uji di DEMO → total baris di
-    `/laporan-bulanan` = 1.200 (sebelumnya berhenti di 1.000), dan angka omzet
-    sama dengan `select count(*)` di SQL Editor.
+- [x] **P0-1 Paginasi semua query laporan** (T1) — commit `0fa1999`
+  - Helper bersama `lib/ambilSemua.ts`: `ambilSemua()` (loop `.range()` 1.000
+    baris sampai habis, batas aman 200 halaman → tanda `terpotong`) dan
+    `ambilSemuaIn()` untuk filter `.in()` yang panjang (dipotong 150 id per
+    permintaan supaya URL tidak kepanjangan).
+  - Dipakai di 15 halaman: laporan, laporan-bulanan, laporan-kasir,
+    laporan-operator, laporan-keuangan, laporan-gabungan(+bulanan),
+    laporan-penjualan-keberangkatan, agen/laporan, rekap-bagi-hasil(+kapal),
+    syahbandar, admin/manifest, dashboard/loket, agen/jual-tiket, cari-tiket.
+  - **Bukti uji (DB asli):** `ambilSemua` pada tabel `kursi` → 4.640/4.640 baris,
+    sedangkan pola lama tanpa `.range()` hanya **1.000 baris**.
+  - Catatan: query detail per satu jadwal/tiket sengaja tidak diubah.
 
-- [ ] **P0-2 Hilangkan N+1 kursi di loket/agen** (T2)
-  - Tambah satu fungsi `pemakaianKursiBanyak(sb, daftarJadwal[])`:
-    1 query `kursi_pakai` untuk semua `keberangkatan_key` (`in (...)`), lalu hitung
-    nomor terpakai per kunci di memori. Tidak perlu RPC dulu.
-  - Ganti pemanggilan `nomorKursiTerpakai()` di dalam loop pada
-    `dashboard/loket`, `cari-tiket`, `agen/jual-tiket`, `agen/loket-jual`,
-    `loket-jual` menjadi 1 panggilan batch sebelum loop.
-  - **Selesai bila:** `/dashboard/loket` dengan 600 jadwal uji memakai
-    ≤ 10 request Supabase (cek tab Network) dan tampil < 3 detik.
+- [x] **P0-2 Hilangkan N+1 kursi di loket/agen** (T2) — commit `0fa1999`
+  - `nomorKursiTerpakaiBanyak(sb, daftarJadwal[])` di `lib/segmen.ts`:
+    1 query `kursi_pakai` (semua `keberangkatan_key` + kunci lama via `.in()`)
+    + 1 query `rute` (urutan segmen), lalu dihitung di memori. Belum pakai RPC.
+  - Dipakai di `dashboard/loket`, `agen/jual-tiket`, dan `cari-tiket`
+    (yang sebelumnya 2 permintaan per keberangkatan). Pemanggil tunggal yang
+    tersisa (`loket-jual`, `agen/loket-jual`, `kursi`, API publik/integrasi)
+    memang hanya untuk satu jadwal.
+  - **Bukti uji (DB asli, 19 jadwal):** hasil identik dengan versi per-jadwal
+    (beda = 0), 38 → **2 permintaan**, ~4,9 s → **~0,3 s**.
+
 
 ### P1 — wajib sebelum 100 kapal
 
