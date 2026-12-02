@@ -51,6 +51,21 @@ export VERCEL_TOKEN="$(cat "$TOKEN_FILE")"
 export VERCEL_ORG_ID="$ORG_DEMO"
 export VERCEL_PROJECT_ID="$PROJECT_DEMO"
 
+# Pemeriksaan awal (read-only): token harus punya akses ke project DEMO.
+# Tanpa ini CLI hanya mencetak "Error: Project not found", yang mudah disalah-
+# pahami sebagai project-nya hilang padahal token-nya yang salah cakupan.
+KODE="$(curl -s -o /dev/null -w '%{http_code}' \
+  -H "Authorization: Bearer $VERCEL_TOKEN" \
+  "https://api.vercel.com/v9/projects/$PROJECT_DEMO?teamId=$ORG_DEMO" || echo 000)"
+if [ "$KODE" != "200" ]; then
+  echo "Token di $TOKEN_FILE tidak punya akses ke project demo (HTTP $KODE)."
+  echo "Buat Project Access Token untuk project lintasair-demo:"
+  echo "  Vercel -> foto profil -> Settings -> Tokens -> Name, pilih tim tiket-kapal,"
+  echo "  pilih project lintasair-demo -> Create -> salin (hanya tampil sekali)."
+  echo "  printf '%s' '<token>' > ~/.vercel-token-demo && chmod 600 ~/.vercel-token-demo"
+  exit 1
+fi
+
 cd "$(dirname "$0")/.."
 
 echo "Deploy demo ke $PROJECT_DEMO (token: $TOKEN_FILE, build di Vercel)..."
