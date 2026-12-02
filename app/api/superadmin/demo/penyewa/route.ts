@@ -10,10 +10,15 @@ import { buatClientDemoAdmin, pesanError, statusDemo } from '@/lib/demoServer'
  * kalau belum ada penyewa, hasilnya array kosong (bukan data contoh).
  */
 export async function GET(request: Request) {
-  try {
-    // Cache Components: hentikan prerender sebelum membaca header Authorization.
-    await connection()
+  // WAJIB di luar try/catch. `connection()` bukan fungsi biasa: promise-nya
+  // sengaja "not meant to be consumed" (lihat dokumen Next) karena React
+  // memakainya sebagai sinyal untuk berhenti memprerender route ini, lalu
+  // melanjutkannya saat ada request sungguhan. Versi lama menaruhnya di dalam
+  // `try`, sehingga `catch` menelan sinyal itu dan build mencetak
+  // "During prerendering, `connection()` rejects when the prerender is complete".
+  await connection()
 
+  try {
     const auth = await wajibSuperadmin(request)
     if (!auth.ok) return auth.response
 
