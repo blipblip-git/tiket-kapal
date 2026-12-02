@@ -424,3 +424,20 @@ Semua ini harus benar **sekaligus**:
   kolom Harga di antara nama kapal dan jam, 4 kolom, API publik mengirim `harga` +
   `hari_operasi` untuk rute arah sebaliknya.
 
+
+- **3 Des 2026 — laporan fee dipisah CASH vs QRIS, detail per agen, rekap semua
+  daerah** (commit `dac87ed`): `/laporan-fee-harian`, `/laporan-fee-bulanan`, dan
+  `/laporan-fee-rinci` kini memisahkan uang **CASH** dan **QRIS** per agen; tiket
+  tanpa baris `pembayaran` masuk **LAIN** (tidak dipaksa CASH) dan hanya dicatat di
+  kaki tabel, jadi angka CASH selalu bisa dicocokkan dengan uang fisik loket. Fee
+  per tiket diambil dari snapshot `pesanan.fee_agen` (tarif yang berubah di tengah
+  periode tercetak sebagai rentang) dan `fee_platform` hanya info — tidak mengurangi
+  PENJUALAN BERSIH. Tabel dipindah ke komponen bersama
+  `components/fee/TabelRekapFee.tsx` + `components/fee/TabelDetailFee.tsx`. Halaman
+  baru `/laporan-fee-daerah` (khusus `admin_utama`, mode harian/bulanan) merangkum
+  semua daerah dan dibuka dari kartu "Rekap Semua Daerah" di submenu `fee:agen`.
+  Cetak: A4 landscape + header identitas laporan. Catatan: `muatLaporanFeeDaerah()`
+  memanggil loader sekali per daerah (cukup untuk 5-10 daerah; ubah jadi satu query
+  gabungan kalau daerahnya puluhan). Uji: `tsc --noEmit` = 0, `eslint` berkas
+  terkait = 0, `next build` EXIT=0 (`/laporan-fee-daerah` tercatat `○`).
+
