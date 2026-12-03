@@ -1,0 +1,183 @@
+'use client'
+
+// components/fee/TabelPerTanggalFee.tsx
+// Tabel fee PER TANGGAL (satu baris = satu tanggal), dipakai Laporan Fee
+// Bulanan supaya angka tiap tanggal langsung terbaca tanpa kolom KAPAL.
+//
+// Bentuk kepala tabel (mengikuti permintaan pemilik):
+//   TANGGAL | TOTAL (AGEN, TIKET) | CASH (TIKET, SALES) | QRIS (TIKET, SALES)
+//           | POTONGAN FEE (AGEN, PLTFRM) | NET SALES | AKSI
+// Nama kolom di lapis atas, angka tarif di lapis bawah → kolom fee tetap sempit.
+//
+// Grup TOTAL (jumlah agen yang menjual + tiket) hanya dipakai tampilan
+// "Semua Daerah"; rincian per agen tidak perlu kolom itu.
+import { angkaTarif } from '@/lib/fee'
+import type { KelompokUang } from '@/lib/laporanFee'
+import { formatAngka, formatTanggalPendek } from '@/lib/periode'
+
+export type BarisPerTanggalFee = {
+  /** Tanggal YYYY-MM-DD. */
+  tanggal: string
+  /** Jumlah agen yang menjual pada tanggal itu (hanya dipakai bila tampilTotal). */
+  agen: number
+  tiket: number
+  cash: KelompokUang
+  qris: KelompokUang
+  /** Total fee AGEN. */
+  fee: number
+  /** Total fee PLTFRM (offline). */
+  feePlatform: number
+  /** NET = penjualan − fee agen − fee pltfrm. */
+  net: number
+}
+
+type Props = {
+  /** Bar identitas di atas tabel, mis. "Agen : Tarakan ABC - Tarakan / TRK". */
+  judul?: string
+  /** Keterangan kecil di belakang judul, mis. "3 agen · 11 tiket". */
+  info?: string
+  /** true = tampilkan grup TOTAL (AGEN + TIKET), dipakai tampilan semua daerah. */
+  tampilTotal?: boolean
+  baris: BarisPerTanggalFee[]
+  /** Baris TOTAL di bawah tabel (jumlah semua tanggal). */
+  total: BarisPerTanggalFee
+  /** Rentang fee AGEN per tiket untuk angka di bawah label kolom. */
+  feeMin: number
+  feeMax: number
+  /** Rentang fee PLTFRM per tiket. */
+  feePlatformMin?: number
+  feePlatformMax?: number
+  /** Label baris total, default "TOTAL". */
+  labelTotal?: string
+  /** Kalau diisi, muncul kolom AKSI + tombol RINCI per tanggal (tidak tercetak). */
+  onRinci?: (tanggal: string) => void
+}
+
+export default function TabelPerTanggalFee({
+  judul,
+  info,
+  tampilTotal = false,
+  baris,
+  total,
+  feeMin,
+  feeMax,
+  feePlatformMin = 0,
+  feePlatformMax = 0,
+  labelTotal = 'TOTAL',
+  onRinci
+}: Props) {
+  const adaAksi = Boolean(onRinci)
+
+  return (
+    <div className="bg-white rounded-xl shadow-sm border border-gray-200 mb-4 overflow-hidden">
+      <div className="px-3 py-2 bg-red-50 border-b border-red-100 flex flex-wrap items-center gap-x-3 gap-y-1">
+        {judul && <p className="text-xs md:text-sm font-bold text-gray-900">{judul}</p>}
+        {info && <span className="text-[10px] md:text-xs font-bold text-gray-900">{info}</span>}
+        <span className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rp (Rupiah)</span>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-[10px] md:text-sm border-collapse">
+          <thead>
+            <tr className="bg-gray-100 text-gray-700 border-b border-gray-300">
+              <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-300">TANGGAL</th>
+              {tampilTotal && (
+                <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">TOTAL</th>
+              )}
+              <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">CASH</th>
+              <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">QRIS</th>
+              <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">POTONGAN FEE</th>
+              <th rowSpan={2} className="px-2 py-1.5 text-center leading-tight border-r border-gray-300">
+                <span className="block">NET</span>
+                <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">SALES</span>
+              </th>
+              {adaAksi && <th rowSpan={2} className="px-2 py-1.5 text-center print-hidden">AKSI</th>}
+            </tr>
+            <tr className="bg-gray-50 text-gray-700 border-b-2 border-gray-300">
+              {tampilTotal && (
+                <>
+                  <th className="px-2 py-1 text-center border-r border-gray-200">AGEN</th>
+                  <th className="px-2 py-1 text-center border-r border-gray-300">TIKET</th>
+                </>
+              )}
+              <th className="px-2 py-1 text-center border-r border-gray-200">TIKET</th>
+              <th className="px-2 py-1 text-center border-r border-gray-300">SALES</th>
+              <th className="px-2 py-1 text-center border-r border-gray-200">TIKET</th>
+              <th className="px-2 py-1 text-center border-r border-gray-300">SALES</th>
+              <th className="px-2 py-1 text-center border-r border-gray-200 leading-tight whitespace-nowrap">
+                <span className="block">AGEN</span>
+                <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">{angkaTarif(feeMin, feeMax)}</span>
+              </th>
+              <th className="px-2 py-1 text-center border-r border-gray-300 leading-tight whitespace-nowrap">
+                <span className="block">PLTFRM</span>
+                <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">
+                  {angkaTarif(feePlatformMin, feePlatformMax)}
+                </span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {baris.map((b) => (
+              <tr key={b.tanggal} className="border-t border-gray-100">
+                <td className="px-2 py-1.5 text-center font-medium text-gray-900 whitespace-nowrap">
+                  {formatTanggalPendek(b.tanggal)}
+                </td>
+                {tampilTotal && (
+                  <>
+                    <td className="px-2 py-1.5 text-center text-gray-700">{b.agen}</td>
+                    <td className="px-2 py-1.5 text-right text-gray-900">{b.tiket}</td>
+                  </>
+                )}
+                <td className="px-2 py-1.5 text-right text-gray-900">{b.cash.tiket || '-'}</td>
+                <td className="px-2 py-1.5 text-right text-gray-900 whitespace-nowrap">
+                  {b.cash.tiket > 0 ? formatAngka(b.cash.penjualan) : '-'}
+                </td>
+                <td className="px-2 py-1.5 text-right text-gray-900">{b.qris.tiket || '-'}</td>
+                <td className="px-2 py-1.5 text-right text-gray-900 whitespace-nowrap">
+                  {b.qris.tiket > 0 ? formatAngka(b.qris.penjualan) : '-'}
+                </td>
+                <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(b.fee)}</td>
+                <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">
+                  {formatAngka(b.feePlatform)}
+                </td>
+                <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(b.net)}</td>
+                {adaAksi && (
+                  <td className="px-2 py-1.5 text-center print-hidden">
+                    <button
+                      onClick={() => onRinci?.(b.tanggal)}
+                      className="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-[10px] md:text-xs font-bold transition"
+                    >
+                      RINCI
+                    </button>
+                  </td>
+                )}
+              </tr>
+            ))}
+            <tr className="border-t-2 border-gray-300 bg-gray-50">
+              <td colSpan={tampilTotal ? 2 : 1} className="px-2 py-1.5 text-left font-bold text-gray-900">
+                {labelTotal}
+              </td>
+              {tampilTotal && (
+                <td className="px-2 py-1.5 text-right font-bold text-gray-900">{total.tiket}</td>
+              )}
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900">{total.cash.tiket}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">
+                {formatAngka(total.cash.penjualan)}
+              </td>
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900">{total.qris.tiket}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">
+                {formatAngka(total.qris.penjualan)}
+              </td>
+              <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(total.fee)}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">
+                {formatAngka(total.feePlatform)}
+              </td>
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(total.net)}</td>
+              {adaAksi && <td className="print-hidden" />}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}

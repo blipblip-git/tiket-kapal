@@ -90,6 +90,20 @@ export function labelTarif(nama: string, min: number, max: number): string {
 }
 
 /**
+ * Angka tarif saja (tanpa nama kolom) untuk kepala tabel 2 LAPIS:
+ * "5.000" atau "5.000–7.000". Nama kolom ditulis di lapis atas, angka tarif di
+ * lapis bawah, supaya kolom fee tidak perlu lebar.
+ */
+export function angkaTarif(min: number, max: number): string {
+  const a = Math.max(0, Math.round(Number(min) || 0))
+  const b = Math.max(0, Math.round(Number(max) || 0))
+  const kecil = Math.min(a, b)
+  const besar = Math.max(a, b)
+  if (kecil !== besar) return `${formatAngka(kecil)}–${formatAngka(besar)}`
+  return formatAngka(besar)
+}
+
+/**
  * NET penjualan pemilik kapal.
  *
  *   NET = SALES − FEE AGEN − FEE PLTFRM − FEE ONLINE

@@ -5,22 +5,84 @@
 // fee agen per tiket + FEE PLTFRM untuk satu daerah (semua agen tampil), atau
 // khusus agen yang sedang login (?saya=1).
 //
+// Bentuk tabel (mengikuti permintaan pemilik):
+//   - HARIAN  : per agen → per jam & kapal, tombol RINCI ke rincian per tiket.
+//   - BULANAN : per TANGGAL (tanpa kolom KAPAL). Satu daerah/agen → RINCI ke
+//               Laporan Fee Harian tanggal itu; tampilan "semua daerah" →
+//               RINCI ke Rekap Fee Semua Daerah tanggal itu.
+// Rekap ringkas per agen di atas tabel DIHAPUS: isinya sudah ada di tabel
+// per tanggal / per jam, jadi dulu tampil dobel.
+//
 // Aturan uang (sama untuk REAL & DEMO):
 //   NET = PENJUALAN − FEE AGEN − FEE PLTFRM (− FEE ONLINE)
 // Penjualan selalu harga jadwal (harga pemilik), bukan total bayar pembeli.
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
-import { muatLaporanFee, type HasilLaporanFee } from '@/lib/laporanFee'
+import {
+  gabungKelompok,
+  kelompokUangKosong,
+  muatLaporanFee,
+  type BlokFee,
+  type HasilLaporanFee
+} from '@/lib/laporanFee'
 import { kodeDaerah } from '@/lib/fee'
-import { NAMA_BULAN, bulanSekarang, formatAngka, formatTanggalPendek, labelBulan, parseBulan } from '@/lib/periode'
+import { NAMA_BULAN, bulanSekarang, formatTanggalPendek, labelBulan, parseBulan } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
-import TabelRekapFee from '@/components/fee/TabelRekapFee'
 import TabelDetailFee from '@/components/fee/TabelDetailFee'
+import TabelPerTanggalFee, { type BarisPerTanggalFee } from '@/components/fee/TabelPerTanggalFee'
 
 function tanggalHariIni(): string {
   const now = new Date()
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * Rekap SEMUA agen per tanggal (mode bulanan): satu baris = satu tanggal,
+ * `agen` = jumlah agen yang menjual pada tanggal itu.
+ */
+function rekapPerTanggal(blok: BlokFee[]): BarisPerTanggalFee[] {
+  const peta = new Map<string, BarisPerTanggalFee>()
+  blok.forEach((b) => {
+    b.baris.forEach((x) => {
+      let baris = peta.get(x.tanggal)
+      if (!baris) {
+        baris = {
+          tanggal: x.tanggal,
+          agen: 0,
+          tiket: 0,
+          cash: kelompokUangKosong(),
+          qris: kelompokUangKosong(),
+          fee: 0,
+          feePlatform: 0,
+          net: 0
+        }
+        peta.set(x.tanggal, baris)
+      }
+      baris.agen += 1
+      baris.tiket += x.tiket
+      gabungKelompok(baris.cash, x.cash)
+      gabungKelompok(baris.qris, x.qris)
+      baris.fee += x.total
+      baris.feePlatform += x.feePlatform
+      baris.net += x.net
+    })
+  })
+  return Array.from(peta.values()).sort((a, b) => a.tanggal.localeCompare(b.tanggal))
+}
+
+/** Baris per tanggal milik SATU agen (mode bulanan sudah digabung per tanggal). */
+function barisPerTanggalBlok(blok: BlokFee): BarisPerTanggalFee[] {
+  return blok.baris.map((x) => ({
+    tanggal: x.tanggal,
+    agen: 1,
+    tiket: x.tiket,
+    cash: x.cash,
+    qris: x.qris,
+    fee: x.total,
+    feePlatform: x.feePlatform,
+    net: x.net
+  }))
 }
 
 function LaporanFeeContent() {
@@ -103,7 +165,9 @@ function LaporanFeeContent() {
 
   const menuKembali = sayaSendiri
     ? '/agen/laporan-fee'
-    : `/laporan-penjualan-admin?menu=fee:agen:${encodeURIComponent(lokasiParam)}`
+    : lokasiParam
+      ? `/laporan-penjualan-admin?menu=fee:agen:${encodeURIComponent(lokasiParam)}`
+      : '/laporan-penjualan-admin?menu=fee:agen'
 
   if (loading && !hasil) return <MemuatPenuh />
   if (error) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
@@ -111,20 +175,15 @@ function LaporanFeeContent() {
 
   const judulDaerah = sayaSendiri
     ? `${profile.nama || '-'} - ${profile.lokasi || '-'} / ${kodeDaerah(String(profile.lokasi || ''))}`
-    : `${lokasiParam} / ${kodeDaerah(lokasiParam)}`
+    : lokasiParam
+      ? `${lokasiParam} / ${kodeDaerah(lokasiParam)}`
+      : 'Semua Daerah'
   const judulPeriode = mode === 'harian' ? formatTanggalPendek(tanggalAktif) : labelBulan(bulanAktif)
 
   const daftarBlok = hasil?.blok || []
-  const tiketCash = hasil?.cash.tiket || 0
-  const tiketQris = hasil?.qris.tiket || 0
-  const nilaiCash = hasil?.cash.penjualan || 0
-  const nilaiQris = hasil?.qris.penjualan || 0
-  const nilaiLain = hasil?.lain.penjualan || 0
   const totalTiket = hasil?.totalTiket || 0
-  const totalFeeAgen = hasil?.totalFee || 0
-  const totalFeePlatform = hasil?.totalFeePlatform || 0
-  const totalFeeOnline = hasil?.totalFeeOnline || 0
-  const totalNet = hasil?.totalNet || 0
+  /** Admin utama tanpa ?lokasi = laporan lintas daerah (mode "Semua Daerah"). */
+  const semuaDaerah = !sayaSendiri && !lokasiParam
 
   return (
     <div className="print-container min-h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white">
@@ -139,15 +198,13 @@ function LaporanFeeContent() {
 
       <div className="max-w-5xl w-full mx-auto">
         {/* Identitas laporan khusus cetak (header layar disembunyikan saat print).
-            Satuan uang TIDAK ditulis di sini: kepala tabel (TabelRekapFee) sudah
+            Satuan uang TIDAK ditulis di sini: kepala tabel di bawah sudah
             mencetaknya, jadi kalau diulang hasil PDF-nya dobel. */}
         <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
           <p className="text-sm font-bold text-gray-900">
             Laporan Fee {mode === 'harian' ? 'Harian' : 'Bulanan'} — {judulDaerah}
           </p>
-          <p className="text-[11px] text-gray-700">
-            {judulPeriode} · NET = PENJUALAN − FEE AGEN − FEE PLTFRM
-          </p>
+          <p className="text-[11px] text-gray-700">{judulPeriode}</p>
         </div>
         <div className="flex justify-between items-start gap-2 mb-3 bg-white p-3 rounded shadow-sm border border-gray-200 print-hidden">
           <div>
@@ -155,10 +212,6 @@ function LaporanFeeContent() {
               Laporan Fee {mode === 'harian' ? 'Harian' : 'Bulanan'}
             </h1>
             <p className="text-[10px] md:text-sm font-bold text-red-600 mt-0.5">{judulDaerah} &bull; {judulPeriode}</p>
-            <p className="text-[10px] md:text-xs text-gray-500 mt-0.5">
-              Cash (tunai) dan QRIS dipisah &bull; fee dihitung per tiket dewasa
-              {totalTiket > 0 ? ` · ${totalTiket} tiket` : ''}
-            </p>
           </div>
           <div className="flex flex-col items-end gap-1 flex-shrink-0">
             <div className="flex gap-2">
@@ -233,9 +286,6 @@ function LaporanFeeContent() {
               </select>
             </>
           )}
-          <span className="text-[10px] md:text-xs text-gray-500 ml-auto">
-            NET = PENJUALAN − FEE AGEN − FEE PLTFRM (fee dihitung per tiket dewasa, balita gratis).
-          </span>
         </div>
 
         {(hasil?.blok.length || 0) === 0 && (
@@ -246,88 +296,82 @@ function LaporanFeeContent() {
           </div>
         )}
 
-        {daftarBlok.length > 0 && (
-          <>
-            <TabelRekapFee
-              judul={`Rekap Fee Agen — Cash & Qris (${judulPeriode})`}
-              labelBaris="AGEN"
-              labelKolom3="FEE / TIKET"
-              feeMin={hasil?.feeMin || 0}
-              feeMax={hasil?.feeMax || 0}
+        {/* HARIAN: rincian per jam & kapal untuk setiap agen. */}
+        {daftarBlok.length > 0 &&
+          mode === 'harian' &&
+          daftarBlok.map((blok) => (
+            <TabelDetailFee
+              key={blok.penjual.id}
+              blok={blok}
+              mode="harian"
+              onRinci={(baris) =>
+                router.push(
+                  `/laporan-fee-rinci?${sayaSendiri ? 'saya=1&' : `lokasi=${encodeURIComponent(lokasiParam)}&`}` +
+                    `agen=${encodeURIComponent(blok.penjual.id)}&tanggal=${tanggalAktif}` +
+                    `&jam=${encodeURIComponent(baris.jam)}&kapal=${encodeURIComponent(baris.kapal)}`
+                )
+              }
+            />
+          ))}
+
+        {/* BULANAN semua daerah: satu baris per tanggal (total seluruh daerah). */}
+        {daftarBlok.length > 0 && mode === 'bulanan' && semuaDaerah && (
+          <TabelPerTanggalFee
+            judul="Rekap Fee Semua Daerah"
+            info={`${daftarBlok.length} agen · ${totalTiket} tiket`}
+            tampilTotal
+            baris={rekapPerTanggal(daftarBlok)}
+            total={{
+              tanggal: '',
+              agen: daftarBlok.length,
+              tiket: totalTiket,
+              cash: hasil?.cash || kelompokUangKosong(),
+              qris: hasil?.qris || kelompokUangKosong(),
+              fee: hasil?.totalFee || 0,
+              feePlatform: hasil?.totalFeePlatform || 0,
+              net: hasil?.totalNet || 0
+            }}
+            feeMin={hasil?.feeMin || 0}
+            feeMax={hasil?.feeMax || 0}
+            feePlatformMin={hasil?.feePlatform.min || 0}
+            feePlatformMax={hasil?.feePlatform.max || 0}
+            onRinci={(tanggal) => router.push(`/laporan-fee-daerah?mode=harian&tanggal=${tanggal}`)}
+          />
+        )}
+
+        {/* BULANAN per daerah/agen: satu baris per tanggal milik agen itu. */}
+        {daftarBlok.length > 0 &&
+          mode === 'bulanan' &&
+          !semuaDaerah &&
+          daftarBlok.map((blok) => (
+            <TabelPerTanggalFee
+              key={blok.penjual.id}
+              judul={`Agen : ${blok.penjual.nama} - ${blok.penjual.lokasi || '-'} / ${blok.penjual.kode}`}
+              info={`${blok.tiket} tiket`}
+              baris={barisPerTanggalBlok(blok)}
+              total={{
+                tanggal: '',
+                agen: 1,
+                tiket: blok.tiket,
+                cash: blok.cash,
+                qris: blok.qris,
+                fee: blok.total,
+                feePlatform: blok.feePlatform,
+                net: blok.net
+              }}
+              feeMin={blok.feeMin}
+              feeMax={blok.feeMax}
               feePlatformMin={hasil?.feePlatform.min || 0}
               feePlatformMax={hasil?.feePlatform.max || 0}
-              baris={daftarBlok.map((b) => ({
-                kunci: b.penjual.id,
-                nama: b.penjual.nama,
-                kode: b.penjual.kode,
-                kolom3: b.feeMin === b.feeMax ? formatAngka(b.feeMax) : `${formatAngka(b.feeMin)} – ${formatAngka(b.feeMax)}`,
-                tiketCash: b.cash.tiket,
-                nilaiCash: b.cash.penjualan,
-                tiketQris: b.qris.tiket,
-                nilaiQris: b.qris.penjualan,
-                fee: b.total,
-                feePlatform: b.feePlatform,
-                feeOnline: b.feeOnline,
-                bersih: b.net
-              }))}
-              total={{
-                tiketCash,
-                nilaiCash,
-                tiketQris,
-                nilaiQris,
-                fee: totalFeeAgen,
-                feePlatform: totalFeePlatform,
-                feeOnline: totalFeeOnline,
-                bersih: totalNet
-              }}
-              labelTotal="TOTAL SEMUA AGEN"
-              catatanTotal={`${daftarBlok.length} agen`}
+              labelTotal="SUBTOTAL AGEN"
+              onRinci={(tanggal) =>
+                router.push(
+                  `/laporan-fee-harian?${sayaSendiri ? 'saya=1&' : `lokasi=${encodeURIComponent(lokasiParam)}&`}` +
+                    `tanggal=${tanggal}`
+                )
+              }
             />
-
-
-            {daftarBlok.map((blok) => (
-              <TabelDetailFee
-                key={blok.penjual.id}
-                blok={blok}
-                mode={mode}
-                onRinci={(baris) =>
-                  router.push(
-                    mode === 'harian'
-                      ? `/laporan-fee-rinci?${sayaSendiri ? 'saya=1&' : `lokasi=${encodeURIComponent(lokasiParam)}&`}` +
-                        `agen=${encodeURIComponent(blok.penjual.id)}&tanggal=${tanggalAktif}` +
-                        `&jam=${encodeURIComponent(baris.jam)}&kapal=${encodeURIComponent(baris.kapal)}`
-                      : `/laporan-fee-harian?${sayaSendiri ? 'saya=1&' : `lokasi=${encodeURIComponent(lokasiParam)}&`}` +
-                        `tanggal=${baris.tanggal}`
-                  )
-                }
-              />
-            ))}
-          </>
-        )}
-
-        {(nilaiLain > 0 || (hasil?.tiketTanpaPenjual || 0) > 0 || totalFeePlatform > 0) && (
-          <div className="mt-2 space-y-1">
-            {nilaiLain > 0 && (
-              <p className="text-[10px] md:text-xs text-gray-600">
-                Catatan: {hasil?.lain.tiket || 0} tiket tidak punya catatan metode bayar (penjualan{' '}
-                <span className="font-bold">{formatAngka(nilaiLain)}</span>) — tidak masuk kolom CASH maupun QRIS, tetapi
-                tetap dihitung di PENJUALAN (dan NET).
-              </p>
-            )}
-            {totalFeePlatform > 0 && (
-              <p className="text-[10px] md:text-xs text-gray-600">
-                Fee platform (potongan pemilik): {formatAngka(totalFeePlatform)} — sudah mengurangi NET.
-                {totalFeeOnline > 0 ? ` Fee online: ${formatAngka(totalFeeOnline)}.` : ''}
-              </p>
-            )}
-            {(hasil?.tiketTanpaPenjual || 0) > 0 && (
-              <p className="text-[10px] md:text-xs text-gray-500">
-                Catatan: {hasil?.tiketTanpaPenjual} tiket tidak dicocokkan ke agen (akun penjual tidak ditemukan di daftar
-                agen daerah ini).
-              </p>
-            )}
-          </div>
-        )}
+          ))}
       </div>
     </div>
   )

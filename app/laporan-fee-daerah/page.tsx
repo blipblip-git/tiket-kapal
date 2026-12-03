@@ -16,7 +16,6 @@ import { muatLaporanFeeDaerah, type HasilDaerahFee } from '@/lib/laporanFee'
 import {
   NAMA_BULAN,
   bulanSekarang,
-  formatAngka,
   formatTanggalPendek,
   labelBulan,
   parseBulan
@@ -98,7 +97,6 @@ function LaporanFeeDaerahContent() {
   const totalFeePlatform = hasil?.feePlatform || 0
   const totalFeeOnline = hasil?.feeOnline || 0
   const totalBersih = hasil?.net || 0
-  const nilaiLain = hasil?.lain.penjualan || 0
 
   const barisTabel: BarisRekapFee[] = daftarDaerah.map((d) => ({
     kunci: d.lokasi,
@@ -133,8 +131,7 @@ function LaporanFeeDaerahContent() {
         <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
           <p className="text-sm font-bold text-gray-900">Rekap Fee Semua Daerah</p>
           <p className="text-[11px] text-gray-700">
-            {mode === 'harian' ? formatTanggalPendek(tanggalAktif) : labelBulan(bulanAktif)} · Cash &amp; QRIS dipisah ·
-            fee per tiket
+            {mode === 'harian' ? formatTanggalPendek(tanggalAktif) : labelBulan(bulanAktif)}
           </p>
         </div>
         <div className="flex justify-between items-start gap-2 mb-3 bg-white p-3 rounded shadow-sm border border-gray-200 print-hidden">
@@ -143,10 +140,6 @@ function LaporanFeeDaerahContent() {
             <p className="text-[10px] md:text-sm font-bold text-red-600 mt-0.5">
               {mode === 'harian' ? formatTanggalPendek(tanggalAktif) : labelBulan(bulanAktif)} &bull;{' '}
               {daftarDaerah.length} daerah
-            </p>
-            <p className="text-[10px] md:text-xs text-gray-500 mt-0.5">
-              Cash (tunai) dan QRIS dipisah &bull; fee dihitung per tiket dewasa
-              {hasil && hasil.tiket > 0 ? ` · ${hasil.tiket} tiket` : ''}
             </p>
           </div>
           <div className="flex flex-col items-end gap-1 flex-shrink-0">
@@ -223,9 +216,6 @@ function LaporanFeeDaerahContent() {
           )}
 
           {loading && <span className="text-[10px] md:text-xs text-gray-500">Memuat…</span>}
-          <span className="text-[10px] md:text-xs text-gray-500 ml-auto">
-            Fee dihitung per tiket dewasa (balita gratis tidak kena fee).
-          </span>
         </div>
 
         {daftarDaerah.length === 0 && (
@@ -238,7 +228,7 @@ function LaporanFeeDaerahContent() {
           <TabelRekapFee
             judul={`Rekap Fee Semua Daerah — ${mode === 'harian' ? formatTanggalPendek(tanggalAktif) : labelBulan(bulanAktif)}`}
             labelBaris="DAERAH"
-            labelKolom3="AGN"
+            labelKolom3="AGEN"
             feeMin={hasil?.feeMin || 0}
             feeMax={hasil?.feeMax || 0}
             feePlatformMin={hasil?.feePlatformTarif.min || 0}
@@ -256,31 +246,14 @@ function LaporanFeeDaerahContent() {
             }}
             labelTotal="TOTAL SEMUA DAERAH"
             catatanTotal={`${hasil?.agen || 0} agen`}
+            onRinci={(baris) =>
+              router.push(
+                mode === 'harian'
+                  ? `/laporan-fee-harian?lokasi=${encodeURIComponent(baris.nama)}&tanggal=${tanggalAktif}`
+                  : `/laporan-fee-harian?lokasi=${encodeURIComponent(baris.nama)}&mode=bulanan&bulan=${bulanAktif}`
+              )
+            }
           />
-        )}
-
-        {(nilaiLain > 0 || (hasil?.tiketTanpaPenjual || 0) > 0 || totalFeePlatform > 0) && (
-          <div className="mt-2 space-y-1">
-            {nilaiLain > 0 && (
-              <p className="text-[10px] md:text-xs text-gray-600">
-                Catatan: {hasil?.lain.tiket || 0} tiket tidak punya catatan metode bayar (penjualan{' '}
-                <span className="font-bold">{formatAngka(nilaiLain)}</span>) — tidak masuk kolom CASH maupun QRIS, tetapi
-                tetap dihitung di PENJUALAN (dan NET).
-              </p>
-            )}
-            {totalFeePlatform > 0 && (
-              <p className="text-[10px] md:text-xs text-gray-600">
-                Fee platform (potongan pemilik): {formatAngka(totalFeePlatform)} — sudah mengurangi NET.
-                {totalFeeOnline > 0 ? ` Fee online: ${formatAngka(totalFeeOnline)}.` : ''}
-              </p>
-            )}
-            {(hasil?.tiketTanpaPenjual || 0) > 0 && (
-              <p className="text-[10px] md:text-xs text-gray-500">
-                Catatan: {hasil?.tiketTanpaPenjual} tiket tidak dicocokkan ke agen (akun penjual tidak ditemukan di daftar
-                agen daerahnya).
-              </p>
-            )}
-          </div>
         )}
       </div>
     </div>
