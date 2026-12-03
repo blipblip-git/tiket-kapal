@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { petaFeePenyewa, simpanFeePenyewa, type FeePenyewaProfil } from '@/lib/feePenyewa'
 import { muatLaporanFeePlatform } from '@/lib/laporanFee'
-import { bulanSekarang, formatRupiah, labelBulan } from '@/lib/periode'
+import { bulanSekarang, formatAngka, labelBulan } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 
@@ -225,7 +225,7 @@ function PenerimaanFeeContent() {
                     <div className="flex-1 min-w-[150px]">
                       <p className="text-sm font-bold text-white">{row.nama}</p>
                       <p className="text-[11px] text-gray-400">
-                        Berlaku: offline {formatRupiah(row.offline)} &bull; online {formatRupiah(row.online)} / tiket dewasa
+                        Berlaku: offline {formatAngka(row.offline)} &bull; online {formatAngka(row.online)} / tiket dewasa
                       </p>
                     </div>
 
@@ -277,7 +277,10 @@ function PenerimaanFeeContent() {
 
         {/* RINGKASAN BULAN INI (PER PENYEWA) */}
         <div className="bg-gray-800 border border-red-800 rounded-xl p-5 mb-6">
-          <p className="text-sm font-bold text-white mb-2">Fee {labelBulan(bulanAktif)}</p>
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <p className="text-sm font-bold text-white">Fee {labelBulan(bulanAktif)}</p>
+            <p className="text-[11px] text-gray-400 ml-auto">Semua angka dalam Rp (Rupiah)</p>
+          </div>
 
           {daftarRingkas.length === 0 ? (
             <p className="text-sm text-gray-300">Belum ada penjualan pada bulan ini.</p>
@@ -298,17 +301,17 @@ function PenerimaanFeeContent() {
                     <tr key={id} className="border-t border-gray-700">
                       <td className="py-1.5 pr-2 font-bold text-white">{row.nama}</td>
                       <td className="py-1.5 px-2 text-right text-gray-300">{row.tiketOffline}</td>
-                      <td className="py-1.5 px-2 text-right text-red-300">{formatRupiah(row.feeOffline)}</td>
+                      <td className="py-1.5 px-2 text-right text-red-300">{formatAngka(row.feeOffline)}</td>
                       <td className="py-1.5 px-2 text-right text-gray-300">{row.tiketOnline}</td>
-                      <td className="py-1.5 pl-2 text-right text-amber-300">{formatRupiah(row.feeOnline)}</td>
+                      <td className="py-1.5 pl-2 text-right text-amber-300">{formatAngka(row.feeOnline)}</td>
                     </tr>
                   ))}
                   <tr className="border-t-2 border-red-800 font-bold">
                     <td className="py-1.5 pr-2 text-white">TOTAL</td>
                     <td className="py-1.5 px-2 text-right text-white">{total.tiketOffline}</td>
-                    <td className="py-1.5 px-2 text-right text-red-300">{formatRupiah(total.feeOffline)}</td>
+                    <td className="py-1.5 px-2 text-right text-red-300">{formatAngka(total.feeOffline)}</td>
                     <td className="py-1.5 px-2 text-right text-white">{total.tiketOnline}</td>
-                    <td className="py-1.5 pl-2 text-right text-amber-300">{formatRupiah(total.feeOnline)}</td>
+                    <td className="py-1.5 pl-2 text-right text-amber-300">{formatAngka(total.feeOnline)}</td>
                   </tr>
                 </tbody>
               </table>

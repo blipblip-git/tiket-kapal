@@ -7,7 +7,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { muatLaporanFeePlatform, type HasilLaporanPlatform } from '@/lib/laporanFee'
-import { NAMA_BULAN, bulanSekarang, formatRupiah, formatTanggalPendek, labelBulan, parseBulan } from '@/lib/periode'
+import { NAMA_BULAN, bulanSekarang, formatAngka, formatTanggalPendek, labelBulan, parseBulan } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 function FeePlatformBulananContent() {
@@ -76,6 +76,13 @@ function FeePlatformBulananContent() {
       `}} />
 
       <div className="max-w-5xl mx-auto">
+        {/* Identitas khusus cetak (kartu layar atas print-hidden) + satuan uang. */}
+        <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
+          <p className="text-[10px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
+          <p className="text-sm font-bold text-gray-900">Fee Platform Bulanan — {labelBulan(bulanAktif)}</p>
+          <p className="text-[11px] text-gray-700">semua penyewa &bull; {kanal === 'online' ? 'Online (web)' : 'Offline (petugas/agen)'}</p>
+        </div>
+
         <div className="flex justify-between items-start gap-2 mb-4 bg-red-950 border border-red-800 p-4 rounded-xl print-hidden">
           <div>
             <h1 className="text-xl font-bold">Fee Platform Bulanan</h1>
@@ -83,9 +90,12 @@ function FeePlatformBulananContent() {
               {labelBulan(bulanAktif)} &bull; semua penyewa &bull; {kanal === 'online' ? 'Online (web)' : 'Offline (petugas/agen)'}
             </p>
           </div>
-          <div className="flex gap-2">
-            <button onClick={() => setTimeout(() => window.print(), 100)} className="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded text-sm font-bold">🖨️ Cetak</button>
-            <button onClick={() => router.push('/dashboard-superadmin/penerimaan-fee')} className="bg-gray-800 hover:bg-gray-700 text-white px-3 py-2 rounded text-sm font-bold border border-gray-700">Kembali</button>
+          <div className="flex flex-col items-end gap-1">
+            <p className="text-[11px] text-red-200">Semua angka dalam Rp (Rupiah)</p>
+            <div className="flex gap-2">
+              <button onClick={() => setTimeout(() => window.print(), 100)} className="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded text-sm font-bold">🖨️ Cetak</button>
+              <button onClick={() => router.push('/dashboard-superadmin/penerimaan-fee')} className="bg-gray-800 hover:bg-gray-700 text-white px-3 py-2 rounded text-sm font-bold border border-gray-700">Kembali</button>
+            </div>
           </div>
         </div>
 
@@ -129,10 +139,10 @@ function FeePlatformBulananContent() {
             <div className="bg-red-950 px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 print:bg-white">
               <p className="text-sm font-bold text-white print:text-black">{blok.namaPenyewa}</p>
               <span className="text-xs text-red-200 print:text-gray-700">
-                Fee online {formatRupiah(blok.feeOnline)} &bull; offline {formatRupiah(blok.feeOffline)} / tiket
+                Fee online {formatAngka(blok.feeOnline)} &bull; offline {formatAngka(blok.feeOffline)} / tiket
               </span>
               <span className="ml-auto text-xs font-bold text-red-200 print:text-black">
-                {blok.tiket} tiket &bull; {formatRupiah(blok.total)}
+                {blok.tiket} tiket &bull; {formatAngka(blok.total)}
               </span>
             </div>
             <div className="overflow-x-auto">
@@ -155,8 +165,8 @@ function FeePlatformBulananContent() {
                       <td className="px-2 py-1.5 font-medium text-white print:text-black">{formatTanggalPendek(baris.tanggal)}</td>
                       <td className="px-2 py-1.5 text-white print:text-black">{baris.kapal}</td>
                       <td className="px-2 py-1.5 text-right text-white print:text-black">{baris.tiket}</td>
-                      <td className="px-2 py-1.5 text-right text-gray-300 print:text-gray-700">{formatRupiah(baris.fee)}</td>
-                      <td className="px-2 py-1.5 text-right font-bold text-white print:text-black">{formatRupiah(baris.total)}</td>
+                      <td className="px-2 py-1.5 text-right text-gray-300 print:text-gray-700">{formatAngka(baris.fee)}</td>
+                      <td className="px-2 py-1.5 text-right font-bold text-white print:text-black">{formatAngka(baris.total)}</td>
                       <td className="px-2 py-1.5 text-center print-hidden">
                         <button
                           onClick={() => router.push(`/dashboard-superadmin/penerimaan-fee/harian?tanggal=${baris.tanggal}`)}
@@ -171,7 +181,7 @@ function FeePlatformBulananContent() {
                     <td colSpan={3} className="px-2 py-1.5 text-right font-bold text-white print:text-black">Subtotal</td>
                     <td className="px-2 py-1.5 text-right font-bold text-white print:text-black">{blok.tiket}</td>
                     <td className="px-2 py-1.5"></td>
-                    <td className="px-2 py-1.5 text-right font-bold text-red-300 print:text-black">{formatRupiah(blok.total)}</td>
+                    <td className="px-2 py-1.5 text-right font-bold text-red-300 print:text-black">{formatAngka(blok.total)}</td>
                     <td className="print-hidden"></td>
                   </tr>
                 </tbody>
@@ -184,7 +194,7 @@ function FeePlatformBulananContent() {
           <div className="kartu-cetak bg-gray-800 border border-red-800 rounded-xl p-3 flex flex-wrap items-center gap-2">
             <p className="text-sm font-bold text-white print:text-black">TOTAL FEE PLATFORM</p>
             <p className="text-sm text-gray-300 print:text-gray-700">{hasil?.totalTiket || 0} tiket</p>
-            <p className="ml-auto text-lg font-bold text-red-300 print:text-black">{formatRupiah(hasil?.totalFee || 0)}</p>
+            <p className="ml-auto text-lg font-bold text-red-300 print:text-black">{formatAngka(hasil?.totalFee || 0)}</p>
           </div>
         )}
       </div>

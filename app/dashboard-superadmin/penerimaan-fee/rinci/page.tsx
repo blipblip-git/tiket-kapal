@@ -7,7 +7,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { muatRincianPlatform, type RincianPlatform } from '@/lib/laporanFee'
-import { formatRupiah, formatTanggalPendek } from '@/lib/periode'
+import { formatAngka, formatTanggalPendek } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 function RinciPlatformContent() {
@@ -82,11 +82,19 @@ function RinciPlatformContent() {
           @page { size: A4; margin: 12mm; }
           body { background: white !important; color: black !important; }
           .print-hidden { display: none !important; }
+          .kartu-cetak { background: white !important; color: black !important; border-color: #ddd !important; }
           tr { page-break-inside: avoid; }
         }
       `}} />
 
       <div className="max-w-4xl mx-auto">
+        {/* Identitas khusus cetak (kartu layar atas print-hidden) + satuan uang. */}
+        <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
+          <p className="text-[10px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
+          <p className="text-sm font-bold text-gray-900">Rincian Fee Platform — {jamParam || '-'} &bull; {kapalParam || '-'} &bull; {formatTanggalPendek(tanggalParam)}</p>
+          <p className="text-[11px] text-gray-700">daftar penjual (tanpa nama penumpang) &bull; {kanal === 'online' ? 'Online (web)' : 'Offline (petugas/agen)'}</p>
+        </div>
+
         <div className="flex justify-between items-start gap-2 mb-4 bg-red-950 border border-red-800 p-4 rounded-xl print-hidden">
           <div>
             <h1 className="text-xl font-bold">Rincian Fee Platform</h1>
@@ -95,13 +103,16 @@ function RinciPlatformContent() {
             </p>
             <p className="text-[11px] text-red-200 mt-0.5">Daftar penjual (tanpa nama penumpang).</p>
           </div>
-          <div className="flex gap-2">
-            <button onClick={() => setTimeout(() => window.print(), 100)} className="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded text-sm font-bold">🖨️ Cetak</button>
-            <button onClick={kembali} className="bg-gray-800 hover:bg-gray-700 text-white px-3 py-2 rounded text-sm font-bold border border-gray-700">Kembali</button>
+          <div className="flex flex-col items-end gap-1">
+            <p className="text-[11px] text-red-200">Semua angka dalam Rp (Rupiah)</p>
+            <div className="flex gap-2">
+              <button onClick={() => setTimeout(() => window.print(), 100)} className="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded text-sm font-bold">🖨️ Cetak</button>
+              <button onClick={kembali} className="bg-gray-800 hover:bg-gray-700 text-white px-3 py-2 rounded text-sm font-bold border border-gray-700">Kembali</button>
+            </div>
           </div>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden">
+        <div className="kartu-cetak bg-gray-800 border border-gray-700 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-[11px] md:text-sm">
               <thead className="bg-gray-900 text-gray-300 print:bg-gray-100 print:text-black">
@@ -128,15 +139,15 @@ function RinciPlatformContent() {
                     <td className="px-2 py-1.5 text-white print:text-black">{item.kapal}</td>
                     <td className="px-2 py-1.5 text-white print:text-black">{item.penjual}</td>
                     <td className="px-2 py-1.5 text-right text-white print:text-black">{item.tiket}</td>
-                    <td className="px-2 py-1.5 text-right text-gray-300 print:text-gray-700">{formatRupiah(item.fee)}</td>
-                    <td className="px-2 py-1.5 text-right font-bold text-white print:text-black">{formatRupiah(item.total)}</td>
+                    <td className="px-2 py-1.5 text-right text-gray-300 print:text-gray-700">{formatAngka(item.fee)}</td>
+                    <td className="px-2 py-1.5 text-right font-bold text-white print:text-black">{formatAngka(item.total)}</td>
                   </tr>
                 ))}
                 <tr className="border-t-2 border-red-800 bg-red-950/40 print:bg-gray-100">
                   <td colSpan={4} className="px-2 py-1.5 text-right font-bold text-white print:text-black">Total</td>
                   <td className="px-2 py-1.5 text-right font-bold text-white print:text-black">{totalTiket}</td>
                   <td className="px-2 py-1.5"></td>
-                  <td className="px-2 py-1.5 text-right font-bold text-red-300 print:text-black">{formatRupiah(totalFee)}</td>
+                  <td className="px-2 py-1.5 text-right font-bold text-red-300 print:text-black">{formatAngka(totalFee)}</td>
                 </tr>
               </tbody>
             </table>

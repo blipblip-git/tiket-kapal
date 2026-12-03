@@ -6,7 +6,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { bulanSekarang, formatRupiah, labelBulan } from '@/lib/periode'
+import { bulanSekarang, formatAngka, labelBulan } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 const langgananBulan = () => () => {}
@@ -134,19 +134,22 @@ export default function PenerimaanFeeDemoPage() {
             <h1 className="text-2xl font-bold">Penerimaan Fee Demo</h1>
             <p className="text-sm text-amber-200">Dibaca dari database demo terpisah, bukan dari database real.</p>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => router.push('/dashboard-superadmin/penyewa/demo')}
-              className="text-sm bg-amber-900 text-white px-3 py-2 rounded hover:bg-amber-800 border border-amber-700 font-bold"
-            >
-              Penyewa Demo
-            </button>
-            <button
-              onClick={() => router.push('/dashboard-superadmin/penerimaan-fee')}
-              className="text-sm bg-gray-800 text-white px-3 py-2 rounded hover:bg-gray-700 border border-gray-700 font-bold"
-            >
-              &larr; Kembali
-            </button>
+          <div className="flex flex-col items-end gap-1">
+            <p className="text-[11px] text-amber-200">Semua angka dalam Rp (Rupiah)</p>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => router.push('/dashboard-superadmin/penyewa/demo')}
+                className="text-sm bg-amber-900 text-white px-3 py-2 rounded hover:bg-amber-800 border border-amber-700 font-bold"
+              >
+                Penyewa Demo
+              </button>
+              <button
+                onClick={() => router.push('/dashboard-superadmin/penerimaan-fee')}
+                className="text-sm bg-gray-800 text-white px-3 py-2 rounded hover:bg-gray-700 border border-gray-700 font-bold"
+              >
+                &larr; Kembali
+              </button>
+            </div>
           </div>
         </div>
 
@@ -201,7 +204,7 @@ export default function PenerimaanFeeDemoPage() {
               </div>
               <div className="bg-gray-800 border border-gray-700 rounded-xl p-4">
                 <p className="text-xs text-gray-400">Fee Demo {labelBulan(bulan)}</p>
-                <p className="text-2xl font-bold text-amber-300">{formatRupiah(hasil?.totalFee || 0)}</p>
+                <p className="text-2xl font-bold text-amber-300">{formatAngka(hasil?.totalFee || 0)}</p>
               </div>
               <div className="bg-gray-800 border border-gray-700 rounded-xl p-4">
                 <p className="text-xs text-gray-400">Penyewa Demo</p>
@@ -233,9 +236,9 @@ export default function PenerimaanFeeDemoPage() {
                         <tr key={p.operatorId} className="hover:bg-gray-750 transition">
                           <td className="px-6 py-4 font-bold text-white">{p.namaPenyewa}</td>
                           <td className="px-6 py-4 text-right">{p.tiket}</td>
-                          <td className="px-6 py-4 text-right text-gray-400">{formatRupiah(p.feeOnline)}</td>
-                          <td className="px-6 py-4 text-right text-gray-400">{formatRupiah(p.feeOffline)}</td>
-                          <td className="px-6 py-4 text-right font-bold text-amber-300">{formatRupiah(p.total)}</td>
+                          <td className="px-6 py-4 text-right text-gray-400">{formatAngka(p.feeOnline)}</td>
+                          <td className="px-6 py-4 text-right text-gray-400">{formatAngka(p.feeOffline)}</td>
+                          <td className="px-6 py-4 text-right font-bold text-amber-300">{formatAngka(p.total)}</td>
                         </tr>
                       ))
                     )}
@@ -247,7 +250,7 @@ export default function PenerimaanFeeDemoPage() {
                         <td className="px-6 py-4 text-right font-bold text-white">{hasil.totalTiket}</td>
                         <td className="px-6 py-4 text-right text-gray-400"></td>
                         <td className="px-6 py-4 text-right text-gray-400"></td>
-                        <td className="px-6 py-4 text-right font-bold text-amber-300">{formatRupiah(hasil.totalFee)}</td>
+                        <td className="px-6 py-4 text-right font-bold text-amber-300">{formatAngka(hasil.totalFee)}</td>
                       </tr>
                     </tfoot>
                   )}
