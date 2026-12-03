@@ -181,9 +181,9 @@ function LaporanPenjualanAdminContent() {
       },
       {
         label: 'Fee Semua Daerah per Tanggal',
-        deskripsi: 'Total tiap tanggal dari seluruh daerah: tiket, CASH/QRIS, fee agen & platform, NET',
+        deskripsi: 'Mode Bulanan Rekap Semua Daerah: satu baris tiap tanggal, tombol RINCI ke rincian per daerah',
         color: 'bg-gray-50 border-gray-300 text-gray-800 hover:bg-gray-100',
-        link: '/laporan-fee-harian?mode=bulanan'
+        link: '/laporan-fee-daerah?mode=bulanan'
       },
       ...lokasiFee.map((lokasi, idx) => ({
         label: `Laporan Fee ${lokasi}`,

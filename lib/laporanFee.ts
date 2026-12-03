@@ -566,8 +566,34 @@ export type BarisDaerahFee = {
   feeMax: number
 }
 
+/**
+ * Satu baris rekap PER TANGGAL (semua daerah/agen digabung untuk tanggal itu).
+ * Dipakai mode Bulanan Rekap Semua Daerah: satu baris = satu tanggal, bukan
+ * satu baris = satu daerah.
+ */
+export type BarisTanggalFee = {
+  /** Tanggal YYYY-MM-DD. */
+  tanggal: string
+  /** Jumlah agen yang benar-benar menjual pada tanggal itu. */
+  agen: number
+  tiket: number
+  cash: KelompokUang
+  qris: KelompokUang
+  lain: KelompokUang
+  /** Total fee agen. */
+  fee: number
+  /** Total fee platform offline. */
+  feePlatform: number
+  /** Total fee platform online. */
+  feeOnline: number
+  /** NET = penjualan − fee − feePlatform − feeOnline. */
+  net: number
+}
+
 export type HasilDaerahFee = {
   baris: BarisDaerahFee[]
+  /** Rekap per tanggal seluruh daerah (dipakai mode bulanan). */
+  perTanggal: BarisTanggalFee[]
   agen: number
   tiket: number
   penjualan: number
@@ -602,6 +628,7 @@ export async function muatLaporanFeeDaerah(opts: {
   const { profile, mode, tanggal, bulan } = opts
   const kosong: HasilDaerahFee = {
     baris: [],
+    perTanggal: [],
     agen: 0,
     tiket: 0,
     penjualan: 0,
@@ -695,8 +722,63 @@ export async function muatLaporanFeeDaerah(opts: {
   // admin tahu daerah itu memang kosong dan bukan tidak terbaca.
   baris.sort((a, b) => b.tiket - a.tiket || a.lokasi.localeCompare(b.lokasi))
 
+  // ---- Rekap PER TANGGAL (mode bulanan) ----
+  // Semua baris milik semua daerah dijumlah per tanggal. Penggabungan dilakukan
+  // di sini (bukan mengandalkan bentuk `blok.baris`) supaya hasilnya SELALU satu
+  // baris per tanggal, berapa pun granularitas baris dari muatLaporanFee
+  // (per jam / per kapal / per tanggal).
+  const petaTanggal = new Map<string, BarisTanggalFee & { penjual: Set<string> }>()
+  hasilList.forEach((hasil) => {
+    hasil.blok.forEach((b) => {
+      b.baris.forEach((x) => {
+        let rekap = petaTanggal.get(x.tanggal)
+        if (!rekap) {
+          rekap = {
+            tanggal: x.tanggal,
+            agen: 0,
+            tiket: 0,
+            cash: kelompokUangKosong(),
+            qris: kelompokUangKosong(),
+            lain: kelompokUangKosong(),
+            fee: 0,
+            feePlatform: 0,
+            feeOnline: 0,
+            net: 0,
+            penjual: new Set<string>()
+          }
+          petaTanggal.set(x.tanggal, rekap)
+        }
+        rekap.penjual.add(b.penjual.id)
+        rekap.tiket += x.tiket
+        gabungKelompok(rekap.cash, x.cash)
+        gabungKelompok(rekap.qris, x.qris)
+        gabungKelompok(rekap.lain, x.lain)
+        rekap.fee += x.total
+        rekap.feePlatform += x.feePlatform
+        rekap.feeOnline += x.feeOnline
+        rekap.net += x.net
+      })
+    })
+  })
+
+  const perTanggal: BarisTanggalFee[] = Array.from(petaTanggal.values())
+    .map((r) => ({
+      tanggal: r.tanggal,
+      agen: r.penjual.size,
+      tiket: r.tiket,
+      cash: r.cash,
+      qris: r.qris,
+      lain: r.lain,
+      fee: r.fee,
+      feePlatform: r.feePlatform,
+      feeOnline: r.feeOnline,
+      net: r.net
+    }))
+    .sort((a, b) => a.tanggal.localeCompare(b.tanggal))
+
   return {
     baris,
+    perTanggal,
     agen: total.agen,
     tiket: total.tiket,
     penjualan: total.penjualan,

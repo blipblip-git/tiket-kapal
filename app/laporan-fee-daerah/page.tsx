@@ -1,10 +1,11 @@
 'use client'
 
 // app/laporan-fee-daerah/page.tsx
-// Rekap Fee SEMUA DAERAH (khusus admin utama): satu baris per daerah, CASH dan
-// QRIS dipisah. Mendukung dua periode:
-//   ?mode=harian&tanggal=YYYY-MM-DD
-//   ?mode=bulanan&bulan=YYYY-MM
+// Rekap Fee SEMUA DAERAH (khusus admin utama), dua bentuk sesuai periode:
+//   ?mode=harian&tanggal=YYYY-MM-DD  → satu baris per DAERAH
+//   ?mode=bulanan&bulan=YYYY-MM      → satu baris per TANGGAL (seluruh daerah
+//                                      digabung), RINCI ke rekap per daerah
+//                                      tanggal itu.
 //
 // Angka per daerah berasal dari muatLaporanFee (lib/laporanFee.ts) sehingga
 // aturan CASH/QRIS, snapshot fee, dan pencocokan penjual sama persis dengan
@@ -22,6 +23,7 @@ import {
 } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import TabelRekapFee, { type BarisRekapFee } from '@/components/fee/TabelRekapFee'
+import TabelPerTanggalFee from '@/components/fee/TabelPerTanggalFee'
 
 function tanggalHariIni(): string {
   const now = new Date()
@@ -93,6 +95,7 @@ function LaporanFeeDaerahContent() {
   if (!profile) return null
 
   const daftarDaerah = hasil?.baris || []
+  const daftarTanggal = hasil?.perTanggal || []
   const totalFee = hasil?.feeAgen || 0
   const totalFeePlatform = hasil?.feePlatform || 0
   const totalFeeOnline = hasil?.feeOnline || 0
@@ -218,15 +221,44 @@ function LaporanFeeDaerahContent() {
           {loading && <span className="text-[10px] md:text-xs text-gray-500">Memuat…</span>}
         </div>
 
-        {daftarDaerah.length === 0 && (
+        {(mode === 'bulanan' ? daftarTanggal.length === 0 : daftarDaerah.length === 0) && (
           <div className="bg-white border border-gray-200 rounded-xl p-8 text-center">
             <p className="text-sm text-gray-600">Belum ada penjualan agen pada periode ini.</p>
           </div>
         )}
 
-        {daftarDaerah.length > 0 && (
+        {/* BULANAN: satu baris = satu TANGGAL (seluruh daerah digabung).
+            RINCI membuka Rekap Fee Semua Daerah tanggal itu (satu baris per daerah). */}
+        {mode === 'bulanan' && hasil && daftarTanggal.length > 0 && (
+          <TabelPerTanggalFee
+            judul={`Rekap Fee Semua Daerah — ${labelBulan(bulanAktif)}`}
+            info={`${daftarDaerah.length} daerah · ${hasil.tiket} tiket`}
+            tampilTotal
+            baris={daftarTanggal}
+            total={{
+              tanggal: '',
+              agen: hasil.agen,
+              tiket: hasil.tiket,
+              cash: hasil.cash,
+              qris: hasil.qris,
+              fee: totalFee,
+              feePlatform: totalFeePlatform,
+              net: totalBersih
+            }}
+            feeMin={hasil.feeMin}
+            feeMax={hasil.feeMax}
+            feePlatformMin={hasil.feePlatformTarif.min}
+            feePlatformMax={hasil.feePlatformTarif.max}
+            labelTotal="TOTAL SEMUA DAERAH"
+            catatanTotal={`${hasil.agen} agen`}
+            onRinci={(tanggal) => router.push(`/laporan-fee-daerah?mode=harian&tanggal=${tanggal}`)}
+          />
+        )}
+
+        {/* HARIAN: satu baris = satu DAERAH. RINCI membuka Laporan Fee Harian daerah itu. */}
+        {mode === 'harian' && daftarDaerah.length > 0 && (
           <TabelRekapFee
-            judul={`Rekap Fee Semua Daerah — ${mode === 'harian' ? formatTanggalPendek(tanggalAktif) : labelBulan(bulanAktif)}`}
+            judul={`Rekap Fee Semua Daerah — ${formatTanggalPendek(tanggalAktif)}`}
             labelBaris="DAERAH"
             labelKolom3="AGEN"
             feeMin={hasil?.feeMin || 0}
@@ -247,11 +279,7 @@ function LaporanFeeDaerahContent() {
             labelTotal="TOTAL SEMUA DAERAH"
             catatanTotal={`${hasil?.agen || 0} agen`}
             onRinci={(baris) =>
-              router.push(
-                mode === 'harian'
-                  ? `/laporan-fee-harian?lokasi=${encodeURIComponent(baris.nama)}&tanggal=${tanggalAktif}`
-                  : `/laporan-fee-harian?lokasi=${encodeURIComponent(baris.nama)}&mode=bulanan&bulan=${bulanAktif}`
-              )
+              router.push(`/laporan-fee-harian?lokasi=${encodeURIComponent(baris.nama)}&tanggal=${tanggalAktif}`)
             }
           />
         )}

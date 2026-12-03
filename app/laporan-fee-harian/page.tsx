@@ -7,9 +7,8 @@
 //
 // Bentuk tabel (mengikuti permintaan pemilik):
 //   - HARIAN  : per agen → per jam & kapal, tombol RINCI ke rincian per tiket.
-//   - BULANAN : per TANGGAL (tanpa kolom KAPAL). Satu daerah/agen → RINCI ke
-//               Laporan Fee Harian tanggal itu; tampilan "semua daerah" →
-//               RINCI ke Rekap Fee Semua Daerah tanggal itu.
+//   - BULANAN : per TANGGAL (tanpa kolom KAPAL); jam/kapal pada tanggal yang sama
+//               dijumlah. RINCI → Laporan Fee Harian agen itu tanggal tersebut.
 // Rekap ringkas per agen di atas tabel DIHAPUS: isinya sudah ada di tabel
 // per tanggal / per jam, jadi dulu tampil dobel.
 //
@@ -23,7 +22,7 @@ import {
   gabungKelompok,
   kelompokUangKosong,
   muatLaporanFee,
-  type BlokFee,
+  type BarisFee,
   type HasilLaporanFee
 } from '@/lib/laporanFee'
 import { kodeDaerah } from '@/lib/fee'
@@ -38,51 +37,38 @@ function tanggalHariIni(): string {
 }
 
 /**
- * Rekap SEMUA agen per tanggal (mode bulanan): satu baris = satu tanggal,
- * `agen` = jumlah agen yang menjual pada tanggal itu.
+ * Rekap per TANGGAL dari daftar baris fee.
+ *
+ * Baris dari muatLaporanFee bisa berupa per jam/kapal (mode harian) atau sudah
+ * per tanggal; di sini semuanya DIJUMLAH per tanggal supaya tabel bulanan
+ * benar-benar satu baris = satu tanggal (tidak ada tanggal yang muncul
+ * berkali-kali, dan angka per tanggal = total seluruh jam/kapal hari itu).
  */
-function rekapPerTanggal(blok: BlokFee[]): BarisPerTanggalFee[] {
+function rekapPerTanggal(daftar: BarisFee[], agenPerBaris = 0): BarisPerTanggalFee[] {
   const peta = new Map<string, BarisPerTanggalFee>()
-  blok.forEach((b) => {
-    b.baris.forEach((x) => {
-      let baris = peta.get(x.tanggal)
-      if (!baris) {
-        baris = {
-          tanggal: x.tanggal,
-          agen: 0,
-          tiket: 0,
-          cash: kelompokUangKosong(),
-          qris: kelompokUangKosong(),
-          fee: 0,
-          feePlatform: 0,
-          net: 0
-        }
-        peta.set(x.tanggal, baris)
+  daftar.forEach((x) => {
+    let baris = peta.get(x.tanggal)
+    if (!baris) {
+      baris = {
+        tanggal: x.tanggal,
+        agen: agenPerBaris,
+        tiket: 0,
+        cash: kelompokUangKosong(),
+        qris: kelompokUangKosong(),
+        fee: 0,
+        feePlatform: 0,
+        net: 0
       }
-      baris.agen += 1
-      baris.tiket += x.tiket
-      gabungKelompok(baris.cash, x.cash)
-      gabungKelompok(baris.qris, x.qris)
-      baris.fee += x.total
-      baris.feePlatform += x.feePlatform
-      baris.net += x.net
-    })
+      peta.set(x.tanggal, baris)
+    }
+    baris.tiket += x.tiket
+    gabungKelompok(baris.cash, x.cash)
+    gabungKelompok(baris.qris, x.qris)
+    baris.fee += x.total
+    baris.feePlatform += x.feePlatform
+    baris.net += x.net
   })
   return Array.from(peta.values()).sort((a, b) => a.tanggal.localeCompare(b.tanggal))
-}
-
-/** Baris per tanggal milik SATU agen (mode bulanan sudah digabung per tanggal). */
-function barisPerTanggalBlok(blok: BlokFee): BarisPerTanggalFee[] {
-  return blok.baris.map((x) => ({
-    tanggal: x.tanggal,
-    agen: 1,
-    tiket: x.tiket,
-    cash: x.cash,
-    qris: x.qris,
-    fee: x.total,
-    feePlatform: x.feePlatform,
-    net: x.net
-  }))
 }
 
 function LaporanFeeContent() {
@@ -181,9 +167,6 @@ function LaporanFeeContent() {
   const judulPeriode = mode === 'harian' ? formatTanggalPendek(tanggalAktif) : labelBulan(bulanAktif)
 
   const daftarBlok = hasil?.blok || []
-  const totalTiket = hasil?.totalTiket || 0
-  /** Admin utama tanpa ?lokasi = laporan lintas daerah (mode "Semua Daerah"). */
-  const semuaDaerah = !sayaSendiri && !lokasiParam
 
   return (
     <div className="print-container min-h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white">
@@ -314,41 +297,18 @@ function LaporanFeeContent() {
             />
           ))}
 
-        {/* BULANAN semua daerah: satu baris per tanggal (total seluruh daerah). */}
-        {daftarBlok.length > 0 && mode === 'bulanan' && semuaDaerah && (
-          <TabelPerTanggalFee
-            judul="Rekap Fee Semua Daerah"
-            info={`${daftarBlok.length} agen · ${totalTiket} tiket`}
-            tampilTotal
-            baris={rekapPerTanggal(daftarBlok)}
-            total={{
-              tanggal: '',
-              agen: daftarBlok.length,
-              tiket: totalTiket,
-              cash: hasil?.cash || kelompokUangKosong(),
-              qris: hasil?.qris || kelompokUangKosong(),
-              fee: hasil?.totalFee || 0,
-              feePlatform: hasil?.totalFeePlatform || 0,
-              net: hasil?.totalNet || 0
-            }}
-            feeMin={hasil?.feeMin || 0}
-            feeMax={hasil?.feeMax || 0}
-            feePlatformMin={hasil?.feePlatform.min || 0}
-            feePlatformMax={hasil?.feePlatform.max || 0}
-            onRinci={(tanggal) => router.push(`/laporan-fee-daerah?mode=harian&tanggal=${tanggal}`)}
-          />
-        )}
-
-        {/* BULANAN per daerah/agen: satu baris per tanggal milik agen itu. */}
+        {/* BULANAN: satu baris = satu TANGGAL untuk tiap agen (jam/kapal pada
+            tanggal yang sama dijumlah). RINCI membuka Laporan Fee Harian agen
+            itu pada tanggal tersebut. Rekap lintas daerah per tanggal ada di
+            Rekap Fee Semua Daerah (mode Bulanan). */}
         {daftarBlok.length > 0 &&
           mode === 'bulanan' &&
-          !semuaDaerah &&
           daftarBlok.map((blok) => (
             <TabelPerTanggalFee
               key={blok.penjual.id}
               judul={`Agen : ${blok.penjual.nama} - ${blok.penjual.lokasi || '-'} / ${blok.penjual.kode}`}
               info={`${blok.tiket} tiket`}
-              baris={barisPerTanggalBlok(blok)}
+              baris={rekapPerTanggal(blok.baris, 1)}
               total={{
                 tanggal: '',
                 agen: 1,
@@ -366,8 +326,9 @@ function LaporanFeeContent() {
               labelTotal="SUBTOTAL AGEN"
               onRinci={(tanggal) =>
                 router.push(
-                  `/laporan-fee-harian?${sayaSendiri ? 'saya=1&' : `lokasi=${encodeURIComponent(lokasiParam)}&`}` +
-                    `tanggal=${tanggal}`
+                  `/laporan-fee-harian?${
+                    sayaSendiri ? 'saya=1&' : `lokasi=${encodeURIComponent(blok.penjual.lokasi || lokasiParam)}&`
+                  }tanggal=${tanggal}`
                 )
               }
             />

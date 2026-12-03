@@ -110,33 +110,33 @@ export default function TabelRekapFee({
             <tr className="bg-gray-100 text-gray-700 border-b border-gray-300">
               <th rowSpan={2} className="px-2 py-1.5 text-center w-8 border-r border-gray-200">NO</th>
               <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-200">{labelBaris}</th>
-              <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-300">{labelKolom3}</th>
+              <th rowSpan={2} className="px-2 py-1.5 text-right border-r border-gray-300">{labelKolom3}</th>
               <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">CASH</th>
               <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">QRIS</th>
               <th colSpan={kolomFee} className="px-2 py-1 text-center border-r border-b border-gray-300">POTONGAN FEE</th>
-              <th rowSpan={2} className="px-2 py-1.5 text-center leading-tight border-r border-gray-300">
+              <th rowSpan={2} className="px-2 py-1.5 text-right leading-tight border-r border-gray-300">
                 <span className="block">NET</span>
                 <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">SALES</span>
               </th>
               {adaAksi && <th rowSpan={2} className="px-2 py-1.5 text-center print-hidden">AKSI</th>}
             </tr>
             <tr className="bg-gray-50 text-gray-700 border-b-2 border-gray-300">
-              <th className="px-2 py-1 text-center border-r border-gray-200">TIKET</th>
-              <th className="px-2 py-1 text-center border-r border-gray-300">SALES</th>
-              <th className="px-2 py-1 text-center border-r border-gray-200">TIKET</th>
-              <th className="px-2 py-1 text-center border-r border-gray-300">SALES</th>
-              <th className="px-2 py-1 text-center border-r border-gray-200 leading-tight whitespace-nowrap">
+              <th className="px-2 py-1 text-right border-r border-gray-200">TIKET</th>
+              <th className="px-2 py-1 text-right border-r border-gray-300">SALES</th>
+              <th className="px-2 py-1 text-right border-r border-gray-200">TIKET</th>
+              <th className="px-2 py-1 text-right border-r border-gray-300">SALES</th>
+              <th className="px-2 py-1 text-right border-r border-gray-200 leading-tight whitespace-nowrap">
                 <span className="block">AGEN</span>
                 <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">{angkaTarif(feeMin, feeMax)}</span>
               </th>
-              <th className="px-2 py-1 text-center border-r border-gray-300 leading-tight whitespace-nowrap">
+              <th className="px-2 py-1 text-right border-r border-gray-300 leading-tight whitespace-nowrap">
                 <span className="block">PLTFRM</span>
                 <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">
                   {angkaTarif(feePlatformMin, feePlatformMax)}
                 </span>
               </th>
               {tampilOnline && (
-                <th className="px-2 py-1 text-center border-r border-gray-300 leading-tight whitespace-nowrap">
+                <th className="px-2 py-1 text-right border-r border-gray-300 leading-tight whitespace-nowrap">
                   <span className="block">ONLINE</span>
                   <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">
                     {angkaTarif(feeOnlineMin, feeOnlineMax)}
@@ -153,7 +153,7 @@ export default function TabelRekapFee({
                   {b.nama}
                   {b.kode ? <span className="text-[9px] md:text-[11px] text-gray-500"> / {b.kode}</span> : null}
                 </td>
-                <td className="px-2 py-1.5 text-center text-gray-700">{b.kolom3}</td>
+                <td className="px-2 py-1.5 text-right text-gray-700">{b.kolom3}</td>
                 <td className="px-2 py-1.5 text-right text-gray-900">{b.tiketCash || '-'}</td>
                 <td className="px-2 py-1.5 text-right text-gray-900 whitespace-nowrap">
                   {b.tiketCash > 0 ? formatAngka(b.nilaiCash) : '-'}

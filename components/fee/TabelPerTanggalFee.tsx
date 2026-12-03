@@ -51,6 +51,8 @@ type Props = {
   labelTotal?: string
   /** Kalau diisi, muncul kolom AKSI + tombol RINCI per tanggal (tidak tercetak). */
   onRinci?: (tanggal: string) => void
+  /** Isi kolom AGEN pada baris total (mis. "7 agen"); hanya dipakai bila tampilTotal. */
+  catatanTotal?: string
 }
 
 export default function TabelPerTanggalFee({
@@ -64,7 +66,8 @@ export default function TabelPerTanggalFee({
   feePlatformMin = 0,
   feePlatformMax = 0,
   labelTotal = 'TOTAL',
-  onRinci
+  onRinci,
+  catatanTotal
 }: Props) {
   const adaAksi = Boolean(onRinci)
 
@@ -87,7 +90,7 @@ export default function TabelPerTanggalFee({
               <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">CASH</th>
               <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">QRIS</th>
               <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">POTONGAN FEE</th>
-              <th rowSpan={2} className="px-2 py-1.5 text-center leading-tight border-r border-gray-300">
+              <th rowSpan={2} className="px-2 py-1.5 text-right leading-tight border-r border-gray-300">
                 <span className="block">NET</span>
                 <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">SALES</span>
               </th>
@@ -96,19 +99,19 @@ export default function TabelPerTanggalFee({
             <tr className="bg-gray-50 text-gray-700 border-b-2 border-gray-300">
               {tampilTotal && (
                 <>
-                  <th className="px-2 py-1 text-center border-r border-gray-200">AGEN</th>
-                  <th className="px-2 py-1 text-center border-r border-gray-300">TIKET</th>
+                  <th className="px-2 py-1 text-right border-r border-gray-200">AGEN</th>
+                  <th className="px-2 py-1 text-right border-r border-gray-300">TIKET</th>
                 </>
               )}
-              <th className="px-2 py-1 text-center border-r border-gray-200">TIKET</th>
-              <th className="px-2 py-1 text-center border-r border-gray-300">SALES</th>
-              <th className="px-2 py-1 text-center border-r border-gray-200">TIKET</th>
-              <th className="px-2 py-1 text-center border-r border-gray-300">SALES</th>
-              <th className="px-2 py-1 text-center border-r border-gray-200 leading-tight whitespace-nowrap">
+              <th className="px-2 py-1 text-right border-r border-gray-200">TIKET</th>
+              <th className="px-2 py-1 text-right border-r border-gray-300">SALES</th>
+              <th className="px-2 py-1 text-right border-r border-gray-200">TIKET</th>
+              <th className="px-2 py-1 text-right border-r border-gray-300">SALES</th>
+              <th className="px-2 py-1 text-right border-r border-gray-200 leading-tight whitespace-nowrap">
                 <span className="block">AGEN</span>
                 <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">{angkaTarif(feeMin, feeMax)}</span>
               </th>
-              <th className="px-2 py-1 text-center border-r border-gray-300 leading-tight whitespace-nowrap">
+              <th className="px-2 py-1 text-right border-r border-gray-300 leading-tight whitespace-nowrap">
                 <span className="block">PLTFRM</span>
                 <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">
                   {angkaTarif(feePlatformMin, feePlatformMax)}
@@ -124,7 +127,7 @@ export default function TabelPerTanggalFee({
                 </td>
                 {tampilTotal && (
                   <>
-                    <td className="px-2 py-1.5 text-center text-gray-700">{b.agen}</td>
+                    <td className="px-2 py-1.5 text-right text-gray-700">{b.agen}</td>
                     <td className="px-2 py-1.5 text-right text-gray-900">{b.tiket}</td>
                   </>
                 )}
@@ -154,11 +157,14 @@ export default function TabelPerTanggalFee({
               </tr>
             ))}
             <tr className="border-t-2 border-gray-300 bg-gray-50">
-              <td colSpan={tampilTotal ? 2 : 1} className="px-2 py-1.5 text-left font-bold text-gray-900">
-                {labelTotal}
-              </td>
+              <td className="px-2 py-1.5 text-left font-bold text-gray-900">{labelTotal}</td>
               {tampilTotal && (
-                <td className="px-2 py-1.5 text-right font-bold text-gray-900">{total.tiket}</td>
+                <>
+                  <td className="px-2 py-1.5 text-right text-[9px] md:text-xs font-bold text-gray-600">
+                    {catatanTotal ?? total.agen}
+                  </td>
+                  <td className="px-2 py-1.5 text-right font-bold text-gray-900">{total.tiket}</td>
+                </>
               )}
               <td className="px-2 py-1.5 text-right font-bold text-gray-900">{total.cash.tiket}</td>
               <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">
