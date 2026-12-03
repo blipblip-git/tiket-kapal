@@ -16,6 +16,7 @@ import { muatLaporanFeeDaerah, type HasilDaerahFee } from '@/lib/laporanFee'
 import {
   NAMA_BULAN,
   bulanSekarang,
+  formatAngka,
   formatRupiah,
   formatTanggalPendek,
   labelBulan,
@@ -94,25 +95,26 @@ function LaporanFeeDaerahContent() {
   if (!profile) return null
 
   const daftarDaerah = hasil?.baris || []
-  const totalFee = (hasil?.cash.fee || 0) + (hasil?.qris.fee || 0) + (hasil?.lain.fee || 0)
-  const totalBersih = (hasil?.penjualan || 0) - totalFee
+  const totalFee = hasil?.feeAgen || 0
+  const totalFeePlatform = hasil?.feePlatform || 0
+  const totalFeeOnline = hasil?.feeOnline || 0
+  const totalBersih = hasil?.net || 0
   const nilaiLain = hasil?.lain.penjualan || 0
 
-  const barisTabel: BarisRekapFee[] = daftarDaerah.map((d) => {
-    const feeDaerah = d.cash.fee + d.qris.fee + d.lain.fee
-    return {
-      kunci: d.lokasi,
-      nama: d.lokasi,
-      kode: d.kode,
-      kolom3: String(d.agen),
-      tiketCash: d.cash.tiket,
-      nilaiCash: d.cash.penjualan,
-      tiketQris: d.qris.tiket,
-      nilaiQris: d.qris.penjualan,
-      fee: feeDaerah,
-      bersih: d.penjualan - feeDaerah
-    }
-  })
+  const barisTabel: BarisRekapFee[] = daftarDaerah.map((d) => ({
+    kunci: d.lokasi,
+    nama: d.lokasi,
+    kode: d.kode,
+    kolom3: String(d.agen),
+    tiketCash: d.cash.tiket,
+    nilaiCash: d.cash.penjualan,
+    tiketQris: d.qris.tiket,
+    nilaiQris: d.qris.penjualan,
+    fee: d.feeAgen,
+    feePlatform: d.feePlatform,
+    feeOnline: d.feeOnline,
+    bersih: d.net
+  }))
 
   return (
     <div className="print-container min-h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white">
@@ -235,6 +237,8 @@ function LaporanFeeDaerahContent() {
             labelKolom3="AGN"
             feeMin={hasil?.feeMin || 0}
             feeMax={hasil?.feeMax || 0}
+            feePlatformMin={hasil?.feePlatformTarif.min || 0}
+            feePlatformMax={hasil?.feePlatformTarif.max || 0}
             baris={barisTabel}
             total={{
               tiketCash: hasil?.cash.tiket || 0,
@@ -242,6 +246,8 @@ function LaporanFeeDaerahContent() {
               tiketQris: hasil?.qris.tiket || 0,
               nilaiQris: hasil?.qris.penjualan || 0,
               fee: totalFee,
+              feePlatform: totalFeePlatform,
+              feeOnline: totalFeeOnline,
               bersih: totalBersih
             }}
             labelTotal="TOTAL SEMUA DAERAH"
@@ -249,19 +255,19 @@ function LaporanFeeDaerahContent() {
           />
         )}
 
-        {(nilaiLain > 0 || (hasil?.tiketTanpaPenjual || 0) > 0 || (hasil?.feePlatform.total || 0) > 0) && (
+        {(nilaiLain > 0 || (hasil?.tiketTanpaPenjual || 0) > 0 || totalFeePlatform > 0) && (
           <div className="mt-2 space-y-1">
             {nilaiLain > 0 && (
               <p className="text-[10px] md:text-xs text-gray-600">
                 Catatan: {hasil?.lain.tiket || 0} tiket tidak punya catatan metode bayar (penjualan{' '}
-                <span className="font-bold">{formatRupiah(nilaiLain)}</span>) — tidak masuk kolom CASH maupun QRIS, tetapi
-                tetap dihitung di PENJUALAN BERSIH.
+                <span className="font-bold">{formatAngka(nilaiLain)}</span>) — tidak masuk kolom CASH maupun QRIS, tetapi
+                tetap dihitung di PENJUALAN (dan NET).
               </p>
             )}
-            {(hasil?.feePlatform.total || 0) > 0 && (
+            {totalFeePlatform > 0 && (
               <p className="text-[10px] md:text-xs text-gray-600">
-                Info fee platform: {formatRupiah(hasil?.feePlatform.total || 0)} (bukan fee agen, tidak mengurangi
-                PENJUALAN BERSIH).
+                Fee platform (potongan pemilik): {formatAngka(totalFeePlatform)} — sudah mengurangi NET.
+                {totalFeeOnline > 0 ? ` Fee online: ${formatAngka(totalFeeOnline)}.` : ''}
               </p>
             )}
             {(hasil?.tiketTanpaPenjual || 0) > 0 && (

@@ -192,16 +192,10 @@ function LaporanPenjualanAdminContent() {
   lokasiFee.forEach((lokasi) => {
     const kartuFee: Kartu[] = [
       {
-        label: 'Laporan Fee Harian',
-        deskripsi: 'Rekap fee per jam & kapal untuk 1 tanggal',
+        label: 'Laporan Fee Agen',
+        deskripsi: 'Fee per tiket, CASH/QRIS, FEE AGEN, FEE PLTFRM & NET — Harian atau Bulanan (toggle di dalam)',
         color: WARNA_FEE[0],
         link: `/laporan-fee-harian?lokasi=${encodeURIComponent(lokasi)}`
-      },
-      {
-        label: 'Laporan Fee Bulanan',
-        deskripsi: 'Rekap fee per tanggal & kapal dalam 1 bulan',
-        color: WARNA_FEE[1],
-        link: `/laporan-fee-bulanan?lokasi=${encodeURIComponent(lokasi)}`
       }
     ]
     subMenu[`fee:agen:${lokasi}`] = {
@@ -237,13 +231,13 @@ function LaporanPenjualanAdminContent() {
       kartu: [
         {
           label: 'Laporan Gabungan Harian',
-          deskripsi: 'Perbandingan penjualan per jam untuk 1 tanggal',
+          deskripsi: 'SALES, FEE AGEN, FEE PLTFRM, FEE ONLINE & NET per daerah + rincian per jam',
           color: 'bg-purple-50 border-purple-200 text-purple-800 hover:bg-purple-100',
           link: '/laporan-gabungan'
         },
         {
           label: 'Laporan Gabungan Bulanan',
-          deskripsi: 'Ringkasan per tanggal + kolom daerah lain otomatis',
+          deskripsi: 'Per tanggal × daerah: kursi, SALES & NET (aturan fee sama)',
           color: 'bg-indigo-50 border-indigo-200 text-indigo-800 hover:bg-indigo-100',
           link: `/laporan-gabungan-bulanan?bulan=${bulanAktif}`
         }

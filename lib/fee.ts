@@ -15,7 +15,7 @@
 //   jalan walau SQL migrasi fee belum dijalankan.
 import { supabase } from './supabase'
 import { ambilFeePenyewa } from './feePenyewa'
-import { formatRupiah } from './periode'
+import { formatAngka, formatRupiah } from './periode'
 
 // Penjualan hanya punya 3 kanal: 'petugas' (semua akun staf), 'agen', 'online'.
 // Label lama ('loket', 'mobile', 'keberangkatan') tetap didaftarkan supaya
@@ -72,6 +72,45 @@ export function labelFeeTiket(min: number, max: number): string {
   const b = Math.max(0, Math.round(Number(max) || 0))
   if (a > 0 && b > 0 && a !== b) return `FEE = ${formatRupiah(a)} – ${formatRupiah(b)} / TIKET`
   return `FEE = ${formatRupiah(Math.max(a, b))} / TIKET`
+}
+
+/**
+ * Judul sub-kolom fee per kanal: "AGEN (5.000)", "PLTFRM (3.000)", dan
+ * "AGEN (5.000 – 6.000)" kalau tarifnya campur dalam satu periode.
+ * Dipakai laporan fee & gabungan supaya pembaca tahu dasar angkanya tanpa
+ * harus mencari catatan di kaki tabel.
+ */
+export function labelTarif(nama: string, min: number, max: number): string {
+  const a = Math.max(0, Math.round(Number(min) || 0))
+  const b = Math.max(0, Math.round(Number(max) || 0))
+  const kecil = Math.min(a, b)
+  const besar = Math.max(a, b)
+  if (kecil !== besar) return `${nama} (${formatAngka(kecil)}–${formatAngka(besar)})`
+  return `${nama} (${formatAngka(besar)})`
+}
+
+/**
+ * NET penjualan pemilik kapal.
+ *
+ *   NET = SALES − FEE AGEN − FEE PLTFRM − FEE ONLINE
+ *
+ * BERLAKU SAMA untuk tiket REAL maupun DEMO. SALES selalu harga jadwal
+ * (harga milik pemilik), BUKAN `pesanan.total_bayar` / `pembayaran.jumlah`
+ * yang sudah ditambah biaya admin pembeli — memakai nilai itu membuat SALES
+ * (dan NET) ikut naik sebesar markup yang bukan milik pemilik.
+ *
+ * Fee per kanal TIDAK PERNAH dijumlah lintas kanal: tiket agen memakai
+ * feeAgen + feePlatform (offline), tiket petugas hanya feePlatform, tiket
+ * online hanya feeOnline.
+ */
+export function netSales(b: {
+  penjualan: number
+  feeAgen?: number
+  feePlatform?: number
+  feeOnline?: number
+}): number {
+  const angka = (nilai: number | undefined) => Math.max(0, Math.round(Number(nilai) || 0))
+  return Math.round(Number(b.penjualan) || 0) - angka(b.feeAgen) - angka(b.feePlatform) - angka(b.feeOnline)
 }
 
 

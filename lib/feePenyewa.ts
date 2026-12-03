@@ -1,10 +1,14 @@
 // lib/feePenyewa.ts
 // FEE PER PENYEWA (pemilik kapal) - 2 angka di akun Admin Utama penyewa:
 //
-//   fee_online  -> biaya admin online per TIKET DEWASA, DITAMBAHKAN ke harga
-//                  tiket yang dibeli lewat web (lihat lib/payment/biayaAdmin.ts).
+//   fee_online  -> biaya admin online per TIKET DEWASA. POTONGAN penjualan
+//                  pemilik untuk tiket yang terjual lewat web (harga jadwal
+//                  tetap harga pemilik; markup pembeli dicatat terpisah).
 //   fee_offline -> fee platform offline per TIKET DEWASA, POTONGAN penjualan
-//                  pemilik (Net = Total Penjualan - Fee Agen - Fee Offline).
+//                  pemilik (Net = SALES - Fee Agen - Fee Offline).
+//
+// Keduanya dipakai TERPISAH sesuai kanal tiket (tidak pernah dijumlah):
+//   NET = SALES − FEE AGEN − FEE PLTFRM − FEE ONLINE
 //
 // Aturan angka:
 // - 0 / kosong = benar-benar 0. Tidak ada fallback ke tarif global

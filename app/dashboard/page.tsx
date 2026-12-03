@@ -4,6 +4,8 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, ambilNamaPerusahaan, hapusSesiAuthLokal, type Profile } from '@/lib/supabase'
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
+import { rekapNetPenjualan, muatPetaPenjual } from '@/lib/laporanFee'
+import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import DashboardHeader from '@/components/DashboardHeader'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
@@ -26,6 +28,10 @@ function labelTanggal(tanggal: string): string {
 type PesananDashboard = {
   id: string
   is_balita: boolean | null
+  kanal?: string | null
+  petugas_jual?: string | null
+  fee_agen?: number | null
+  fee_platform?: number | null
   jadwal: {
     harga: number | null
     kapal_id: string | null
@@ -43,6 +49,12 @@ function DashboardAdminContent() {
   const [reloadKey, setReloadKey] = useState(0)
   const [error, setError] = useState('')
   const [totalPenjualan, setTotalPenjualan] = useState(0)
+  // Potongan fee (semua POTONGAN NYATA pemilik) & NET. Aturannya sama dengan
+  // Laporan Gabungan / Laporan Fee: NET = SALES − FEE AGEN − FEE PLTFRM − FEE ONLINE.
+  const [totalFeeAgen, setTotalFeeAgen] = useState(0)
+  const [totalFeePlatform, setTotalFeePlatform] = useState(0)
+  const [totalFeeOnline, setTotalFeeOnline] = useState(0)
+  const [totalNet, setTotalNet] = useState(0)
   // Jumlah penumpang dipisah: tiket dewasa (yang menghasilkan pendapatan) dan
   // balita (gratis). Angkanya harus sama dengan kolom T / BALITA di Laporan
   // Gabungan Harian, supaya admin bisa mencocokkan sendiri tanpa buka laporan.
@@ -104,7 +116,7 @@ function DashboardAdminContent() {
       const { data: pesananTanggal } = await supabase
         .from('pesanan')
         .select(`
-          id, is_balita,
+          id, is_balita, kanal, petugas_jual, fee_agen, fee_platform,
           jadwal:jadwal_id!inner ( tanggal, harga, rute_asal, rute_tujuan, kapal_id, operator_id )
         `)
         .eq('status', 'paid')
@@ -119,19 +131,44 @@ function DashboardAdminContent() {
         daftarPesanan.map((item) => item.jadwal?.kapal_id)
       )
 
-      let total = 0
+      const milikSendiri = daftarPesanan.filter(
+        (item) => item.jadwal && cocokOperator(item.jadwal, operatorId, petaOperatorKapal)
+      )
+
+      // Jumlah penumpang dipisah: tiket dewasa (menghasilkan) & balita (gratis).
       let jumlahTiket = 0
       let jumlahBalita = 0
-      daftarPesanan.forEach((item) => {
-        if (!item.jadwal) return
-        if (!cocokOperator(item.jadwal, operatorId, petaOperatorKapal)) return
-        // Balita tidak menambah pendapatan: dihitung terpisah.
-        if (item.is_balita) { jumlahBalita += 1; return }
-        jumlahTiket += 1
-        total += Number(item.jadwal.harga || 0)
+      milikSendiri.forEach((item) => {
+        if (item.is_balita) jumlahBalita += 1
+        else jumlahTiket += 1
       })
 
-      setTotalPenjualan(total)
+      // Angka uang memakai SATU sumber aturan: rekapNetPenjualan().
+      const [petaPenjual, feePemilik] = await Promise.all([muatPetaPenjual(), ambilFeePenyewa(operatorId)])
+      const rekap = rekapNetPenjualan(
+        milikSendiri.map((item) => ({
+          is_balita: item.is_balita,
+          kanal: item.kanal,
+          // SALES selalu harga jadwal (harga pemilik), bukan total bayar pembeli.
+          harga: Number(item.jadwal?.harga || 0),
+          petugas_jual: item.petugas_jual,
+          fee_agen: item.fee_agen,
+          fee_platform: item.fee_platform
+        })),
+        {
+          namaPenjual: petaPenjual.namaPenjual,
+          feeAgenBawaan: petaPenjual.feeAgenBawaan,
+          feeOfflinePenyewa: feePemilik.offline,
+          feeOnlinePenyewa: feePemilik.online
+        }
+      )
+
+      if (!masihAktif) return
+      setTotalPenjualan(rekap.totalPenjualan)
+      setTotalFeeAgen(Object.values(rekap.totalFeeAgen).reduce((jumlah, nilai) => jumlah + nilai, 0))
+      setTotalFeePlatform(rekap.totalFeePlatform)
+      setTotalFeeOnline(rekap.totalFeeOnline)
+      setTotalNet(rekap.totalNet)
       setTotalTiket(jumlahTiket)
       setTotalBalita(jumlahBalita)
       setRefreshing(false)
@@ -269,27 +306,47 @@ function DashboardAdminContent() {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <p className="text-2xl md:text-3xl font-extrabold text-gray-900">
-                {formatRupiah(totalPenjualan)}
-              </p>
-              <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs md:text-sm font-bold text-blue-800 whitespace-nowrap">
-                {totalTiket} tiket
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="text-[10px] md:text-xs font-bold text-gray-500 uppercase tracking-wide">Sales</span>
+            <p className="text-2xl md:text-3xl font-extrabold text-gray-900">
+              {formatRupiah(totalPenjualan)}
+            </p>
+            <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs md:text-sm font-bold text-blue-800 whitespace-nowrap">
+              {totalTiket} tiket
+            </span>
+            {totalBalita > 0 && (
+              <span className="text-xs md:text-sm font-bold text-gray-500 whitespace-nowrap">
+                + {totalBalita} balita
               </span>
-              {totalBalita > 0 && (
-                <span className="text-xs md:text-sm font-bold text-gray-500 whitespace-nowrap">
-                  + {totalBalita} balita
-                </span>
-              )}
-            </div>
+            )}
             <button
               type="button"
-              onClick={() => router.push(`/laporan-gabungan?tanggal=${tanggal}`)}
-              className="self-start sm:self-auto text-sm font-bold text-blue-700 hover:text-blue-900 hover:underline"
+              onClick={() => router.push(`/laporan-gabungan?mode=harian&tanggal=${tanggal}`)}
+              className="ml-auto text-sm font-bold text-blue-700 hover:text-blue-900 hover:underline"
             >
               (Rincian)
             </button>
+          </div>
+
+          {/* NET = SALES − FEE AGEN − FEE PLTFRM − FEE ONLINE. Semua potongan
+              ditampilkan terpisah supaya admin bisa mencocokkan sendiri. */}
+          <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2">
+            <div className="rounded-lg border border-gray-200 bg-white px-3 py-2">
+              <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Fee Agen</p>
+              <p className="text-sm md:text-lg font-bold text-red-700">{formatRupiah(totalFeeAgen)}</p>
+            </div>
+            <div className="rounded-lg border border-gray-200 bg-white px-3 py-2">
+              <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Fee Pltfrm</p>
+              <p className="text-sm md:text-lg font-bold text-red-700">{formatRupiah(totalFeePlatform)}</p>
+            </div>
+            <div className="rounded-lg border border-gray-200 bg-white px-3 py-2">
+              <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Fee Online</p>
+              <p className="text-sm md:text-lg font-bold text-red-700">{formatRupiah(totalFeeOnline)}</p>
+            </div>
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
+              <p className="text-[9px] md:text-[11px] font-bold text-emerald-700 uppercase tracking-wide">Net</p>
+              <p className="text-sm md:text-lg font-extrabold text-emerald-800">{formatRupiah(totalNet)}</p>
+            </div>
           </div>
         </div>
 

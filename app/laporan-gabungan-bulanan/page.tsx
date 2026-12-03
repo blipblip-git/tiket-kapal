@@ -4,6 +4,8 @@ import { useEffect, useState, Suspense, Fragment } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { idOperator, cocokOperator } from '@/lib/tenant'
+import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
+import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import {
   NAMA_BULAN,
   bulanSekarang,
@@ -20,7 +22,14 @@ import { ambilSemua } from '@/lib/ambilSemua'
 
 type SelLokasi = {
   kursi: number
+  /** SALES = total harga jadwal (harga pemilik). */
   tiket: number
+  /** Potongan fee (agen / platform offline / platform online). */
+  feeAgen: number
+  feePlatform: number
+  feeOnline: number
+  /** NET = tiket − feeAgen − feePlatform − feeOnline. */
+  net: number
 }
 
 type BarisGabungan = {
@@ -34,7 +43,7 @@ function urutkanLokasi(a: string, b: string) {
 }
 
 function selKosong(): SelLokasi {
-  return { kursi: 0, tiket: 0 }
+  return { kursi: 0, tiket: 0, feeAgen: 0, feePlatform: 0, feeOnline: 0, net: 0 }
 }
 
 /**
@@ -110,7 +119,7 @@ function LaporanGabunganBulananContent() {
         ambilSemua<any>((dari, sampai) =>
           supabase
             .from('pesanan')
-            .select('id, is_balita, induk_id, jadwal:jadwal_id(rute_asal, harga, tanggal, kapal_id, operator_id)')
+            .select('id, is_balita, induk_id, kanal, petugas_jual, fee_agen, fee_platform, jadwal:jadwal_id(rute_asal, harga, tanggal, kapal_id, operator_id)')
             .eq('status', 'paid')
             .gte('jadwal.tanggal', awal)
             .lte('jadwal.tanggal', akhir)
@@ -144,6 +153,13 @@ function LaporanGabunganBulananContent() {
       const mapTanggal: { [tanggal: string]: { [lokasi: string]: SelLokasi } } = {}
       tanggalList.forEach((t) => { mapTanggal[t] = {} })
 
+      // Fee & NET memakai aturan yang sama dengan laporan lain:
+      // NET = SALES − FEE AGEN − FEE PLTFRM − FEE ONLINE.
+      const [petaPenjual, feePemilik] = await Promise.all([
+        muatPetaPenjual(),
+        ambilFeePenyewa(operatorId)
+      ])
+
       const kumpulanLokasi = new Set<string>()
 
       // Daerah diambil dari JADWAL bulan ini, supaya daerah 0 penjualan tetap muncul kolomnya
@@ -166,7 +182,30 @@ function LaporanGabunganBulananContent() {
         const sel = mapTanggal[jadwal.tanggal][lokasi]
         // 1 tiket = 1 barcode = 1 kursi. Balita nempel di tiket ortu (induk_id) tidak menambah kursi.
         if (!(item.is_balita && item.induk_id)) sel.kursi += 1
-        sel.tiket += item.is_balita ? 0 : (jadwal.harga || 0)
+        if (!item.is_balita) {
+          const harga = Number(jadwal.harga || 0)
+          const biaya = hitungBiayaBaris(
+            {
+              kanal: item.kanal,
+              harga,
+              petugas_jual: item.petugas_jual,
+              fee_agen: item.fee_agen,
+              fee_platform: item.fee_platform
+            },
+            {
+              namaPenjual: petaPenjual.namaPenjual,
+              feeAgenBawaan: petaPenjual.feeAgenBawaan,
+              feeOffline: feePemilik.offline,
+              feeOnline: feePemilik.online,
+              harga
+            }
+          )
+          sel.tiket += harga
+          sel.feeAgen += biaya.feeAgen
+          sel.feePlatform += biaya.feePlatform
+          sel.feeOnline += biaya.feeOnline
+          sel.net += biaya.net
+        }
       })
 
       setLokasiList(Array.from(kumpulanLokasi).filter(Boolean).sort(urutkanLokasi))
@@ -198,12 +237,20 @@ function LaporanGabunganBulananContent() {
       const sel = b.perLokasi[lokasi] || selKosong()
       totalPerLokasi[lokasi].kursi += sel.kursi
       totalPerLokasi[lokasi].tiket += sel.tiket
+      totalPerLokasi[lokasi].feeAgen += sel.feeAgen
+      totalPerLokasi[lokasi].feePlatform += sel.feePlatform
+      totalPerLokasi[lokasi].feeOnline += sel.feeOnline
+      totalPerLokasi[lokasi].net += sel.net
     })
   })
 
   const totalBaris = (b: BarisGabungan) =>
     lokasiList.reduce((sum, lokasi) => sum + (b.perLokasi[lokasi]?.tiket || 0), 0)
   const grandTotal = lokasiList.reduce((sum, lokasi) => sum + totalPerLokasi[lokasi].tiket, 0)
+  const grandNet = lokasiList.reduce((sum, lokasi) => sum + totalPerLokasi[lokasi].net, 0)
+  const grandFeeAgen = lokasiList.reduce((sum, lokasi) => sum + totalPerLokasi[lokasi].feeAgen, 0)
+  const grandFeePlatform = lokasiList.reduce((sum, lokasi) => sum + totalPerLokasi[lokasi].feePlatform, 0)
+  const grandFeeOnline = lokasiList.reduce((sum, lokasi) => sum + totalPerLokasi[lokasi].feeOnline, 0)
   const daftarTahun = [tahunAktif - 2, tahunAktif - 1, tahunAktif, tahunAktif + 1]
 
   // Satu lembar cetak = satu halaman; nomor halaman ditulis manual di bawah.
@@ -256,7 +303,10 @@ function LaporanGabunganBulananContent() {
             ))}
           </select>
           <span className="text-[10px] md:text-xs text-gray-500 ml-auto">
-            Total sebulan: <span className="font-bold text-gray-900">{formatRupiah(grandTotal)}</span> &bull; <span className="text-gray-700">{lokasiList.length} daerah</span>
+            Total sebulan: <span className="font-bold text-gray-900">SALES {formatRupiah(grandTotal)}</span> &bull;{' '}
+            FEE {formatRupiah(grandFeeAgen + grandFeePlatform + grandFeeOnline)} &bull;{' '}
+            <span className="font-bold text-emerald-700">NET {formatRupiah(grandNet)}</span> &bull;{' '}
+            <span className="text-gray-700">{lokasiList.length} daerah</span>
           </span>
         </div>
 
@@ -275,8 +325,8 @@ function LaporanGabunganBulananContent() {
                   {lokasiList.map((lokasi) => (
                     <Fragment key={lokasi}>
                       <th className="border p-1 text-[8px] md:text-xs text-center">Kursi</th>
-                      <th className="border p-1 text-[8px] md:text-xs text-center">Tiket</th>
-                      <th className="border p-1 text-[8px] md:text-xs text-center">Aksi</th>
+                      <th className="border p-1 text-[8px] md:text-xs text-center whitespace-nowrap">Sales</th>
+                      <th className="border p-1 text-[8px] md:text-xs text-center">Net</th>
                     </Fragment>
                   ))}
                 </tr>
@@ -291,8 +341,14 @@ function LaporanGabunganBulananContent() {
                         <Fragment key={lokasi}>
                           <td className={`border p-1 text-[9px] md:text-xs font-bold ${sel.kursi > 0 ? 'text-blue-600' : 'text-gray-400'}`}>{sel.kursi}</td>
                           <td className={`border p-1 text-[9px] md:text-xs text-right whitespace-nowrap ${sel.tiket > 0 ? '' : 'text-gray-400'}`}>{formatRupiah(sel.tiket)}</td>
-                          <td className="border p-1">
-                            <button onClick={() => bukaRinci(lokasi, b.tanggal)} className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-0.5 rounded text-[9px] md:text-xs font-bold">Rinci</button>
+                          <td className={`border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap ${sel.net > 0 ? 'text-emerald-700' : 'text-gray-400'}`}>
+                            <button
+                              onClick={() => bukaRinci(lokasi, b.tanggal)}
+                              className="hover:underline"
+                              title="Rinci penjualan daerah ini"
+                            >
+                              {formatRupiah(sel.net)}
+                            </button>
                           </td>
                         </Fragment>
                       )
@@ -308,7 +364,7 @@ function LaporanGabunganBulananContent() {
                     <Fragment key={lokasi}>
                       <td className="p-1 border text-[9px] md:text-xs">{totalPerLokasi[lokasi].kursi}</td>
                       <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(totalPerLokasi[lokasi].tiket)}</td>
-                      <td className="p-1 border text-[9px] md:text-xs">-</td>
+                      <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(totalPerLokasi[lokasi].net)}</td>
                     </Fragment>
                   ))}
                   <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(grandTotal)}</td>
@@ -333,7 +389,7 @@ function LaporanGabunganBulananContent() {
                     <tr className="bg-gray-200 text-center text-gray-900">
                       <th className="border border-gray-400 px-1 py-1" rowSpan={2} style={{ width: '58px' }}>Tanggal</th>
                       {lokasiList.map((lokasi) => (
-                        <th key={lokasi} colSpan={2} className="border border-gray-400 px-1 py-1 break-words">{lokasi}</th>
+                        <th key={lokasi} colSpan={3} className="border border-gray-400 px-1 py-1 break-words">{lokasi}</th>
                       ))}
                       <th className="border border-gray-400 px-1 py-1" rowSpan={2} style={{ width: '110px' }}>TOTAL</th>
                     </tr>
@@ -341,7 +397,8 @@ function LaporanGabunganBulananContent() {
                       {lokasiList.map((lokasi) => (
                         <Fragment key={lokasi}>
                           <th className="border border-gray-400 px-1 py-1" style={{ width: '42px' }}>KURSI</th>
-                          <th className="border border-gray-400 px-1 py-1">TIKET</th>
+                          <th className="border border-gray-400 px-1 py-1">SALES</th>
+                          <th className="border border-gray-400 px-1 py-1">NET</th>
                         </Fragment>
                       ))}
                     </tr>
@@ -356,6 +413,7 @@ function LaporanGabunganBulananContent() {
                             <Fragment key={lokasi}>
                               <td className="border border-gray-400 px-1 py-0.5">{sel.kursi}</td>
                               <td className="border border-gray-400 px-1 py-0.5 text-right whitespace-nowrap">{formatRupiah(sel.tiket)}</td>
+                              <td className="border border-gray-400 px-1 py-0.5 text-right whitespace-nowrap">{formatRupiah(sel.net)}</td>
                             </Fragment>
                           )
                         })}
@@ -369,6 +427,7 @@ function LaporanGabunganBulananContent() {
                           <Fragment key={lokasi}>
                             <td className="border border-gray-400 px-1 py-1">{totalPerLokasi[lokasi].kursi}</td>
                             <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(totalPerLokasi[lokasi].tiket)}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(totalPerLokasi[lokasi].net)}</td>
                           </Fragment>
                         ))}
                         <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(grandTotal)}</td>

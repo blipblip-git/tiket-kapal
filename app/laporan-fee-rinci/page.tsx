@@ -7,7 +7,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
 import { muatRincianFee, type PenjualFee, type RincianFee } from '@/lib/laporanFee'
-import { kodeUntukLokasi, petaKodeKota, feeProfil, labelFeeTiket, labelKelompok } from '@/lib/fee'
+import { kodeUntukLokasi, petaKodeKota, feeProfil, labelTarif, labelKelompok } from '@/lib/fee'
 import { formatAngka, formatRupiah, formatTanggalPendek } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
@@ -105,14 +105,16 @@ function LaporanFeeRinciContent() {
 
   // Pisahkan uang CASH (tunai) & QRIS (non-tunai) per tiket.
   // Setiap tiket hanya mengisi salah satu kolom; tiket tanpa metode bayar
-  // tetap dihitung di PENJUALAN BERSIH tapi diberi tanda "*".
+  // tetap dihitung di NET SALES tapi diberi tanda "*".
   const totalTiket = baris.length
   const totalCash = baris.filter((b) => b.kelompok === 'cash').reduce((sum, b) => sum + b.harga, 0)
   const totalQris = baris.filter((b) => b.kelompok === 'qris').reduce((sum, b) => sum + b.harga, 0)
   const totalLain = baris.filter((b) => b.kelompok === 'lain').reduce((sum, b) => sum + b.harga, 0)
-  const totalUang = totalCash + totalQris + totalLain
   const totalFee = baris.reduce((sum, b) => sum + b.fee, 0)
-  const totalBersih = totalUang - totalFee
+  // Fee platform tidak punya kolom per tiket yang berbeda-beda; nilainya sama
+  // untuk semua baris (tarif penyewa), jadi dijumlah apa adanya.
+  const totalFeePlatform = baris.reduce((sum, b) => sum + b.feePlatform, 0)
+  const totalNet = baris.reduce((sum, b) => sum + b.net, 0)
   const feeMin = baris.length > 0 ? Math.min(...baris.map((b) => b.fee)) : penjual.fee
   const feeMax = baris.length > 0 ? Math.max(...baris.map((b) => b.fee)) : penjual.fee
   const adaTanpaMetode = baris.some((b) => b.kelompok === 'lain')
@@ -146,10 +148,12 @@ function LaporanFeeRinciContent() {
         </div>
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-          {/* Asumsi fee per tiket: angka pengali, supaya pembaca tahu dasar hitungnya. */}
-          <div className="bg-gray-800 text-white print:bg-gray-200 print:text-gray-900 px-3 py-1.5 flex flex-wrap items-center gap-x-3">
-            <p className="text-[10px] md:text-xs font-bold tracking-wide">{labelFeeTiket(feeMin, feeMax)}</p>
-            <p className="text-[9px] md:text-[11px] text-gray-300 print:text-gray-700 ml-auto">Semua nilai dalam Rupiah (Rp)</p>
+          {/* Keterangan dasar hitung: fee per tiket (angka pengali). */}
+          <div className="bg-red-50 border-b border-red-100 px-3 py-1.5 flex flex-wrap items-center gap-x-3">
+            <p className="text-[10px] md:text-xs font-bold text-red-700 tracking-wide">
+              {labelTarif('FEE AGEN', feeMin, feeMax)}
+            </p>
+            <p className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rupiah (Rp)</p>
           </div>
 
           <div className="overflow-x-auto">
@@ -157,74 +161,57 @@ function LaporanFeeRinciContent() {
               <thead>
                 <tr className="bg-gray-100 text-gray-700 border-b border-gray-300">
                   <th rowSpan={2} className="px-2 py-1.5 text-center w-8 border-r border-gray-200">NO</th>
-                  <th rowSpan={2} className="px-2 py-1.5 text-left border-r border-gray-200">NAMA</th>
+                  <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-200">NAMA</th>
                   <th rowSpan={2} className="px-2 py-1.5 text-center w-12 border-r border-gray-200">KRS</th>
-                  <th rowSpan={2} className="px-2 py-1.5 text-left border-r border-gray-300">KODE TIKET</th>
+                  <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-300">KODE TIKET</th>
                   <th colSpan={2} className="px-2 py-1 text-center border-r border-gray-300">PEMBAYARAN</th>
-                  <th rowSpan={2} className="px-2 py-1.5 text-right border-r border-gray-200">FEE</th>
-                  <th rowSpan={2} className="px-2 py-1.5 text-right">PENJUALAN<br/>BERSIH</th>
+                  <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-200">FEE AGEN</th>
+                  <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-200">FEE PLTFRM</th>
+                  <th rowSpan={2} className="px-2 py-1.5 text-center">NET SALES</th>
                 </tr>
                 <tr className="bg-gray-50 text-gray-700 border-b-2 border-gray-300">
-                  <th className="px-2 py-1 text-right border-r border-gray-200">CASH</th>
-                  <th className="px-2 py-1 text-right">QRIS</th>
+                  <th className="px-2 py-1 text-center border-r border-gray-200">CASH</th>
+                  <th className="px-2 py-1 text-center">QRIS</th>
                 </tr>
               </thead>
               <tbody>
                 {baris.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="px-2 py-6 text-center text-gray-500">Tidak ada penjualan pada jam ini.</td>
+                    <td colSpan={9} className="px-2 py-6 text-center text-gray-500">Tidak ada penjualan pada jam ini.</td>
                   </tr>
                 )}
                 {baris.map((item, idx) => (
                   <tr key={item.id} className="border-t border-gray-100">
                     <td className="px-2 py-1.5 text-center text-gray-500">{idx + 1}</td>
-                    <td className="px-2 py-1.5 text-gray-900">{item.nama_penumpang}</td>
+                    <td className="px-2 py-1.5 text-left text-gray-900">{item.nama_penumpang}</td>
                     <td className="px-2 py-1.5 text-center text-gray-900">{item.kursi}</td>
-                    <td className="px-2 py-1.5 text-gray-600 font-mono text-[9px] md:text-xs">{item.kode_tiket}</td>
-                    <td className="px-2 py-1.5 text-right text-gray-900">
+                    <td className="px-2 py-1.5 text-left text-gray-600 font-mono text-[9px] md:text-xs">{item.kode_tiket}</td>
+                    <td className="px-2 py-1.5 text-left text-gray-900">
                       {item.kelompok === 'cash' ? formatAngka(item.harga) : '-'}
                     </td>
-                    <td className="px-2 py-1.5 text-right text-gray-900">
+                    <td className="px-2 py-1.5 text-left text-gray-900">
                       {item.kelompok === 'qris' ? formatAngka(item.harga) : '-'}
                     </td>
-                    <td className="px-2 py-1.5 text-right text-gray-700">{formatAngka(item.fee)}</td>
-                    <td className="px-2 py-1.5 text-right font-bold text-gray-900">
-                      {formatAngka(item.harga - item.fee)}
+                    <td className="px-2 py-1.5 text-left text-gray-700">{formatAngka(item.fee)}</td>
+                    <td className="px-2 py-1.5 text-left text-gray-700">{formatAngka(item.feePlatform)}</td>
+                    <td className="px-2 py-1.5 text-left font-bold text-gray-900">
+                      {formatAngka(item.net)}
                       {item.kelompok === 'lain' && <span className="text-red-600">*</span>}
                     </td>
                   </tr>
                 ))}
                 <tr className="border-t-2 border-red-100 bg-red-50/50">
-                  <td colSpan={2} className="px-2 py-1.5 text-right font-bold text-gray-900">Total</td>
+                  <td colSpan={2} className="px-2 py-1.5 text-left font-bold text-gray-900">Total</td>
                   <td className="px-2 py-1.5 text-center font-bold text-gray-900">{totalTiket}</td>
-                  <td className="px-2 py-1.5 text-[9px] md:text-xs text-gray-600">{labelKelompok('cash')} + {labelKelompok('qris')}</td>
-                  <td className="px-2 py-1.5 text-right font-bold text-gray-900">{formatAngka(totalCash)}</td>
-                  <td className="px-2 py-1.5 text-right font-bold text-gray-900">{formatAngka(totalQris)}</td>
-                  <td className="px-2 py-1.5 text-right font-bold text-red-700">{formatAngka(totalFee)}</td>
-                  <td className="px-2 py-1.5 text-right font-bold text-gray-900">{formatAngka(totalBersih)}</td>
+                  <td className="px-2 py-1.5 text-left text-[9px] md:text-xs text-gray-600">{labelKelompok('cash')} + {labelKelompok('qris')}</td>
+                  <td className="px-2 py-1.5 text-left font-bold text-gray-900">{formatAngka(totalCash)}</td>
+                  <td className="px-2 py-1.5 text-left font-bold text-gray-900">{formatAngka(totalQris)}</td>
+                  <td className="px-2 py-1.5 text-left font-bold text-red-700">{formatAngka(totalFee)}</td>
+                  <td className="px-2 py-1.5 text-left font-bold text-red-700">{formatAngka(totalFeePlatform)}</td>
+                  <td className="px-2 py-1.5 text-left font-bold text-gray-900">{formatAngka(totalNet)}</td>
                 </tr>
               </tbody>
             </table>
-          </div>
-
-          {/* Ringkasan uang: CASH & QRIS selalu tampil berdampingan. */}
-          <div className="border-t border-gray-200 grid grid-cols-2 md:grid-cols-4 print:grid-cols-4 divide-x divide-gray-200">
-            <div className="px-3 py-2">
-              <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Cash</p>
-              <p className="text-xs md:text-base font-bold text-gray-900">{formatRupiah(totalCash)}</p>
-            </div>
-            <div className="px-3 py-2">
-              <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Qris</p>
-              <p className="text-xs md:text-base font-bold text-gray-900">{formatRupiah(totalQris)}</p>
-            </div>
-            <div className="px-3 py-2 bg-red-50/60">
-              <p className="text-[9px] md:text-[11px] font-bold text-red-600 uppercase tracking-wide">Total Fee</p>
-              <p className="text-xs md:text-base font-bold text-red-700">{formatRupiah(totalFee)}</p>
-            </div>
-            <div className="px-3 py-2 bg-green-50/60">
-              <p className="text-[9px] md:text-[11px] font-bold text-green-700 uppercase tracking-wide">Penjualan Bersih</p>
-              <p className="text-xs md:text-base font-bold text-green-700">{formatRupiah(totalBersih)}</p>
-            </div>
           </div>
         </div>
 

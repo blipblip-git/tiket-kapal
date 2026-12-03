@@ -7,6 +7,8 @@ import { idOperator, cocokOperator } from '@/lib/tenant'
 import { muatRutePemilik, ujungRute, type RuteKapal } from '@/lib/rute'
 import { urutkanLokasi } from '@/lib/lokasi'
 import { kodeDaerah } from '@/lib/fee'
+import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
+import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { tanggalCetakSekarang } from '@/lib/periode'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 import { ambilSemua } from '@/lib/ambilSemua'
@@ -22,7 +24,16 @@ type SelDaerah = {
   balitaL: number
   balitaP: number
   balita: number
+  /** SALES = total harga jadwal (harga pemilik). */
   pendapatan: number
+  /** Potongan fee agen di daerah ini. */
+  feeAgen: number
+  /** Potongan fee platform offline (petugas/agen). */
+  feePlatform: number
+  /** Potongan fee platform online (web). */
+  feeOnline: number
+  /** NET = pendapatan − feeAgen − feePlatform − feeOnline. */
+  net: number
 }
 
 type JadwalRingkas = {
@@ -39,6 +50,10 @@ type PesananRingkas = {
   id: string
   is_balita: boolean | null
   jenis_kelamin?: string | null
+  kanal?: string | null
+  petugas_jual?: string | null
+  fee_agen?: number | null
+  fee_platform?: number | null
   jadwal: JadwalRingkas | null
 }
 
@@ -77,7 +92,19 @@ function labelTanggal(tanggal: string): string {
 }
 
 function selKosong(): SelDaerah {
-  return { dewasaL: 0, dewasaP: 0, dewasa: 0, balitaL: 0, balitaP: 0, balita: 0, pendapatan: 0 }
+  return {
+    dewasaL: 0,
+    dewasaP: 0,
+    dewasa: 0,
+    balitaL: 0,
+    balitaP: 0,
+    balita: 0,
+    pendapatan: 0,
+    feeAgen: 0,
+    feePlatform: 0,
+    feeOnline: 0,
+    net: 0
+  }
 }
 
 function formatRupiah(nilai: number): string {
@@ -169,7 +196,7 @@ function LaporanGabunganContent() {
           supabase
             .from('pesanan')
             .select(`
-              id, is_balita, jenis_kelamin,
+              id, is_balita, jenis_kelamin, kanal, petugas_jual, fee_agen, fee_platform,
               jadwal:jadwal_id!inner (id, rute_asal, rute_tujuan, harga, tanggal, jam_berangkat, kapal_id, operator_id)
             `)
             .eq('status', 'paid')
@@ -224,6 +251,13 @@ function LaporanGabunganContent() {
       const jadwalCocok = jadwalData.filter((j) =>
         cocokOperator(j, operatorId, petaOperatorKapal)
       )
+
+      // Fee & NET memakai aturan yang sama dengan laporan lain:
+      // NET = SALES − FEE AGEN − FEE PLTFRM − FEE ONLINE.
+      const [petaPenjual, feePemilik] = await Promise.all([
+        muatPetaPenjual(),
+        ambilFeePenyewa(operatorId)
+      ])
 
       const daerahAwal = urutkanLokasi(ujungRute(ruteList))
       const mapRingkasan: { [daerah: string]: SelDaerah } = {}
@@ -285,10 +319,34 @@ function LaporanGabunganContent() {
           }
         } else {
           const harga = Number(jadwal.harga || 0)
+          const biaya = hitungBiayaBaris(
+            {
+              kanal: item.kanal,
+              harga,
+              petugas_jual: item.petugas_jual,
+              fee_agen: item.fee_agen,
+              fee_platform: item.fee_platform
+            },
+            {
+              namaPenjual: petaPenjual.namaPenjual,
+              feeAgenBawaan: petaPenjual.feeAgenBawaan,
+              feeOffline: feePemilik.offline,
+              feeOnline: feePemilik.online,
+              harga
+            }
+          )
           sel.dewasa += 1
           sel.pendapatan += harga
+          sel.feeAgen += biaya.feeAgen
+          sel.feePlatform += biaya.feePlatform
+          sel.feeOnline += biaya.feeOnline
+          sel.net += biaya.net
           selBaris.dewasa += 1
           selBaris.pendapatan += harga
+          selBaris.feeAgen += biaya.feeAgen
+          selBaris.feePlatform += biaya.feePlatform
+          selBaris.feeOnline += biaya.feeOnline
+          selBaris.net += biaya.net
           baris.total += harga
           if (jenisKelamin === 'L') {
             sel.dewasaL += 1
@@ -342,6 +400,12 @@ function LaporanGabunganContent() {
     return sum + (ringkasan[daerah]?.pendapatan || 0)
   }, 0)
 
+  // Potongan fee & NET seluruh daerah (aturan sama dengan laporan lain).
+  const totalFeeAgen = daerahList.reduce((sum, d) => sum + (ringkasan[d]?.feeAgen || 0), 0)
+  const totalFeePlatform = daerahList.reduce((sum, d) => sum + (ringkasan[d]?.feePlatform || 0), 0)
+  const totalFeeOnline = daerahList.reduce((sum, d) => sum + (ringkasan[d]?.feeOnline || 0), 0)
+  const totalNet = daerahList.reduce((sum, d) => sum + (ringkasan[d]?.net || 0), 0)
+
   const totalDewasa = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.dewasa || 0), 0)
   const totalDewasaL = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.dewasaL || 0), 0)
   const totalDewasaP = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.dewasaP || 0), 0)
@@ -355,11 +419,11 @@ function LaporanGabunganContent() {
   return (
     <div className="min-h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white">
       <style dangerouslySetInnerHTML={{__html: `
-        /* Orientasi ditentukan tombol cetak yang dipakai: ringkasan SELALU
-           portrait, rincian per jam & kapal landscape (kolomnya banyak).
-           Aturan @page ditulis langsung di sini — bukan named page — supaya
-           Chrome/Edge/Safari benar-benar menghormati orientasinya. */
-        @page { size: A4 ${printMode === 'rincian' ? 'landscape' : 'portrait'}; margin: ${printMode === 'rincian' ? '8mm' : '10mm'}; }
+        /* Orientasi ditentukan tombol cetak yang dipakai. Ringkasan & rincian
+           SAMA-SAMA landscape: ringkasan punya kolom uang SALES/FEE/NET yang
+           tidak muat di portrait. Aturan @page ditulis langsung di sini — bukan
+           named page — supaya Chrome/Edge/Safari menghormati orientasinya. */
+        @page { size: A4 landscape; margin: ${printMode === 'rincian' ? '8mm' : '10mm'}; }
         @media print {
           body { background: white; margin: 0; }
           .print-hidden { display: none !important; }
@@ -370,7 +434,7 @@ function LaporanGabunganContent() {
             box-sizing: border-box;
           }
           .lembar:last-child { page-break-after: auto; break-after: auto; }
-          .lembar-ringkasan { min-height: 272mm; }
+          .lembar-ringkasan { min-height: 185mm; }
           .lembar-rincian { min-height: 185mm; }
           .nomor-halaman {
             position: absolute;
@@ -435,7 +499,11 @@ function LaporanGabunganContent() {
                   <th className="border p-1 text-[10px] md:text-xs text-center" rowSpan={2}>Daerah</th>
                   <th className="border p-1 text-[10px] md:text-xs text-center" colSpan={3}>DEWASA</th>
                   <th className="border p-1 text-[10px] md:text-xs text-center" rowSpan={2}>BALITA</th>
-                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>PENDAPATAN</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>SALES</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>FEE AGEN</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>FEE PLTFRM</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>FEE ONLINE</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>NET</th>
                   <th className="border p-1 text-[10px] md:text-xs text-center w-[64px]" rowSpan={2}>Aksi</th>
                 </tr>
                 <tr className="bg-gray-100">
@@ -446,7 +514,7 @@ function LaporanGabunganContent() {
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {daerahList.length === 0 ? (
-                  <tr><td colSpan={8} className="p-4 text-center text-xs text-gray-500">Belum ada rute/penjualan pada tanggal ini.</td></tr>
+                  <tr><td colSpan={12} className="p-4 text-center text-xs text-gray-500">Belum ada rute/penjualan pada tanggal ini.</td></tr>
                 ) : daerahList.map((daerah, idx) => {
                   const sel = ringkasan[daerah] || selKosong()
                   return (
@@ -458,6 +526,10 @@ function LaporanGabunganContent() {
                       <td className="border p-1 text-[10px] md:text-sm text-center font-bold">{sel.dewasa}</td>
                       <td className="border p-1 text-[10px] md:text-sm text-center font-bold">{sel.balita}</td>
                       <td className="border p-1 text-[10px] md:text-sm text-left font-bold whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
+                      <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap text-red-700">{formatRupiah(sel.feeAgen)}</td>
+                      <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap text-red-700">{formatRupiah(sel.feePlatform)}</td>
+                      <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap text-red-700">{formatRupiah(sel.feeOnline)}</td>
+                      <td className="border p-1 text-[10px] md:text-sm text-left font-bold whitespace-nowrap">{formatRupiah(sel.net)}</td>
                       <td className="border p-1 text-center print-hidden">
                         <button
                           onClick={() => router.push(`/laporan?view=penjualan&lokasi=${encodeURIComponent(daerah)}&tanggal=${tanggal}`)}
@@ -476,6 +548,10 @@ function LaporanGabunganContent() {
                   <td className="border p-1 text-[10px] md:text-sm text-center">{totalDewasa}</td>
                   <td className="border p-1 text-[10px] md:text-sm text-center">{totalBalita}</td>
                   <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
+                  <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap">{formatRupiah(totalFeeAgen)}</td>
+                  <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap">{formatRupiah(totalFeePlatform)}</td>
+                  <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap">{formatRupiah(totalFeeOnline)}</td>
+                  <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap">{formatRupiah(totalNet)}</td>
                   <td className="border p-1 text-[10px] md:text-sm text-center print-hidden">-</td>
                 </tr>
               </tfoot>
@@ -501,14 +577,14 @@ function LaporanGabunganContent() {
                   {daerahList.map((daerah) => (
                     <th key={daerah} colSpan={3} className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap">{daerah}</th>
                   ))}
-                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>Total</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>TOTAL SALES</th>
                 </tr>
                 <tr className="bg-gray-100">
                   {daerahList.map((daerah) => (
                     <Fragment key={daerah}>
                       <th className="border p-1 text-[9px] md:text-[11px] text-center leading-tight whitespace-nowrap">DEWASA<div className="text-[8px] md:text-[10px] text-gray-600">L/P/T</div></th>
                       <th className="border p-1 text-[9px] md:text-[11px] text-center leading-tight whitespace-nowrap">BALITA</th>
-                      <th className="border p-1 text-[9px] md:text-[11px] text-center leading-tight whitespace-nowrap">Pendapatan</th>
+                      <th className="border p-1 text-[9px] md:text-[11px] text-center leading-tight whitespace-nowrap">Sales</th>
                     </Fragment>
                   ))}
                 </tr>
@@ -583,7 +659,11 @@ function LaporanGabunganContent() {
                         <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2}>DAERAH</th>
                         <th className="border border-gray-400 px-1 py-1" colSpan={3}>DEWASA</th>
                         <th className="border border-gray-400 px-1 py-1" rowSpan={2} style={{ width: '58px' }}>BALITA</th>
-                        <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2} style={{ width: '130px' }}>PENDAPATAN</th>
+                        <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2} style={{ width: '104px' }}>SALES</th>
+                        <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2} style={{ width: '86px' }}>FEE AGEN</th>
+                        <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2} style={{ width: '86px' }}>FEE PLTFRM</th>
+                        <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2} style={{ width: '86px' }}>FEE ONLINE</th>
+                        <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2} style={{ width: '104px' }}>NET</th>
                       </tr>
                       <tr className="bg-gray-200 text-center text-gray-900">
                         <th className="border border-gray-400 px-1 py-1" style={{ width: '40px' }}>L</th>
@@ -594,7 +674,7 @@ function LaporanGabunganContent() {
                     <tbody>
                       {daftarDaerah.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="border border-gray-400 px-2 py-3 text-center italic text-gray-700">
+                          <td colSpan={12} className="border border-gray-400 px-2 py-3 text-center italic text-gray-700">
                             Belum ada rute/penjualan pada tanggal ini.
                           </td>
                         </tr>
@@ -609,6 +689,10 @@ function LaporanGabunganContent() {
                             <td className="border border-gray-400 px-1 py-1 text-center font-bold">{sel.dewasa}</td>
                             <td className="border border-gray-400 px-1 py-1 text-center font-bold">{sel.balita}</td>
                             <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{formatRupiah(sel.pendapatan)}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{formatRupiah(sel.feeAgen)}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{formatRupiah(sel.feePlatform)}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{formatRupiah(sel.feeOnline)}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-left font-bold whitespace-nowrap">{formatRupiah(sel.net)}</td>
                           </tr>
                         )
                       })}
@@ -620,12 +704,17 @@ function LaporanGabunganContent() {
                           <td className="border border-gray-400 px-1 py-1">{totalDewasa}</td>
                           <td className="border border-gray-400 px-1 py-1">{totalBalita}</td>
                           <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{formatRupiah(totalKeseluruhan)}</td>
+                          <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{formatRupiah(totalFeeAgen)}</td>
+                          <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{formatRupiah(totalFeePlatform)}</td>
+                          <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{formatRupiah(totalFeeOnline)}</td>
+                          <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{formatRupiah(totalNet)}</td>
                         </tr>
                       )}
                     </tbody>
                   </table>
                   <div className="mt-1 text-[9px] text-gray-700">
                     DEWASA: L = Laki-laki, P = Perempuan, T = Total penumpang. BALITA: total balita.
+                    SALES = harga jadwal. NET = SALES − FEE AGEN − FEE PLTFRM − FEE ONLINE. Semua angka Rupiah.
                   </div>
                   <div className="nomor-halaman">{formatNomorHalaman(idxHalaman + 1)}</div>
                 </section>
@@ -661,7 +750,7 @@ function LaporanGabunganContent() {
                           <Fragment key={daerah}>
                             <th className="border border-gray-400 px-1 py-1 leading-tight whitespace-nowrap">DEWASA<br />L/P/T</th>
                             <th className="border border-gray-400 px-1 py-1 leading-tight whitespace-nowrap">BALITA</th>
-                            <th className="border border-gray-400 px-1 py-1">PENDAPATAN</th>
+                            <th className="border border-gray-400 px-1 py-1">SALES</th>
                           </Fragment>
                         ))}
                       </tr>

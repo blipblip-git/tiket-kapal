@@ -210,6 +210,7 @@ function LaporanBulananContent() {
           namaPenjual: penjual.namaPenjual,
           feeAgenBawaan: penjual.feeAgenBawaan,
           feeOfflinePenyewa: feePemilik.offline,
+          feeOnlinePenyewa: feePemilik.online,
           agen: agenDaerah,
         }
       )
@@ -217,7 +218,9 @@ function LaporanBulananContent() {
         const target = mapTanggal[b.kunci]
         if (!target) return
         target.feeAgen = b.feeAgen
-        target.feePlatform = b.totalFeePlatform
+        // Fee platform di laporan ini satu kolom: offline + online (keduanya
+        // potongan pemilik), supaya NET tetap = SALES − AGEN − PLTFRM − ONLINE.
+        target.feePlatform = b.totalFeePlatform + b.totalFeeOnline
         target.net = b.net
       })
       setRekapNet(rekap)

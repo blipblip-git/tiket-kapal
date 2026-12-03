@@ -214,12 +214,13 @@ export default function LaporanPenjualanKeberangkatanPage() {
             namaPenjual: petaPenjual.namaPenjual,
             feeAgenBawaan: petaPenjual.feeAgenBawaan,
             feeOffline: feePenyewa.get(pemilik)?.offline || 0,
+            feeOnline: feePenyewa.get(pemilik)?.online || 0,
             harga: hargaAsli,
           }
         )
         grouped[jamStr].total_fee_agen += biaya.feeAgen
         grouped[jamStr].total_fee_platform += biaya.feePlatform
-        grouped[jamStr].total_fee_online += biaya.feeOnlinePembeli
+        grouped[jamStr].total_fee_online += biaya.feeOnline
         grouped[jamStr].total_net += biaya.net
       }
       

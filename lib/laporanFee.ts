@@ -31,26 +31,43 @@ export type PenjualFee = {
 
 /**
  * Uang pada SATU metode bayar (CASH / QRIS / LAIN).
- * `bersih` = penjualan - fee, yaitu uang yang menjadi hak pemilik kapal.
+ * `bersih` = NET pemilik = penjualan - fee agen - fee platform - fee online.
+ *
+ * Fee platform dipecah 2 kolom karena sumbernya beda kanal dan TIDAK PERNAH
+ * dijumlah: `feePlatform` = tarif offline (petugas/agen), `feeOnline` = tarif
+ * web. Keduanya potongan pemilik, jadi keduanya mengurangi `bersih`.
  */
 export type KelompokUang = {
   tiket: number
   penjualan: number
+  /** Fee agen (komisi penjual). */
   fee: number
+  /** Fee platform offline (petugas/agen). */
+  feePlatform: number
+  /** Fee platform online (web). */
+  feeOnline: number
   bersih: number
 }
 
 /** Kelompok uang kosong (semua nol). */
 export function kelompokUangKosong(): KelompokUang {
-  return { tiket: 0, penjualan: 0, fee: 0, bersih: 0 }
+  return { tiket: 0, penjualan: 0, fee: 0, feePlatform: 0, feeOnline: 0, bersih: 0 }
 }
 
 /** Tambah 1 tiket ke satu kelompok uang. */
-function tambahKelompok(target: KelompokUang, penjualan: number, fee: number) {
+function tambahKelompok(
+  target: KelompokUang,
+  penjualan: number,
+  fee: number,
+  feePlatform = 0,
+  feeOnline = 0
+) {
   target.tiket += 1
   target.penjualan += penjualan
   target.fee += fee
-  target.bersih = target.penjualan - target.fee
+  target.feePlatform += feePlatform
+  target.feeOnline += feeOnline
+  target.bersih = target.penjualan - target.fee - target.feePlatform - target.feeOnline
 }
 
 /** Jumlahkan 2 kelompok uang (dipakai untuk total). */
@@ -58,7 +75,9 @@ export function gabungKelompok(target: KelompokUang, sumber: KelompokUang) {
   target.tiket += sumber.tiket
   target.penjualan += sumber.penjualan
   target.fee += sumber.fee
-  target.bersih = target.penjualan - target.fee
+  target.feePlatform += sumber.feePlatform
+  target.feeOnline += sumber.feeOnline
+  target.bersih = target.penjualan - target.fee - target.feePlatform - target.feeOnline
 }
 
 export type BarisFee = {
@@ -74,8 +93,14 @@ export type BarisFee = {
   fee: number
   /** Total fee seluruh tiket di baris ini. */
   total: number
+  /** Total fee platform offline (petugas/agen) di baris ini. */
+  feePlatform: number
+  /** Total fee platform online (web) di baris ini. */
+  feeOnline: number
   /** Total harga tiket dewasa (uang yang dibayar pembeli). */
   penjualan: number
+  /** NET = penjualan − fee agen − fee platform − fee online. */
+  net: number
   cash: KelompokUang
   qris: KelompokUang
   lain: KelompokUang
@@ -87,8 +112,14 @@ export type BlokFee = {
   tiket: number
   /** Total fee agen (dipakai laporan fee lama). */
   total: number
+  /** Total fee platform offline di blok ini. */
+  feePlatform: number
+  /** Total fee platform online di blok ini. */
+  feeOnline: number
   /** Total penjualan = penjualan cash + qris + lain. */
   penjualan: number
+  /** NET = penjualan − fee agen − fee platform − fee online. */
+  net: number
   cash: KelompokUang
   qris: KelompokUang
   lain: KelompokUang
@@ -101,19 +132,26 @@ export type HasilLaporanFee = {
   blok: BlokFee[]
   totalTiket: number
   totalFee: number
-  /** Total penjualan semua agen (cash + qris + lain). */
+  /** Total penjualan semua agen (cash + qris + lain) = SALES. */
   totalPenjualan: number
+  /** Total fee platform offline (potongan pemilik). */
+  totalFeePlatform: number
+  /** Total fee platform online (potongan pemilik). */
+  totalFeeOnline: number
+  /** NET = totalPenjualan − totalFee − totalFeePlatform − totalFeeOnline. */
+  totalNet: number
   cash: KelompokUang
   qris: KelompokUang
   lain: KelompokUang
   feeMin: number
   feeMax: number
   /**
-   * Info fee PLATFORM (bukan fee agen). Ditampilkan sebagai catatan saja —
-   * sesuai aturan lib/laporanFee.ts, fee platform TIDAK mengurangi
-   * PENJUALAN BERSIH karena bukan uang agen/pemilik kapal.
+   * Rentang fee PLATFORM per tiket (snapshot yang benar-benar dipakai), untuk
+   * judul kolom "PLTFRM (3.000)" dan catatan kaki.
    */
   feePlatform: { total: number; min: number; max: number }
+  /** Rentang fee platform ONLINE per tiket (0 kalau tidak ada penjualan web). */
+  feeOnline: { total: number; min: number; max: number }
   /** Tiket yang penjualnya tidak dikenali (mis. akun agen sudah dihapus). */
   tiketTanpaPenjual: number
   error?: string
@@ -268,12 +306,16 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
     totalTiket: 0,
     totalFee: 0,
     totalPenjualan: 0,
+    totalFeePlatform: 0,
+    totalFeeOnline: 0,
+    totalNet: 0,
     cash: kelompokUangKosong(),
     qris: kelompokUangKosong(),
     lain: kelompokUangKosong(),
     feeMin: 0,
     feeMax: 0,
     feePlatform: { total: 0, min: 0, max: 0 },
+    feeOnline: { total: 0, min: 0, max: 0 },
     tiketTanpaPenjual: 0
   }
 
@@ -281,6 +323,11 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
   if (penjualList.length === 0) return kosong
 
   const pakaiSnapshot = await feePesananAda()
+  // Tarif platform MILIK PENYEWA pemilik jadwal (bukan tarif global): dipakai
+  // sebagai cadangan tiket lama yang belum punya snapshot fee_platform.
+  const daftarPenyewa = await petaFeePenyewa()
+  const feePenyewa = new Map(daftarPenyewa.map((p) => [p.id, p]))
+
   // `!inner` WAJIB: di PostgREST, filter `jadwal.tanggal` pada embed tanpa
   // `!inner` hanya mengosongkan objek jadwal (left join) — baris induk tetap
   // terambil semua. Dengan `!inner` penyaringan benar-benar dilakukan di SQL,
@@ -322,7 +369,10 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
       baris: [],
       tiket: 0,
       total: 0,
+      feePlatform: 0,
+      feeOnline: 0,
       penjualan: 0,
+      net: 0,
       cash: kelompokUangKosong(),
       qris: kelompokUangKosong(),
       lain: kelompokUangKosong(),
@@ -332,8 +382,9 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
   })
 
   let tiketTanpaPenjual = 0
-  // Fee platform hanya dicatat untuk catatan (bukan bagian PENJUALAN BERSIH).
+  // Rentang fee platform (offline & online) yang benar-benar dipakai.
   const infoPlatform = { total: 0, min: 0, max: 0 }
+  const infoOnline = { total: 0, min: 0, max: 0 }
 
   ;((data || []) as unknown as BarisPesananFee[]).forEach((pesanan) => {
     if (pesanan.is_balita) return // balita gratis: tidak kena fee
@@ -360,6 +411,21 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
     // baris pembayaran masuk LAIN, tidak dipaksa jadi CASH.
     const kelompok: KelompokBayar = kelompokMetode(metodePesanan(pesanan.pembayaran))
 
+    // Fee platform: snapshot saat menjual; tiket lama memakai tarif penyewa
+    // pemilik jadwal sesuai kanal tiket. Offline & online TIDAK PERNAH
+    // dijumlah — satu tiket hanya kena salah satunya.
+    const online = String(pesanan.kanal || '').trim().toLowerCase() === 'online'
+    const snapshotPlatform = Math.max(0, Math.round(Number(pesanan.fee_platform || 0)))
+    const tarifPenyewa = feePenyewa.get(String(pemilik || ''))
+    const feePlatformTiket =
+      snapshotPlatform > 0
+        ? snapshotPlatform
+        : online
+          ? tarifPenyewa?.online || 0
+          : tarifPenyewa?.offline || 0
+    const feePlatformOffline = online ? 0 : feePlatformTiket
+    const feeOnlineTiket = online ? feePlatformTiket : 0
+
     // Harian: per jam + kapal. Bulanan: per tanggal (kapal dijumlah, daftarnya
     // disimpan di kapalList) supaya tabel bulanan tetap ringkas.
     const kunci = mode === 'harian' ? `${jam}|${kapal}` : jadwal.tanggal
@@ -374,7 +440,10 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
         tiket: 0,
         fee: feeBaris,
         total: 0,
+        feePlatform: 0,
+        feeOnline: 0,
         penjualan: 0,
+        net: 0,
         cash: kelompokUangKosong(),
         qris: kelompokUangKosong(),
         lain: kelompokUangKosong()
@@ -389,22 +458,23 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
     baris.tiket += 1
     baris.penjualan += harga
     baris.fee = feeBaris
-    tambahKelompok(kelompokBaris, harga, feeBaris)
+    tambahKelompok(kelompokBaris, harga, feeBaris, feePlatformOffline, feeOnlineTiket)
 
     blok.tiket += 1
     blok.penjualan += harga
     blok.total += feeBaris
-    tambahKelompok(kelompokBlok, harga, feeBaris)
+    tambahKelompok(kelompokBlok, harga, feeBaris, feePlatformOffline, feeOnlineTiket)
 
     // Fee bisa berubah di tengah periode (snapshot), jadi rentangnya dicatat.
     blok.feeMin = blok.feeMin > 0 ? Math.min(blok.feeMin, feeBaris) : feeBaris
     blok.feeMax = Math.max(blok.feeMax, feeBaris)
 
-    const feePlatformBaris = Math.round(Number(pesanan.fee_platform || 0))
-    if (feePlatformBaris > 0) {
-      infoPlatform.total += feePlatformBaris
-      infoPlatform.min = infoPlatform.min > 0 ? Math.min(infoPlatform.min, feePlatformBaris) : feePlatformBaris
-      infoPlatform.max = Math.max(infoPlatform.max, feePlatformBaris)
+    // Rentang tarif platform dipakai judul kolom "PLTFRM (3.000)" / "ONLINE".
+    if (feePlatformTiket > 0) {
+      const info = online ? infoOnline : infoPlatform
+      info.total += feePlatformTiket
+      info.min = info.min > 0 ? Math.min(info.min, feePlatformTiket) : feePlatformTiket
+      info.max = Math.max(info.max, feePlatformTiket)
     }
   })
 
@@ -419,13 +489,19 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
         : x.tanggal.localeCompare(y.tanggal) || x.kapal.localeCompare(y.kapal)
     )
     // Baris & blok dihitung ulang dari kelompok uang, supaya CASH + QRIS + LAIN
-    // selalu sama dengan totalnya.
+    // selalu sama dengan totalnya, dan NET selalu = SALES − AGEN − PLTFRM − ONLINE.
     b.baris.forEach((x) => {
       x.total = x.cash.fee + x.qris.fee + x.lain.fee
+      x.feePlatform = x.cash.feePlatform + x.qris.feePlatform + x.lain.feePlatform
+      x.feeOnline = x.cash.feeOnline + x.qris.feeOnline + x.lain.feeOnline
       x.penjualan = x.cash.penjualan + x.qris.penjualan + x.lain.penjualan
+      x.net = x.penjualan - x.total - x.feePlatform - x.feeOnline
     })
     b.total = b.cash.fee + b.qris.fee + b.lain.fee
+    b.feePlatform = b.cash.feePlatform + b.qris.feePlatform + b.lain.feePlatform
+    b.feeOnline = b.cash.feeOnline + b.qris.feeOnline + b.lain.feeOnline
     b.penjualan = b.cash.penjualan + b.qris.penjualan + b.lain.penjualan
+    b.net = b.penjualan - b.total - b.feePlatform - b.feeOnline
   })
 
   // Total seluruh agen (dipakai baris "TOTAL SEMUA AGEN").
@@ -449,12 +525,16 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
     totalTiket: blok.reduce((sum, b) => sum + b.tiket, 0),
     totalFee: blok.reduce((sum, b) => sum + b.total, 0),
     totalPenjualan: blok.reduce((sum, b) => sum + b.penjualan, 0),
+    totalFeePlatform: blok.reduce((sum, b) => sum + b.feePlatform, 0),
+    totalFeeOnline: blok.reduce((sum, b) => sum + b.feeOnline, 0),
+    totalNet: blok.reduce((sum, b) => sum + b.net, 0),
     cash: total.cash,
     qris: total.qris,
     lain: total.lain,
     feeMin: total.feeMin,
     feeMax: total.feeMax,
     feePlatform: infoPlatform,
+    feeOnline: infoOnline,
     tiketTanpaPenjual
   }
 }
@@ -469,7 +549,16 @@ export type BarisDaerahFee = {
   /** Jumlah agen yang benar-benar menjual pada periode ini. */
   agen: number
   tiket: number
+  /** SALES = total harga jadwal (harga pemilik). */
   penjualan: number
+  /** Total fee agen. */
+  feeAgen: number
+  /** Total fee platform offline. */
+  feePlatform: number
+  /** Total fee platform online. */
+  feeOnline: number
+  /** NET = penjualan − feeAgen − feePlatform − feeOnline. */
+  net: number
   cash: KelompokUang
   qris: KelompokUang
   lain: KelompokUang
@@ -482,12 +571,17 @@ export type HasilDaerahFee = {
   agen: number
   tiket: number
   penjualan: number
+  feeAgen: number
+  feePlatform: number
+  feeOnline: number
+  net: number
   cash: KelompokUang
   qris: KelompokUang
   lain: KelompokUang
   feeMin: number
   feeMax: number
-  feePlatform: { total: number; min: number; max: number }
+  feePlatformTarif: { total: number; min: number; max: number }
+  feeOnlineTarif: { total: number; min: number; max: number }
   tiketTanpaPenjual: number
   error?: string
 }
@@ -511,12 +605,17 @@ export async function muatLaporanFeeDaerah(opts: {
     agen: 0,
     tiket: 0,
     penjualan: 0,
+    feeAgen: 0,
+    feePlatform: 0,
+    feeOnline: 0,
+    net: 0,
     cash: kelompokUangKosong(),
     qris: kelompokUangKosong(),
     lain: kelompokUangKosong(),
     feeMin: 0,
     feeMax: 0,
-    feePlatform: { total: 0, min: 0, max: 0 },
+    feePlatformTarif: { total: 0, min: 0, max: 0 },
+    feeOnlineTarif: { total: 0, min: 0, max: 0 },
     tiketTanpaPenjual: 0
   }
 
@@ -533,12 +632,17 @@ export async function muatLaporanFeeDaerah(opts: {
     agen: 0,
     tiket: 0,
     penjualan: 0,
+    feeAgen: 0,
+    feePlatform: 0,
+    feeOnline: 0,
+    net: 0,
     cash: kelompokUangKosong(),
     qris: kelompokUangKosong(),
     lain: kelompokUangKosong(),
     feeMin: 0,
     feeMax: 0,
     platform: { total: 0, min: 0, max: 0 },
+    online: { total: 0, min: 0, max: 0 },
     tanpaPenjual: 0
   }
 
@@ -551,6 +655,10 @@ export async function muatLaporanFeeDaerah(opts: {
       agen: hasil.blok.length,
       tiket: hasil.totalTiket,
       penjualan: hasil.totalPenjualan,
+      feeAgen: hasil.totalFee,
+      feePlatform: hasil.totalFeePlatform,
+      feeOnline: hasil.totalFeeOnline,
+      net: hasil.totalNet,
       cash: hasil.cash,
       qris: hasil.qris,
       lain: hasil.lain,
@@ -561,6 +669,10 @@ export async function muatLaporanFeeDaerah(opts: {
     total.agen += hasil.blok.length
     total.tiket += hasil.totalTiket
     total.penjualan += hasil.totalPenjualan
+    total.feeAgen += hasil.totalFee
+    total.feePlatform += hasil.totalFeePlatform
+    total.feeOnline += hasil.totalFeeOnline
+    total.net += hasil.totalNet
     gabungKelompok(total.cash, hasil.cash)
     gabungKelompok(total.qris, hasil.qris)
     gabungKelompok(total.lain, hasil.lain)
@@ -570,6 +682,11 @@ export async function muatLaporanFeeDaerah(opts: {
       total.platform.min =
         total.platform.min > 0 ? Math.min(total.platform.min, hasil.feePlatform.min) : hasil.feePlatform.min
     total.platform.max = Math.max(total.platform.max, hasil.feePlatform.max)
+    total.online.total += hasil.feeOnline.total
+    if (hasil.feeOnline.min > 0)
+      total.online.min =
+        total.online.min > 0 ? Math.min(total.online.min, hasil.feeOnline.min) : hasil.feeOnline.min
+    total.online.max = Math.max(total.online.max, hasil.feeOnline.max)
     if (hasil.feeMin > 0) total.feeMin = total.feeMin > 0 ? Math.min(total.feeMin, hasil.feeMin) : hasil.feeMin
     total.feeMax = Math.max(total.feeMax, hasil.feeMax)
   })
@@ -583,12 +700,17 @@ export async function muatLaporanFeeDaerah(opts: {
     agen: total.agen,
     tiket: total.tiket,
     penjualan: total.penjualan,
+    feeAgen: total.feeAgen,
+    feePlatform: total.feePlatform,
+    feeOnline: total.feeOnline,
+    net: total.net,
     cash: total.cash,
     qris: total.qris,
     lain: total.lain,
     feeMin: total.feeMin,
     feeMax: total.feeMax,
-    feePlatform: total.platform,
+    feePlatformTarif: total.platform,
+    feeOnlineTarif: total.online,
     tiketTanpaPenjual: total.tanpaPenjual,
     error: galat
   }
@@ -608,6 +730,12 @@ export type RincianFee = {
   harga: number
   /** Fee agen untuk tiket ini (snapshot kalau ada, kalau tidak tarif profil). */
   fee: number
+  /** Fee platform offline (potongan pemilik). */
+  feePlatform: number
+  /** Fee platform online (potongan pemilik; 0 untuk kanal agen). */
+  feeOnline: number
+  /** NET = harga − fee − feePlatform − feeOnline. */
+  net: number
 }
 
 export async function muatRincianFee(opts: {
@@ -619,14 +747,16 @@ export async function muatRincianFee(opts: {
   const { penjual, tanggal, jam, kapal } = opts
   const identitas = identitasProfil(penjual)
   const pakaiSnapshot = await feePesananAda()
+  const daftarPenyewa = await petaFeePenyewa()
+  const feePenyewa = new Map(daftarPenyewa.map((p) => [p.id, p]))
 
   const { data, error } = await supabase
     .from('pesanan')
     .select(
       `
       id, nama_penumpang, kode_tiket, is_balita, petugas_jual, created_at,
-      ${pakaiSnapshot ? 'fee_agen,' : ''}
-      jadwal:jadwal_id!inner (tanggal, jam_berangkat, kapal_id, harga, kapal:kapal_id(nama)),
+      ${pakaiSnapshot ? 'fee_agen, fee_platform,' : ''}
+      jadwal:jadwal_id!inner (tanggal, jam_berangkat, kapal_id, operator_id, harga, kapal:kapal_id(nama)),
       kursi:kursi_id (nomor_kursi),
       pembayaran:pembayaran (metode)
     `
@@ -655,6 +785,13 @@ export async function muatRincianFee(opts: {
     else if (item.pembayaran?.metode) metode = String(item.pembayaran.metode)
 
     const snapshot = Number(item.fee_agen || 0)
+    const harga = Math.max(0, Math.round(Number(item.jadwal?.harga || 0)))
+    const snapshotPlatform = Math.max(0, Math.round(Number(item.fee_platform || 0)))
+    // Rincian ini selalu kanal agen -> fee platform OFFLINE (online tidak
+    // pernah ditambahkan, karena kanal online tidak masuk laporan agen).
+    const tarifPenyewa = feePenyewa.get(String(item.jadwal?.operator_id || ''))
+    const feePlatform = snapshotPlatform > 0 ? snapshotPlatform : tarifPenyewa?.offline || 0
+    const fee = snapshot > 0 ? Math.round(snapshot) : penjual.fee
 
     baris.push({
       id: item.id,
@@ -663,8 +800,11 @@ export async function muatRincianFee(opts: {
       kode_tiket: item.kode_tiket,
       metode,
       kelompok: kelompokMetode(metode),
-      harga: Number(item.jadwal?.harga || 0),
-      fee: snapshot > 0 ? Math.round(snapshot) : penjual.fee
+      harga,
+      fee,
+      feePlatform,
+      feeOnline: 0,
+      net: harga - fee - feePlatform
     })
   })
 
@@ -914,15 +1054,16 @@ export function bulanValid(bulan: string | null | undefined): string {
 //   Total Penjualan | FEE AGEN A | FEE AGEN B | FEE AGEN C | FEE Platform | Net
 //
 // Aturan hitung (per tiket DEWASA; balita gratis = 0):
+// - SALES = harga jadwal (harga milik pemilik). BUKAN total_bayar pembeli.
 // - Fee AGEN = komisi agen (profiles.fee akun agen), hanya penjualan kanal 'agen'.
 //   Nilai dibekukan di `pesanan.fee_agen` saat menjual; kalau kosong (tiket lama)
 //   dipakai fee agen yang berlaku sekarang.
-// - Fee PLATFORM offline = fee_offline pemilik per tiket, POTONGAN penjualan.
-//   Nilainya dibekukan di `pesanan.fee_platform`; kalau kosong dipakai fee
-//   penyewa yang berlaku sekarang.
-// - Fee PLATFORM online = biaya admin online yang DIBAYAR PEMBELI (menambah
-//   harga tiket web), jadi TIDAK memotong net pemilik. Ditampilkan terpisah.
-// - Net Penjualan = Total Penjualan - Fee Agen - Fee Platform offline.
+// - Fee PLTFRM = fee platform OFFLINE pemilik per tiket (petugas/agen),
+//   POTONGAN penjualan. Dibekukan di `pesanan.fee_platform`; kalau kosong
+//   dipakai fee penyewa yang berlaku sekarang.
+// - Fee ONLINE = fee platform ONLINE pemilik per tiket (kanal web), juga
+//   POTONGAN penjualan pemilik. Satu tiket hanya kena salah satu tarif.
+// - NET = SALES − FEE AGEN − FEE PLTFRM − FEE ONLINE (REAL maupun DEMO).
 // HANYA untuk laporan pemilik kapal (Admin Utama). Laporan agen/petugas tidak
 // boleh menampilkan Fee Platform.
 
@@ -933,7 +1074,10 @@ export type BarisRekapNet = {
   /** Fee agen per nama agen (hanya yang ada penjualannya). */
   feeAgen: { [nama: string]: number }
   totalFeeAgen: number
+  /** Fee platform OFFLINE (potongan pemilik). */
   totalFeePlatform: number
+  /** Fee platform ONLINE (potongan pemilik, kanal web). */
+  totalFeeOnline: number
   net: number
 }
 
@@ -944,9 +1088,8 @@ export type RekapNetPenjualan = {
   totalPenjualan: number
   totalFeeAgen: { [nama: string]: number }
   totalFeePlatform: number
+  totalFeeOnline: number
   totalNet: number
-  /** Fee online yang dibayar pembeli (info, tidak memotong net). */
-  feeOnlinePembeli: number
 }
 
 export type BarisRekapNetInput = {
@@ -969,6 +1112,8 @@ export function rekapNetPenjualan(
     feeAgenBawaan?: (nama: string) => number
     /** Fee platform offline pemilik yang berlaku sekarang. */
     feeOfflinePenyewa?: number
+    /** Fee platform online pemilik yang berlaku sekarang (kanal web). */
+    feeOnlinePenyewa?: number
     /** Daftar agen yang selalu tampil sebagai kolom (walau 0 penjualan). */
     agen?: string[]
   }
@@ -984,7 +1129,7 @@ export function rekapNetPenjualan(
   const totalFeeAgen: { [nama: string]: number } = {}
   let totalPenjualan = 0
   let totalFeePlatform = 0
-  let feeOnlinePembeli = 0
+  let totalFeeOnline = 0
 
   const barisKosong = (kunci: string): BarisRekapNet => ({
     kunci,
@@ -992,6 +1137,7 @@ export function rekapNetPenjualan(
     feeAgen: {},
     totalFeeAgen: 0,
     totalFeePlatform: 0,
+    totalFeeOnline: 0,
     net: 0,
   })
 
@@ -1010,17 +1156,21 @@ export function rekapNetPenjualan(
     barisNet.totalPenjualan += harga
     totalPenjualan += harga
 
-    // Fee platform: snapshot pesanan; cadangan = fee penyewa sekarang (offline).
+    // Fee platform per kanal — TIDAK PERNAH dijumlah antar kanal:
+    // offline -> FEE PLTFRM, online -> FEE ONLINE. Keduanya potongan pemilik.
+    // Tiket lama tanpa snapshot memakai tarif penyewa yang berlaku sekarang.
     const snapshotPlatform = Math.max(0, Math.round(Number(b.fee_platform) || 0))
-    const feePlatform = snapshotPlatform > 0
-      ? snapshotPlatform
-      : online
+    const feePlatform = online
+      ? snapshotPlatform > 0
+        ? snapshotPlatform
+        : Math.max(0, Math.round(Number(opsi.feeOnlinePenyewa) || 0))
+      : snapshotPlatform > 0
         ? snapshotPlatform
         : Math.max(0, Math.round(Number(opsi.feeOfflinePenyewa) || 0))
 
     if (online) {
-      // Dibayar pembeli di atas harga tiket -> bukan potongan pemilik.
-      feeOnlinePembeli += feePlatform
+      barisNet.totalFeeOnline += feePlatform
+      totalFeeOnline += feePlatform
     } else {
       barisNet.totalFeePlatform += feePlatform
       totalFeePlatform += feePlatform
@@ -1040,8 +1190,13 @@ export function rekapNetPenjualan(
   })
 
   const daftar = Array.from(petaBaris.values())
-    .map((b) => ({ ...b, net: b.totalPenjualan - b.totalFeeAgen - b.totalFeePlatform }))
+    .map((b) => ({
+      ...b,
+      net: b.totalPenjualan - b.totalFeeAgen - b.totalFeePlatform - b.totalFeeOnline,
+    }))
     .sort((a, b) => a.kunci.localeCompare(b.kunci))
+
+  const totalFeeAgenSemua = Object.values(totalFeeAgen).reduce((s, x) => s + x, 0)
 
   return {
     baris: daftar,
@@ -1049,8 +1204,8 @@ export function rekapNetPenjualan(
     totalPenjualan,
     totalFeeAgen,
     totalFeePlatform,
-    totalNet: totalPenjualan - Object.values(totalFeeAgen).reduce((s, x) => s + x, 0) - totalFeePlatform,
-    feeOnlinePembeli,
+    totalFeeOnline,
+    totalNet: totalPenjualan - totalFeeAgenSemua - totalFeePlatform - totalFeeOnline,
   }
 }
 
@@ -1059,7 +1214,7 @@ export function rekapNetPenjualan(
  * Dipakai laporan yang butuh kolom FEE AGEN per orang (bulanan, dll) tanpa
  * menyalin ulang logika pencocokan email / nomor HP / nama.
  */
-export function petaPenjualProfil(profiles: any[] | null | undefined): {
+export function petaPenjualProfil(profiles: unknown[] | null | undefined): {
   namaPenjual: (identitas: string | null | undefined, kanal: string) => string
   feeAgenBawaan: (nama: string) => number
   agen: string[]
@@ -1136,20 +1291,23 @@ export function petaPenjualProfil(profiles: any[] | null | undefined): {
 export type BiayaBaris = {
   /** Komisi agen (hanya penjualan kanal 'agen'). */
   feeAgen: number
-  /** Potongan platform offline. Penjualan online = 0 (dibayar pembeli). */
+  /** Fee platform offline (petugas/agen). 0 untuk penjualan online. */
   feePlatform: number
-  /** Fee online yang dibayar pembeli (info, tidak memotong net pemilik). */
-  feeOnlinePembeli: number
-  /** Harga tiket dasar - fee agen - fee platform offline. */
+  /** Fee platform online (web). 0 untuk penjualan offline. */
+  feeOnline: number
+  /** SALES − fee agen − fee platform offline − fee online. */
   net: number
 }
 
 /**
  * Hitung fee & net untuk 1 tiket dewasa. Dipakai semua laporan pemilik supaya
- * angka FEE AGEN / FEE Platform / Net selalu konsisten:
+ * angka FEE AGEN / FEE PLTFRM / FEE ONLINE / NET selalu konsisten:
  * - feeAgen: snapshot `pesanan.fee_agen`, cadangan fee agen yang berlaku.
- * - feePlatform: snapshot `pesanan.fee_platform`; tiket lama memakai fee offline
- *   penyewa pemilik jadwal (`feeOffline`). Kanal online TIDAK memotong net.
+ * - feePlatform: snapshot `pesanan.fee_platform` untuk kanal offline; tiket
+ *   lama memakai fee offline penyewa pemilik jadwal.
+ * - feeOnline: snapshot `pesanan.fee_platform` untuk kanal online; tiket lama
+ *   memakai fee online penyewa. Offline & online tidak pernah dijumlah.
+ * - net = harga − feeAgen − feePlatform − feeOnline (potongan nyata pemilik).
  * - balita: pemanggil wajib melewati baris balita (fee 0).
  */
 export function hitungBiayaBaris(
@@ -1159,7 +1317,9 @@ export function hitungBiayaBaris(
     feeAgenBawaan: (nama: string) => number
     /** Fee offline milik penyewa pemilik jadwal. */
     feeOffline: number
-    /** Harga dasar tiket (dibayar pemilik, tanpa fee online). */
+    /** Fee online milik penyewa pemilik jadwal (kanal web). */
+    feeOnline?: number
+    /** Harga dasar tiket (harga pemilik, tanpa biaya admin pembeli). */
     harga: number
   }
 ): BiayaBaris {
@@ -1169,8 +1329,10 @@ export function hitungBiayaBaris(
   const snapshotPlatform = Math.max(0, Math.round(Number(baris.fee_platform) || 0))
 
   if (online) {
-    // Biaya admin online ditambahkan ke harga pembeli, bukan potongan pemilik.
-    return { feeAgen: 0, feePlatform: 0, feeOnlinePembeli: snapshotPlatform, net: harga }
+    // Kanal web: hanya tarif online, dan tetap memotong NET pemilik.
+    const feeOnline =
+      snapshotPlatform > 0 ? snapshotPlatform : Math.max(0, Math.round(Number(opsi.feeOnline) || 0))
+    return { feeAgen: 0, feePlatform: 0, feeOnline, net: harga - feeOnline }
   }
 
   const feePlatform = snapshotPlatform > 0
@@ -1189,7 +1351,7 @@ export function hitungBiayaBaris(
   return {
     feeAgen,
     feePlatform,
-    feeOnlinePembeli: 0,
+    feeOnline: 0,
     net: harga - feeAgen - feePlatform,
   }
 }

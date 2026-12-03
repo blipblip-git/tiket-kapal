@@ -57,7 +57,7 @@ export default function MenuLaporanFeeAgenPage() {
           </button>
 
           <button
-            onClick={() => router.push('/laporan-fee-bulanan?saya=1')}
+            onClick={() => router.push('/laporan-fee-harian?saya=1&mode=bulanan')}
             className="bg-white border border-gray-200 p-6 rounded-xl hover:shadow-md transition text-left flex flex-col items-start h-40 justify-center shadow-sm"
           >
             <div className="text-4xl mb-3">🗓️</div>

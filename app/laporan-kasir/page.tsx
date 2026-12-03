@@ -231,12 +231,13 @@ export default function LaporanKasirPage() {
             namaPenjual: petaPenjual.namaPenjual,
             feeAgenBawaan: petaPenjual.feeAgenBawaan,
             feeOffline: feePenyewa.get(pemilik)?.offline || 0,
+            feeOnline: feePenyewa.get(pemilik)?.online || 0,
             harga,
           }
         )
         group.total_fee_agen += biaya.feeAgen
         group.total_fee_platform += biaya.feePlatform
-        group.total_fee_online += biaya.feeOnlinePembeli
+        group.total_fee_online += biaya.feeOnline
         group.total_net += biaya.net
 
         const metode = metodeMap.get(item.id) || '-'

@@ -118,6 +118,7 @@ function LaporanKeuanganContent() {
               namaPenjual: petaPenjual.namaPenjual,
               feeAgenBawaan: petaPenjual.feeAgenBawaan,
               feeOffline: feePenyewa.get(pemilik)?.offline || 0,
+              feeOnline: feePenyewa.get(pemilik)?.online || 0,
               harga,
             }
           )
@@ -196,12 +197,12 @@ function LaporanKeuanganContent() {
       }
     }
     const harga = item.jadwal.harga || 0
-    const biaya = item._biaya || { feeAgen: 0, feePlatform: 0, feeOnlinePembeli: 0, net: harga }
+    const biaya = item._biaya || { feeAgen: 0, feePlatform: 0, feeOnline: 0, net: harga }
     grouped[jam].total_penumpang += 1
     grouped[jam].total_pendapatan += harga
     grouped[jam].total_fee_agen += biaya.feeAgen
     grouped[jam].total_fee_platform += biaya.feePlatform
-    grouped[jam].total_fee_online += biaya.feeOnlinePembeli
+    grouped[jam].total_fee_online += biaya.feeOnline
     grouped[jam].total_net += biaya.net
     grouped[jam].rincian.push(item)
   })
