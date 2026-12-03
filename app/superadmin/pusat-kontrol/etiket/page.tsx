@@ -12,6 +12,7 @@ import BukaDiChrome from '@/components/BukaDiChrome'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import ToastSingkat from '@/components/ToastSingkat'
 import { namaBerkode, daftarBalitaBerkode } from '@/lib/kodePenumpang'
+import { labelMetodeBayar } from '@/lib/metodeBayar'
 
 type Pesanan = {
   id: string
@@ -460,8 +461,12 @@ function EtiketSuperadminContent() {
   const modeText = profile?.role === 'agen' ? 'Agen' : profile?.role === 'terminal_keberangkatan' ? 'Petugas' : 'Superadmin'
 
   const TiketCard = ({ tiket }: { tiket: TiketLengkap }) => {
-    let labelMetode = 'Cash';
-    if (tiket.pesanan.metode_bayar === 'simulasi_online' || tiket.pesanan.kanal === 'online') labelMetode = 'Qris';
+    // "Cash" / "Qris" dicetak di KANAN nominal TOTAL. Nilainya dari metode
+    // pembayaran yang dicatat loket/agen (cash_loket / simulasi_online);
+    // tiket online lama tanpa baris pembayaran memakai kanal sebagai cadangan.
+    const labelBayar = tiket.pesanan.is_balita
+      ? null
+      : labelMetodeBayar(tiket.pesanan.metode_bayar) || (tiket.pesanan.kanal === 'online' ? 'Qris' : 'Cash')
 
     const hargaTampil = tiket.pesanan.is_balita ? 0 : (detail?.harga || 0)
 
@@ -505,10 +510,13 @@ function EtiketSuperadminContent() {
         
         <hr className="my-2 md:my-4 border-dashed border-gray-300" />
         
-        <div className="flex justify-between items-center thermal-text">
-          <span className="font-bold text-gray-900 text-center w-full block text-xs md:text-sm">
-            {tiket.pesanan.is_balita ? 'GRATIS (Balita)' : `${labelMetode} TOTAL: Rp ${hargaTampil.toLocaleString('id-ID')}`}
+        <div className="flex justify-between items-center gap-2 thermal-text">
+          <span className="font-bold text-gray-900 text-xs md:text-sm">
+            {tiket.pesanan.is_balita ? 'GRATIS (Balita)' : `TOTAL: Rp ${hargaTampil.toLocaleString('id-ID')}`}
           </span>
+          {labelBayar && (
+            <span className="font-bold text-gray-900 text-xs md:text-sm whitespace-nowrap">{labelBayar}</span>
+          )}
         </div>
         
         <div className="mt-2 md:mt-4 text-center text-[9px] md:text-xs text-gray-400 border-t pt-1 md:pt-2 thermal-text">

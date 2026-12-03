@@ -8,6 +8,7 @@ import QRCode from 'qrcode'
 import { toPng } from 'html-to-image'
 import { cetakTiketThermal } from '@/lib/thermalPrinter'
 import { namaBerkode, daftarBalitaBerkode } from '@/lib/kodePenumpang'
+import { labelMetodeBayar } from '@/lib/metodeBayar'
 import { hpTanpaBluetooth } from '@/lib/bukaChrome'
 import BukaDiChrome from '@/components/BukaDiChrome'
 import MemuatPenuh from '@/components/MemuatPenuh'
@@ -27,6 +28,8 @@ type HasilPencarian = {
   jam: string
   harga: number
   is_balita: boolean
+  /** 'cash_loket' | 'simulasi_online' dari tabel pembayaran (label Cash/Qris). */
+  metode_bayar: string
   nama_balita?: string[]
   teks_loket_layar: string
   teks_loket_print: string
@@ -113,6 +116,17 @@ function CetakUlangContent() {
 
       const { data: allProfiles } = await supabase.from('profiles').select('email, nomor_hp, nama, lokasi, role')
 
+      // Metode bayar untuk label "Cash" / "Qris" di cetakan. Tabel `pesanan`
+      // tidak menyimpan metode; sumbernya baris `pembayaran` yang ditulis
+      // loket/agen ('cash_loket' / 'simulasi_online').
+      const { data: pembayaranData } = await supabase
+        .from('pembayaran')
+        .select('pesanan_id, metode')
+        .in('pesanan_id', data.map((x: any) => x.id))
+      const metodeMap = new Map<string, string>(
+        (pembayaranData || []).map((b: any) => [String(b.pesanan_id), String(b.metode || '')])
+      )
+
       const mapped = data.map((item: any) => {
         const asal = item.jadwal?.rute_asal || ''
         const tujuan = item.jadwal?.rute_tujuan || ''
@@ -179,6 +193,7 @@ function CetakUlangContent() {
           jam: item.jadwal?.jam_berangkat || '-',
           harga: item.jadwal?.harga || 0,
           is_balita: item.is_balita || false,
+          metode_bayar: metodeMap.get(item.id) || (item.kanal === 'online' ? 'simulasi_online' : ''),
           teks_loket_layar: teksLoketLayar,
           teks_loket_print: teksLoketPrint
         }
@@ -413,10 +428,17 @@ function CetakUlangContent() {
                 
                 <hr className="my-3 border-dashed border-gray-300" />
                 
-                <div className="flex justify-between items-center">
+                <div className="flex justify-between items-center gap-2">
                   <span className="font-bold text-gray-900 text-xs md:text-sm">Total Bayar</span>
-                  <span className="font-bold text-gray-900 text-sm md:text-lg">
-                    {detailPilih.is_balita ? 'GRATIS (Balita)' : `Rp ${detailPilih.harga.toLocaleString('id-ID')}`}
+                  <span className="flex items-baseline gap-1.5">
+                    <span className="font-bold text-gray-900 text-sm md:text-lg">
+                      {detailPilih.is_balita ? 'GRATIS (Balita)' : `Rp ${detailPilih.harga.toLocaleString('id-ID')}`}
+                    </span>
+                    {!detailPilih.is_balita && labelMetodeBayar(detailPilih.metode_bayar) && (
+                      <span className="font-bold text-gray-700 text-xs md:text-sm whitespace-nowrap">
+                        {labelMetodeBayar(detailPilih.metode_bayar)}
+                      </span>
+                    )}
                   </span>
                 </div>
                 

@@ -1,5 +1,6 @@
 import QRCode from 'qrcode'
 import { namaBerkode, daftarBalitaBerkode } from '@/lib/kodePenumpang'
+import { labelMetodeBayar } from '@/lib/metodeBayar'
 
 const LEBAR_BARIS_THERMAL = 32
 
@@ -24,8 +25,26 @@ function barisTeks(nilai: string): string {
   return hasil.map((b) => `${b}\n`).join('')
 }
 
+/**
+ * Satu baris 32 karakter: teks di kiri, label metode bayar di kanan.
+ * Dipakai baris TOTAL supaya "Cash"/"Qris" menempel di kanan tanpa mengubah
+ * perintah alignment printer (ESC a 1 untuk TOTAL tetap dipakai).
+ */
+function barisKiriKanan(kiri: string, kanan: string): string {
+  const k = String(kiri || '').trim()
+  const ka = String(kanan || '').trim()
+  if (!ka) return `${k}\n`
+  const spasi = Math.max(1, LEBAR_BARIS_THERMAL - k.length - ka.length)
+  return `${k}${' '.repeat(spasi)}${ka}\n`
+}
+
 export async function cetakTiketThermal(tiket: any) {
   const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+
+  // Metode bayar ("Cash" / "Qris") dicetak rata kanan pada baris TOTAL.
+  // Tiket loket/agen membawa `metode_bayar` dari tabel pembayaran; tiket lama
+  // tanpa catatan metode memakai kanal sebagai cadangan.
+  const labelBayar = labelMetodeBayar(tiket.metode_bayar) || (tiket.kanal === 'online' ? 'Qris' : '')
   
   const teksFooter = `Perlihatkan e-tiket ke petugas\n${tiket.teks_loket || '-'}\n`
 
@@ -116,7 +135,7 @@ export async function cetakTiketThermal(tiket: any) {
       textData += `Tgl/Jam      : ${tiket.tanggal}/${jamPotong}\n` 
       textData += '--------------------------------\n'
       textData += '\x1B\x61\x01' 
-      textData += `TOTAL: Rp ${tiket.harga.toLocaleString('id-ID')}\n`
+      textData += barisKiriKanan(`TOTAL: Rp ${tiket.harga.toLocaleString('id-ID')}`, labelBayar)
       textData += '\x1B\x61\x00' 
       textData += '--------------------------------\n'
       textData += teksFooter
@@ -243,7 +262,7 @@ export async function cetakTiketThermal(tiket: any) {
     textData += `Tgl/Jam      : ${tiket.tanggal}/${jamPotong}\n` 
     textData += '--------------------------------\n'
     textData += '\x1B\x61\x01' 
-    textData += `TOTAL: Rp ${tiket.harga.toLocaleString('id-ID')}\n`
+    textData += barisKiriKanan(`TOTAL: Rp ${tiket.harga.toLocaleString('id-ID')}`, labelBayar)
     textData += '\x1B\x61\x00' 
     textData += '--------------------------------\n'
     textData += teksFooter
