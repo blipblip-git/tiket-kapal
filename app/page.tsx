@@ -580,34 +580,40 @@ function BerandaContent() {
         </button>
       </div>
 
-      {/* Kartu Cek Transaksi / Tiket: tombol ungu sama seperti kartu Cek
-          Jadwal; keterangan di bawahnya diganti sesuai permintaan pemilik. */}
-      <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm p-[clamp(8px,1.4vh,12px)] text-center">
+      {/* Kartu Cek Transaksi / Tiket: keterangan "Lupa / belum simpan e-tiket"
+          sekarang diselipkan DI DALAM tombol ungu (di bawah judul) dengan huruf
+          lebih kecil, jadi tidak ada lagi teks di luar tombol. Tinggi tombol
+          dipatok memakai rumus yang sama dengan tombol "Cek Jadwal Speed Hari
+          Ini" (2 x padding vertikal + 1,5 x ukuran huruf) supaya kedua kotak
+          ungu selalu sama tinggi dan kartu putihnya ikut rata. */}
+      <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm p-[clamp(8px,1.4vh,12px)]">
         <button
           type="button"
           onClick={() => router.push('/cek-tiket')}
-          className="w-full flex items-center justify-center gap-2 bg-purple-600 text-white py-[clamp(8px,1.6vh,14px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-purple-700 shadow-md transition-colors"
+          className="w-full h-[calc(2*clamp(8px,1.6vh,14px)+1.5*clamp(13px,2.1vh,16px))] flex flex-col items-center justify-center gap-[clamp(0px,0.3vh,2px)] bg-purple-600 text-white rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] leading-tight hover:bg-purple-700 shadow-md transition-colors"
         >
-          <svg
-            className="w-[clamp(15px,2.4vh,18px)] h-[clamp(15px,2.4vh,18px)] shrink-0"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M3 9V7a2 2 0 012-2h14a2 2 0 012 2v2a3 3 0 000 6v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a3 3 0 000-6z"
-            />
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 5v2m0 4v2m0 4v2" />
-          </svg>
-          Cek Transaksi / Tiket Anda
+          <span className="flex items-center justify-center gap-2">
+            <svg
+              className="w-[clamp(15px,2.4vh,18px)] h-[clamp(15px,2.4vh,18px)] shrink-0"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M3 9V7a2 2 0 012-2h14a2 2 0 012 2v2a3 3 0 000 6v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a3 3 0 000-6z"
+              />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 5v2m0 4v2m0 4v2" />
+            </svg>
+            Cek Transaksi / Tiket Anda
+          </span>
+          <span className="font-normal text-[clamp(9px,1.45vh,11px)] text-purple-100">
+            Lupa / belum simpan e-tiket ? Cek di sini
+          </span>
         </button>
-        <p className="mt-[clamp(4px,0.9vh,8px)] text-[clamp(10px,1.7vh,12px)] text-gray-500">
-          Lupa / belum simpan e-tiket ? Cek di sini
-        </p>
       </div>
 
       {showAsalModal && (
