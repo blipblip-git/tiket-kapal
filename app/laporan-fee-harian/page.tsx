@@ -140,12 +140,17 @@ function LaporanFeeContent() {
       <div className="max-w-5xl w-full mx-auto">
         {/* Identitas laporan khusus cetak (header layar disembunyikan saat print). */}
         <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
-          <p className="text-sm font-bold text-gray-900">
-            Laporan Fee {mode === 'harian' ? 'Harian' : 'Bulanan'} — {judulDaerah}
-          </p>
-          <p className="text-[11px] text-gray-700">
-            {judulPeriode} · NET = PENJUALAN − FEE AGEN − FEE PLTFRM · semua angka Rupiah
-          </p>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-bold text-gray-900">
+                Laporan Fee {mode === 'harian' ? 'Harian' : 'Bulanan'} — {judulDaerah}
+              </p>
+              <p className="text-[11px] text-gray-700">
+                {judulPeriode} · NET = PENJUALAN − FEE AGEN − FEE PLTFRM
+              </p>
+            </div>
+            <p className="text-[11px] text-gray-700 text-right whitespace-nowrap">Semua angka dalam Rp (Rupiah)</p>
+          </div>
         </div>
         <div className="flex justify-between items-start gap-2 mb-3 bg-white p-3 rounded shadow-sm border border-gray-200 print-hidden">
           <div>
@@ -158,23 +163,26 @@ function LaporanFeeContent() {
               {totalTiket > 0 ? ` · ${totalTiket} tiket` : ''}
             </p>
           </div>
-          <div className="flex gap-2 flex-shrink-0">
-            {profile.role === 'admin_utama' && !sayaSendiri && (
-              <button
-                onClick={() =>
-                  router.push(
-                    mode === 'harian'
-                      ? `/laporan-fee-daerah?mode=harian&tanggal=${tanggalAktif}`
-                      : `/laporan-fee-daerah?mode=bulanan&bulan=${bulanAktif}`
-                  )
-                }
-                className="bg-gray-800 hover:bg-gray-900 text-white px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition shadow-sm"
-              >
-                🗺️ Semua Daerah
-              </button>
-            )}
-            <button onClick={() => setTimeout(() => window.print(), 100)} className="bg-red-600 hover:bg-red-700 text-white px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition shadow-sm">🖨️ Cetak</button>
-            <button onClick={() => router.push(menuKembali)} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition">Kembali</button>
+          <div className="flex flex-col items-end gap-1 flex-shrink-0">
+            <div className="flex gap-2">
+              {profile.role === 'admin_utama' && !sayaSendiri && (
+                <button
+                  onClick={() =>
+                    router.push(
+                      mode === 'harian'
+                        ? `/laporan-fee-daerah?mode=harian&tanggal=${tanggalAktif}`
+                        : `/laporan-fee-daerah?mode=bulanan&bulan=${bulanAktif}`
+                    )
+                  }
+                  className="bg-gray-800 hover:bg-gray-900 text-white px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition shadow-sm"
+                >
+                  🗺️ Semua Daerah
+                </button>
+              )}
+              <button onClick={() => setTimeout(() => window.print(), 100)} className="bg-red-600 hover:bg-red-700 text-white px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition shadow-sm">🖨️ Cetak</button>
+              <button onClick={() => router.push(menuKembali)} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition">Kembali</button>
+            </div>
+            <p className="text-[9px] md:text-[11px] text-gray-600 text-right">Semua angka dalam Rp (Rupiah)</p>
           </div>
         </div>
 
