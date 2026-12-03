@@ -336,6 +336,43 @@ function FormPetugasSuperadminContent() {
                   </div>
                 </div>
 
+                {/* Nama balita ditaruh TEPAT di bawah nama orang tua (bukan di
+                    bawah NIK) supaya langsung terlihat begitu kotak "Apakah ada
+                    balita ?" dicentang. Balita ikut tiket ortu, tanpa kursi. */}
+                {p.balita.length > 0 && (
+                  <div className="bg-orange-50 p-3 rounded-md border border-orange-200 mt-2 space-y-2">
+                    <p className="text-xs font-bold text-orange-900">
+                      Nama Balita{' '}
+                      <span className="font-normal">(ikut tiket orang tua &mdash; tanpa kursi)</span>
+                    </p>
+                    {p.balita.map((namaBalita, bIdx) => (
+                      <div key={bIdx} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          className="block w-full px-3 py-2 border border-orange-300 rounded-md shadow-sm text-gray-900 focus:ring-orange-500 focus:border-orange-500 text-sm"
+                          value={namaBalita}
+                          onChange={(e) => updateBalita(idx, bIdx, e.target.value)}
+                          placeholder={p.balita.length > 1 ? `Nama Balita ${bIdx + 1}` : 'Nama Balita'}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => hapusBalita(idx, bIdx)}
+                          className="text-xs font-bold text-red-600 border border-red-200 bg-white hover:bg-red-50 px-2 py-2 rounded-md flex-shrink-0"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => tambahBalita(idx)}
+                      className="text-xs font-bold text-orange-700 hover:underline"
+                    >
+                      + Tambah Balita
+                    </button>
+                  </div>
+                )}
+
                 {/* NIK opsional: sistem Syahbandar belum aktif. Kalau diisi
                     harus 16 digit; tersimpan tersamar (****1234). */}
                 <div className="mt-3">
@@ -384,36 +421,6 @@ function FormPetugasSuperadminContent() {
                     })}
                   </div>
                 </div>
-
-                {p.balita.length > 0 && (
-                  <div className="bg-orange-50 p-3 rounded-md border border-orange-200 mt-2 space-y-2">
-                    {p.balita.map((namaBalita, bIdx) => (
-                      <div key={bIdx} className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          className="block w-full px-3 py-2 border border-orange-300 rounded-md shadow-sm text-gray-900 focus:ring-orange-500 focus:border-orange-500 text-sm"
-                          value={namaBalita}
-                          onChange={(e) => updateBalita(idx, bIdx, e.target.value)}
-                          placeholder={p.balita.length > 1 ? `Nama Balita ${bIdx + 1}` : 'Nama Balita'}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => hapusBalita(idx, bIdx)}
-                          className="text-xs font-bold text-red-600 border border-red-200 bg-white hover:bg-red-50 px-2 py-2 rounded-md flex-shrink-0"
-                        >
-                          Hapus
-                        </button>
-                      </div>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => tambahBalita(idx)}
-                      className="text-xs font-bold text-orange-700 hover:underline"
-                    >
-                      + Tambah Balita
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
           ))}

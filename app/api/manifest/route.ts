@@ -23,8 +23,11 @@ export async function GET(request: Request) {
     // bar, sehingga terasa seperti aplikasi asli.
     display_override: ["standalone", "minimal-ui"],
     orientation: "portrait",
-    // Splash screen memakai latar logo (navi gelap), bukan putih/aqua.
-    background_color: "#0B0620",
+    // Splash screen memakai latar logo. Sejak 4 Des 2026 latar logo (cincin
+    // putih + tulisan putih) diganti dari navy #0B0620 ke #F3F4F6 — sama persis
+    // dengan latar halaman /cek-tiket — jadi splash pun ikut #F3F4F6 supaya
+    // gambar logo menyatu dengan latarnya (tidak terlihat kotak abu di atas navy).
+    background_color: "#F3F4F6",
     // Warna bar browser mengikuti aqua LintasAir (Pantone 3262 C); halaman
     // login tetap biru karena form petugas/agen bergaya biru.
     theme_color: isLoginPage ? "#1D4ED8" : "#00B5CC",
