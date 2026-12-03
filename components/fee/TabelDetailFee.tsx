@@ -47,7 +47,7 @@ export default function TabelDetailFee({ blok, mode, onRinci }: Props) {
           Fee agen {formatAngka(blok.total)} &bull; Fee pltfrm {formatAngka(blok.feePlatform)} &bull; NET{' '}
           {formatAngka(blok.net)}
         </span>
-        <span className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rupiah (Rp)</span>
+        <span className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rp (Rupiah)</span>
       </div>
 
       <div className="overflow-x-auto">

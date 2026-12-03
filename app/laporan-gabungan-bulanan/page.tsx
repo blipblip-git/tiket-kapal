@@ -10,7 +10,7 @@ import {
   NAMA_BULAN,
   bulanSekarang,
   daftarTanggalBulan,
-  formatRupiah,
+  formatAngka,
   formatTanggalPendek,
   labelBulan,
   parseBulan,
@@ -284,9 +284,12 @@ function LaporanGabunganBulananContent() {
             <h1 className="text-sm md:text-xl font-bold text-gray-900 leading-tight">Laporan Gabungan Bulanan</h1>
             <p className="text-[10px] md:text-sm font-bold text-purple-600 mt-0.5">{labelBulan(bulanAktif)}</p>
           </div>
-          <div className="flex gap-2 flex-shrink-0">
-            <button onClick={handlePrint} className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition shadow-sm">🖨️ Cetak</button>
-            <button onClick={() => router.push('/laporan-penjualan-admin?menu=gabungan')} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition">Kembali</button>
+          <div className="flex flex-col items-end gap-1 flex-shrink-0">
+            <span className="text-[9px] md:text-[11px] text-gray-500 whitespace-nowrap">Semua angka dalam Rp (Rupiah)</span>
+            <div className="flex gap-2">
+              <button onClick={handlePrint} className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition shadow-sm">🖨️ Cetak</button>
+              <button onClick={() => router.push('/laporan-penjualan-admin?menu=gabungan')} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition">Kembali</button>
+            </div>
           </div>
         </div>
 
@@ -303,9 +306,9 @@ function LaporanGabunganBulananContent() {
             ))}
           </select>
           <span className="text-[10px] md:text-xs text-gray-500 ml-auto">
-            Total sebulan: <span className="font-bold text-gray-900">SALES {formatRupiah(grandTotal)}</span> &bull;{' '}
-            FEE {formatRupiah(grandFeeAgen + grandFeePlatform + grandFeeOnline)} &bull;{' '}
-            <span className="font-bold text-emerald-700">NET {formatRupiah(grandNet)}</span> &bull;{' '}
+            Total sebulan: <span className="font-bold text-gray-900">SALES {formatAngka(grandTotal)}</span> &bull;{' '}
+            FEE {formatAngka(grandFeeAgen + grandFeePlatform + grandFeeOnline)} &bull;{' '}
+            <span className="font-bold text-emerald-700">NET {formatAngka(grandNet)}</span> &bull;{' '}
             <span className="text-gray-700">{lokasiList.length} daerah</span>
           </span>
         </div>
@@ -340,20 +343,20 @@ function LaporanGabunganBulananContent() {
                       return (
                         <Fragment key={lokasi}>
                           <td className={`border p-1 text-[9px] md:text-xs font-bold ${sel.kursi > 0 ? 'text-blue-600' : 'text-gray-400'}`}>{sel.kursi}</td>
-                          <td className={`border p-1 text-[9px] md:text-xs text-right whitespace-nowrap ${sel.tiket > 0 ? '' : 'text-gray-400'}`}>{formatRupiah(sel.tiket)}</td>
+                          <td className={`border p-1 text-[9px] md:text-xs text-right whitespace-nowrap ${sel.tiket > 0 ? '' : 'text-gray-400'}`}>{formatAngka(sel.tiket)}</td>
                           <td className={`border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap ${sel.net > 0 ? 'text-emerald-700' : 'text-gray-400'}`}>
                             <button
                               onClick={() => bukaRinci(lokasi, b.tanggal)}
                               className="hover:underline"
                               title="Rinci penjualan daerah ini"
                             >
-                              {formatRupiah(sel.net)}
+                              {formatAngka(sel.net)}
                             </button>
                           </td>
                         </Fragment>
                       )
                     })}
-                    <td className={`border p-1 text-[9px] md:text-xs font-bold text-right whitespace-nowrap ${totalBaris(b) > 0 ? 'text-blue-700' : 'text-gray-400'}`}>{formatRupiah(totalBaris(b))}</td>
+                    <td className={`border p-1 text-[9px] md:text-xs font-bold text-right whitespace-nowrap ${totalBaris(b) > 0 ? 'text-blue-700' : 'text-gray-400'}`}>{formatAngka(totalBaris(b))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -363,11 +366,11 @@ function LaporanGabunganBulananContent() {
                   {lokasiList.map((lokasi) => (
                     <Fragment key={lokasi}>
                       <td className="p-1 border text-[9px] md:text-xs">{totalPerLokasi[lokasi].kursi}</td>
-                      <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(totalPerLokasi[lokasi].tiket)}</td>
-                      <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(totalPerLokasi[lokasi].net)}</td>
+                      <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalPerLokasi[lokasi].tiket)}</td>
+                      <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalPerLokasi[lokasi].net)}</td>
                     </Fragment>
                   ))}
-                  <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(grandTotal)}</td>
+                  <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(grandTotal)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -379,6 +382,7 @@ function LaporanGabunganBulananContent() {
             const halamanTerakhir = idxHalaman === halamanCetak.length - 1
             return (
               <section key={`bulanan-${idxHalaman}`} className="lembar lembar-bulanan">
+                <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
                 <h1 className="text-xl font-bold text-center mb-4">LAPORAN GABUNGAN BULANAN</h1>
                 <div className="mb-3 text-sm grid grid-cols-[90px_10px_1fr] gap-y-1 text-gray-900">
                   <span>Periode</span><span>:</span><span>{labelBulan(bulanAktif)}</span>
@@ -412,12 +416,12 @@ function LaporanGabunganBulananContent() {
                           return (
                             <Fragment key={lokasi}>
                               <td className="border border-gray-400 px-1 py-0.5">{sel.kursi}</td>
-                              <td className="border border-gray-400 px-1 py-0.5 text-right whitespace-nowrap">{formatRupiah(sel.tiket)}</td>
-                              <td className="border border-gray-400 px-1 py-0.5 text-right whitespace-nowrap">{formatRupiah(sel.net)}</td>
+                              <td className="border border-gray-400 px-1 py-0.5 text-right whitespace-nowrap">{formatAngka(sel.tiket)}</td>
+                              <td className="border border-gray-400 px-1 py-0.5 text-right whitespace-nowrap">{formatAngka(sel.net)}</td>
                             </Fragment>
                           )
                         })}
-                        <td className="border border-gray-400 px-1 py-0.5 text-right font-bold whitespace-nowrap">{formatRupiah(totalBaris(b))}</td>
+                        <td className="border border-gray-400 px-1 py-0.5 text-right font-bold whitespace-nowrap">{formatAngka(totalBaris(b))}</td>
                       </tr>
                     ))}
                     {halamanTerakhir && (
@@ -426,11 +430,11 @@ function LaporanGabunganBulananContent() {
                         {lokasiList.map((lokasi) => (
                           <Fragment key={lokasi}>
                             <td className="border border-gray-400 px-1 py-1">{totalPerLokasi[lokasi].kursi}</td>
-                            <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(totalPerLokasi[lokasi].tiket)}</td>
-                            <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(totalPerLokasi[lokasi].net)}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalPerLokasi[lokasi].tiket)}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalPerLokasi[lokasi].net)}</td>
                           </Fragment>
                         ))}
-                        <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatRupiah(grandTotal)}</td>
+                        <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(grandTotal)}</td>
                       </tr>
                     )}
                   </tbody>

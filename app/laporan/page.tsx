@@ -9,6 +9,8 @@ import { feePesananAda } from '@/lib/fee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { petaPenjualProfil, hitungBiayaBaris } from '@/lib/laporanFee'
 import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
+// formatAngka = angka tanpa "Rp" (satuan Rp ditulis sekali di pojok kanan atas).
+import { formatAngka } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 type RincianPenumpang = {
@@ -587,6 +589,10 @@ function LaporanContent() {
   const dataRincianAktif = selectedJam && selectedPetugas ? getRincianPenumpang(selectedJam, selectedPetugas) : []
   const jmlDewasa = dataRincianAktif.filter(p => !p.is_balita).length
   const jmlBalita = dataRincianAktif.filter(p => p.is_balita).length
+  // Dewasa dipecah L/P seperti daftar manifest. Penumpang dewasa yang jenis
+  // kelaminnya kosong (data lama) dihitung L supaya L + P selalu = jmlDewasa.
+  const jmlDewasaP = dataRincianAktif.filter(p => !p.is_balita && p.jenis_kelamin === 'P').length
+  const jmlDewasaL = jmlDewasa - jmlDewasaP
 
   return (
     <div className="h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white flex flex-col overflow-hidden print:h-auto print:overflow-visible">
@@ -625,14 +631,19 @@ function LaporanContent() {
 
       <div className="max-w-6xl w-full mx-auto flex flex-col h-full print:h-auto">
         
-        <div className="flex justify-between items-start mb-4 bg-white p-3 md:p-4 rounded shadow-sm border border-gray-200 print-hidden flex-shrink-0">
+        <div className="flex justify-between items-start gap-3 mb-4 bg-white p-3 md:p-4 rounded shadow-sm border border-gray-200 print-hidden flex-shrink-0">
           <div>
             <h1 className="text-lg md:text-2xl font-bold text-gray-900">Laporan Rekapan{judulDaerah}</h1>
             <p className="text-xs md:text-sm font-bold text-blue-600 mt-0.5">{tanggalFormatHeader}</p>
           </div>
-          <button onClick={() => router.push(adalahKolektor(profile) ? '/dashboard/kolektor' : menuKembali ? `/laporan-penjualan-admin?menu=${menuKembali}` : '/laporan-penjualan-admin')} className="text-[10px] md:text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-md font-medium transition">
-            &larr; Kembali
-          </button>
+          <div className="flex flex-col items-end gap-2">
+            {/* Satuan uang ditulis sekali di sini, jadi angka di tabel tidak
+                perlu diawali "Rp" lagi (sama seperti laporan fee). */}
+            <span className="text-[9px] md:text-[11px] text-gray-500 whitespace-nowrap">Semua angka dalam Rp (Rupiah)</span>
+            <button onClick={() => router.push(adalahKolektor(profile) ? '/dashboard/kolektor' : menuKembali ? `/laporan-penjualan-admin?menu=${menuKembali}` : '/laporan-penjualan-admin')} className="text-[10px] md:text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-md font-medium transition">
+              &larr; Kembali
+            </button>
+          </div>
         </div>
 
         {!selectedJam && (
@@ -648,9 +659,12 @@ function LaporanContent() {
               {/* LEVEL 1: REKAP HARIAN */}
               {!selectedJam && (
                 <div className="bg-white rounded shadow border border-gray-200 overflow-hidden mb-6 flex flex-col flex-1 min-h-0">
-                  <div className="bg-blue-600 px-3 md:px-4 py-2 md:py-3 border-b flex justify-between items-center flex-shrink-0">
+                  <div className="bg-blue-600 px-3 md:px-4 py-2 md:py-3 border-b flex justify-between items-center flex-wrap gap-2 flex-shrink-0">
                     <h2 className="text-white font-bold text-xs md:text-base">Laporan Rekapan Harian{judulDaerah}</h2>
-                    <button onClick={() => handlePrint('rekap-harian')} className="bg-white text-blue-700 px-2 md:px-3 py-1 rounded text-[10px] md:text-sm font-bold hover:bg-gray-100">🖨️ Cetak</button>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[9px] md:text-[11px] text-blue-100">Semua angka dalam Rp (Rupiah)</span>
+                      <button onClick={() => handlePrint('rekap-harian')} className="bg-white text-blue-700 px-2 md:px-3 py-1 rounded text-[10px] md:text-sm font-bold hover:bg-gray-100">🖨️ Cetak</button>
+                    </div>
                   </div>
                   
                   <div className="overflow-x-auto flex-1">
@@ -693,12 +707,12 @@ function LaporanContent() {
                             <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{l.total_dewasa_p}</td>
                             <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{l.total_dewasa}</td>
                             <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-emerald-600">{l.total_balita}</td>
-                            <td className="border p-1 text-[10px] md:text-sm font-medium text-left whitespace-nowrap">Rp {l.total_cash.toLocaleString('id-ID')}</td>
-                            <td className="border p-1 text-[10px] md:text-sm font-medium text-left whitespace-nowrap">Rp {l.total_qris.toLocaleString('id-ID')}</td>
-                            <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap text-red-700">{l.total_fee_agen > 0 ? `Rp ${l.total_fee_agen.toLocaleString('id-ID')}` : '-'}</td>
-                            <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap text-red-700">{l.total_fee_platform > 0 ? `Rp ${l.total_fee_platform.toLocaleString('id-ID')}` : '-'}</td>
-                            <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap text-red-700">{l.total_fee_online > 0 ? `Rp ${l.total_fee_online.toLocaleString('id-ID')}` : '-'}</td>
-                            <td className="border p-1 text-[10px] md:text-sm font-bold text-left whitespace-nowrap">Rp {l.total_net.toLocaleString('id-ID')}</td>
+                            <td className="border p-1 text-[10px] md:text-sm font-medium text-right whitespace-nowrap">{formatAngka(l.total_cash)}</td>
+                            <td className="border p-1 text-[10px] md:text-sm font-medium text-right whitespace-nowrap">{formatAngka(l.total_qris)}</td>
+                            <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{l.total_fee_agen > 0 ? formatAngka(l.total_fee_agen) : '-'}</td>
+                            <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{l.total_fee_platform > 0 ? formatAngka(l.total_fee_platform) : '-'}</td>
+                            <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{l.total_fee_online > 0 ? formatAngka(l.total_fee_online) : '-'}</td>
+                            <td className="border p-1 text-[10px] md:text-sm font-bold text-right whitespace-nowrap">{formatAngka(l.total_net)}</td>
                             <td className="border p-1 text-center">
                               <button onClick={() => setSelectedJam(l.jam)} className="bg-blue-100 text-blue-700 px-1 py-0.5 rounded text-[9px] md:text-xs font-bold hover:bg-blue-200">Rincian</button>
                             </td>
@@ -712,12 +726,12 @@ function LaporanContent() {
                           <td className="p-1 border text-[10px] md:text-sm">{totalDewasaP}</td>
                           <td className="p-1 border text-[10px] md:text-sm">{totalDewasa}</td>
                           <td className="p-1 border text-[10px] md:text-sm">{totalBalita}</td>
-                          <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">Rp {totalCashHarian.toLocaleString('id-ID')}</td>
-                          <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">Rp {totalQrisHarian.toLocaleString('id-ID')}</td>
-                          <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">Rp {totalFeeAgenHarian.toLocaleString('id-ID')}</td>
-                          <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">Rp {totalFeePlatformHarian.toLocaleString('id-ID')}</td>
-                          <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">Rp {totalFeeOnlineHarian.toLocaleString('id-ID')}</td>
-                          <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">Rp {totalNetHarian.toLocaleString('id-ID')}</td>
+                          <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalCashHarian)}</td>
+                          <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalQrisHarian)}</td>
+                          <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalFeeAgenHarian)}</td>
+                          <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalFeePlatformHarian)}</td>
+                          <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalFeeOnlineHarian)}</td>
+                          <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalNetHarian)}</td>
                           <td className="p-1 border"></td>
                         </tr>
                       </tfoot>
@@ -736,7 +750,8 @@ function LaporanContent() {
                       <p className="text-[10px] md:text-xs text-blue-100 font-medium mt-0.5">Nama Kapal : {namaKapalJam}</p>
                       <p className="text-[10px] md:text-xs text-blue-100 font-medium">Rute : {ruteJam}</p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[9px] md:text-[11px] text-blue-100">Semua angka dalam Rp (Rupiah)</span>
                       <button onClick={() => handlePrint('rekap-petugas')} className="bg-white text-blue-700 px-2 md:px-3 py-1 rounded text-[10px] md:text-sm font-bold hover:bg-gray-100">🖨️ Cetak</button>
                       <button onClick={() => setSelectedJam(null)} className="bg-blue-700 text-white px-2 md:px-3 py-1 rounded text-[10px] md:text-sm hover:bg-blue-800">&larr; Kembali</button>
                     </div>
@@ -772,12 +787,12 @@ function LaporanContent() {
                             <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{pt.dewasaP}</td>
                             <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{pt.dewasa}</td>
                             <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-emerald-600">{pt.balita}</td>
-                            <td className="border p-1 text-[10px] md:text-sm font-medium text-left whitespace-nowrap">Rp {pt.cash.toLocaleString('id-ID')}</td>
-                            <td className="border p-1 text-[10px] md:text-sm font-medium text-left whitespace-nowrap">Rp {pt.qris.toLocaleString('id-ID')}</td>
-                            <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap text-red-700">{pt.feeAgen > 0 ? `Rp ${pt.feeAgen.toLocaleString('id-ID')}` : '-'}</td>
-                            <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap text-red-700">{pt.feePlatform > 0 ? `Rp ${pt.feePlatform.toLocaleString('id-ID')}` : '-'}</td>
-                            <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap text-red-700">{pt.feeOnline > 0 ? `Rp ${pt.feeOnline.toLocaleString('id-ID')}` : '-'}</td>
-                            <td className="border p-1 text-[10px] md:text-sm font-bold text-left whitespace-nowrap">Rp {pt.net.toLocaleString('id-ID')}</td>
+                            <td className="border p-1 text-[10px] md:text-sm font-medium text-right whitespace-nowrap">{formatAngka(pt.cash)}</td>
+                            <td className="border p-1 text-[10px] md:text-sm font-medium text-right whitespace-nowrap">{formatAngka(pt.qris)}</td>
+                            <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{pt.feeAgen > 0 ? formatAngka(pt.feeAgen) : '-'}</td>
+                            <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{pt.feePlatform > 0 ? formatAngka(pt.feePlatform) : '-'}</td>
+                            <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{pt.feeOnline > 0 ? formatAngka(pt.feeOnline) : '-'}</td>
+                            <td className="border p-1 text-[10px] md:text-sm font-bold text-right whitespace-nowrap">{formatAngka(pt.net)}</td>
                             <td className="border p-1 text-center">
                               <button onClick={() => setSelectedPetugas(pt.nama)} className="bg-green-100 text-green-700 px-1 py-0.5 rounded text-[9px] md:text-xs font-bold hover:bg-green-200 whitespace-nowrap">Rincian</button>
                             </td>
@@ -804,12 +819,12 @@ function LaporanContent() {
                               <td className="p-1 border text-[10px] md:text-sm">{tDewasaP}</td>
                               <td className="p-1 border text-[10px] md:text-sm">{tDewasa}</td>
                               <td className="p-1 border text-[10px] md:text-sm">{tBalita}</td>
-                              <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">Rp {tCash.toLocaleString('id-ID')}</td>
-                              <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">Rp {tQris.toLocaleString('id-ID')}</td>
-                              <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">Rp {tFeeAgen.toLocaleString('id-ID')}</td>
-                              <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">Rp {tFeePlatform.toLocaleString('id-ID')}</td>
-                              <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">Rp {tFeeOnline.toLocaleString('id-ID')}</td>
-                              <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">Rp {tNet.toLocaleString('id-ID')}</td>
+                              <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(tCash)}</td>
+                              <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(tQris)}</td>
+                              <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(tFeeAgen)}</td>
+                              <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(tFeePlatform)}</td>
+                              <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(tFeeOnline)}</td>
+                              <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(tNet)}</td>
                               <td className="p-1 border"></td>
                             </tr>
                           )
@@ -827,13 +842,23 @@ function LaporanContent() {
                   <div className="bg-blue-600 px-3 md:px-4 py-2 md:py-3 border-b flex justify-between items-center flex-wrap gap-2 flex-shrink-0">
                     <div>
                       <h2 className="text-white font-bold text-xs md:text-base truncate">Rincian {selectedPetugas} - Jam {selectedJam}</h2>
-                      <div className="text-[10px] md:text-xs text-blue-100 font-medium mt-0.5 flex flex-col">
-                        <span>Total Penumpang : {dataRincianAktif.length} Orang</span>
-                        <span className="pl-[105px]">Dewasa {jmlDewasa} Orang</span>
-                        <span className="pl-[105px]">Balita {jmlBalita} Orang</span>
+                      {/* Dua baris: TOTAL PENUMPANG berlabel titik dua, rincian
+                          L/P/balita sejajar di bawah angkanya. */}
+                      <div className="text-[10px] md:text-xs text-blue-100 font-medium mt-0.5 grid grid-cols-[115px_8px_1fr] gap-x-1 gap-y-0.5">
+                        <span className="whitespace-nowrap">TOTAL PENUMPANG</span>
+                        <span>:</span>
+                        <span className="whitespace-nowrap">{dataRincianAktif.length} ORANG</span>
+                        <span aria-hidden="true" />
+                        <span aria-hidden="true" />
+                        <span className="flex flex-wrap gap-x-4 whitespace-nowrap">
+                          <span>DEWASA (L) = {jmlDewasaL} ORANG</span>
+                          <span>DEWASA (P) = {jmlDewasaP} ORANG</span>
+                          <span>BALITA = {jmlBalita} ORANG</span>
+                        </span>
                       </div>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[9px] md:text-[11px] text-blue-100">Semua angka dalam Rp (Rupiah)</span>
                       <button onClick={() => handlePrint('rincian-penumpang')} className="bg-white text-blue-700 px-2 md:px-3 py-1 rounded text-[10px] md:text-sm font-bold hover:bg-gray-100">🖨️ Cetak</button>
                       <button onClick={() => setSelectedPetugas(null)} className="bg-blue-700 text-white px-2 md:px-3 py-1 rounded text-[10px] md:text-sm hover:bg-blue-800">&larr; Kembali</button>
                     </div>
@@ -866,12 +891,12 @@ function LaporanContent() {
                                 {p.is_balita && <span className="text-[9px] md:text-[11px] text-orange-600 ml-1">(Balita)</span>}
                               </td>
                               <td className="border p-1 text-[10px] md:text-sm whitespace-nowrap">{potongKode(p.kode_tiket)}</td>
-                              <td className="border p-1 text-[10px] md:text-sm font-bold text-left whitespace-nowrap">{isCash && p.harga > 0 ? `Rp ${p.harga.toLocaleString('id-ID')}` : '-'}</td>
-                              <td className="border p-1 text-[10px] md:text-sm font-bold text-left whitespace-nowrap">{!isCash && p.harga > 0 ? `Rp ${p.harga.toLocaleString('id-ID')}` : '-'}</td>
-                              <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap text-red-700">{p.fee_agen > 0 ? `Rp ${p.fee_agen.toLocaleString('id-ID')}` : '-'}</td>
-                              <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap text-red-700">{p.fee_platform > 0 ? `Rp ${p.fee_platform.toLocaleString('id-ID')}` : '-'}</td>
-                              <td className="border p-1 text-[10px] md:text-sm text-left whitespace-nowrap text-red-700">{p.fee_online > 0 ? `Rp ${p.fee_online.toLocaleString('id-ID')}` : '-'}</td>
-                              <td className="border p-1 text-[10px] md:text-sm font-bold text-left whitespace-nowrap">{p.harga > 0 ? `Rp ${p.net.toLocaleString('id-ID')}` : '-'}</td>
+                              <td className="border p-1 text-[10px] md:text-sm font-bold text-right whitespace-nowrap">{isCash && p.harga > 0 ? formatAngka(p.harga) : '-'}</td>
+                              <td className="border p-1 text-[10px] md:text-sm font-bold text-right whitespace-nowrap">{!isCash && p.harga > 0 ? formatAngka(p.harga) : '-'}</td>
+                              <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{p.fee_agen > 0 ? formatAngka(p.fee_agen) : '-'}</td>
+                              <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{p.fee_platform > 0 ? formatAngka(p.fee_platform) : '-'}</td>
+                              <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{p.fee_online > 0 ? formatAngka(p.fee_online) : '-'}</td>
+                              <td className="border p-1 text-[10px] md:text-sm font-bold text-right whitespace-nowrap">{p.harga > 0 ? formatAngka(p.net) : '-'}</td>
                             </tr>
                           )
                         })}
@@ -881,23 +906,23 @@ function LaporanContent() {
                       <tfoot className="bg-blue-600 text-white font-bold text-center">
                         <tr>
                           <td colSpan={3} className="p-1 border text-[10px] md:text-sm">TOTAL</td>
-                          <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">
-                            Rp {dataRincianAktif.filter(r => r.metode_bayar === 'Cash').reduce((s, x) => s + x.harga, 0).toLocaleString('id-ID')}
+                          <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">
+                            {formatAngka(dataRincianAktif.filter(r => r.metode_bayar === 'Cash').reduce((s, x) => s + x.harga, 0))}
                           </td>
-                          <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">
-                            Rp {dataRincianAktif.filter(r => r.metode_bayar === 'QRIS').reduce((s, x) => s + x.harga, 0).toLocaleString('id-ID')}
+                          <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">
+                            {formatAngka(dataRincianAktif.filter(r => r.metode_bayar === 'QRIS').reduce((s, x) => s + x.harga, 0))}
                           </td>
-                          <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">
-                            Rp {dataRincianAktif.reduce((s, x) => s + x.fee_agen, 0).toLocaleString('id-ID')}
+                          <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">
+                            {formatAngka(dataRincianAktif.reduce((s, x) => s + x.fee_agen, 0))}
                           </td>
-                          <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">
-                            Rp {dataRincianAktif.reduce((s, x) => s + x.fee_platform, 0).toLocaleString('id-ID')}
+                          <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">
+                            {formatAngka(dataRincianAktif.reduce((s, x) => s + x.fee_platform, 0))}
                           </td>
-                          <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">
-                            Rp {dataRincianAktif.reduce((s, x) => s + x.fee_online, 0).toLocaleString('id-ID')}
+                          <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">
+                            {formatAngka(dataRincianAktif.reduce((s, x) => s + x.fee_online, 0))}
                           </td>
-                          <td className="p-1 border text-[10px] md:text-sm text-left whitespace-nowrap">
-                            Rp {dataRincianAktif.reduce((s, x) => s + x.net, 0).toLocaleString('id-ID')}
+                          <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">
+                            {formatAngka(dataRincianAktif.reduce((s, x) => s + x.net, 0))}
                           </td>
                         </tr>
                       </tfoot>
@@ -1055,6 +1080,8 @@ function LaporanContent() {
         {/* ================= TAMPILAN PRINT ================= */}
         
         <div className="hidden print-rekap-harian mt-8">
+          {/* Satuan uang dicetak sekali di pojok kanan atas. */}
+          <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
           <div className="text-center mb-6">
             <h1 className="text-xl font-bold text-gray-900 uppercase">Laporan Rekapan Harian {lokasiTampil || '-'}</h1>
             <div className="text-sm text-left mt-4 grid grid-cols-[100px_10px_1fr] gap-y-1 print-info">
@@ -1093,12 +1120,12 @@ function LaporanContent() {
                   <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{l.total_dewasa_p}</td>
                   <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{l.total_dewasa}</td>
                   <td className="border border-gray-400 px-1 py-1 font-bold text-emerald-700">{l.total_balita}</td>
-                  <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {l.total_cash.toLocaleString('id-ID')}</td>
-                  <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {l.total_qris.toLocaleString('id-ID')}</td>
-                  <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap text-red-700">{l.total_fee_agen > 0 ? `Rp ${l.total_fee_agen.toLocaleString('id-ID')}` : '-'}</td>
-                  <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap text-red-700">{l.total_fee_platform > 0 ? `Rp ${l.total_fee_platform.toLocaleString('id-ID')}` : '-'}</td>
-                  <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap text-red-700">{l.total_fee_online > 0 ? `Rp ${l.total_fee_online.toLocaleString('id-ID')}` : '-'}</td>
-                  <td className="border border-gray-400 px-1 py-1 text-left font-bold whitespace-nowrap">Rp {l.total_net.toLocaleString('id-ID')}</td>
+                  <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(l.total_cash)}</td>
+                  <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(l.total_qris)}</td>
+                  <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap text-red-700">{l.total_fee_agen > 0 ? formatAngka(l.total_fee_agen) : '-'}</td>
+                  <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap text-red-700">{l.total_fee_platform > 0 ? formatAngka(l.total_fee_platform) : '-'}</td>
+                  <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap text-red-700">{l.total_fee_online > 0 ? formatAngka(l.total_fee_online) : '-'}</td>
+                  <td className="border border-gray-400 px-1 py-1 text-right font-bold whitespace-nowrap">{formatAngka(l.total_net)}</td>
                 </tr>
               ))}
               <tr className="font-bold bg-gray-300 text-center text-gray-900">
@@ -1107,12 +1134,12 @@ function LaporanContent() {
                 <td className="border border-gray-400 px-1 py-1">{totalDewasaP}</td>
                 <td className="border border-gray-400 px-1 py-1">{totalDewasa}</td>
                 <td className="border border-gray-400 px-1 py-1">{totalBalita}</td>
-                <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {totalCashHarian.toLocaleString('id-ID')}</td>
-                <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {totalQrisHarian.toLocaleString('id-ID')}</td>
-                <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {totalFeeAgenHarian.toLocaleString('id-ID')}</td>
-                <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {totalFeePlatformHarian.toLocaleString('id-ID')}</td>
-                <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {totalFeeOnlineHarian.toLocaleString('id-ID')}</td>
-                <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {totalNetHarian.toLocaleString('id-ID')}</td>
+                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalCashHarian)}</td>
+                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalQrisHarian)}</td>
+                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalFeeAgenHarian)}</td>
+                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalFeePlatformHarian)}</td>
+                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalFeeOnlineHarian)}</td>
+                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalNetHarian)}</td>
               </tr>
             </tbody>
           </table>
@@ -1120,6 +1147,7 @@ function LaporanContent() {
 
         {selectedJam && (
           <div className="hidden print-rekap-petugas mt-8">
+            <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
             <div className="text-center mb-6">
               <h1 className="text-xl font-bold text-gray-900 uppercase">Rekap Laporan Per Jam {selectedJam}</h1>
               <div className="text-sm text-left mt-4 grid grid-cols-[100px_10px_1fr] gap-y-1 print-info">
@@ -1158,12 +1186,12 @@ function LaporanContent() {
                     <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{pt.dewasaP}</td>
                     <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{pt.dewasa}</td>
                     <td className="border border-gray-400 px-1 py-1 font-bold text-emerald-700">{pt.balita}</td>
-                    <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {pt.cash.toLocaleString('id-ID')}</td>
-                    <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {pt.qris.toLocaleString('id-ID')}</td>
-                    <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap text-red-700">{pt.feeAgen > 0 ? `Rp ${pt.feeAgen.toLocaleString('id-ID')}` : '-'}</td>
-                    <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap text-red-700">{pt.feePlatform > 0 ? `Rp ${pt.feePlatform.toLocaleString('id-ID')}` : '-'}</td>
-                    <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap text-red-700">{pt.feeOnline > 0 ? `Rp ${pt.feeOnline.toLocaleString('id-ID')}` : '-'}</td>
-                    <td className="border border-gray-400 px-1 py-1 text-left font-bold whitespace-nowrap">Rp {pt.net.toLocaleString('id-ID')}</td>
+                    <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(pt.cash)}</td>
+                    <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(pt.qris)}</td>
+                    <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap text-red-700">{pt.feeAgen > 0 ? formatAngka(pt.feeAgen) : '-'}</td>
+                    <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap text-red-700">{pt.feePlatform > 0 ? formatAngka(pt.feePlatform) : '-'}</td>
+                    <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap text-red-700">{pt.feeOnline > 0 ? formatAngka(pt.feeOnline) : '-'}</td>
+                    <td className="border border-gray-400 px-1 py-1 text-right font-bold whitespace-nowrap">{formatAngka(pt.net)}</td>
                   </tr>
                 ))}
                 {(() => {
@@ -1185,12 +1213,12 @@ function LaporanContent() {
                       <td className="border border-gray-400 px-1 py-1">{tDewasaP}</td>
                       <td className="border border-gray-400 px-1 py-1">{tDewasa}</td>
                       <td className="border border-gray-400 px-1 py-1">{tBalita}</td>
-                      <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {tCash.toLocaleString('id-ID')}</td>
-                      <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {tQris.toLocaleString('id-ID')}</td>
-                      <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {tFeeAgen.toLocaleString('id-ID')}</td>
-                      <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {tFeePlatform.toLocaleString('id-ID')}</td>
-                      <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {tFeeOnline.toLocaleString('id-ID')}</td>
-                      <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">Rp {tNet.toLocaleString('id-ID')}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(tCash)}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(tQris)}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(tFeeAgen)}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(tFeePlatform)}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(tFeeOnline)}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(tNet)}</td>
                     </tr>
                   )
                 })()}
@@ -1201,6 +1229,7 @@ function LaporanContent() {
 
         {selectedJam && selectedPetugas && (
           <div className="hidden print-rincian-penumpang mt-8">
+            <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
             <div className="text-center mb-6">
               <h1 className="text-xl font-bold text-gray-900">Rincian Laporan Penjualan - {selectedPetugas}</h1>
               
@@ -1225,14 +1254,16 @@ function LaporanContent() {
                     <td className="align-top whitespace-nowrap">{selectedJam}</td>
                   </tr>
                   <tr>
-                    <td className="align-top whitespace-nowrap pr-4">Total Penumpang</td>
+                    <td className="align-top whitespace-nowrap pr-4">TOTAL PENUMPANG</td>
                     <td className="align-top pr-2">:</td>
-                    <td className="align-top whitespace-nowrap">{dataRincianAktif.length} Orang</td>
+                    <td className="align-top whitespace-nowrap">{dataRincianAktif.length} ORANG</td>
                   </tr>
                   <tr>
                     <td className="align-top"></td>
                     <td className="align-top"></td>
-                    <td className="align-top whitespace-nowrap">Dewasa {jmlDewasa} Orang | Balita {jmlBalita} Orang</td>
+                    <td className="align-top whitespace-nowrap">
+                      DEWASA (L) = {jmlDewasaL} ORANG | DEWASA (P) = {jmlDewasaP} ORANG | BALITA = {jmlBalita} ORANG
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -1263,12 +1294,12 @@ function LaporanContent() {
                         {d.is_balita && <span className="text-xs text-orange-600 ml-1">(Balita)</span>}
                       </td>
                       <td className="border border-gray-400 px-1 py-1 text-xs whitespace-nowrap">{potongKode(d.kode_tiket)}</td>
-                      <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{isCash && d.harga > 0 ? `Rp ${d.harga.toLocaleString('id-ID')}` : '-'}</td>
-                      <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{!isCash && d.harga > 0 ? `Rp ${d.harga.toLocaleString('id-ID')}` : '-'}</td>
-                      <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{d.fee_agen > 0 ? `Rp ${d.fee_agen.toLocaleString('id-ID')}` : '-'}</td>
-                      <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{d.fee_platform > 0 ? `Rp ${d.fee_platform.toLocaleString('id-ID')}` : '-'}</td>
-                      <td className="border border-gray-400 px-1 py-1 text-left whitespace-nowrap">{d.fee_online > 0 ? `Rp ${d.fee_online.toLocaleString('id-ID')}` : '-'}</td>
-                      <td className="border border-gray-400 px-1 py-1 text-left font-bold whitespace-nowrap">{d.harga > 0 ? `Rp ${d.net.toLocaleString('id-ID')}` : '-'}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{!isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{d.fee_agen > 0 ? formatAngka(d.fee_agen) : '-'}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{d.fee_platform > 0 ? formatAngka(d.fee_platform) : '-'}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{d.fee_online > 0 ? formatAngka(d.fee_online) : '-'}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right font-bold whitespace-nowrap">{d.harga > 0 ? formatAngka(d.net) : '-'}</td>
                     </tr>
                   )
                 })}
@@ -1283,12 +1314,12 @@ function LaporanContent() {
                   return (
                     <tr className="font-bold bg-gray-300 text-center text-gray-900">
                       <td colSpan={3} className="border border-gray-400 px-2 py-1 text-left">TOTAL</td>
-                      <td className="border border-gray-400 px-2 py-1 text-left">Rp {totalCash.toLocaleString('id-ID')}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-left">Rp {totalQris.toLocaleString('id-ID')}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-left">Rp {totalFeeAgen.toLocaleString('id-ID')}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-left">Rp {totalFeePlatform.toLocaleString('id-ID')}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-left">Rp {totalFeeOnline.toLocaleString('id-ID')}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-left">Rp {totalNet.toLocaleString('id-ID')}</td>
+                      <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalCash)}</td>
+                      <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalQris)}</td>
+                      <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalFeeAgen)}</td>
+                      <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalFeePlatform)}</td>
+                      <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalFeeOnline)}</td>
+                      <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalNet)}</td>
                     </tr>
                   )
                 })()}

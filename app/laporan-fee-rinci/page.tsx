@@ -153,7 +153,7 @@ function LaporanFeeRinciContent() {
             <p className="text-[10px] md:text-xs font-bold text-red-700 tracking-wide">
               {labelTarif('FEE AGEN', feeMin, feeMax)}
             </p>
-            <p className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rupiah (Rp)</p>
+            <p className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rp (Rupiah)</p>
           </div>
 
           <div className="overflow-x-auto">

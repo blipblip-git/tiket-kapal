@@ -94,7 +94,7 @@ export default function TabelRekapFee({
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 mb-4 overflow-hidden">
       <div className="px-3 py-1.5 bg-red-50 border-b border-red-100 flex flex-wrap items-center gap-x-3">
         <p className="text-[10px] md:text-xs font-bold text-red-700 uppercase tracking-wide">{judul}</p>
-        <p className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rupiah (Rp)</p>
+        <p className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rp (Rupiah)</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-[10px] md:text-sm border-collapse">
