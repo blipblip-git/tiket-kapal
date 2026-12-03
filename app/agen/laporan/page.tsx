@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, type Profile } from '@/lib/supabase'
 import { ambilSemua } from '@/lib/ambilSemua'
 import SpinWarna from '@/components/SpinWarna'
+import { formatAngka } from '@/lib/periode'
 
 type LaporanDetail = {
   id: string
@@ -14,6 +15,8 @@ type LaporanDetail = {
   metode: string
   harga: number
   is_balita: boolean
+  /** 'L' / 'P' dari form penjualan (untuk ringkasan DEWASA L/P). */
+  jenis_kelamin: string | null
 }
 
 type LaporanJam = {
@@ -64,7 +67,7 @@ export default function LaporanAgenPage() {
       supabase
         .from('pesanan')
         .select(`
-          id, nama_penumpang, kode_tiket, is_balita, petugas_jual, created_at,
+          id, nama_penumpang, kode_tiket, is_balita, jenis_kelamin, petugas_jual, created_at,
           jadwal:jadwal_id (harga, rute_asal, rute_tujuan, jam_berangkat, tanggal),
           kursi:kursi_id (nomor_kursi),
           pembayaran:pembayaran (metode)
@@ -136,6 +139,7 @@ export default function LaporanAgenPage() {
         metode,
         harga: harga,
         is_balita: item.is_balita || false,
+        jenis_kelamin: item.jenis_kelamin || null,
       })
     })
 
@@ -178,6 +182,10 @@ export default function LaporanAgenPage() {
 
   const jmlDewasa = dataTerpilih ? dataTerpilih.detail.filter(p => !p.is_balita).length : 0
   const jmlBalita = dataTerpilih ? dataTerpilih.detail.filter(p => p.is_balita).length : 0
+  // Dewasa L/P: penumpang dewasa tanpa jenis kelamin dihitung L supaya
+  // L + P selalu = jmlDewasa.
+  const jmlDewasaP = dataTerpilih ? dataTerpilih.detail.filter(p => !p.is_balita && p.jenis_kelamin === 'P').length : 0
+  const jmlDewasaL = jmlDewasa - jmlDewasaP
 
   return (
     <div className="h-[100dvh] w-full bg-gray-100 flex flex-col overflow-hidden print:h-auto print:overflow-visible print:bg-white print:block">
@@ -242,10 +250,13 @@ export default function LaporanAgenPage() {
                 <p className="p-4 text-center text-gray-600 text-xs md:text-base">Tidak ada penjualan di tanggal ini.</p>
               ) : (
                 <>
-                  <div className="bg-blue-600 px-3 py-2 md:px-4 md:py-3 flex justify-between items-center flex-shrink-0">
+                  <div className="bg-blue-600 px-3 py-2 md:px-4 md:py-3 flex justify-between items-center flex-wrap gap-2 flex-shrink-0">
                     <h2 className="text-white font-bold text-[10px] md:text-base">Rekapan Penjualan</h2>
                     <span className="text-white font-medium text-[9px] md:text-sm">{teksRute}</span>
-                    <button onClick={() => handlePrint('rekap')} className="bg-white text-blue-700 px-2 py-0.5 md:px-4 md:py-1.5 rounded text-[9px] md:text-sm font-bold hover:bg-gray-100">🖨️ Cetak</button>
+                    <div className="flex items-center gap-1 md:gap-2">
+                      <span className="text-[9px] md:text-[11px] text-blue-100">Semua angka dalam Rp (Rupiah)</span>
+                      <button onClick={() => handlePrint('rekap')} className="bg-white text-blue-700 px-2 py-0.5 md:px-4 md:py-1.5 rounded text-[9px] md:text-sm font-bold hover:bg-gray-100">🖨️ Cetak</button>
+                    </div>
                   </div>
                   
                   <div className="overflow-x-auto">
@@ -268,9 +279,9 @@ export default function LaporanAgenPage() {
                           <tr key={l.jam} className="border-b last:border-0 hover:bg-gray-50 text-center">
                             <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 border border-gray-300">{l.jam}</td>
                             <td className="px-1 py-1 md:px-4 md:py-2 text-blue-600 font-bold border border-gray-300">{l.total_penumpang}</td>
-                            <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300">Rp {l.total_cash.toLocaleString('id-ID')}</td>
-                            <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300">Rp {l.total_qris.toLocaleString('id-ID')}</td>
-                            <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 border border-gray-300">Rp {l.total_pendapatan.toLocaleString('id-ID')}</td>
+                            <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300 text-right">{formatAngka(l.total_cash)}</td>
+                            <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300 text-right">{formatAngka(l.total_qris)}</td>
+                            <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 border border-gray-300 text-right">{formatAngka(l.total_pendapatan)}</td>
                             <td className="px-1 py-1 md:px-4 md:py-2 text-center border border-gray-300">
                               <button onClick={() => setJamTerpilih(l.jam)} className="bg-green-100 text-green-800 px-1.5 py-0.5 md:px-3 md:py-1 rounded text-[8px] md:text-xs font-bold hover:bg-green-200">Rinci</button>
                             </td>
@@ -281,9 +292,9 @@ export default function LaporanAgenPage() {
                         <tr>
                           <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">TOTAL</td>
                           <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">{grandTotal.penumpang}</td>
-                          <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">Rp {grandTotal.cash.toLocaleString('id-ID')}</td>
-                          <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">Rp {grandTotal.qris.toLocaleString('id-ID')}</td>
-                          <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">Rp {grandTotal.pendapatan.toLocaleString('id-ID')}</td>
+                          <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 text-right">{formatAngka(grandTotal.cash)}</td>
+                          <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 text-right">{formatAngka(grandTotal.qris)}</td>
+                          <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 text-right">{formatAngka(grandTotal.pendapatan)}</td>
                           <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700"></td>
                         </tr>
                       </tfoot>
@@ -299,13 +310,24 @@ export default function LaporanAgenPage() {
               <div className="bg-blue-600 px-3 py-2 md:px-4 md:py-3 flex justify-between items-center flex-wrap gap-2">
                 <div>
                   <h2 className="text-white font-bold text-[10px] md:text-base">Rincian Jam {jamTerpilih}</h2>
-                  <div className="text-[10px] md:text-xs text-blue-100 font-medium mt-0.5 flex flex-col">
-                    <span>Total Penumpang : {dataTerpilih.detail.length} Orang</span>
-                    <span className="pl-[105px]">Dewasa {jmlDewasa} Orang | Balita {jmlBalita} Orang</span>
+                  {/* Dua baris: TOTAL PENUMPANG berlabel titik dua, rincian
+                      L/P/balita sejajar di bawah angkanya. */}
+                  <div className="text-[10px] md:text-xs text-blue-100 font-medium mt-0.5 grid grid-cols-[115px_8px_1fr] gap-x-1 gap-y-0.5">
+                    <span className="whitespace-nowrap">TOTAL PENUMPANG</span>
+                    <span>:</span>
+                    <span className="whitespace-nowrap">{dataTerpilih.detail.length} ORANG</span>
+                    <span aria-hidden="true" />
+                    <span aria-hidden="true" />
+                    <span className="flex flex-wrap gap-x-4 whitespace-nowrap">
+                      <span>DEWASA (L) = {jmlDewasaL} ORANG</span>
+                      <span>DEWASA (P) = {jmlDewasaP} ORANG</span>
+                      <span>BALITA = {jmlBalita} ORANG</span>
+                    </span>
                   </div>
                 </div>
                 <span className="text-white font-medium text-[9px] md:text-sm">{teksRute}</span>
-                <div className="flex gap-1 md:gap-2 flex-shrink-0">
+                <div className="flex items-center gap-1 md:gap-2 flex-shrink-0">
+                  <span className="text-[9px] md:text-[11px] text-blue-100">Semua angka dalam Rp (Rupiah)</span>
                   <button onClick={() => handlePrint('rincian')} className="bg-white text-blue-700 px-2 py-0.5 md:px-4 md:py-1.5 rounded text-[9px] md:text-sm font-bold">🖨️ Cetak</button>
                   <button onClick={() => setJamTerpilih(null)} className="bg-blue-700 text-white px-2 py-0.5 md:px-4 md:py-1.5 rounded text-[9px] md:text-sm font-bold">&larr; Kembali</button>
                 </div>
@@ -333,9 +355,9 @@ export default function LaporanAgenPage() {
                             {d.is_balita && <span className="text-[8px] md:text-[10px] text-orange-600 ml-1">(Balita)</span>}
                           </td>
                           <td className="px-1 py-1 md:px-4 md:py-2 text-gray-800 border border-gray-300">{potongKode(d.kode_tiket)}</td>
-                          <td className="px-1 py-1 md:px-4 md:py-2 text-gray-900 border border-gray-300">{isCash && d.harga > 0 ? `Rp ${d.harga.toLocaleString('id-ID')}` : '-'}</td>
-                          <td className="px-1 py-1 md:px-4 md:py-2 text-gray-900 border border-gray-300">{!isCash && d.harga > 0 ? `Rp ${d.harga.toLocaleString('id-ID')}` : '-'}</td>
-                          <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 border border-gray-300">{d.harga > 0 ? `Rp ${d.harga.toLocaleString('id-ID')}` : '-'}</td>
+                          <td className="px-1 py-1 md:px-4 md:py-2 text-gray-900 border border-gray-300 text-right">{isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
+                          <td className="px-1 py-1 md:px-4 md:py-2 text-gray-900 border border-gray-300 text-right">{!isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
+                          <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 border border-gray-300 text-right">{d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
                         </tr>
                       )
                     })}
@@ -343,9 +365,9 @@ export default function LaporanAgenPage() {
                   <tfoot className="bg-blue-600 text-white font-bold text-center">
                     <tr>
                       <td colSpan={3} className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 text-right">TOTAL</td>
-                      <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">Rp {dataTerpilih.total_cash.toLocaleString('id-ID')}</td>
-                      <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">Rp {dataTerpilih.total_qris.toLocaleString('id-ID')}</td>
-                      <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">Rp {dataTerpilih.total_pendapatan.toLocaleString('id-ID')}</td>
+                      <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 text-right">{formatAngka(dataTerpilih.total_cash)}</td>
+                      <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 text-right">{formatAngka(dataTerpilih.total_qris)}</td>
+                      <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 text-right">{formatAngka(dataTerpilih.total_pendapatan)}</td>
                     </tr>
                   </tfoot>
                 </table>
@@ -359,6 +381,7 @@ export default function LaporanAgenPage() {
       
       {/* PRINT REKAP */}
       <div className="hidden print-rekap-only">
+        <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
         <div className="text-center mb-6">
           <h1 className="text-xl font-bold text-gray-900">Rekapan Laporan Penjualan {teksRute}</h1>
           <div className="text-sm text-left mt-4 grid grid-cols-[100px_10px_1fr] gap-y-1">
@@ -385,17 +408,17 @@ export default function LaporanAgenPage() {
               <tr key={l.jam} className="text-center text-gray-900">
                 <td className="border border-gray-400 px-2 py-1 font-bold">{l.jam}</td>
                 <td className="border border-gray-400 px-2 py-1">{l.total_penumpang}</td>
-                <td className="border border-gray-400 px-2 py-1 text-right">Rp {l.total_cash.toLocaleString('id-ID')}</td>
-                <td className="border border-gray-400 px-2 py-1 text-right">Rp {l.total_qris.toLocaleString('id-ID')}</td>
-                <td className="border border-gray-400 px-2 py-1 text-right font-bold">Rp {l.total_pendapatan.toLocaleString('id-ID')}</td>
+                <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(l.total_cash)}</td>
+                <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(l.total_qris)}</td>
+                <td className="border border-gray-400 px-2 py-1 text-right font-bold">{formatAngka(l.total_pendapatan)}</td>
               </tr>
             ))}
             <tr className="font-bold bg-gray-300 text-center text-gray-900">
               <td className="border border-gray-400 px-2 py-1">TOTAL</td>
               <td className="border border-gray-400 px-2 py-1">{grandTotal.penumpang}</td>
-              <td className="border border-gray-400 px-2 py-1 text-right">Rp {grandTotal.cash.toLocaleString('id-ID')}</td>
-              <td className="border border-gray-400 px-2 py-1 text-right">Rp {grandTotal.qris.toLocaleString('id-ID')}</td>
-              <td className="border border-gray-400 px-2 py-1 text-right">Rp {grandTotal.pendapatan.toLocaleString('id-ID')}</td>
+              <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(grandTotal.cash)}</td>
+              <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(grandTotal.qris)}</td>
+              <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(grandTotal.pendapatan)}</td>
             </tr>
           </tbody>
         </table>
@@ -404,6 +427,7 @@ export default function LaporanAgenPage() {
       {/* PRINT RINCIAN */}
       {dataTerpilih && (
         <div className="hidden print-rincian-only">
+          <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
           <div className="text-center mb-6">
             <h1 className="text-xl font-bold text-gray-900">Rincian Laporan Penjualan {teksRute}</h1>
             
@@ -433,14 +457,16 @@ export default function LaporanAgenPage() {
                   <td className="align-top whitespace-nowrap">{jamTerpilih}</td>
                 </tr>
                 <tr>
-                  <td className="align-top whitespace-nowrap pr-4">Total Penumpang</td>
+                  <td className="align-top whitespace-nowrap pr-4">TOTAL PENUMPANG</td>
                   <td className="align-top pr-2">:</td>
-                  <td className="align-top whitespace-nowrap">{dataTerpilih.detail.length} Orang</td>
+                  <td className="align-top whitespace-nowrap">{dataTerpilih.detail.length} ORANG</td>
                 </tr>
                 <tr>
                   <td className="align-top"></td>
                   <td className="align-top"></td>
-                  <td className="align-top whitespace-nowrap">Dewasa {jmlDewasa} Orang | Balita {jmlBalita} Orang</td>
+                  <td className="align-top whitespace-nowrap">
+                    DEWASA (L) = {jmlDewasaL} ORANG | DEWASA (P) = {jmlDewasaP} ORANG | BALITA = {jmlBalita} ORANG
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -468,17 +494,17 @@ export default function LaporanAgenPage() {
                       {d.is_balita && <span className="text-xs text-orange-600 ml-1">(Balita)</span>}
                     </td>
                     <td className="border border-gray-400 px-2 py-1 text-xs">{potongKode(d.kode_tiket)}</td>
-                    <td className="border border-gray-400 px-2 py-1 text-right">{isCash && d.harga > 0 ? `Rp ${d.harga.toLocaleString('id-ID')}` : '-'}</td>
-                    <td className="border border-gray-400 px-2 py-1 text-right">{!isCash && d.harga > 0 ? `Rp ${d.harga.toLocaleString('id-ID')}` : '-'}</td>
-                    <td className="border border-gray-400 px-2 py-1 text-right font-bold">{d.harga > 0 ? `Rp ${d.harga.toLocaleString('id-ID')}` : '-'}</td>
+                    <td className="border border-gray-400 px-2 py-1 text-right">{isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
+                    <td className="border border-gray-400 px-2 py-1 text-right">{!isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
+                    <td className="border border-gray-400 px-2 py-1 text-right font-bold">{d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
                   </tr>
                 )
               })}
               <tr className="font-bold bg-gray-300 text-center text-gray-900">
                 <td colSpan={3} className="border border-gray-400 px-2 py-1 text-right">TOTAL</td>
-                <td className="border border-gray-400 px-2 py-1 text-right">Rp {dataTerpilih.total_cash.toLocaleString('id-ID')}</td>
-                <td className="border border-gray-400 px-2 py-1 text-right">Rp {dataTerpilih.total_qris.toLocaleString('id-ID')}</td>
-                <td className="border border-gray-400 px-2 py-1 text-right">Rp {dataTerpilih.total_pendapatan.toLocaleString('id-ID')}</td>
+                <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(dataTerpilih.total_cash)}</td>
+                <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(dataTerpilih.total_qris)}</td>
+                <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(dataTerpilih.total_pendapatan)}</td>
               </tr>
             </tbody>
           </table>
