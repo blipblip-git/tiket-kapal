@@ -17,7 +17,6 @@ import {
   NAMA_BULAN,
   bulanSekarang,
   formatAngka,
-  formatRupiah,
   formatTanggalPendek,
   labelBulan,
   parseBulan

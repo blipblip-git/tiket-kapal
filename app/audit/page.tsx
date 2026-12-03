@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile, type AuditLog } from '@/lib/supabase'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import { formatAngka } from '@/lib/periode'
 
 type DetailPenumpang = {
   nama: string
@@ -127,7 +128,7 @@ export default function AuditPage() {
                   </div>
                   <div className="text-gray-800">
                     <span className="text-gray-500">Rute / Jumlah :</span>{' '}
-                    {d.rute} / <b className="text-blue-600">Rp {p.jumlah.toLocaleString('id-ID')}</b>
+                    {d.rute} / <b className="text-blue-600">{formatAngka(p.jumlah)}</b>
                   </div>
                 </div>
               ))}
@@ -136,7 +137,7 @@ export default function AuditPage() {
             <div className="pt-2 border-t border-gray-200 text-sm">
               <span className="text-gray-700">Total Transaksi: </span>
               <b className="text-blue-600 text-base">
-                Rp {total.toLocaleString('id-ID')}
+                {formatAngka(total)}
               </b>
               <span className="text-xs text-gray-500"> ({jumlahTiket} tiket)</span>
             </div>
@@ -152,7 +153,7 @@ export default function AuditPage() {
           </div>
           <div className="text-gray-800">
             <span className="text-gray-500">Rute / Jumlah :</span>{' '}
-            {d.rute} / <b className="text-blue-600">Rp {(d.jumlah || 0).toLocaleString('id-ID')}</b>
+            {d.rute} / <b className="text-blue-600">{formatAngka((d.jumlah || 0))}</b>
           </div>
         </div>
       )
@@ -204,9 +205,12 @@ export default function AuditPage() {
               Semua aksi finansial yang dilakukan petugas
             </p>
           </div>
-          <button onClick={() => router.push('/dashboard')} className="text-sm text-blue-600 hover:underline px-2 font-medium">
-            ← Kembali
-          </button>
+          <div className="flex flex-col items-end gap-1">
+            <p className="text-[9px] md:text-[11px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
+            <button onClick={() => router.push('/dashboard')} className="text-sm text-blue-600 hover:underline px-2 font-medium">
+              ← Kembali
+            </button>
+          </div>
         </div>
 
         {/* FILTER */}
@@ -251,7 +255,7 @@ export default function AuditPage() {
             <p className="text-sm text-gray-900">
               Total Pendapatan (cash):{' '}
               <b className="text-blue-600 text-base">
-                Rp {totalKeseluruhan.toLocaleString('id-ID')}
+                {formatAngka(totalKeseluruhan)}
               </b>
             </p>
           )}

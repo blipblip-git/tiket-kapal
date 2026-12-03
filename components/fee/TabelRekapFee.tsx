@@ -135,35 +135,35 @@ export default function TabelRekapFee({
                   {b.kode ? <span className="text-[9px] md:text-[11px] text-gray-500"> / {b.kode}</span> : null}
                 </td>
                 <td className="px-2 py-1.5 text-left text-gray-700">{b.kolom3}</td>
-                <td className="px-2 py-1.5 text-left text-gray-900">{b.tiketCash || '-'}</td>
-                <td className="px-2 py-1.5 text-left text-gray-900">
+                <td className="px-2 py-1.5 text-right text-gray-900">{b.tiketCash || '-'}</td>
+                <td className="px-2 py-1.5 text-right text-gray-900 whitespace-nowrap">
                   {b.tiketCash > 0 ? formatAngka(b.nilaiCash) : '-'}
                 </td>
-                <td className="px-2 py-1.5 text-left text-gray-900">{b.tiketQris || '-'}</td>
-                <td className="px-2 py-1.5 text-left text-gray-900">
+                <td className="px-2 py-1.5 text-right text-gray-900">{b.tiketQris || '-'}</td>
+                <td className="px-2 py-1.5 text-right text-gray-900 whitespace-nowrap">
                   {b.tiketQris > 0 ? formatAngka(b.nilaiQris) : '-'}
                 </td>
-                <td className="px-2 py-1.5 text-left font-bold text-red-700">{formatAngka(b.fee)}</td>
-                <td className="px-2 py-1.5 text-left font-bold text-red-700">{formatAngka(b.feePlatform)}</td>
+                <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(b.fee)}</td>
+                <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(b.feePlatform)}</td>
                 {tampilOnline && (
-                  <td className="px-2 py-1.5 text-left font-bold text-red-700">{formatAngka(b.feeOnline)}</td>
+                  <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(b.feeOnline)}</td>
                 )}
-                <td className="px-2 py-1.5 text-left font-bold text-gray-900">{formatAngka(b.bersih)}</td>
+                <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(b.bersih)}</td>
               </tr>
             ))}
             <tr className="border-t-2 border-gray-300 bg-gray-50">
               <td colSpan={2} className="px-2 py-1.5 text-left font-bold text-gray-900">{labelTotal}</td>
               <td className="px-2 py-1.5 text-left text-[9px] md:text-xs text-gray-600">{catatanTotal}</td>
-              <td className="px-2 py-1.5 text-left font-bold text-gray-900">{total.tiketCash}</td>
-              <td className="px-2 py-1.5 text-left font-bold text-gray-900">{formatAngka(total.nilaiCash)}</td>
-              <td className="px-2 py-1.5 text-left font-bold text-gray-900">{total.tiketQris}</td>
-              <td className="px-2 py-1.5 text-left font-bold text-gray-900">{formatAngka(total.nilaiQris)}</td>
-              <td className="px-2 py-1.5 text-left font-bold text-red-700">{formatAngka(total.fee)}</td>
-              <td className="px-2 py-1.5 text-left font-bold text-red-700">{formatAngka(total.feePlatform)}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900">{total.tiketCash}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(total.nilaiCash)}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900">{total.tiketQris}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(total.nilaiQris)}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(total.fee)}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(total.feePlatform)}</td>
               {tampilOnline && (
-                <td className="px-2 py-1.5 text-left font-bold text-red-700">{formatAngka(total.feeOnline)}</td>
+                <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(total.feeOnline)}</td>
               )}
-              <td className="px-2 py-1.5 text-left font-bold text-gray-900">{formatAngka(total.bersih)}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(total.bersih)}</td>
             </tr>
           </tbody>
         </table>

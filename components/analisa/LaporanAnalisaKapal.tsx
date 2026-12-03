@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { Profile } from '@/lib/supabase'
-import { bulanSekarang, formatRupiah, labelBulan, parseBulan } from '@/lib/periode'
+import { bulanSekarang, formatAngka, labelBulan, parseBulan } from '@/lib/periode'
 import {
   formatPersen,
   labelTanggal,
@@ -99,13 +99,16 @@ export default function LaporanAnalisaKapal({
                 Peringkat penjualan setiap kapal beserta kontribusinya.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button onClick={handlePrint} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded text-xs md:text-sm font-bold transition shadow-sm">
-                🖨️ Cetak
-              </button>
-              <button onClick={() => router.push('/laporan-analisa?menu=kapal')} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-xs md:text-sm font-bold transition">
-                &larr; Kembali
-              </button>
+            <div className="flex flex-col items-end gap-1">
+              <p className="text-[9px] md:text-[11px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={handlePrint} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded text-xs md:text-sm font-bold transition shadow-sm">
+                  🖨️ Cetak
+                </button>
+                <button onClick={() => router.push('/laporan-analisa?menu=kapal')} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-xs md:text-sm font-bold transition">
+                  &larr; Kembali
+                </button>
+              </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-gray-100">
@@ -131,7 +134,7 @@ export default function LaporanAnalisaKapal({
               </>
             )}
             <span className="text-xs text-gray-500 ml-auto">
-              Total: <b className="text-gray-900">{formatRupiah(total)}</b>
+              Total: <b className="text-gray-900">{formatAngka(total)}</b>
               {' • '}
               {baris.length} kapal
             </span>
@@ -139,6 +142,7 @@ export default function LaporanAnalisaKapal({
         </div>
 
         <div className="hidden print:block text-center mb-4">
+          <p className="text-[10px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
           <h1 className="text-xl font-bold text-gray-900">LAPORAN ANALISA PENJUALAN KAPAL PER {mode === 'harian' ? 'HARI' : 'BULAN'}</h1>
           <p className="text-sm text-gray-700 mt-1">
             {mode === 'harian' ? `Tanggal : ${labelTanggal(tanggal)}` : `Bulan : ${labelBulan(bulan)}`}
@@ -161,10 +165,10 @@ export default function LaporanAnalisaKapal({
           <>
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-2.5 mb-3 flex flex-wrap gap-x-5 gap-y-1 text-[10px] md:text-xs print:shadow-none">
               {tertinggi && (
-                <span className="text-green-700">Tertinggi: <b>{tertinggi.nama}</b> ({formatRupiah(tertinggi.penjualan)})</span>
+                <span className="text-green-700">Tertinggi: <b>{tertinggi.nama}</b> ({formatAngka(tertinggi.penjualan)})</span>
               )}
               {terendah && (
-                <span className="text-red-700">Terendah: <b>{terendah.nama}</b> ({formatRupiah(terendah.penjualan)})</span>
+                <span className="text-red-700">Terendah: <b>{terendah.nama}</b> ({formatAngka(terendah.penjualan)})</span>
               )}
             </div>
 
@@ -193,7 +197,7 @@ export default function LaporanAnalisaKapal({
                         <td className="border p-2 text-[9px] md:text-xs text-center">{kapal.hari}</td>
                       )}
                       <td className="border p-2 text-[9px] md:text-xs text-center">{kapal.tiket}</td>
-                      <td className="border p-2 text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(kapal.penjualan)}</td>
+                      <td className="border p-2 text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(kapal.penjualan)}</td>
                       <td className="border p-2 text-[9px] md:text-xs text-right font-bold">{formatPersen(kapal.persentase)}</td>
                     </tr>
                   ))}
@@ -204,7 +208,7 @@ export default function LaporanAnalisaKapal({
                     <td className="border p-2 text-[9px] md:text-xs">{baris.length} kapal</td>
                     {mode === 'bulanan' && <td className="border p-2 text-[9px] md:text-xs" />}
                     <td className="border p-2 text-[9px] md:text-xs text-center">{hasil?.totalTiket || 0}</td>
-                    <td className="border p-2 text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(total)}</td>
+                    <td className="border p-2 text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(total)}</td>
                     <td className="border p-2 text-[9px] md:text-xs text-right">{total > 0 ? '100%' : '0%'}</td>
                   </tr>
                 </tfoot>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { Profile } from '@/lib/supabase'
-import { bulanSekarang, formatRupiah, labelBulan, parseBulan } from '@/lib/periode'
+import { bulanSekarang, formatAngka, labelBulan, parseBulan } from '@/lib/periode'
 import {
   formatPersen,
   muatAnalisaPenjualanBulanan,
@@ -90,13 +90,16 @@ export default function LaporanAnalisaPenjualanBulanan({ profile }: { profile: P
                 Perbandingan penjualan online, agen, dan petugas di semua daerah.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button onClick={handlePrint} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded text-xs md:text-sm font-bold transition shadow-sm">
-                🖨️ Cetak
-              </button>
-              <button onClick={() => router.push('/laporan-analisa?menu=penjualan')} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-xs md:text-sm font-bold transition">
-                &larr; Kembali
-              </button>
+            <div className="flex flex-col items-end gap-1">
+              <p className="text-[9px] md:text-[11px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={handlePrint} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded text-xs md:text-sm font-bold transition shadow-sm">
+                  🖨️ Cetak
+                </button>
+                <button onClick={() => router.push('/laporan-analisa?menu=penjualan')} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-xs md:text-sm font-bold transition">
+                  &larr; Kembali
+                </button>
+              </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-gray-100">
@@ -108,7 +111,7 @@ export default function LaporanAnalisaPenjualanBulanan({ profile }: { profile: P
               className="border rounded px-2 py-1 text-xs md:text-sm text-gray-900"
             />
             <span className="text-xs text-gray-500 ml-auto">
-              Total: <b className="text-gray-900">{formatRupiah(grandTotal)}</b>
+              Total: <b className="text-gray-900">{formatAngka(grandTotal)}</b>
               {' • '}
               {daerah.length} daerah
             </span>
@@ -116,6 +119,7 @@ export default function LaporanAnalisaPenjualanBulanan({ profile }: { profile: P
         </div>
 
         <div className="hidden print:block text-center mb-3">
+          <p className="text-[10px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
           <h1 className="text-xl font-bold text-gray-900">LAPORAN ANALISA PENJUALAN PER BULAN</h1>
           <p className="text-sm text-gray-700 mt-1">Bulan : {labelBulan(bulan)}</p>
         </div>
@@ -132,16 +136,16 @@ export default function LaporanAnalisaPenjualanBulanan({ profile }: { profile: P
           <>
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-2.5 mb-3 flex flex-wrap gap-x-5 gap-y-1 text-[10px] md:text-xs print:shadow-none">
               {daerahTertinggi && (
-                <span className="text-green-700">Daerah tertinggi: <b>{daerahTertinggi}</b> ({formatRupiah(totalPerDaerah[daerahTertinggi] || 0)})</span>
+                <span className="text-green-700">Daerah tertinggi: <b>{daerahTertinggi}</b> ({formatAngka(totalPerDaerah[daerahTertinggi] || 0)})</span>
               )}
               {daerahTerendah && (
-                <span className="text-red-700">Daerah terendah: <b>{daerahTerendah}</b> ({formatRupiah(totalPerDaerah[daerahTerendah] || 0)})</span>
+                <span className="text-red-700">Daerah terendah: <b>{daerahTerendah}</b> ({formatAngka(totalPerDaerah[daerahTerendah] || 0)})</span>
               )}
               {kategoriTertinggi && (
-                <span className="text-blue-700">Jenis penjualan tertinggi: <b>{kategoriTertinggi.label}</b> ({formatRupiah(kategoriTertinggi.total)})</span>
+                <span className="text-blue-700">Jenis penjualan tertinggi: <b>{kategoriTertinggi.label}</b> ({formatAngka(kategoriTertinggi.total)})</span>
               )}
               {kategoriTerendah && (
-                <span className="text-orange-700">Jenis penjualan terendah: <b>{kategoriTerendah.label}</b> ({formatRupiah(kategoriTerendah.total)})</span>
+                <span className="text-orange-700">Jenis penjualan terendah: <b>{kategoriTerendah.label}</b> ({formatAngka(kategoriTerendah.total)})</span>
               )}
             </div>
 
@@ -162,10 +166,10 @@ export default function LaporanAnalisaPenjualanBulanan({ profile }: { profile: P
                       <td className="border p-2 text-[9px] md:text-xs font-bold sticky left-0 bg-white">{kategori.label}</td>
                       {daerah.map((nama) => (
                         <td key={nama} className="border p-2 text-[9px] md:text-xs text-right whitespace-nowrap">
-                          {formatRupiah(kategori.perDaerah[nama] || 0)}
+                          {formatAngka(kategori.perDaerah[nama] || 0)}
                         </td>
                       ))}
-                      <td className="border p-2 text-[9px] md:text-xs text-right font-bold whitespace-nowrap">{formatRupiah(kategori.total)}</td>
+                      <td className="border p-2 text-[9px] md:text-xs text-right font-bold whitespace-nowrap">{formatAngka(kategori.total)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -173,9 +177,9 @@ export default function LaporanAnalisaPenjualanBulanan({ profile }: { profile: P
                   <tr className="bg-blue-600 text-white">
                     <td className="border p-2 text-[9px] md:text-xs sticky left-0 bg-blue-600">TOTAL</td>
                     {daerah.map((nama) => (
-                      <td key={nama} className="border p-2 text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(totalPerDaerah[nama] || 0)}</td>
+                      <td key={nama} className="border p-2 text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalPerDaerah[nama] || 0)}</td>
                     ))}
-                    <td className="border p-2 text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(grandTotal)}</td>
+                    <td className="border p-2 text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(grandTotal)}</td>
                   </tr>
                   <tr className="bg-amber-100 text-gray-900">
                     <td className="border p-2 text-[9px] md:text-xs sticky left-0 bg-amber-100">%</td>

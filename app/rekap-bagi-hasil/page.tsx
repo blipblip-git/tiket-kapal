@@ -7,6 +7,7 @@ import { feePesananAda, feePlatformBaris } from '@/lib/fee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import { formatAngka } from '@/lib/periode'
 
 type LaporanBulanan = {
   bulan: string
@@ -321,14 +322,18 @@ function RekapBagiHasilContent() {
               Laporan pendapatan fee sistem{profile.nama_perusahaan ? ` — ${profile.nama_perusahaan}` : (profile.nama ? ` — ${profile.nama}` : '')}
             </p>
           </div>
-          <button onClick={() => router.push('/dashboard-superadmin')} className="text-sm text-blue-600 hover:underline">
-            &larr; Kembali ke Dashboard
-          </button>
+          <div className="flex flex-col items-end gap-1">
+            <p className="text-[9px] md:text-[11px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
+            <button onClick={() => router.push('/dashboard-superadmin')} className="text-sm text-blue-600 hover:underline">
+              &larr; Kembali ke Dashboard
+            </button>
+          </div>
         </div>
 
         {/* TINGKAT 1: TABEL BULANAN */}
         <div className="bg-white p-8 rounded shadow print:shadow-none print:p-0 mb-8 print-semua">
-          <h2 className="text-xl font-bold text-center mb-6 text-gray-900">REKAPAN FEE PLATFORM (BULANAN)</h2>
+          <h2 className="text-xl font-bold text-center text-gray-900">REKAPAN FEE PLATFORM (BULANAN)</h2>
+          <p className="mb-5 text-right text-[10px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
 
           <table className="w-full text-sm border-collapse border border-gray-400">
             <thead>
@@ -350,8 +355,8 @@ function RekapBagiHasilContent() {
                   <tr key={l.bulan} className="text-gray-800 hover:bg-gray-50">
                     <td className="border border-gray-400 px-3 py-2 text-center font-bold">{l.bulan}</td>
                     <td className="border border-gray-400 px-3 py-2 text-center">{l.total_tiket} Tiket</td>
-                    <td className="border border-gray-400 px-3 py-2 text-center">Rp {l.fee_per_tiket.toLocaleString('id-ID')}</td>
-                    <td className="border border-gray-400 px-3 py-2 text-right font-bold text-blue-700">Rp {l.total_fee.toLocaleString('id-ID')}</td>
+                    <td className="border border-gray-400 px-3 py-2 text-right">{formatAngka(l.fee_per_tiket)}</td>
+                    <td className="border border-gray-400 px-3 py-2 text-right font-bold text-blue-700">{formatAngka(l.total_fee)}</td>
                     <td className="border border-gray-400 px-3 py-2 text-center print-hidden">
                       <button 
                         onClick={() => handleLihatBulan(l.bulan)}
@@ -388,6 +393,7 @@ function RekapBagiHasilContent() {
               </div>
             </div>
             
+            <p className="mb-2 text-right text-[10px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
             <div className="mb-6 text-sm grid grid-cols-[80px_10px_1fr] gap-y-1 text-gray-800">
               <span>Bulan</span><span>:</span><span className="font-bold">{bulanDipilih}</span>
             </div>
@@ -407,8 +413,8 @@ function RekapBagiHasilContent() {
                   <tr key={l.tanggal} className="text-gray-800">
                     <td className="border border-gray-400 px-3 py-2 text-center">{l.tanggal}</td>
                     <td className="border border-gray-400 px-3 py-2 text-center">{l.total_tiket}</td>
-                    <td className="border border-gray-400 px-3 py-2 text-center">Rp {l.fee_per_tiket.toLocaleString('id-ID')}</td>
-                    <td className="border border-gray-400 px-3 py-2 text-right">Rp {l.total_fee.toLocaleString('id-ID')}</td>
+                    <td className="border border-gray-400 px-3 py-2 text-right">{formatAngka(l.fee_per_tiket)}</td>
+                    <td className="border border-gray-400 px-3 py-2 text-right">{formatAngka(l.total_fee)}</td>
                     <td className="border border-gray-400 px-3 py-2 text-center print-hidden">
                       <button 
                         onClick={() => handleLihatTanggal(l.tanggal)}
@@ -423,7 +429,7 @@ function RekapBagiHasilContent() {
                   <td colSpan={1} className="border border-gray-400 px-3 py-2 text-center">TOTAL BULAN INI</td>
                   <td className="border border-gray-400 px-3 py-2 text-center">{totalTiketHarian}</td>
                   <td className="border border-gray-400 px-3 py-2 text-center"></td>
-                  <td className="border border-gray-400 px-3 py-2 text-right">Rp {totalFeeHarian.toLocaleString('id-ID')}</td>
+                  <td className="border border-gray-400 px-3 py-2 text-right">{formatAngka(totalFeeHarian)}</td>
                   <td className="border border-gray-400 px-3 py-2 text-center print-hidden"></td>
                 </tr>
               </tbody>
@@ -452,6 +458,7 @@ function RekapBagiHasilContent() {
               </div>
             </div>
             
+            <p className="mb-2 text-right text-[10px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
             <div className="mb-6 text-sm grid grid-cols-[80px_10px_1fr] gap-y-1 text-gray-800">
               <span>Tanggal</span><span>:</span><span className="font-bold">{tanggalDipilih}</span>
             </div>
@@ -472,15 +479,15 @@ function RekapBagiHasilContent() {
                     <td className="border border-gray-400 px-3 py-2 text-center">{l.jam}</td>
                     <td className="border border-gray-400 px-3 py-2 text-center">{l.rute}</td>
                     <td className="border border-gray-400 px-3 py-2 text-center">{l.total_tiket}</td>
-                    <td className="border border-gray-400 px-3 py-2 text-center">Rp {l.fee_per_tiket.toLocaleString('id-ID')}</td>
-                    <td className="border border-gray-400 px-3 py-2 text-right">Rp {l.total_fee.toLocaleString('id-ID')}</td>
+                    <td className="border border-gray-400 px-3 py-2 text-right">{formatAngka(l.fee_per_tiket)}</td>
+                    <td className="border border-gray-400 px-3 py-2 text-right">{formatAngka(l.total_fee)}</td>
                   </tr>
                 ))}
                 <tr className="font-bold bg-gray-200 text-gray-900">
                   <td colSpan={2} className="border border-gray-400 px-3 py-2 text-center">TOTAL HARI INI</td>
                   <td className="border border-gray-400 px-3 py-2 text-center">{totalTiketJam}</td>
                   <td className="border border-gray-400 px-3 py-2 text-center"></td>
-                  <td className="border border-gray-400 px-3 py-2 text-right">Rp {totalFeeJam.toLocaleString('id-ID')}</td>
+                  <td className="border border-gray-400 px-3 py-2 text-right">{formatAngka(totalFeeJam)}</td>
                 </tr>
               </tbody>
             </table>

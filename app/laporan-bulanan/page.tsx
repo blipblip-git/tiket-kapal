@@ -8,16 +8,7 @@ import { feePesananAda } from '@/lib/fee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { petaPenjualProfil, rekapNetPenjualan, type RekapNetPenjualan } from '@/lib/laporanFee'
 import { ambilSemua } from '@/lib/ambilSemua'
-import {
-  NAMA_BULAN,
-  bulanSekarang,
-  daftarTanggalBulan,
-  formatRupiah,
-  formatTanggalPendek,
-  labelBulan,
-  parseBulan,
-  tanggalCetakSekarang
-} from '@/lib/periode'
+import { NAMA_BULAN, bulanSekarang, daftarTanggalBulan, formatAngka, formatTanggalPendek, labelBulan, parseBulan, tanggalCetakSekarang } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 
@@ -294,9 +285,12 @@ function LaporanBulananContent() {
             <h1 className="text-sm md:text-xl font-bold text-gray-900 leading-tight">Laporan Rekapan Bulanan {judulDaerah}</h1>
             <p className="text-[10px] md:text-sm font-bold text-blue-600 mt-0.5">{judulDaerah} &bull; {labelBulan(bulanAktif)}</p>
           </div>
-          <div className="flex gap-2 flex-shrink-0">
-            <button onClick={handlePrint} className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition shadow-sm">🖨️ Cetak</button>
-            <button onClick={() => router.push(menuKembali ? `/laporan-penjualan-admin?menu=${menuKembali}` : '/laporan-penjualan-admin')} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition">Kembali</button>
+          <div className="flex flex-col items-end gap-1 flex-shrink-0">
+            <p className="text-[9px] md:text-[11px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
+            <div className="flex gap-2">
+              <button onClick={handlePrint} className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition shadow-sm">🖨️ Cetak</button>
+              <button onClick={() => router.push(menuKembali ? `/laporan-penjualan-admin?menu=${menuKembali}` : '/laporan-penjualan-admin')} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition">Kembali</button>
+            </div>
           </div>
         </div>
 
@@ -313,7 +307,7 @@ function LaporanBulananContent() {
             ))}
           </select>
           <span className="text-[10px] md:text-xs text-gray-500 ml-auto">
-            Total sebulan: <span className="font-bold text-gray-900">{totalKursi} kursi</span> &bull; <span className="font-bold text-gray-900">{formatRupiah(totalTiket)}</span>
+            Total sebulan: <span className="font-bold text-gray-900">{totalKursi} kursi</span> &bull; <span className="font-bold text-gray-900">{formatAngka(totalTiket)}</span>
           </span>
         </div>
 
@@ -347,19 +341,19 @@ function LaporanBulananContent() {
                   <tr key={b.tanggal} className="hover:bg-gray-50 text-center">
                     <td className="border p-1 text-[9px] md:text-xs font-bold">{formatTanggalPendek(b.tanggal)}</td>
                     <td className={`border p-1 text-[9px] md:text-xs font-bold ${b.kursi > 0 ? 'text-blue-600' : 'text-gray-400'}`}>{b.kursi}</td>
-                    <td className={`border p-1 text-[9px] md:text-xs text-right ${b.tiket > 0 ? '' : 'text-gray-400'}`}>{formatRupiah(b.tiket)}</td>
+                    <td className={`border p-1 text-[9px] md:text-xs text-right ${b.tiket > 0 ? '' : 'text-gray-400'}`}>{formatAngka(b.tiket)}</td>
                     {daftarAgen.map((nama) => {
                       const nilai = Number(b.feeAgen[nama] || 0)
                       return (
                         <td key={nama} className="border p-1 text-[9px] md:text-xs text-right whitespace-nowrap">
-                          {nilai > 0 ? formatRupiah(nilai) : '-'}
+                          {nilai > 0 ? formatAngka(nilai) : '-'}
                         </td>
                       )
                     })}
                     <td className="border p-1 text-[9px] md:text-xs text-right whitespace-nowrap">
-                      {b.feePlatform > 0 ? formatRupiah(b.feePlatform) : '-'}
+                      {b.feePlatform > 0 ? formatAngka(b.feePlatform) : '-'}
                     </td>
-                    <td className="border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap">{formatRupiah(b.net)}</td>
+                    <td className="border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap">{formatAngka(b.net)}</td>
                     <td className="border p-1">
                       <button onClick={() => bukaPerincian(b.tanggal)} className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-0.5 rounded text-[9px] md:text-xs font-bold">Perincian</button>
                     </td>
@@ -370,17 +364,17 @@ function LaporanBulananContent() {
                 <tr>
                   <td className="p-1 border text-[9px] md:text-xs">TOTAL</td>
                   <td className="p-1 border text-[9px] md:text-xs">{totalKursi}</td>
-                  <td className="p-1 border text-[9px] md:text-xs text-right">{formatRupiah(totalTiket)}</td>
+                  <td className="p-1 border text-[9px] md:text-xs text-right">{formatAngka(totalTiket)}</td>
                   {daftarAgen.map((nama) => {
                     const nilai = Number(rekapNet?.totalFeeAgen[nama] || 0)
                     return (
                       <td key={nama} className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">
-                        {nilai > 0 ? formatRupiah(nilai) : '-'}
+                        {nilai > 0 ? formatAngka(nilai) : '-'}
                       </td>
                     )
                   })}
-                  <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(totalFeePlatformBulan)}</td>
-                  <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatRupiah(totalNetBulan)}</td>
+                  <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalFeePlatformBulan)}</td>
+                  <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalNetBulan)}</td>
                   <td className="p-1 border text-[9px] md:text-xs">-</td>
                 </tr>
               </tfoot>
@@ -393,6 +387,7 @@ function LaporanBulananContent() {
             const halamanTerakhir = idxHalaman === halamanCetak.length - 1
             return (
               <section key={`bulanan-${idxHalaman}`} className="lembar lembar-bulanan">
+                <p className="text-[10px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
                 <h1 className="text-xl font-bold text-center mb-6">LAPORAN REKAPAN BULANAN {judulDaerah.toUpperCase()}</h1>
                 <div className="mb-4 text-sm grid grid-cols-[110px_10px_1fr] gap-y-1 text-gray-900">
                   <span>Daerah</span><span>:</span><span>{judulDaerah}</span>
@@ -429,36 +424,36 @@ function LaporanBulananContent() {
                       <tr key={b.tanggal} className="text-center text-gray-900">
                         <td className="border border-gray-400 px-2 py-1">{formatTanggalPendek(b.tanggal)}</td>
                         <td className="border border-gray-400 px-2 py-1">{b.kursi}</td>
-                        <td className="border border-gray-400 px-2 py-1 text-right">{formatRupiah(b.tiket)}</td>
+                        <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(b.tiket)}</td>
                         {daftarAgen.map(( nama) => {
                           const nilai = Number(b.feeAgen[nama] || 0)
                           return (
                             <td key={nama} className="border border-gray-400 px-2 py-1 text-right">
-                              {nilai > 0 ? formatRupiah(nilai) : '-'}
+                              {nilai > 0 ? formatAngka(nilai) : '-'}
                             </td>
                           )
                         })}
                         <td className="border border-gray-400 px-2 py-1 text-right">
-                          {b.feePlatform > 0 ? formatRupiah(b.feePlatform) : '-'}
+                          {b.feePlatform > 0 ? formatAngka(b.feePlatform) : '-'}
                         </td>
-                        <td className="border border-gray-400 px-2 py-1 text-right font-bold">{formatRupiah(b.net)}</td>
+                        <td className="border border-gray-400 px-2 py-1 text-right font-bold">{formatAngka(b.net)}</td>
                       </tr>
                     ))}
                     {halamanTerakhir && (
                       <tr className="font-bold bg-gray-300 text-center text-gray-900">
                         <td className="border border-gray-400 px-2 py-1">TOTAL</td>
                         <td className="border border-gray-400 px-2 py-1">{totalKursi}</td>
-                        <td className="border border-gray-400 px-2 py-1 text-right">{formatRupiah(totalTiket)}</td>
+                        <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalTiket)}</td>
                         {daftarAgen.map((nama) => {
                           const nilai = Number(rekapNet?.totalFeeAgen[nama] || 0)
                           return (
                             <td key={nama} className="border border-gray-400 px-2 py-1 text-right">
-                              {nilai > 0 ? formatRupiah(nilai) : '-'}
+                              {nilai > 0 ? formatAngka(nilai) : '-'}
                             </td>
                           )
                         })}
-                        <td className="border border-gray-400 px-2 py-1 text-right">{formatRupiah(totalFeePlatformBulan)}</td>
-                        <td className="border border-gray-400 px-2 py-1 text-right">{formatRupiah(totalNetBulan)}</td>
+                        <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalFeePlatformBulan)}</td>
+                        <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalNetBulan)}</td>
                       </tr>
                     )}
                   </tbody>

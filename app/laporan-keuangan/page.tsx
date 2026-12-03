@@ -7,6 +7,7 @@ import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import { formatAngka } from '@/lib/periode'
 
 function LaporanKeuanganContent() {
   const router = useRouter()
@@ -315,8 +316,9 @@ function LaporanKeuanganContent() {
         </div>
 
         <div className="bg-white rounded shadow overflow-hidden">
-          <div className="bg-gray-800 text-white px-4 py-3">
+          <div className="bg-gray-800 text-white px-4 py-3 flex items-center justify-between gap-2">
             <h2 className="font-bold">Rekap Penjualan Per Jam</h2>
+            <span className="text-[9px] md:text-[11px] text-gray-200">Semua angka dalam Rp (Rupiah)</span>
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
@@ -345,10 +347,10 @@ function LaporanKeuanganContent() {
                       <td className="px-4 py-3 text-sm font-medium text-gray-900">{row.nama_kapal}</td>
                       <td className="px-4 py-3 text-sm text-gray-600">{row.rute}</td>
                       <td className="px-4 py-3 text-sm font-bold text-blue-600 text-center">{row.total_penumpang}</td>
-                      <td className="px-4 py-3 text-sm font-bold text-gray-900 text-right">Rp {row.total_pendapatan.toLocaleString('id-ID')}</td>
-                      <td className="px-4 py-3 text-sm text-gray-700 text-right">Rp {row.total_fee_agen.toLocaleString('id-ID')}</td>
-                      <td className="px-4 py-3 text-sm text-gray-700 text-right">Rp {row.total_fee_platform.toLocaleString('id-ID')}</td>
-                      <td className="px-4 py-3 text-sm font-bold text-green-700 text-right">Rp {row.total_net.toLocaleString('id-ID')}</td>
+                      <td className="px-4 py-3 text-sm font-bold text-gray-900 text-right">{formatAngka(row.total_pendapatan)}</td>
+                      <td className="px-4 py-3 text-sm text-gray-700 text-right">{formatAngka(row.total_fee_agen)}</td>
+                      <td className="px-4 py-3 text-sm text-gray-700 text-right">{formatAngka(row.total_fee_platform)}</td>
+                      <td className="px-4 py-3 text-sm font-bold text-green-700 text-right">{formatAngka(row.total_net)}</td>
                       <td className="px-4 py-3 text-center">
                         <button onClick={() => setExpandedJam(expandedJam === row.jam ? null : row.jam)} className="text-blue-600 text-sm font-medium hover:underline">
                           {expandedJam === row.jam ? 'Tutup' : 'Rincian'}
@@ -363,10 +365,10 @@ function LaporanKeuanganContent() {
                   <tr>
                     <td className="px-4 py-3 text-sm font-bold" colSpan={3}>TOTAL</td>
                     <td className="px-4 py-3 text-sm font-bold text-center">{grandFee.penumpang}</td>
-                    <td className="px-4 py-3 text-sm font-bold text-right">Rp {grandFee.pendapatan.toLocaleString('id-ID')}</td>
-                    <td className="px-4 py-3 text-sm text-right">Rp {grandFee.agen.toLocaleString('id-ID')}</td>
-                    <td className="px-4 py-3 text-sm text-right">Rp {grandFee.platform.toLocaleString('id-ID')}</td>
-                    <td className="px-4 py-3 text-sm font-bold text-green-300 text-right">Rp {grandFee.net.toLocaleString('id-ID')}</td>
+                    <td className="px-4 py-3 text-sm font-bold text-right">{formatAngka(grandFee.pendapatan)}</td>
+                    <td className="px-4 py-3 text-sm text-right">{formatAngka(grandFee.agen)}</td>
+                    <td className="px-4 py-3 text-sm text-right">{formatAngka(grandFee.platform)}</td>
+                    <td className="px-4 py-3 text-sm font-bold text-green-300 text-right">{formatAngka(grandFee.net)}</td>
                     <td className="px-4 py-3"></td>
                   </tr>
                 </tfoot>
@@ -376,7 +378,7 @@ function LaporanKeuanganContent() {
           <div className="bg-gray-50 border-t border-gray-200 px-4 py-2">
             <p className="text-[11px] text-gray-600">
               Net = Total Penjualan - Fee Agen - Fee Platform (offline). Fee online yang dibayar pembeli
-              {grandFee.online > 0 ? ` Rp ${grandFee.online.toLocaleString('id-ID')}` : ' Rp 0'} tidak memotong net pemilik.
+              {grandFee.online > 0 ? ` ${formatAngka(grandFee.online)}` : ' 0'} tidak memotong net pemilik.
             </p>
           </div>
         </div>
@@ -409,7 +411,7 @@ function LaporanKeuanganContent() {
                           {p.kanal}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-sm font-medium text-gray-900 text-right">Rp {p.jadwal.harga.toLocaleString('id-ID')}</td>
+                      <td className="px-4 py-3 text-sm font-medium text-gray-900 text-right">{formatAngka(p.jadwal.harga)}</td>
                     </tr>
                   ))}
                 </tbody>

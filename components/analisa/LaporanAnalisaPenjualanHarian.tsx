@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { Profile } from '@/lib/supabase'
-import { formatRupiah } from '@/lib/periode'
+import { formatAngka } from '@/lib/periode'
 import {
   formatPersen,
   labelTanggal,
@@ -89,13 +89,16 @@ export default function LaporanAnalisaPenjualanHarian({ profile }: { profile: Pr
                 Perbandingan penjualan online, agen, dan petugas untuk setiap daerah.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button onClick={handlePrint} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded text-xs md:text-sm font-bold transition shadow-sm">
-                🖨️ Cetak
-              </button>
-              <button onClick={() => router.push('/laporan-analisa?menu=penjualan')} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-xs md:text-sm font-bold transition">
-                &larr; Kembali
-              </button>
+            <div className="flex flex-col items-end gap-1">
+              <p className="text-[9px] md:text-[11px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={handlePrint} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded text-xs md:text-sm font-bold transition shadow-sm">
+                  🖨️ Cetak
+                </button>
+                <button onClick={() => router.push('/laporan-analisa?menu=penjualan')} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-xs md:text-sm font-bold transition">
+                  &larr; Kembali
+                </button>
+              </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-gray-100">
@@ -107,7 +110,7 @@ export default function LaporanAnalisaPenjualanHarian({ profile }: { profile: Pr
               className="border rounded px-2 py-1 text-xs md:text-sm text-gray-900"
             />
             <span className="text-xs text-gray-500 ml-auto">
-              Total: <b className="text-gray-900">{formatRupiah(hasil?.total || 0)}</b>
+              Total: <b className="text-gray-900">{formatAngka(hasil?.total || 0)}</b>
               {' • '}
               {hasil?.daerah.length || 0} daerah
             </span>
@@ -115,6 +118,7 @@ export default function LaporanAnalisaPenjualanHarian({ profile }: { profile: Pr
         </div>
 
         <div className="hidden print:block text-center mb-4">
+          <p className="text-[10px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
           <h1 className="text-xl font-bold text-gray-900">LAPORAN ANALISA PENJUALAN PER HARI</h1>
           <p className="text-sm text-gray-700 mt-1">Tanggal : {labelTanggal(tanggal)}</p>
         </div>
@@ -155,7 +159,7 @@ export default function LaporanAnalisaPenjualanHarian({ profile }: { profile: Pr
                         {kategoriTampil(blok).map((kategori) => (
                           <tr key={kategori.key} className={kategori.penjualan === 0 ? 'text-gray-400' : ''}>
                             <td className="border p-2 text-xs md:text-sm font-bold">{kategori.label}</td>
-                            <td className="border p-2 text-xs md:text-sm text-right whitespace-nowrap">{formatRupiah(kategori.penjualan)}</td>
+                            <td className="border p-2 text-xs md:text-sm text-right whitespace-nowrap">{formatAngka(kategori.penjualan)}</td>
                             <td className="border p-2 text-xs md:text-sm text-right font-bold">{formatPersen(kategori.persentase)}</td>
                           </tr>
                         ))}
@@ -163,7 +167,7 @@ export default function LaporanAnalisaPenjualanHarian({ profile }: { profile: Pr
                       <tfoot className="bg-blue-600 text-white font-bold">
                         <tr>
                           <td className="border p-2 text-xs md:text-sm">TOTAL</td>
-                          <td className="border p-2 text-xs md:text-sm text-right whitespace-nowrap">{formatRupiah(blok.total)}</td>
+                          <td className="border p-2 text-xs md:text-sm text-right whitespace-nowrap">{formatAngka(blok.total)}</td>
                           <td className="border p-2 text-xs md:text-sm text-right">100%</td>
                         </tr>
                       </tfoot>
@@ -171,8 +175,8 @@ export default function LaporanAnalisaPenjualanHarian({ profile }: { profile: Pr
                   </div>
                   {tertinggi && terendah && (
                     <div className="px-4 py-2 border-t bg-gray-50 flex flex-wrap gap-x-5 gap-y-1 text-[10px] md:text-xs">
-                      <span className="text-green-700">Tertinggi: <b>{tertinggi.label}</b> ({formatRupiah(tertinggi.penjualan)})</span>
-                      <span className="text-red-700">Terendah: <b>{terendah.label}</b> ({formatRupiah(terendah.penjualan)})</span>
+                      <span className="text-green-700">Tertinggi: <b>{tertinggi.label}</b> ({formatAngka(tertinggi.penjualan)})</span>
+                      <span className="text-red-700">Terendah: <b>{terendah.label}</b> ({formatAngka(terendah.penjualan)})</span>
                     </div>
                   )}
                 </section>

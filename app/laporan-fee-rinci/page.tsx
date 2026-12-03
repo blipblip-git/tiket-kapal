@@ -8,7 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
 import { muatRincianFee, type PenjualFee, type RincianFee } from '@/lib/laporanFee'
 import { kodeUntukLokasi, petaKodeKota, feeProfil, labelTarif, labelKelompok } from '@/lib/fee'
-import { formatAngka, formatRupiah, formatTanggalPendek } from '@/lib/periode'
+import { formatAngka, formatTanggalPendek } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 function LaporanFeeRinciContent() {
@@ -147,6 +147,14 @@ function LaporanFeeRinciContent() {
           </div>
         </div>
 
+        {/* Identitas khusus cetak (kartu layar di atas print-hidden) + satuan uang. */}
+        <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
+          <p className="text-[10px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
+          <p className="text-sm font-bold text-gray-900">Rincian Penjualan Agen</p>
+          <p className="text-[11px] text-gray-700">{penjual.nama} - {penjual.lokasi || '-'} / {penjual.kode}</p>
+          <p className="text-[11px] text-gray-700">{jamParam || '-'} &bull; {kapalParam || '-'} &bull; {formatTanggalPendek(tanggalParam)}</p>
+        </div>
+
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           {/* Keterangan dasar hitung: fee per tiket (angka pengali). */}
           <div className="bg-red-50 border-b border-red-100 px-3 py-1.5 flex flex-wrap items-center gap-x-3">
@@ -186,15 +194,15 @@ function LaporanFeeRinciContent() {
                     <td className="px-2 py-1.5 text-left text-gray-900">{item.nama_penumpang}</td>
                     <td className="px-2 py-1.5 text-center text-gray-900">{item.kursi}</td>
                     <td className="px-2 py-1.5 text-left text-gray-600 font-mono text-[9px] md:text-xs">{item.kode_tiket}</td>
-                    <td className="px-2 py-1.5 text-left text-gray-900">
+                    <td className="px-2 py-1.5 text-right text-gray-900">
                       {item.kelompok === 'cash' ? formatAngka(item.harga) : '-'}
                     </td>
-                    <td className="px-2 py-1.5 text-left text-gray-900">
+                    <td className="px-2 py-1.5 text-right text-gray-900">
                       {item.kelompok === 'qris' ? formatAngka(item.harga) : '-'}
                     </td>
-                    <td className="px-2 py-1.5 text-left text-gray-700">{formatAngka(item.fee)}</td>
-                    <td className="px-2 py-1.5 text-left text-gray-700">{formatAngka(item.feePlatform)}</td>
-                    <td className="px-2 py-1.5 text-left font-bold text-gray-900">
+                    <td className="px-2 py-1.5 text-right text-gray-700 whitespace-nowrap">{formatAngka(item.fee)}</td>
+                    <td className="px-2 py-1.5 text-right text-gray-700 whitespace-nowrap">{formatAngka(item.feePlatform)}</td>
+                    <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">
                       {formatAngka(item.net)}
                       {item.kelompok === 'lain' && <span className="text-red-600">*</span>}
                     </td>
@@ -204,11 +212,11 @@ function LaporanFeeRinciContent() {
                   <td colSpan={2} className="px-2 py-1.5 text-left font-bold text-gray-900">Total</td>
                   <td className="px-2 py-1.5 text-center font-bold text-gray-900">{totalTiket}</td>
                   <td className="px-2 py-1.5 text-left text-[9px] md:text-xs text-gray-600">{labelKelompok('cash')} + {labelKelompok('qris')}</td>
-                  <td className="px-2 py-1.5 text-left font-bold text-gray-900">{formatAngka(totalCash)}</td>
-                  <td className="px-2 py-1.5 text-left font-bold text-gray-900">{formatAngka(totalQris)}</td>
-                  <td className="px-2 py-1.5 text-left font-bold text-red-700">{formatAngka(totalFee)}</td>
-                  <td className="px-2 py-1.5 text-left font-bold text-red-700">{formatAngka(totalFeePlatform)}</td>
-                  <td className="px-2 py-1.5 text-left font-bold text-gray-900">{formatAngka(totalNet)}</td>
+                  <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(totalCash)}</td>
+                  <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(totalQris)}</td>
+                  <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(totalFee)}</td>
+                  <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(totalFeePlatform)}</td>
+                  <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(totalNet)}</td>
                 </tr>
               </tbody>
             </table>
@@ -218,7 +226,7 @@ function LaporanFeeRinciContent() {
         {adaTanpaMetode && (
           <p className="mt-2 text-[10px] md:text-xs text-gray-600">
             *) Metode bayar tiket ini tidak tercatat (tidak ada baris pembayaran), jadi tidak masuk kolom CASH maupun QRIS.
-            {totalLain > 0 && <> Nilai penjualan tanpa metode: <span className="font-bold">{formatRupiah(totalLain)}</span>.</>}
+            {totalLain > 0 && <> Nilai penjualan tanpa metode: <span className="font-bold">{formatAngka(totalLain)}</span>.</>}
           </p>
         )}
       </div>

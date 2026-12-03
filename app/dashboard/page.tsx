@@ -6,6 +6,7 @@ import { supabase, getProfile, getOperatorSession, ambilNamaPerusahaan, hapusSes
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
 import { rekapNetPenjualan, muatPetaPenjual } from '@/lib/laporanFee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
+import { formatAngka } from '@/lib/periode'
 import DashboardHeader from '@/components/DashboardHeader'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
@@ -192,10 +193,6 @@ function DashboardAdminContent() {
     router.push('/login')
   }
 
-  const formatRupiah = (angka: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka)
-  }
-
   const geserTanggal = (selisihHari: number) => {
     const cocok = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tanggal)
     const dasar = cocok
@@ -306,10 +303,12 @@ function DashboardAdminContent() {
             </div>
           </div>
 
+          <p className="text-[9px] md:text-[11px] text-right text-gray-500 mb-1">Semua angka dalam Rp (Rupiah)</p>
+
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="text-[10px] md:text-xs font-bold text-gray-500 uppercase tracking-wide">Sales</span>
             <p className="text-2xl md:text-3xl font-extrabold text-gray-900">
-              {formatRupiah(totalPenjualan)}
+              {formatAngka(totalPenjualan)}
             </p>
             <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs md:text-sm font-bold text-blue-800 whitespace-nowrap">
               {totalTiket} tiket
@@ -333,19 +332,19 @@ function DashboardAdminContent() {
           <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2">
             <div className="rounded-lg border border-gray-200 bg-white px-3 py-2">
               <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Fee Agen</p>
-              <p className="text-sm md:text-lg font-bold text-red-700">{formatRupiah(totalFeeAgen)}</p>
+              <p className="text-sm md:text-lg font-bold text-red-700">{formatAngka(totalFeeAgen)}</p>
             </div>
             <div className="rounded-lg border border-gray-200 bg-white px-3 py-2">
               <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Fee Pltfrm</p>
-              <p className="text-sm md:text-lg font-bold text-red-700">{formatRupiah(totalFeePlatform)}</p>
+              <p className="text-sm md:text-lg font-bold text-red-700">{formatAngka(totalFeePlatform)}</p>
             </div>
             <div className="rounded-lg border border-gray-200 bg-white px-3 py-2">
               <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Fee Online</p>
-              <p className="text-sm md:text-lg font-bold text-red-700">{formatRupiah(totalFeeOnline)}</p>
+              <p className="text-sm md:text-lg font-bold text-red-700">{formatAngka(totalFeeOnline)}</p>
             </div>
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
               <p className="text-[9px] md:text-[11px] font-bold text-emerald-700 uppercase tracking-wide">Net</p>
-              <p className="text-sm md:text-lg font-extrabold text-emerald-800">{formatRupiah(totalNet)}</p>
+              <p className="text-sm md:text-lg font-extrabold text-emerald-800">{formatAngka(totalNet)}</p>
             </div>
           </div>
         </div>
