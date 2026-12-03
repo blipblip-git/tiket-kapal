@@ -12,7 +12,7 @@ import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
 // formatAngka = angka tanpa "Rp" (satuan Rp ditulis sekali di pojok kanan atas).
 import { formatAngka } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
-import JudulCetak from '@/components/JudulCetak'
+import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 
 type RincianPenumpang = {
   id: string
@@ -1088,6 +1088,8 @@ function LaporanContent() {
               <span>Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
             </div>
           </div>
+          {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
+          <SatuanRupiah />
           <table className="w-full text-sm border-collapse border border-gray-400">
             <thead>
               <tr className="bg-gray-200 text-center text-gray-900">
@@ -1155,6 +1157,8 @@ function LaporanContent() {
                 <span>Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
               </div>
             </div>
+            {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
+            <SatuanRupiah />
             <table className="w-full text-sm border-collapse border border-gray-400">
               <thead>
                 <tr className="bg-gray-200 text-center text-gray-900">
@@ -1266,6 +1270,8 @@ function LaporanContent() {
               </table>
 
             </div>
+            {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
+            <SatuanRupiah />
             <table className="w-full text-sm border-collapse border border-gray-400">
               <thead>
                 <tr className="bg-gray-200 text-center text-gray-900">

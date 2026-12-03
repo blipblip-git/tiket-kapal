@@ -8,7 +8,7 @@ import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua } from '@/lib/ambilSemua'
 import SpinWarna from '@/components/SpinWarna'
-import JudulCetak from '@/components/JudulCetak'
+import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 import { formatAngka } from '@/lib/periode'
 
 type LaporanDetail = {
@@ -543,6 +543,8 @@ export default function LaporanPenjualanKeberangkatanPage() {
             <span>Rute</span><span>:</span><span>{teksRute}</span>
           </div>
         </div>
+        {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
+        <SatuanRupiah />
         <table className="w-full text-sm border-collapse border border-gray-400">
           <thead>
             <tr className="bg-gray-200 text-center text-gray-900">
@@ -667,6 +669,8 @@ export default function LaporanPenjualanKeberangkatanPage() {
             </table>
 
           </div>
+          {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
+          <SatuanRupiah />
           <table className="w-full text-sm border-collapse border border-gray-400">
             <thead>
               <tr className="bg-gray-200 text-center text-gray-900">

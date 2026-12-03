@@ -17,7 +17,7 @@ import {
   tanggalCetakSekarang
 } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
-import JudulCetak from '@/components/JudulCetak'
+import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 import { ambilSemua } from '@/lib/ambilSemua'
 
@@ -388,6 +388,8 @@ function LaporanGabunganBulananContent() {
                   <span>Periode</span><span>:</span><span>{labelBulan(bulanAktif)}</span>
                   <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>
                 </div>
+                {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
+                <SatuanRupiah />
                 <table className="tabel-bulanan w-full border-collapse border border-gray-400">
                   <thead>
                     <tr className="bg-gray-200 text-center text-gray-900">

@@ -10,7 +10,7 @@ import { petaPenjualProfil, rekapNetPenjualan, type RekapNetPenjualan } from '@/
 import { ambilSemua } from '@/lib/ambilSemua'
 import { NAMA_BULAN, bulanSekarang, daftarTanggalBulan, formatAngka, formatTanggalPendek, labelBulan, parseBulan, tanggalCetakSekarang } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
-import JudulCetak from '@/components/JudulCetak'
+import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 
 type BarisBulanan = {
@@ -39,8 +39,12 @@ function bagiHalaman<T>(daftar: T[], perHalaman: number): T[][] {
   return hasil
 }
 
-// Semua tanggal 1–31 harus muat dalam 1 lembar cetak (A4) supaya petugas tidak
-// perlu menyambung halaman hanya karena jumlah hari dalam bulan.
+// Semua tanggal 1–31 + baris TOTAL harus muat dalam 1 lembar cetak (A4) supaya
+// petugas tidak perlu menyambung halaman hanya karena jumlah hari dalam bulan.
+// Caranya BUKAN cuma lewat angka ini: ukuran huruf/padding tabel saat dicetak
+// juga dirapatkan di CSS `.tabel-bulanan` (lihat <style> di bawah) — dengan
+// text-sm 14px hanya ±26 baris yang muat, sisanya (termasuk TOTAL) meluber ke
+// halaman 2 dan nomor halaman "1" tertinggal di halaman 2.
 const BARIS_CETAK_PER_HALAMAN = 31
 
 function LaporanBulananContent() {
@@ -272,10 +276,21 @@ function LaporanBulananContent() {
           .print-container { height: auto !important; overflow: visible !important; display: block !important; padding: 0 !important; background: #fff !important; }
           .lembar { position: relative; page-break-after: always; break-after: page; box-sizing: border-box; }
           .lembar:last-child { page-break-after: auto; break-after: auto; }
-          .lembar-bulanan { min-height: 267mm; }
+          /* Tinggi lembar sengaja 5mm lebih pendek dari area cetak (A4 297mm -
+             2x15mm = 267mm). Kalau dipatok 267mm penuh, pembulatan sub-pixel bisa
+             membuat lembar meluber 1-2 baris ke halaman kosong berikutnya — di situ
+             nomor halaman "1" muncul di halaman 2 (bug yang dikeluhkan pemilik). */
+          .lembar-bulanan { min-height: 260mm; }
           .nomor-halaman { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: bold; color: #000; }
           thead { display: table-header-group; }
           tr, td, th { page-break-inside: avoid; break-inside: avoid; }
+          /* Rapatkan isi lembar cetak: 31 baris tanggal + TOTAL harus muat 1 halaman.
+             Baris ±5,2mm → 32 baris ±166mm, kepala lembar ±34mm, total ±200mm
+             (aman di 260mm). Tanpa ini hanya ±26 baris yang muat. */
+          .lembar-bulanan h1 { font-size: 15px !important; margin-bottom: 8px !important; }
+          .kepala-bulanan { font-size: 11px !important; margin-bottom: 6px !important; row-gap: 1px !important; }
+          .tabel-bulanan { font-size: 11px !important; }
+          .tabel-bulanan th, .tabel-bulanan td { padding: 1px 4px !important; }
         }
       `}} />
 
@@ -389,12 +404,14 @@ function LaporanBulananContent() {
             return (
               <section key={`bulanan-${idxHalaman}`} className="lembar lembar-bulanan">
                 <JudulCetak kelas="mb-6">LAPORAN REKAPAN BULANAN {judulDaerah.toUpperCase()}</JudulCetak>
-                <div className="mb-4 text-sm grid grid-cols-[110px_10px_1fr] gap-y-1 text-gray-900">
+                <div className="mb-4 text-sm grid grid-cols-[110px_10px_1fr] gap-y-1 text-gray-900 kepala-bulanan">
                   <span>Daerah</span><span>:</span><span>{judulDaerah}</span>
                   <span>Periode</span><span>:</span><span>{labelBulan(bulanAktif)}</span>
                   <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>
                 </div>
-                <table className="w-full text-sm border-collapse border border-gray-400">
+                {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
+                <SatuanRupiah />
+                <table className="tabel-bulanan w-full text-sm border-collapse border border-gray-400">
                   <thead>
                     <tr className="bg-gray-200 text-center text-gray-900">
                       <th className="border border-gray-400 px-2 py-1" rowSpan={2}>Tanggal</th>

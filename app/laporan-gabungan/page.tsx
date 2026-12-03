@@ -13,7 +13,7 @@ import { tanggalCetakSekarang, formatAngka } from '@/lib/periode'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
-import JudulCetak from '@/components/JudulCetak'
+import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 
 // Penumpang dipisah Laki-laki / Perempuan / Total (L/P/T). `jenis_kelamin`
 // hanya ada untuk tiket baru; data lama bernilai NULL sehingga L dan P = 0
@@ -142,8 +142,14 @@ function bagiHalaman<T>(daftar: T[], kapasitas: number): T[][] {
 // Contoh pembagian rata: 26 baris → 2 halaman (13 + 13; kalau 13 baris pertama
 // berakhir di jam 10:xx, halaman 2 mulai jam 11:00), 30 baris → 2 halaman
 // (15 + 15), 14 baris → 1 halaman.
-// Ringkasan portrait memakai huruf lebih besar (11px) → batasnya 30 baris.
-const BARIS_RINGKASAN_PER_HALAMAN = 30
+//
+// Ringkasan (tabel 11px, kolom 8 daerah): satu baris ±5,5mm. Lembar landscape
+// hanya 185mm dan kepala lembar (judul + 2 baris identitas + kepala tabel + baris
+// TOTAL) makan ±55mm, jadi sisa untuk baris data ±130mm ≈ 23 baris. Dipakai 18
+// (bukan 30 seperti sebelumnya) supaya baris TOTAL + legenda + nomor halaman
+// TIDAK pernah terdorong ke lembar berikutnya — dulu di laporan bulanan bug ini
+// membuat "TOTAL" pindah halaman sementara nomor "1" tertinggal di bawahnya.
+const BARIS_RINGKASAN_PER_HALAMAN = 18
 const BARIS_RINCIAN_PER_HALAMAN = 15
 
 function LaporanGabunganContent() {
@@ -656,6 +662,7 @@ function LaporanGabunganContent() {
                     <span>Tanggal</span><span>:</span><span>{labelTanggal(tanggal)}</span>
                     <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>
                   </div>
+                  <SatuanRupiah />
                   <table className="tabel-ringkasan w-full border-collapse border border-gray-400">
                     <thead>
                       <tr className="bg-gray-200 text-center text-gray-900">
@@ -738,6 +745,7 @@ function LaporanGabunganContent() {
                     <span>Tanggal</span><span>:</span><span>{labelTanggal(tanggal)}</span>
                     <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>
                   </div>
+                  <SatuanRupiah />
                   <table className="tabel-rincian w-full border-collapse border border-gray-400">
                     <thead>
                       <tr className="bg-gray-200 text-center text-gray-900">
