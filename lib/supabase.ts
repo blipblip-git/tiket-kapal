@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { lepasKunciKursi } from './segmen'
 import { diLuarJamKerja, JAM_MULAI_DEFAULT, JAM_SELESAI_DEFAULT } from './jamKerja'
 import { pastikanBukanDatabaseReal } from './demoGuard'
+import { KUNCI_TOKEN_SESI } from './sesiPerangkat'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -184,61 +185,171 @@ export function getOperatorSession(): Profile | null {
   }
 }
 
-// ==================== SATPAM: CEK VALIDASI SESI (BARU) ====================
-export async function cekValidasiSesi(): Promise<boolean> {
-  if (typeof window === 'undefined') return false;
-  
-  // 1. Cek Sesi Operator
-  const sesiOperatorStr = localStorage.getItem('petugas_session')
-  if (sesiOperatorStr) {
-    try {
-      const sesiOperator = JSON.parse(sesiOperatorStr)
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('sesi_aktif')
-        .eq('id', sesiOperator.id)
-        .single()
-        
-      if (error || !data) return false
-      
-      // Jika token di database beda dengan yang di HP, berarti sudah ditendang
-      if (data.sesi_aktif && data.sesi_aktif !== sesiOperator.sesi_token) {
-        localStorage.removeItem('petugas_session')
-        localStorage.removeItem('mode_kerja')
-        window.location.href = '/login?pesan=session_expired'
-        return false
-      }
-      return true
-    } catch (e) {
-      return false
-    }
+// ==================== SATPAM: SESI PERANGKAT (1 AKUN = 1 GADGET) ====================
+// Kontraknya sederhana:
+//   * Saat login, server menulis token perangkat ke profiles.sesi_aktif dan
+//     mengirim token itu ke browser (disimpan di localStorage).
+//   * Setiap halaman yang dijaga memanggil periksaSesiPerangkat(): kalau token
+//     di browser BUKAN token terdaftar, berarti akun sudah dipakai di perangkat
+//     lain -> pengguna lama dikeluarkan.
+//   * Logout hanya boleh menghapus token kalau memang milik perangkat ini.
+//
+// Prinsip keselamatan: GANGGUAN JARINGAN/SERVER TIDAK PERNAH MENENDANG
+// PENGGUNA. Hanya jawaban tegas dari server ('beda' / 'kosong') yang
+// mengeluarkan sesi.
+
+export type StatusSesiPerangkat =
+  | 'ok'
+  | 'beda'
+  | 'kosong'
+  | 'lama'
+  | 'tanpa-sesi'
+  | 'dikecualikan'
+  | 'nonaktif'
+  | 'gangguan'
+
+export function simpanTokenSesiPerangkat(token: string | null | undefined) {
+  if (typeof window === 'undefined') return
+  try {
+    if (token) localStorage.setItem(KUNCI_TOKEN_SESI, token)
+    else localStorage.removeItem(KUNCI_TOKEN_SESI)
+  } catch {
+    // localStorage bisa diblokir (mode privat) — abaikan.
   }
-
-  // 2. Cek Sesi Admin (Supabase Auth)
-  const { data: { user } } = await supabase.auth.getUser()
-  if (user) {
-    const tokenAdmin = localStorage.getItem('admin_session_token')
-    if (!tokenAdmin) return true // Biarkan jika belum ada token (login lama)
-
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('sesi_aktif')
-      .eq('id', user.id)
-      .single()
-
-    if (error || !data) return false
-
-    if (data.sesi_aktif && data.sesi_aktif !== tokenAdmin) {
-      await supabase.auth.signOut()
-      localStorage.removeItem('admin_session_token')
-      window.location.href = '/login?pesan=session_expired'
-      return false
-    }
-    return true
-  }
-
-  return false
 }
+
+export function ambilTokenSesiPerangkat(): string | null {
+  if (typeof window === 'undefined') return null
+  try {
+    return localStorage.getItem(KUNCI_TOKEN_SESI)
+  } catch {
+    return null
+  }
+}
+
+export function hapusTokenSesiPerangkat() {
+  simpanTokenSesiPerangkat(null)
+}
+
+/**
+ * Access token Supabase Auth dibaca SINKRON dari localStorage.
+ * Penting untuk alur logout: pemanggil sering langsung menghapus storage,
+ * jadi token harus diambil sebelum ada `await` apa pun.
+ * null = tidak ada sesi Auth di browser ini.
+ */
+function tokenAksesLangsung(): string | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const kunci = Object.keys(localStorage)
+      .filter((k) => k.startsWith('sb-') && k.includes('-auth-token'))
+      // Kunci utama dulu; akhiran .0/.1 hanya potongan kalau JSON-nya besar.
+      .sort((a, b) => Number(/\.\d+$/.test(a)) - Number(/\.\d+$/.test(b)))
+
+    for (const k of kunci) {
+      const mentah = localStorage.getItem(k)
+      if (!mentah) continue
+      const isi = JSON.parse(mentah)
+      const token = isi?.access_token || isi?.currentSession?.access_token
+      if (typeof token === 'string' && token) return token
+    }
+  } catch {
+    // Format storage berbeda/rusak — biarkan pemanggil memakai getSession().
+  }
+  return null
+}
+
+type JawabanSesi = { status: StatusSesiPerangkat; token?: string }
+
+async function panggilApiSesi(
+  aksi: 'cek' | 'ambil' | 'keluar',
+  token: string | null
+): Promise<JawabanSesi> {
+  let tokenAkses = tokenAksesLangsung()
+  if (!tokenAkses) {
+    try {
+      const { data } = await supabase.auth.getSession()
+      tokenAkses = data.session?.access_token || null
+    } catch {
+      tokenAkses = null
+    }
+  }
+  if (!tokenAkses) return { status: 'tanpa-sesi' }
+
+  try {
+    const res = await fetch('/api/auth/sesi', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAkses}` },
+      body: JSON.stringify({ aksi, token: token || undefined }),
+      cache: 'no-store',
+      keepalive: aksi === 'keluar'
+    })
+
+    const hasil = await res.json().catch(() => null)
+    const status = String(hasil?.status || '')
+
+    if (
+      status === 'ok' || status === 'beda' || status === 'kosong' || status === 'lama' ||
+      status === 'diambil' || status === 'keluar' || status === 'dikecualikan' ||
+      status === 'nonaktif' || status === 'tanpa-sesi'
+    ) {
+      return {
+        status: status === 'diambil' ? 'ok' : (status as StatusSesiPerangkat),
+        token: typeof hasil?.token === 'string' ? hasil.token : undefined
+      }
+    }
+
+    return { status: 'gangguan' }
+  } catch {
+    return { status: 'gangguan' }
+  }
+}
+
+/**
+ * Periksa hak perangkat ini. Sekaligus heartbeat (server memperbarui waktu
+ * sesi paling sering sekali per 30 detik).
+ *
+ * 'lama' = sesi dari versi aplikasi sebelumnya (nilai 'true'): diadopsi, jadi
+ * pengguna yang sudah login TIDAK dipaksa login ulang saat rilis ini.
+ */
+export async function periksaSesiPerangkat(): Promise<StatusSesiPerangkat> {
+  if (typeof window === 'undefined') return 'gangguan'
+
+  const token = ambilTokenSesiPerangkat()
+  const hasil = await panggilApiSesi('cek', token)
+
+  if (hasil.status !== 'lama') return hasil.status
+
+  // Adopsi sesi lama: server membuat token baru untuk perangkat ini.
+  const adopsi = await panggilApiSesi('ambil', null)
+  if (adopsi.status === 'ok' && adopsi.token) {
+    simpanTokenSesiPerangkat(adopsi.token)
+    return 'ok'
+  }
+  return adopsi.status
+}
+
+/**
+ * Kompatibilitas: true = perangkat ini berhak lanjut.
+ * Dipakai SessionGuard lama; kode baru sebaiknya memakai periksaSesiPerangkat()
+ * supaya bisa membedakan "dipakai di perangkat lain" dan "sesi ditutup".
+ */
+export async function cekValidasiSesi(): Promise<boolean> {
+  if (typeof window === 'undefined') return false
+  const status = await periksaSesiPerangkat()
+  return status === 'ok' || status === 'gangguan' || status === 'dikecualikan'
+}
+
+/**
+ * Tutup sesi perangkat ini di server (best-effort, tanpa menunggu).
+ * Token dibaca sinkron lebih dulu, jadi aman dipanggil tepat sebelum
+ * localStorage dibersihkan oleh halaman pemanggil.
+ */
+export function kirimKeluarSesi() {
+  if (typeof window === 'undefined') return
+  const token = ambilTokenSesiPerangkat()
+  void panggilApiSesi('keluar', token).finally(() => hapusTokenSesiPerangkat())
+}
+
 
 // ==================== SATPAM: CEK STATUS AKUN STAF (NONAKTIF / DIHAPUS) ====================
 // Dipakai SessionGuard: kalau Superadmin menonaktifkan penyewa, semua stafnya
@@ -278,6 +389,11 @@ export async function cekStatusOperator(sesi: Profile | null): Promise<boolean> 
 
 // ==================== LOGOUT ====================
 export async function logout() {
+  // Tutup sesi perangkat di server DULU (token Auth dibaca sinkron sebelum
+  // signOut menghapusnya), supaya perangkat lain bisa langsung login.
+  kirimKeluarSesi()
+  hapusTokenSesiPerangkat()
+
   await supabase.auth.signOut()
   if (typeof window !== 'undefined') {
     localStorage.removeItem('petugas_session')
@@ -312,6 +428,10 @@ export function hapusSesiAuthLokal() {
 
 export function logoutOperator(alasan?: string) {
   if (typeof window === 'undefined') return
+
+  // Tutup sesi perangkat di server (1 akun = 1 gadget). Token dibaca sinkron.
+  kirimKeluarSesi()
+  hapusTokenSesiPerangkat()
 
   hapusSesiAuthLokal()
   localStorage.removeItem('petugas_session')

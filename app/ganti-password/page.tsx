@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase, getOperatorSession, hapusSesiAuthLokal } from '@/lib/supabase'
+import { supabase, getOperatorSession, hapusSesiAuthLokal, kirimKeluarSesi } from '@/lib/supabase'
 import { fieldPasswordBaru } from '@/lib/password'
 import SpinTombol from '@/components/SpinTombol'
 
@@ -56,7 +56,10 @@ export default function GantiPasswordPage() {
     const cekLama = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identifier, password: passwordLama })
+      // cekSaja: endpoint login hanya dipakai untuk MENGUJI password lama.
+      // Tanpa ini, login sungguhan akan membuat token perangkat baru dan
+      // menendang perangkat yang sedang dipakai (aturan 1 akun = 1 gadget).
+      body: JSON.stringify({ identifier, password: passwordLama, cekSaja: true })
     })
 
     if (!cekLama.ok) {
@@ -99,6 +102,8 @@ export default function GantiPasswordPage() {
       if (user && user.id === idProfil) supabase.auth.signOut()
       // Token Auth browser ini juga harus dibuang, kalau tidak sesi lama tetap
       // dianggap sah oleh database meski layar sudah kembali ke /login.
+      // Sesi perangkat (1 akun = 1 gadget) ikut ditutup di server lebih dulu.
+      kirimKeluarSesi()
       hapusSesiAuthLokal()
       localStorage.removeItem('petugas_session')
       router.push('/login')

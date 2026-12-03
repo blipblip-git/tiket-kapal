@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { getOperatorSession, hapusSesiAuthLokal, type Profile } from '@/lib/supabase'
+import { getOperatorSession, hapusSesiAuthLokal, kirimKeluarSesi, type Profile } from '@/lib/supabase'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 export default function DashboardLoketMenuPage() {
@@ -21,6 +21,8 @@ export default function DashboardLoketMenuPage() {
   }, [router])
 
   function handleLogout() {
+    // 1 akun = 1 gadget: tutup sesi perangkat ini di server.
+    kirimKeluarSesi()
     hapusSesiAuthLokal()
     localStorage.removeItem('petugas_session')
     localStorage.removeItem('mode_kerja')

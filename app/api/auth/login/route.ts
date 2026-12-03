@@ -14,6 +14,7 @@ import { pastikanSesiStaf } from '@/lib/akunAuth'
 import { kenaBatasBersama } from '@/lib/rateLimit'
 import { hashPasswordServer, kolomPasswordHashBelumAda, verifyPassword } from '@/lib/passwordServer'
 import { buatTokenSesi } from '@/lib/sessionToken'
+import { buatTokenPerangkat, nilaiSesiBaru } from '@/lib/sesiPerangkatServer'
 import { ROLE_KOLEKTOR, adalahKolektor } from '@/lib/kolektor'
 import { normalisasiNomorHp, nomorHpValid } from '@/lib/nomorHp'
 import { diLuarJamKerja, JAM_MULAI_DEFAULT, JAM_SELESAI_DEFAULT, rentangJamKerja } from '@/lib/jamKerja'
@@ -160,7 +161,7 @@ export async function POST(request: Request) {
   const admin = buatClientAdmin()
   if (!admin) return pesanServiceKeyKosong()
 
-  let body: { identifier?: unknown; login?: unknown; password?: unknown; mode?: unknown; akunId?: unknown }
+  let body: { identifier?: unknown; login?: unknown; password?: unknown; mode?: unknown; akunId?: unknown; cekSaja?: unknown }
   try {
     body = await request.json()
   } catch {
@@ -402,8 +403,32 @@ export async function POST(request: Request) {
       }
     }
 
-    // Catat sesi aktif (best-effort; tidak boleh menggagalkan login).
-    await admin.from('profiles').update({ sesi_aktif: true }).eq('id', profil.id)
+    // ATURAN 1 AKUN = 1 GADGET ------------------------------------------------
+    // Setiap login berhasil membuat token perangkat BARU dan menimpa token
+    // sebelumnya di profiles.sesi_aktif. Perangkat lama kehilangan haknya dan
+    // otomatis keluar pada pemeriksaan sesi berikutnya (SessionGuard, tiap 60
+    // detik). Jadi tidak ada "satu akun dipakai dua HP" — HP kedua yang login
+    // akan menendang HP pertama, bukan ditolak.
+    //
+    // Halaman ganti-password memakai endpoint ini hanya untuk MENGUJI password
+    // lama (body.cekSaja). Jangan sampai rotasi token di situ, nanti perangkat
+    // yang sedang dipakai justru ikut ter-logout.
+    let tokenPerangkat: string | null = null
+    if (body.cekSaja !== true) {
+      const tokenBaru = buatTokenPerangkat()
+      const { error: errorSesi } = await admin
+        .from('profiles')
+        .update({ sesi_aktif: nilaiSesiBaru(tokenBaru) })
+        .eq('id', profil.id)
+
+      if (errorSesi) {
+        // Best-effort: login tetap jalan. Tanpa token, perangkat ini akan
+        // dianggap "belum terdaftar" dan diminta login ulang oleh SessionGuard.
+        console.error('Gagal menyimpan token perangkat:', errorSesi.message)
+      } else {
+        tokenPerangkat = tokenBaru
+      }
+    }
 
     // Migrasi otomatis akun lama: plaintext -> hash, lalu hapus plaintext-nya.
     if (!hash && adaKolomHash && profil.password_plain) {
@@ -479,6 +504,10 @@ export async function POST(request: Request) {
       // Token khusus kolektor untuk memanggil API laporan (read-only, terkunci
       // ke lokasi + operator akun tersebut). Role lain tidak butuh token ini.
       api_token: kolektor ? buatTokenSesi(profil.id) : null,
+      // Token perangkat (aturan 1 akun = 1 gadget). Halaman /login menyimpannya
+      // di localStorage; SessionGuard memakainya untuk heartbeat & deteksi
+      // "akun ini dipakai di perangkat lain".
+      sesi_token: tokenPerangkat,
       // Sesi Supabase Auth (access + refresh token) dipasang di browser oleh
       // halaman /login supaya database mengenali staf ini (RLS per penyewa).
       session: sesiAuth,

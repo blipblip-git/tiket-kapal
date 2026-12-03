@@ -3,17 +3,26 @@
 import { useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { adalahKolektor } from '@/lib/kolektor'
-import { supabase } from '@/lib/supabase'
+import { supabase, simpanTokenSesiPerangkat } from '@/lib/supabase'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 
-// Pesan dari SessionGuard / cekValidasiSesi: sesi lama sudah tidak dipakai.
+// Pesan dari SessionGuard / periksaSesiPerangkat: sesi lama sudah tidak dipakai.
 function pesanDariQuery(kode: string | null): string {
   if (kode === 'session_expired') {
     return 'Sesi login berakhir. Silakan login ulang untuk melanjutkan.'
   }
   if (kode === 'jam_kerja_selesai') {
     return 'Jam kerja sudah berakhir. Sesi ditutup. Hubungi Admin Utama jika jam operasional perlu diubah.'
+  }
+  if (kode === 'perangkat_lain') {
+    return 'Akun ini baru dipakai login di perangkat lain, jadi sesi di perangkat ini ditutup. Satu akun hanya boleh dipakai di satu perangkat. Kalau bukan Anda, segera ganti password.'
+  }
+  if (kode === 'sesi_berakhir') {
+    return 'Sesi perangkat ini sudah ditutup. Silakan login ulang.'
+  }
+  if (kode === 'akun_nonaktif') {
+    return 'Akun ini dinonaktifkan. Hubungi Admin Utama / pemilik platform.'
   }
   return ''
 }
@@ -117,6 +126,12 @@ function LoginContent() {
         nama_perusahaan: data.nama_perusahaan || null,
         api_token: hasil.api_token || null
       }))
+
+      // Aturan 1 akun = 1 gadget: server baru saja mendaftarkan perangkat ini
+      // sebagai pemilik sesi (dan membatalkan perangkat sebelumnya). Simpan
+      // tokennya; SessionGuard akan memakainya untuk heartbeat + deteksi
+      // "akun dipakai di perangkat lain".
+      if (hasil.sesi_token) simpanTokenSesiPerangkat(String(hasil.sesi_token))
 
       setPesan('Login berhasil, mengalihkan...');
       setTimeout(() => {

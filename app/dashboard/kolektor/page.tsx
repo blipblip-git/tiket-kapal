@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase, getOperatorSession, hapusSesiAuthLokal, type Profile } from '@/lib/supabase'
+import { getOperatorSession, hapusSesiAuthLokal, kirimKeluarSesi, type Profile } from '@/lib/supabase'
 import { adalahKolektor } from '@/lib/kolektor'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
@@ -28,9 +28,8 @@ export default function DashboardKolektorPage() {
   }, [router])
 
   async function logout() {
-    if (profil) {
-      supabase.from('profiles').update({ sesi_aktif: false }).eq('id', profil.id).then()
-    }
+    // 1 akun = 1 gadget: tutup sesi perangkat ini di server.
+    if (profil) kirimKeluarSesi()
     localStorage.removeItem('petugas_session')
     localStorage.removeItem('mode_kerja')
     hapusSesiAuthLokal()

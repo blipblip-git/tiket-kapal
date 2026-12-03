@@ -40,7 +40,9 @@ export async function POST(request: Request) {
 
     const updateData: Record<string, unknown> = {
       aktif,
-      sesi_aktif: false,
+      // 1 akun = 1 gadget: sesi_aktif menyimpan token perangkat. NULL = semua
+      // perangkat yang sedang login otomatis keluar (lihat SessionGuard).
+      sesi_aktif: null,
     }
 
     if (aktif) {
@@ -61,7 +63,7 @@ export async function POST(request: Request) {
       /dinonaktifkan_oleh|waktu_dinonaktifkan|does not exist|column/i.test(percobaanPertama.error.message)
       ? await admin
           .from('profiles')
-          .update({ aktif, sesi_aktif: false })
+          .update({ aktif, sesi_aktif: null })
           .eq('id', id)
           .select('id')
       : percobaanPertama
@@ -78,7 +80,7 @@ export async function POST(request: Request) {
     // Data (kapal, jadwal, pesanan, laporan) TIDAK disentuh sama sekali.
     const { data: stafBerubah, error: errorStaf } = await admin
       .from('profiles')
-      .update({ aktif, sesi_aktif: false })
+      .update({ aktif, sesi_aktif: null })
       .eq('operator_id', id)
       .select('id')
 

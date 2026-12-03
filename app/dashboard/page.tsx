@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase, getProfile, getOperatorSession, ambilNamaPerusahaan, hapusSesiAuthLokal, type Profile } from '@/lib/supabase'
+import { supabase, getProfile, getOperatorSession, ambilNamaPerusahaan, hapusSesiAuthLokal, kirimKeluarSesi, type Profile } from '@/lib/supabase'
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
 import { rekapNetPenjualan, muatPetaPenjual } from '@/lib/laporanFee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
@@ -184,9 +184,9 @@ function DashboardAdminContent() {
   }, [router, reloadKey, tanggal])
 
   async function handleLogout() {
-    if (profile) {
-      await supabase.from('profiles').update({ sesi_aktif: false }).eq('id', profile.id);
-    }
+    // 1 akun = 1 gadget: tutup sesi perangkat di server supaya HP lain bisa
+    // langsung login. Token dibaca sinkron, jadi tidak perlu ditunggu.
+    if (profile) kirimKeluarSesi()
     localStorage.removeItem('petugas_session')
     localStorage.removeItem('mode_kerja')
     hapusSesiAuthLokal()

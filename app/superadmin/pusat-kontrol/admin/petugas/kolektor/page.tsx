@@ -116,7 +116,9 @@ export default function AdminPetugasKolektorPage() {
     } else {
       update.dinonaktifkan_oleh = me?.nama || 'Admin'
       update.waktu_dinonaktifkan = new Date().toISOString()
-      update.sesi_aktif = false
+      // 1 akun = 1 gadget: sesi_aktif menyimpan token perangkat, jadi pakai
+      // NULL (bukan false) supaya semua perangkat yang login langsung keluar.
+      update.sesi_aktif = null
     }
 
     const { error } = await supabase.from('profiles').update(update).eq('id', target.id)
