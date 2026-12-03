@@ -59,7 +59,7 @@ export default function TabelDetailFee({ blok, mode, onRinci }: Props) {
               <th className="px-2 py-1.5 text-center border-r border-gray-300">KAPAL</th>
               <th className="px-2 py-1.5 text-center border-r border-gray-200">METODE</th>
               <th className="px-2 py-1.5 text-center border-r border-gray-200">TIKET</th>
-              <th className="px-2 py-1.5 text-center border-r border-gray-200">PENJUALAN</th>
+              <th className="px-2 py-1.5 text-center border-r border-gray-200">SALES</th>
               <th className="px-2 py-1.5 text-center border-r border-gray-200 whitespace-nowrap">
                 {labelTarif('FEE AGEN', blok.feeMin, blok.feeMax)}
               </th>
