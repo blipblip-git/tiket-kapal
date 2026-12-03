@@ -5,7 +5,7 @@
 //
 // Model mengikuti sketsa pemilik: buritan dengan mesin tempel, hardtop miring,
 // kaca depan, dan pagar haluan. Dua varian:
-//   - "warna" : ilustrasi berisi warna (hull putih, aksen ungu, kaca biru)
+//   - "warna" : ilustrasi berisi warna (hull putih, aksen aqua, kaca biru)
 //   - "garis" : garis satu warna memakai currentColor, untuk ukuran kecil
 //
 // Ukuran diatur lewat className (mis. "w-[96px]" atau "w-10"), rasio 2:1.
@@ -20,7 +20,7 @@ type Props = {
   judul?: string
 }
 
-const TINTA = '#3b0764'
+const TINTA = '#0b3b42'
 
 export default function IkonKapal({
   className = 'w-24',
@@ -66,7 +66,7 @@ export default function IkonKapal({
 
       {/* Pita aksen di sisi lambung + garis strake */}
       {!garis && (
-        <path d="M46 73 C112 68 178 62 228 55 L212 65 C172 71 112 78 48 84 Z" fill="#c4b5fd" />
+        <path d="M46 73 C112 68 178 62 228 55 L212 65 C172 71 112 78 48 84 Z" fill="#7fdfe9" />
       )}
       <path
         d="M48 84 C112 78 172 71 212 65"
@@ -88,7 +88,7 @@ export default function IkonKapal({
       {/* Hardtop + penyangga belakang */}
       <path
         d="M92 44 C98 33 114 28 132 27 L162 27 C169 27 173 30 175 34 L169 37 L133 38 C118 38 106 40 98 43 Z"
-        fill={garis ? 'none' : '#ddd6fe'}
+        fill={garis ? 'none' : '#d6f5f9'}
         stroke={tinta}
         strokeWidth={tebal - 0.5}
         strokeLinejoin="round"
@@ -103,7 +103,7 @@ export default function IkonKapal({
 
       {/* Riak air (hanya kalau diminta & varian warna) */}
       {ombak && !garis && (
-        <g stroke="#8b5cf6" strokeWidth={5} strokeLinecap="round" opacity={0.45}>
+        <g stroke="#22c3d6" strokeWidth={5} strokeLinecap="round" opacity={0.45}>
           <path d="M40 112 C52 108 62 116 74 112" />
           <path d="M92 114 C104 110 114 118 126 114" />
           <path d="M146 112 C158 108 168 116 180 112" />

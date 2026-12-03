@@ -326,7 +326,7 @@ function BerandaContent() {
 
   return (
     <div
-      className="beranda-tetap w-full bg-purple-700 flex flex-col items-center justify-center gap-[clamp(6px,1.3vh,18px)] px-3 sm:px-4 overflow-hidden"
+      className="beranda-tetap w-full bg-aqua flex flex-col items-center justify-center gap-[clamp(6px,1.3vh,18px)] px-3 sm:px-4 overflow-hidden"
     >
       
       <style dangerouslySetInnerHTML={{__html: `
@@ -423,7 +423,7 @@ function BerandaContent() {
             disabled={memuatRute}
             title="Bersihkan pilihan & muat ulang rute"
             aria-label="Bersihkan pilihan dan muat ulang rute"
-            className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1 text-xs font-bold text-purple-700 bg-purple-50 border border-purple-200 rounded-full px-2 sm:px-2.5 py-1.5 hover:bg-purple-100 disabled:opacity-50"
+            className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1 text-xs font-bold text-aqua-tua bg-aqua-muda border border-aqua-garis rounded-full px-2 sm:px-2.5 py-1.5 hover:bg-aqua-lembut disabled:opacity-50"
           >
             <svg className={`w-4 h-4 ${memuatRute ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v6h6M20 20v-6h-6M20 8a8 8 0 00-14.9-3M4 16a8 8 0 0014.9 3" />
@@ -459,7 +459,7 @@ function BerandaContent() {
                     <button
                       type="button"
                       onClick={deteksiLokasiOtomatis}
-                      className="text-[10px] font-semibold text-purple-700 underline decoration-dotted underline-offset-2"
+                      className="text-[10px] font-semibold text-aqua-tua underline decoration-dotted underline-offset-2"
                     >
                       Deteksi ulang
                     </button>
@@ -469,7 +469,7 @@ function BerandaContent() {
                   type="button"
                   ref={kotakAsalRef}
                   onClick={() => setShowAsalModal(true)}
-                  className="w-full text-left border border-gray-300 rounded-lg px-3 sm:px-4 py-[clamp(7px,1.5vh,12px)] text-[clamp(13px,2.1vh,16px)] text-gray-900 focus:ring-purple-500 focus:border-purple-500 bg-white"
+                  className="w-full text-left border border-gray-300 rounded-lg px-3 sm:px-4 py-[clamp(7px,1.5vh,12px)] text-[clamp(13px,2.1vh,16px)] text-gray-900 focus:ring-aqua focus:border-aqua bg-white"
                 >
                   {asal ? labelKota(asal) : '-- Pilih Kota --'}
                 </button>
@@ -496,7 +496,7 @@ function BerandaContent() {
                   type="button"
                   ref={kotakTujuanRef}
                   onClick={() => setShowTujuanModal(true)}
-                  className="w-full text-left border border-gray-300 rounded-lg px-3 sm:px-4 py-[clamp(7px,1.5vh,12px)] text-[clamp(13px,2.1vh,16px)] text-gray-900 focus:ring-purple-500 focus:border-purple-500 bg-white"
+                  className="w-full text-left border border-gray-300 rounded-lg px-3 sm:px-4 py-[clamp(7px,1.5vh,12px)] text-[clamp(13px,2.1vh,16px)] text-gray-900 focus:ring-aqua focus:border-aqua bg-white"
                 >
                   {tujuan ? labelKota(tujuan) : '-- Pilih Kota --'}
                 </button>
@@ -515,7 +515,7 @@ function BerandaContent() {
               title="Tukar kota asal & tujuan"
               aria-label="Tukar kota asal dan tujuan"
               style={tengahTukar === null ? undefined : { top: tengahTukar }}
-              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-[clamp(28px,4.2vh,36px)] h-[clamp(28px,4.2vh,36px)] bg-white border border-gray-200 rounded-full shadow-md text-gray-600 hover:text-purple-600 transition-colors"
+              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-[clamp(28px,4.2vh,36px)] h-[clamp(28px,4.2vh,36px)] bg-white border border-gray-200 rounded-full shadow-md text-gray-600 hover:text-aqua-tua transition-colors"
             >
               {/* Panah VERTIKAL (atas-bawah) karena kolom "Dari" ada di atas dan
                   "Ke" di bawah. Digambar simetris terhadap titik tengah
@@ -539,13 +539,13 @@ function BerandaContent() {
               type="date"
               value={tanggal}
               onChange={(e) => setTanggal(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 sm:px-4 py-[clamp(7px,1.5vh,12px)] text-[clamp(13px,2.1vh,16px)] text-gray-900 focus:ring-purple-500 focus:border-purple-500 bg-white"
+              className="w-full border border-gray-300 rounded-lg px-3 sm:px-4 py-[clamp(7px,1.5vh,12px)] text-[clamp(13px,2.1vh,16px)] text-gray-900 focus:ring-aqua focus:border-aqua bg-white"
             />
           </div>
 
           <button
             type="submit"
-            className="w-full bg-purple-600 text-white py-[clamp(8px,1.5vh,12px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-purple-700 shadow-md transition-colors"
+            className="w-full bg-aqua-tua text-white py-[clamp(8px,1.5vh,12px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-aqua-gelap shadow-md transition-colors"
           >
             Cari Jadwal
           </button>
@@ -560,7 +560,7 @@ function BerandaContent() {
           type="button"
           onClick={() => router.push('/jadwal-kapal')}
           title="Semua rute & jam keberangkatan hari ini"
-          className="w-full flex items-center justify-center gap-2 bg-purple-600 text-white py-[clamp(8px,1.6vh,14px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-purple-700 shadow-md transition-colors"
+          className="w-full flex items-center justify-center gap-2 bg-aqua-tua text-white py-[clamp(8px,1.6vh,14px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-aqua-gelap shadow-md transition-colors"
         >
           <svg
             className="w-[clamp(15px,2.4vh,18px)] h-[clamp(15px,2.4vh,18px)] shrink-0"
@@ -590,7 +590,7 @@ function BerandaContent() {
         <button
           type="button"
           onClick={() => router.push('/cek-tiket')}
-          className="w-full h-[calc(2*clamp(8px,1.6vh,14px)+1.5*clamp(13px,2.1vh,16px))] flex flex-col items-center justify-center gap-[clamp(0px,0.3vh,2px)] bg-purple-600 text-white rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] leading-tight hover:bg-purple-700 shadow-md transition-colors"
+          className="w-full h-[calc(2*clamp(8px,1.6vh,14px)+1.5*clamp(13px,2.1vh,16px))] flex flex-col items-center justify-center gap-[clamp(0px,0.3vh,2px)] bg-aqua-tua text-white rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] leading-tight hover:bg-aqua-gelap shadow-md transition-colors"
         >
           <span className="flex items-center justify-center gap-2">
             <svg
@@ -610,7 +610,7 @@ function BerandaContent() {
             </svg>
             Cek Transaksi / Tiket Anda
           </span>
-          <span className="font-normal text-[clamp(9px,1.45vh,11px)] text-purple-100">
+          <span className="font-normal text-[clamp(9px,1.45vh,11px)] text-white">
             Lupa / belum simpan e-tiket ? Cek di sini
           </span>
         </button>
@@ -626,7 +626,7 @@ function BerandaContent() {
                 placeholder="Cari kota..."
                 value={searchAsal}
                 onChange={(e) => setSearchAsal(e.target.value)}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 focus:ring-purple-500 focus:border-purple-500"
+                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 focus:ring-aqua focus:border-aqua"
               />
             </div>
             <div className="overflow-y-auto p-2">
@@ -661,7 +661,7 @@ function BerandaContent() {
               <button
                 onClick={muatRute}
                 disabled={memuatRute}
-                className="text-sm text-purple-600 font-bold hover:underline disabled:opacity-50 flex items-center gap-1"
+                className="text-sm text-aqua-tua font-bold hover:underline disabled:opacity-50 flex items-center gap-1"
               >
                 <svg className={`w-4 h-4 ${memuatRute ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v6h6M20 20v-6h-6M20 8a8 8 0 00-14.9-3M4 16a8 8 0 0014.9 3" />
@@ -687,7 +687,7 @@ function BerandaContent() {
                 placeholder="Cari kota..."
                 value={searchTujuan}
                 onChange={(e) => setSearchTujuan(e.target.value)}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 focus:ring-purple-500 focus:border-purple-500"
+                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900 focus:ring-aqua focus:border-aqua"
               />
             </div>
             <div className="overflow-y-auto p-2">
@@ -722,7 +722,7 @@ function BerandaContent() {
               <button
                 onClick={muatRute}
                 disabled={memuatRute}
-                className="text-sm text-purple-600 font-bold hover:underline disabled:opacity-50 flex items-center gap-1"
+                className="text-sm text-aqua-tua font-bold hover:underline disabled:opacity-50 flex items-center gap-1"
               >
                 <svg className={`w-4 h-4 ${memuatRute ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v6h6M20 20v-6h-6M20 8a8 8 0 00-14.9-3M4 16a8 8 0 0014.9 3" />

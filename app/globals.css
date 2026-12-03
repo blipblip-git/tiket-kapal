@@ -19,6 +19,33 @@
   }
 }
 
+/* ===== WARNA MEREK LINTASAIR (HALAMAN PEMBELI / ONLINE) =====
+   Sebelumnya ungu (#6D28D9 / purple-700). Sekarang mengikuti
+   Pantone 3262 C (Aqua) = #00B5CC.
+
+   Nilai turunan dibuat supaya teks dan tombol tetap enak dibaca:
+   - aqua      : warna Pantone 3262 C apa adanya (latar halaman)
+   - aqua-tua  : aqua digelapkan, aman untuk teks di atas putih dan
+                 untuk tombol berhuruf putih (kontras >= 4,5:1)
+   - aqua-gelap: hover tombol
+   - aqua-muda : latar lembut (pengganti purple-50)
+   - aqua-lembut: hover latar lembut
+   - aqua-garis: garis/border lembut
+
+   CATATAN: wajib `@theme inline` (bukan `@theme` biasa). Dengan `next build`
+   di proyek ini, blok `@theme` biasa diabaikan oleh loader CSS Turbopack
+   sehingga `bg-aqua`, `text-aqua-tua`, dll. tidak pernah dibuat dan halaman
+   kembali berwarna bawaan. `inline` juga tepat karena nilainya sudah berupa
+   warna siap pakai (tanpa var() lain). */
+@theme inline {
+  --color-aqua: #00b5cc;
+  --color-aqua-tua: #007d8c;
+  --color-aqua-gelap: #00646f;
+  --color-aqua-muda: #e6f8fb;
+  --color-aqua-lembut: #cdeff4;
+  --color-aqua-garis: #a5e3ec;
+}
+
 /* 1. Matikan efek goyang / pull-to-refresh */
 html, body {
   overscroll-behavior-y: none;

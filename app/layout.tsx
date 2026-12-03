@@ -96,8 +96,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   userScalable: true,
-  // Warna bar browser HP ikut ungu LintasAir, bukan putih.
-  themeColor: "#6D28D9",
+  // Warna bar browser HP ikut aqua LintasAir (Pantone 3262 C), bukan putih.
+  themeColor: "#00B5CC",
   viewportFit: "cover",
 };
 

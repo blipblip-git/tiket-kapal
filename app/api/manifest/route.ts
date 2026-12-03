@@ -23,9 +23,11 @@ export async function GET(request: Request) {
     // bar, sehingga terasa seperti aplikasi asli.
     display_override: ["standalone", "minimal-ui"],
     orientation: "portrait",
-    // Warna splash screen mengikuti latar logo (navi gelap), bukan putih.
+    // Splash screen memakai latar logo (navi gelap), bukan putih/aqua.
     background_color: "#0B0620",
-    theme_color: isLoginPage ? "#1D4ED8" : "#6D28D9",
+    // Warna bar browser mengikuti aqua LintasAir (Pantone 3262 C); halaman
+    // login tetap biru karena form petugas/agen bergaya biru.
+    theme_color: isLoginPage ? "#1D4ED8" : "#00B5CC",
     categories: ["travel", "navigation"],
     prefer_related_applications: false,
     icons: [

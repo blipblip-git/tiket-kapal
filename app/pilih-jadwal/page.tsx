@@ -243,11 +243,11 @@ function PilihJadwalContent() {
               className={`w-full border p-4 rounded-xl shadow-sm text-left flex justify-between items-center transition-colors ${
                 j.isClosed 
                   ? 'bg-gray-100 border-gray-200 cursor-not-allowed opacity-70' 
-                  : 'bg-white border-gray-200 hover:border-purple-500 hover:bg-purple-50'
+                  : 'bg-white border-gray-200 hover:border-aqua hover:bg-aqua-muda'
               }`}
             >
               <div className="min-w-0">
-                <p className={`font-bold text-xl truncate ${j.isClosed ? 'text-gray-500' : 'text-purple-700'}`}>
+                <p className={`font-bold text-xl truncate ${j.isClosed ? 'text-gray-500' : 'text-aqua-tua'}`}>
                   {j.jam_berangkat.substring(0, 5)}
                 </p>
                 <p className={`text-sm font-medium mt-1 truncate ${j.isClosed ? 'text-gray-400' : 'text-gray-800'}`}>

@@ -99,7 +99,7 @@ export default function PwaInstall() {
 
   return (
     <div ref={bannerRef} data-pwa-banner className="fixed inset-x-3 bottom-3 z-50 sm:inset-x-auto sm:right-4 sm:w-80">
-      <div className="pwa-kotak flex items-center gap-3 rounded-2xl bg-gradient-to-r from-purple-700 to-violet-600 p-3 text-white shadow-xl ring-1 ring-black/10">
+      <div className="pwa-kotak flex items-center gap-3 rounded-2xl bg-gradient-to-r from-aqua-gelap to-aqua-tua p-3 text-white shadow-xl ring-1 ring-black/10">
         <Image
           src="/images/icon-192.png"
           alt="LintasAir"
@@ -109,12 +109,12 @@ export default function PwaInstall() {
         />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold leading-tight">Pasang LintasAir</p>
-          <p className="pwa-catatan text-[11px] leading-tight text-purple-100">Buka lebih cepat, layar penuh</p>
+          <p className="pwa-catatan text-[11px] leading-tight text-white/90">Buka lebih cepat, layar penuh</p>
         </div>
         <button
           type="button"
           onClick={pasang}
-          className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-purple-700 hover:bg-purple-50"
+          className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-aqua-gelap hover:bg-aqua-muda"
         >
           Pasang
         </button>
@@ -122,7 +122,7 @@ export default function PwaInstall() {
           type="button"
           onClick={tutup}
           aria-label="Tutup tawaran pasang aplikasi"
-          className="px-1 text-lg leading-none text-purple-200 hover:text-white"
+          className="px-1 text-lg leading-none text-white/80 hover:text-white"
         >
           ×
         </button>
