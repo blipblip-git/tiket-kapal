@@ -147,9 +147,9 @@ function LaporanFeeRinciContent() {
           </div>
         </div>
 
-        {/* Identitas khusus cetak (kartu layar di atas print-hidden) + satuan uang. */}
+        {/* Identitas khusus cetak (kartu layar di atas print-hidden). Satuan uang
+            tidak diulang di sini karena kepala tabel di bawah sudah mencetaknya. */}
         <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
-          <p className="text-[10px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
           <p className="text-sm font-bold text-gray-900">Rincian Penjualan Agen</p>
           <p className="text-[11px] text-gray-700">{penjual.nama} - {penjual.lokasi || '-'} / {penjual.kode}</p>
           <p className="text-[11px] text-gray-700">{jamParam || '-'} &bull; {kapalParam || '-'} &bull; {formatTanggalPendek(tanggalParam)}</p>

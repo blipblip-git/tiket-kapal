@@ -138,19 +138,16 @@ function LaporanFeeContent() {
       `}} />
 
       <div className="max-w-5xl w-full mx-auto">
-        {/* Identitas laporan khusus cetak (header layar disembunyikan saat print). */}
+        {/* Identitas laporan khusus cetak (header layar disembunyikan saat print).
+            Satuan uang TIDAK ditulis di sini: kepala tabel (TabelRekapFee) sudah
+            mencetaknya, jadi kalau diulang hasil PDF-nya dobel. */}
         <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-sm font-bold text-gray-900">
-                Laporan Fee {mode === 'harian' ? 'Harian' : 'Bulanan'} — {judulDaerah}
-              </p>
-              <p className="text-[11px] text-gray-700">
-                {judulPeriode} · NET = PENJUALAN − FEE AGEN − FEE PLTFRM
-              </p>
-            </div>
-            <p className="text-[11px] text-gray-700 text-right whitespace-nowrap">Semua angka dalam Rp (Rupiah)</p>
-          </div>
+          <p className="text-sm font-bold text-gray-900">
+            Laporan Fee {mode === 'harian' ? 'Harian' : 'Bulanan'} — {judulDaerah}
+          </p>
+          <p className="text-[11px] text-gray-700">
+            {judulPeriode} · NET = PENJUALAN − FEE AGEN − FEE PLTFRM
+          </p>
         </div>
         <div className="flex justify-between items-start gap-2 mb-3 bg-white p-3 rounded shadow-sm border border-gray-200 print-hidden">
           <div>
@@ -182,7 +179,7 @@ function LaporanFeeContent() {
               <button onClick={() => setTimeout(() => window.print(), 100)} className="bg-red-600 hover:bg-red-700 text-white px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition shadow-sm">🖨️ Cetak</button>
               <button onClick={() => router.push(menuKembali)} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition">Kembali</button>
             </div>
-            <p className="text-[9px] md:text-[11px] text-gray-600 text-right">Semua angka dalam Rp (Rupiah)</p>
+            {/* Satuan uang cukup sekali di kepala tabel di bawah. */}
           </div>
         </div>
 

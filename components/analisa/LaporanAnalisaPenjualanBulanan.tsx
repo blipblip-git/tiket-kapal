@@ -10,6 +10,7 @@ import {
   type HasilBulananAnalisa
 } from '@/lib/analisaPenjualan'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import JudulCetak from '@/components/JudulCetak'
 
 function kategoriTampil(hasil: HasilBulananAnalisa) {
   return hasil.kategori.filter(
@@ -118,10 +119,9 @@ export default function LaporanAnalisaPenjualanBulanan({ profile }: { profile: P
           </div>
         </div>
 
-        <div className="hidden print:block text-center mb-3">
-          <p className="text-[10px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
-          <h1 className="text-xl font-bold text-gray-900">LAPORAN ANALISA PENJUALAN PER BULAN</h1>
-          <p className="text-sm text-gray-700 mt-1">Bulan : {labelBulan(bulan)}</p>
+        <div className="hidden print:block mb-3">
+          <JudulCetak>LAPORAN ANALISA PENJUALAN PER BULAN</JudulCetak>
+          <p className="text-sm text-gray-700 mt-1 text-center">Bulan : {labelBulan(bulan)}</p>
         </div>
 
         {loading ? (

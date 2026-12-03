@@ -323,7 +323,7 @@ function RekapBagiHasilContent() {
             </p>
           </div>
           <div className="flex flex-col items-end gap-1">
-            <p className="text-[9px] md:text-[11px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
+            {/* Satuan uang sudah ada di atas tiap tabel di bawah. */}
             <button onClick={() => router.push('/dashboard-superadmin')} className="text-sm text-blue-600 hover:underline">
               &larr; Kembali ke Dashboard
             </button>

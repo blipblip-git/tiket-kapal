@@ -12,6 +12,7 @@ import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
 // formatAngka = angka tanpa "Rp" (satuan Rp ditulis sekali di pojok kanan atas).
 import { formatAngka } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import JudulCetak from '@/components/JudulCetak'
 
 type RincianPenumpang = {
   id: string
@@ -637,9 +638,8 @@ function LaporanContent() {
             <p className="text-xs md:text-sm font-bold text-blue-600 mt-0.5">{tanggalFormatHeader}</p>
           </div>
           <div className="flex flex-col items-end gap-2">
-            {/* Satuan uang ditulis sekali di sini, jadi angka di tabel tidak
-                perlu diawali "Rp" lagi (sama seperti laporan fee). */}
-            <span className="text-[9px] md:text-[11px] text-gray-500 whitespace-nowrap">Semua angka dalam Rp (Rupiah)</span>
+            {/* Satuan uang HANYA ditulis sekali di bar biru tabel di bawah.
+                Kalau ditulis lagi di kartu ini, tulisan jadi dobel di layar. */}
             <button onClick={() => router.push(adalahKolektor(profile) ? '/dashboard/kolektor' : menuKembali ? `/laporan-penjualan-admin?menu=${menuKembali}` : '/laporan-penjualan-admin')} className="text-[10px] md:text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-md font-medium transition">
               &larr; Kembali
             </button>
@@ -1080,10 +1080,9 @@ function LaporanContent() {
         {/* ================= TAMPILAN PRINT ================= */}
         
         <div className="hidden print-rekap-harian mt-8">
-          {/* Satuan uang dicetak sekali di pojok kanan atas. */}
-          <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
-          <div className="text-center mb-6">
-            <h1 className="text-xl font-bold text-gray-900 uppercase">Laporan Rekapan Harian {lokasiTampil || '-'}</h1>
+          {/* Judul + satuan uang sebaris (bukan <p> melayang di atas judul). */}
+          <div className="mb-6">
+            <JudulCetak kelasJudul="uppercase">Laporan Rekapan Harian {lokasiTampil || '-'}</JudulCetak>
             <div className="text-sm text-left mt-4 grid grid-cols-[100px_10px_1fr] gap-y-1 print-info">
               <span>Daerah</span><span>:</span><span>{lokasiTampil || '-'}</span>
               <span>Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
@@ -1147,9 +1146,8 @@ function LaporanContent() {
 
         {selectedJam && (
           <div className="hidden print-rekap-petugas mt-8">
-            <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
-            <div className="text-center mb-6">
-              <h1 className="text-xl font-bold text-gray-900 uppercase">Rekap Laporan Per Jam {selectedJam}</h1>
+            <div className="mb-6">
+              <JudulCetak>Rekap Laporan Per Jam {selectedJam}</JudulCetak>
               <div className="text-sm text-left mt-4 grid grid-cols-[100px_10px_1fr] gap-y-1 print-info">
                 <span>Daerah</span><span>:</span><span>{lokasiTampil || '-'}</span>
                 <span>Nama Kapal</span><span>:</span><span>{namaKapalJam}</span>
@@ -1229,9 +1227,8 @@ function LaporanContent() {
 
         {selectedJam && selectedPetugas && (
           <div className="hidden print-rincian-penumpang mt-8">
-            <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
-            <div className="text-center mb-6">
-              <h1 className="text-xl font-bold text-gray-900">Rincian Laporan Penjualan - {selectedPetugas}</h1>
+            <div className="mb-6">
+              <JudulCetak>Rincian Laporan Penjualan - {selectedPetugas}</JudulCetak>
               
               {/* Lebar tabel mengikuti isi (tanpa tableLayout fixed) supaya
                   ringkasan "Dewasa x Orang | Balita y Orang" tidak terpotong

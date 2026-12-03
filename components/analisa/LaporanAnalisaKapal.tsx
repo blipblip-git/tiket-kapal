@@ -12,6 +12,7 @@ import {
   type HasilKapalAnalisa
 } from '@/lib/analisaPenjualan'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import JudulCetak from '@/components/JudulCetak'
 
 function tanggalValid(tanggal: string | null): tanggal is string {
   if (!tanggal || !/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return false
@@ -141,10 +142,9 @@ export default function LaporanAnalisaKapal({
           </div>
         </div>
 
-        <div className="hidden print:block text-center mb-4">
-          <p className="text-[10px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
-          <h1 className="text-xl font-bold text-gray-900">LAPORAN ANALISA PENJUALAN KAPAL PER {mode === 'harian' ? 'HARI' : 'BULAN'}</h1>
-          <p className="text-sm text-gray-700 mt-1">
+        <div className="hidden print:block mb-4">
+          <JudulCetak>LAPORAN ANALISA PENJUALAN KAPAL PER {mode === 'harian' ? 'HARI' : 'BULAN'}</JudulCetak>
+          <p className="text-sm text-gray-700 mt-1 text-center">
             {mode === 'harian' ? `Tanggal : ${labelTanggal(tanggal)}` : `Bulan : ${labelBulan(bulan)}`}
           </p>
         </div>

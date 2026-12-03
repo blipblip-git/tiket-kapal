@@ -13,6 +13,7 @@ import { idOperator } from '@/lib/tenant'
 import { muatLaporanFeePlatform, type HasilLaporanPlatform } from '@/lib/laporanFee'
 import { bulanSekarang, formatAngka, formatTanggalPendek, labelBulan } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import JudulCetak from '@/components/JudulCetak'
 
 function tanggalHariIni(): string {
   const now = new Date()
@@ -104,12 +105,13 @@ function LaporanFeePlatformContent() {
         {/* Identitas khusus cetak: kartu layar atas disembunyikan saat print,
             jadi judul + satuan uang ditulis ulang di sini. */}
         <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
-          <p className="text-[10px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
-          <p className="text-sm font-bold text-gray-900">Laporan Fee Platform {judulKanal} — {periodeLabel}</p>
-          <p className="text-[11px] text-gray-700">
-            {kanal === 'online' ? 'penjualan online (web)' : 'penjualan offline (petugas/agen)'}
-            {profile.role === 'superadmin' ? ' • semua penyewa' : ''}
-          </p>
+          <JudulCetak align="left">
+            <p className="text-sm font-bold text-gray-900">Laporan Fee Platform {judulKanal} — {periodeLabel}</p>
+            <p className="text-[11px] text-gray-700">
+              {kanal === 'online' ? 'penjualan online (web)' : 'penjualan offline (petugas/agen)'}
+              {profile.role === 'superadmin' ? ' • semua penyewa' : ''}
+            </p>
+          </JudulCetak>
         </div>
 
         <div className="flex flex-wrap justify-between items-start gap-2 bg-white border border-gray-200 rounded-xl p-4 shadow-sm print-hidden">

@@ -13,6 +13,7 @@ import { tanggalCetakSekarang, formatAngka } from '@/lib/periode'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import JudulCetak from '@/components/JudulCetak'
 
 // Penumpang dipisah Laki-laki / Perempuan / Total (L/P/T). `jenis_kelamin`
 // hanya ada untuk tiket baru; data lama bernilai NULL sehingga L dan P = 0
@@ -459,7 +460,7 @@ function LaporanGabunganContent() {
             <p className="text-xs md:text-sm font-bold text-blue-700 mt-0.5">{labelTanggal(tanggal)}</p>
           </div>
           <div className="flex flex-col items-end gap-2">
-            <span className="text-[9px] md:text-[11px] text-gray-500 whitespace-nowrap">Semua angka dalam Rp (Rupiah)</span>
+            {/* Satuan uang sudah ada di kepala tiap tabel di bawah. */}
             <button onClick={() => router.push('/dashboard')} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-xs md:text-sm font-bold transition">Kembali</button>
           </div>
         </div>
@@ -650,8 +651,7 @@ function LaporanGabunganContent() {
                 .reduce((jumlah, bagian) => jumlah + bagian.length, 0)
               return (
                 <section key={`ringkasan-${idxHalaman}`} className="lembar lembar-ringkasan">
-                  <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
-                  <h1 className="text-xl font-bold text-center mb-4">LAPORAN RINGKASAN PER DAERAH</h1>
+                  <JudulCetak kelas="mb-4">LAPORAN RINGKASAN PER DAERAH</JudulCetak>
                   <div className="mb-3 text-sm grid grid-cols-[110px_10px_1fr] gap-y-1 text-gray-900">
                     <span>Tanggal</span><span>:</span><span>{labelTanggal(tanggal)}</span>
                     <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>
@@ -733,8 +733,7 @@ function LaporanGabunganContent() {
               const halamanTerakhir = idxHalaman === halamanRincian.length - 1
               return (
                 <section key={`rincian-${idxHalaman}`} className="lembar lembar-rincian">
-                  <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
-                  <h1 className="text-lg font-bold text-center mb-3">LAPORAN RINCIAN PER JAM &amp; KAPAL</h1>
+                  <JudulCetak kelasJudul="text-lg" kelas="mb-3">LAPORAN RINCIAN PER JAM &amp; KAPAL</JudulCetak>
                   <div className="mb-2 text-sm grid grid-cols-[110px_10px_1fr] gap-y-1 text-gray-900">
                     <span>Tanggal</span><span>:</span><span>{labelTanggal(tanggal)}</span>
                     <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>

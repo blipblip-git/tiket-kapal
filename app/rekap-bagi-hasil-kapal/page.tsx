@@ -329,7 +329,7 @@ function RekapBagiHasilKapalContent() {
             <p className="text-sm text-gray-600">Laporan pendapatan fee sistem</p>
           </div>
           <div className="flex flex-col items-end gap-1">
-            <p className="text-[9px] md:text-[11px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
+            {/* Satuan uang sudah ada di atas tiap tabel di bawah. */}
             <button onClick={() => router.push('/dashboard')} className="text-sm text-blue-600 hover:underline">
               &larr; Kembali ke Dashboard
             </button>

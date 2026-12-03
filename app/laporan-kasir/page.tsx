@@ -8,6 +8,7 @@ import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import JudulCetak from '@/components/JudulCetak'
 import { formatAngka } from '@/lib/periode'
 
 type RincianPenumpang = {
@@ -348,7 +349,8 @@ export default function LaporanKasirPage() {
             <p className="text-sm text-gray-600">{profile.nama}</p>
           </div>
           <div className="flex flex-col items-end gap-1">
-            <p className="text-[9px] md:text-[11px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
+            {/* Satuan uang cukup di bar biru tabel; di sini tidak perlu lagi
+                supaya tidak tampil dobel. */}
             <button onClick={() => {
               if (profile.role === 'terminal_keberangkatan') router.push('/dashboard/keberangkatan')
               else router.push('/dashboard/loket-menu')
@@ -517,9 +519,8 @@ export default function LaporanKasirPage() {
         </div>
 
         <div className="hidden print-rekap-only">
-          <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
           <div className="text-center mb-6">
-            <h1 className="text-xl font-bold text-gray-900">Rekapan Laporan Penjualan {teksRute}</h1>
+            <JudulCetak>Rekapan Laporan Penjualan {teksRute}</JudulCetak>
             <div className="text-sm text-left mt-4 grid grid-cols-[100px_10px_1fr] gap-y-1">
               <span>Petugas</span><span>:</span><span>{profile.nama}</span>
               <span>Tanggal</span><span>:</span><span>{formatTanggal(tanggal)}</span>
@@ -583,9 +584,8 @@ export default function LaporanKasirPage() {
 
         {dataTerpilih && (
           <div className="hidden print-rincian-only">
-            <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
             <div className="text-center mb-6">
-              <h1 className="text-xl font-bold text-gray-900">Rincian Laporan Penjualan {teksRute}</h1>
+              <JudulCetak>Rincian Laporan Penjualan {teksRute}</JudulCetak>
               <div className="text-sm text-left mt-4 grid grid-cols-[100px_10px_1fr] gap-y-1">
                 <span>Petugas</span><span>:</span><span>{profile.nama}</span>
                 <span>Tanggal</span><span>:</span><span>{formatTanggal(tanggal)}</span>

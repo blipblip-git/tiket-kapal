@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { muatLaporanFeePlatform, type HasilLaporanPlatform } from '@/lib/laporanFee'
 import { formatAngka, formatTanggalPendek } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import JudulCetak from '@/components/JudulCetak'
 
 function tanggalHariIni(): string {
   const now = new Date()
@@ -73,9 +74,10 @@ function FeePlatformHarianContent() {
       <div className="max-w-5xl mx-auto">
         {/* Identitas khusus cetak (kartu layar atas print-hidden) + satuan uang. */}
         <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
-          <p className="text-[10px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
-          <p className="text-sm font-bold text-gray-900">Fee Platform Harian — {formatTanggalPendek(tanggalAktif)}</p>
-          <p className="text-[11px] text-gray-700">semua penyewa &bull; {kanal === 'online' ? 'Online (web)' : 'Offline (petugas/agen)'}</p>
+          <JudulCetak align="left">
+            <p className="text-sm font-bold text-gray-900">Fee Platform Harian — {formatTanggalPendek(tanggalAktif)}</p>
+            <p className="text-[11px] text-gray-700">semua penyewa &bull; {kanal === 'online' ? 'Online (web)' : 'Offline (petugas/agen)'}</p>
+          </JudulCetak>
         </div>
 
         <div className="flex justify-between items-start gap-2 mb-4 bg-red-950 border border-red-800 p-4 rounded-xl print-hidden">

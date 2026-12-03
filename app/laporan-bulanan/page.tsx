@@ -10,6 +10,7 @@ import { petaPenjualProfil, rekapNetPenjualan, type RekapNetPenjualan } from '@/
 import { ambilSemua } from '@/lib/ambilSemua'
 import { NAMA_BULAN, bulanSekarang, daftarTanggalBulan, formatAngka, formatTanggalPendek, labelBulan, parseBulan, tanggalCetakSekarang } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import JudulCetak from '@/components/JudulCetak'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 
 type BarisBulanan = {
@@ -387,8 +388,7 @@ function LaporanBulananContent() {
             const halamanTerakhir = idxHalaman === halamanCetak.length - 1
             return (
               <section key={`bulanan-${idxHalaman}`} className="lembar lembar-bulanan">
-                <p className="text-[10px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
-                <h1 className="text-xl font-bold text-center mb-6">LAPORAN REKAPAN BULANAN {judulDaerah.toUpperCase()}</h1>
+                <JudulCetak kelas="mb-6">LAPORAN REKAPAN BULANAN {judulDaerah.toUpperCase()}</JudulCetak>
                 <div className="mb-4 text-sm grid grid-cols-[110px_10px_1fr] gap-y-1 text-gray-900">
                   <span>Daerah</span><span>:</span><span>{judulDaerah}</span>
                   <span>Periode</span><span>:</span><span>{labelBulan(bulanAktif)}</span>

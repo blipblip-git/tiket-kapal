@@ -8,6 +8,7 @@ import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua } from '@/lib/ambilSemua'
 import SpinWarna from '@/components/SpinWarna'
+import JudulCetak from '@/components/JudulCetak'
 import { formatAngka } from '@/lib/periode'
 
 type LaporanDetail = {
@@ -534,9 +535,8 @@ export default function LaporanPenjualanKeberangkatanPage() {
       
       {/* PRINT REKAP */}
       <div className="hidden print-rekap-only">
-        <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
         <div className="text-center mb-6">
-          <h1 className="text-xl font-bold text-gray-900">Rekapan Laporan Penjualan {teksRute}</h1>
+          <JudulCetak>Rekapan Laporan Penjualan {teksRute}</JudulCetak>
           <div className="text-sm text-left mt-4 grid grid-cols-[100px_10px_1fr] gap-y-1">
             <span>Petugas</span><span>:</span><span>{profile?.nama}</span>
             <span>Tanggal</span><span>:</span><span>{formatTanggal(tanggal)}</span>
@@ -622,9 +622,8 @@ export default function LaporanPenjualanKeberangkatanPage() {
       {/* PRINT RINCIAN */}
       {dataTerpilih && (
         <div className="hidden print-rincian-only">
-          <p className="text-[9px] text-right text-gray-700">Semua angka dalam Rp (Rupiah)</p>
           <div className="text-center mb-6">
-            <h1 className="text-xl font-bold text-gray-900">Rincian Laporan Penjualan {teksRute}</h1>
+            <JudulCetak>Rincian Laporan Penjualan {teksRute}</JudulCetak>
             
             {/* Lebar tabel dibuat mengikuti isi (tanpa tableLayout fixed /
                 width 300px) supaya baris ringkasan
