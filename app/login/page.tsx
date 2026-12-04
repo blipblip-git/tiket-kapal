@@ -140,6 +140,10 @@ function LoginContent() {
           window.location.href = '/syahbandar';
         } else if (data.role === 'admin_utama') {
           window.location.href = '/dashboard'; 
+        } else if (data.role === 'asisten') {
+          // Asisten: dashboard Admin Utama dalam MODE HANYA LIHAT (angka sama,
+          // semua tombol terkunci). Lihat app/dashboard/page.tsx.
+          window.location.href = '/dashboard';
         } else if (data.role === 'terminal_keberangkatan') {
           window.location.href = '/dashboard/keberangkatan';
         } else if (data.role === 'agen') {

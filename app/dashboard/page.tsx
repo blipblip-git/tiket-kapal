@@ -2,12 +2,13 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase, getProfile, getOperatorSession, ambilNamaPerusahaan, hapusSesiAuthLokal, kirimKeluarSesi, type Profile } from '@/lib/supabase'
+import { supabase, getProfile, getOperatorSession, ambilNamaPerusahaan, hapusSesiAuthLokal, kirimKeluarSesi, adalahAsisten, type Profile } from '@/lib/supabase'
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
 import { rekapNetPenjualan, muatPetaPenjual } from '@/lib/laporanFee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { formatAngka } from '@/lib/periode'
 import DashboardHeader from '@/components/DashboardHeader'
+import PenandaHanyaLihat from '@/components/PenandaHanyaLihat'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 /** Tanggal hari ini menurut WITA (UTC+8), bukan zona waktu browser. */
@@ -74,6 +75,8 @@ function DashboardAdminContent() {
   const [totalTiket, setTotalTiket] = useState(0)
   const [totalBalita, setTotalBalita] = useState(0)
   const [tanggal, setTanggal] = useState(() => tanggalWITA())
+  // Akun asisten melihat dashboard yang sama, tetapi semua tombol dikunci.
+  const [hanyaLihat, setHanyaLihat] = useState(false)
 
   const [teks, setTeks] = useState({
     judul_dashboard: 'Dashboard',
@@ -89,6 +92,7 @@ function DashboardAdminContent() {
     menu_analisa: 'Laporan Analisa Penjualan',
     menu_audit: 'Audit Log',
     menu_backup: 'Backup Data (Excel)',
+    menu_asisten: 'Asisten Admin',
   })
 
   useEffect(() => {
@@ -105,7 +109,10 @@ function DashboardAdminContent() {
         .single()
 
       if (textData && textData.data_teks && masihAktif) {
-        setTeks(textData.data_teks)
+        // Digabung dengan teks bawaan (bukan ditimpa) supaya menu baru seperti
+        // "Asisten Admin" tetap punya label walau baris lama di database belum
+        // memuat kuncinya.
+        setTeks((lama) => ({ ...lama, ...(textData.data_teks as Record<string, string>) }))
       }
 
       let p = await getProfile()
@@ -117,12 +124,18 @@ function DashboardAdminContent() {
         router.push('/login')
         return
       }
-      if (p.role !== 'admin_utama') {
+
+      // Admin Utama = kelola penuh. Asisten = dashboard yang sama dalam mode
+      // hanya lihat (role 'asisten' dijaga juga di database oleh
+      // supabase/role-asisten.sql).
+      const asisten = adalahAsisten(p)
+      if (p.role !== 'admin_utama' && !asisten) {
         setError('Anda tidak punya akses ke halaman ini')
         setLoading(false)
         return
       }
       if (!masihAktif) return
+      setHanyaLihat(asisten)
       setProfile(p)
       setNamaPerusahaan(await ambilNamaPerusahaan(p))
 
@@ -226,32 +239,76 @@ function DashboardAdminContent() {
     }
   }
 
+  // Satu kartu menu dashboard.
+  // Admin Utama: kartu = tombol (bisa diklik).
+  // Asisten: kartu tetap DITAMPILKAN (semua isi dashboard terlihat) tetapi
+  // memakai <div>, jadi tidak ada aksi yang bisa dijalankan.
+  const kartuMenu = (path: string, label: string, gaya: string, warna: string) => {
+    // Kartu asisten lebih pendek (h-12): kartunya memang tidak bisa ditekan,
+    // jadi target sentuh tidak perlu besar — dan dengan begitu dashboard
+    // asisten tetap utuh dalam satu layar HP.
+    const dasar =
+      `flex items-center justify-center ${hanyaLihat ? 'h-12' : 'h-14'} md:h-24 p-1.5 md:p-2 rounded-lg text-center transition shadow-sm`
+    const isi = (
+      <p className={`font-bold text-[11px] leading-tight md:text-sm ${warna}`}>{label}</p>
+    )
+
+    if (hanyaLihat) {
+      return (
+        <div
+          key={path}
+          title="Mode hanya lihat — menu tidak bisa dibuka"
+          className={`${dasar} ${gaya} opacity-60 cursor-not-allowed`}
+        >
+          {isi}
+        </div>
+      )
+    }
+
+    return (
+      <button
+        key={path}
+        type="button"
+        onClick={() => router.push(path)}
+        className={`${dasar} ${gaya}`}
+      >
+        {isi}
+      </button>
+    )
+  }
+
   if (loading) return <MemuatPenuh teks="Memuat dashboard..." />
   if (error) return <p className="p-6 text-red-600">Error: {error}</p>
   if (!profile) return null
 
   return (
-    <div className="min-h-[100dvh] w-full bg-gray-100 p-3 md:p-6 flex flex-col">
+    <div className={`min-h-[100dvh] w-full bg-gray-100 p-3 md:p-6 flex flex-col${hanyaLihat ? ' select-none' : ''}`}>
       <div className="max-w-4xl w-full mx-auto flex flex-col">
 
         {/* HEADER (Format Seragam: Nama Perusahaan / Judul / Nama) */}
         <DashboardHeader
           namaPerusahaan={namaPerusahaan || profile.nama_perusahaan || profile.nama}
           judul={`${teks.judul_dashboard} ${teks.sub_judul}`}
-          subJudul={profile.nama}
+          subJudul={hanyaLihat ? `${profile.nama} (Asisten)` : profile.nama}
           onRefresh={() => setReloadKey((k) => k + 1)}
           refreshing={refreshing}
           aksi={
             <>
-              <button onClick={() => router.push('/ganti-password')} className="bg-gray-600 text-white px-3 py-2 rounded hover:bg-gray-700 text-xs md:text-sm font-medium whitespace-nowrap">
-                {teks.tombol_ganti_password}
-              </button>
+              {/* Asisten tidak boleh mengubah apa pun, termasuk password. */}
+              {!hanyaLihat && (
+                <button onClick={() => router.push('/ganti-password')} className="bg-gray-600 text-white px-3 py-2 rounded hover:bg-gray-700 text-xs md:text-sm font-medium whitespace-nowrap">
+                  {teks.tombol_ganti_password}
+                </button>
+              )}
               <button onClick={handleLogout} className="bg-red-600 text-white px-3 py-2 rounded hover:bg-red-700 text-xs md:text-sm font-medium whitespace-nowrap">
                 {teks.tombol_logout}
               </button>
             </>
           }
         />
+
+        {/* Spanduk mode hanya lihat + pengunci salin/cetak (akun asisten). */}
+        {hanyaLihat && <PenandaHanyaLihat nama={profile.nama} />}
 
         {/* KARTU PENJUALAN */}
         <div className="bg-white rounded-xl shadow-md p-3 md:p-5 mb-3 md:mb-4 flex-shrink-0 border border-gray-200">
@@ -319,34 +376,37 @@ function DashboardAdminContent() {
             </div>
           </div>
 
-          {/* Baris 1: SALES + nominal (berawalan Rp.) di kiri, (Rincian) di kanan.
+          {/* Baris 1: SALES + nominal (berawalan Rp.) + (Rincian) MENEMPEL di
+              kanan angka — bukan didorong ke ujung kartu.
               Baris 2: jumlah tiket & balita turun ke bawah nominal. */}
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-[10px] md:text-xs font-bold text-gray-500 uppercase tracking-wide">Sales</span>
-                <p className="text-xl md:text-3xl font-extrabold text-gray-900 whitespace-nowrap">
-                  {rupiah(totalPenjualan)}
-                </p>
-              </div>
-              <div className="mt-1 flex items-center gap-1.5">
-                <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] md:text-sm font-bold text-blue-800 whitespace-nowrap">
-                  {totalTiket} tiket
-                </span>
-                {totalBalita > 0 && (
-                  <span className="text-[11px] md:text-sm font-bold text-gray-500 whitespace-nowrap">
-                    + {totalBalita} balita
-                  </span>
-                )}
-              </div>
+          <div>
+            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+              <span className="text-[10px] md:text-xs font-bold text-gray-500 uppercase tracking-wide">Sales</span>
+              <p className="text-xl md:text-3xl font-extrabold text-gray-900 whitespace-nowrap">
+                {rupiah(totalPenjualan)}
+              </p>
+              {hanyaLihat ? (
+                <span className="text-xs md:text-sm font-bold text-gray-400 whitespace-nowrap">(Rincian)</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => router.push(`/laporan-gabungan?mode=harian&tanggal=${tanggal}`)}
+                  className="text-xs md:text-sm font-bold text-blue-700 hover:text-blue-900 hover:underline whitespace-nowrap"
+                >
+                  (Rincian)
+                </button>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => router.push(`/laporan-gabungan?mode=harian&tanggal=${tanggal}`)}
-              className="shrink-0 text-xs md:text-sm font-bold text-blue-700 hover:text-blue-900 hover:underline"
-            >
-              (Rincian)
-            </button>
+            <div className="mt-1 flex items-center gap-1.5">
+              <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] md:text-sm font-bold text-blue-800 whitespace-nowrap">
+                {totalTiket} tiket
+              </span>
+              {totalBalita > 0 && (
+                <span className="text-[11px] md:text-sm font-bold text-gray-500 whitespace-nowrap">
+                  + {totalBalita} balita
+                </span>
+              )}
+            </div>
           </div>
 
           {/* NET = SALES − FEE AGEN − FEE PLTFRM − FEE ONLINE. Semua potongan
@@ -372,46 +432,22 @@ function DashboardAdminContent() {
         </div>
 
 
-        {/* MENU GRID */}
+        {/* MENU GRID
+            Urutan 9 kartu lama TIDAK diubah supaya Admin Utama tetap hafal
+            posisinya. Kartu ke-10 "Asisten Admin" ditambahkan di ujung: membuka
+            halaman Manajemen Asisten (akun hanya-lihat milik penyewa). */}
         <div className="bg-white p-2.5 md:p-6 rounded shadow flex flex-col">
           <div className="grid grid-cols-3 gap-1 md:gap-3 content-start">
-
-            <button onClick={() => router.push('/kapal')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-teal-200 bg-teal-50 rounded-lg hover:bg-teal-100 text-center transition shadow-sm">
-              <p className="font-bold text-[11px] leading-tight md:text-sm text-teal-800">{teks.menu_kapal}</p>
-            </button>
-
-            <button onClick={() => router.push('/template-jadwal')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-orange-200 bg-orange-50 rounded-lg hover:bg-orange-100 text-center transition shadow-sm">
-              <p className="font-bold text-[11px] leading-tight md:text-sm text-orange-800">{teks.menu_jadwal}</p>
-            </button>
-
-            <button onClick={() => router.push('/superadmin/pusat-kontrol/admin/petugas')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-rose-200 bg-rose-50 rounded-lg hover:bg-rose-100 text-center transition shadow-sm">
-              <p className="font-bold text-[11px] leading-tight md:text-sm text-rose-800">{teks.menu_petugas}</p>
-            </button>
-
-            <button onClick={() => router.push('/agen-tenant')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-purple-200 bg-purple-50 rounded-lg hover:bg-purple-100 text-center transition shadow-sm">
-              <p className="font-bold text-[11px] leading-tight md:text-sm text-purple-800">{teks.menu_agen}</p>
-            </button>
-
-            <button onClick={() => router.push('/pengaturan')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-gray-200 bg-gray-50 rounded-lg hover:bg-gray-100 text-center transition shadow-sm">
-              <p className="font-bold text-[11px] leading-tight md:text-sm text-gray-800">{teks.menu_pengaturan}</p>
-            </button>
-
-            <button onClick={() => router.push('/laporan-penjualan-admin')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-blue-200 bg-blue-50 rounded-lg hover:bg-blue-100 text-center transition shadow-sm">
-              <p className="font-bold text-[11px] leading-tight md:text-sm text-blue-800">{teks.menu_laporan}</p>
-            </button>
-
-            <button onClick={() => router.push('/laporan-analisa')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-cyan-200 bg-cyan-50 rounded-lg hover:bg-cyan-100 text-center transition shadow-sm">
-              <p className="font-bold text-[11px] leading-tight md:text-sm text-cyan-800">{teks.menu_analisa || 'Laporan Analisa Penjualan'}</p>
-            </button>
-
-            <button onClick={() => router.push('/audit')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-yellow-200 bg-yellow-50 rounded-lg hover:bg-yellow-100 text-center transition shadow-sm">
-              <p className="font-bold text-[11px] leading-tight md:text-sm text-yellow-800">{teks.menu_audit}</p>
-            </button>
-
-            <button onClick={() => router.push('/backup-data')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-emerald-200 bg-emerald-50 rounded-lg hover:bg-emerald-100 text-center transition shadow-sm">
-              <p className="font-bold text-[11px] leading-tight md:text-sm text-emerald-800">{teks.menu_backup || 'Backup Data (Excel)'}</p>
-            </button>
-
+            {kartuMenu('/kapal', teks.menu_kapal, 'border border-teal-200 bg-teal-50 hover:bg-teal-100', 'text-teal-800')}
+            {kartuMenu('/template-jadwal', teks.menu_jadwal, 'border border-orange-200 bg-orange-50 hover:bg-orange-100', 'text-orange-800')}
+            {kartuMenu('/superadmin/pusat-kontrol/admin/petugas', teks.menu_petugas, 'border border-rose-200 bg-rose-50 hover:bg-rose-100', 'text-rose-800')}
+            {kartuMenu('/agen-tenant', teks.menu_agen, 'border border-purple-200 bg-purple-50 hover:bg-purple-100', 'text-purple-800')}
+            {kartuMenu('/pengaturan', teks.menu_pengaturan, 'border border-gray-200 bg-gray-50 hover:bg-gray-100', 'text-gray-800')}
+            {kartuMenu('/laporan-penjualan-admin', teks.menu_laporan, 'border border-blue-200 bg-blue-50 hover:bg-blue-100', 'text-blue-800')}
+            {kartuMenu('/laporan-analisa', teks.menu_analisa || 'Laporan Analisa Penjualan', 'border border-cyan-200 bg-cyan-50 hover:bg-cyan-100', 'text-cyan-800')}
+            {kartuMenu('/audit', teks.menu_audit, 'border border-yellow-200 bg-yellow-50 hover:bg-yellow-100', 'text-yellow-800')}
+            {kartuMenu('/backup-data', teks.menu_backup || 'Backup Data (Excel)', 'border border-emerald-200 bg-emerald-50 hover:bg-emerald-100', 'text-emerald-800')}
+            {kartuMenu('/manajemen-asisten', teks.menu_asisten || 'Asisten Admin', 'border border-indigo-200 bg-indigo-50 hover:bg-indigo-100', 'text-indigo-800')}
           </div>
         </div>
       </div>

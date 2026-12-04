@@ -38,7 +38,7 @@ export type Profile = {
   id: string
   email: string
   nama: string
-  role: 'admin_utama' | 'petugas_loket' | 'petugas_mobile' | 'terminal_keberangkatan' | string
+  role: 'admin_utama' | 'petugas_loket' | 'petugas_mobile' | 'terminal_keberangkatan' | 'asisten' | string
   operator_id: string | null
   aktif: boolean
   dinonaktifkan_oleh: string | null
@@ -56,6 +56,23 @@ export type Profile = {
   sesi_aktif?: string | null
   api_token?: string | null
   auth_user_id?: string | null
+}
+
+// ==================== ROLE ASISTEN (HANYA BACA) ====================
+// Akun pendamping Admin Utama: boleh MELIHAT seluruh dashboard penyewanya,
+// tetapi tidak boleh menjalankan perintah apa pun.
+//
+// Batasannya dijaga dua lapis:
+//   1. Di layar — lihat app/dashboard/page.tsx (mode hanya lihat) dan
+//      components/PenandaHanyaLihat.tsx (blokir salin/cetak).
+//   2. Di database — supabase/role-asisten.sql memasang policy RESTRICTIVE
+//      sehingga token akun asisten ditolak untuk INSERT/UPDATE/DELETE pada
+//      semua tabel. Jadi walau UI-nya diakali, data tetap tidak bisa diubah.
+export const ROLE_ASISTEN = 'asisten'
+
+/** TRUE kalau profil ini akun asisten (pembanding dilakukan aman). */
+export function adalahAsisten(profile: Profile | null | undefined): boolean {
+  return (profile?.role || '').trim().toLowerCase() === ROLE_ASISTEN
 }
 
 // ==================== NAMA PERUSAHAAN UNTUK HEADER DASHBOARD ====================
