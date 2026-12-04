@@ -333,7 +333,7 @@ export default function LaporanKasirPage() {
     <div className="min-h-screen bg-gray-100 p-6 print:p-0 print:bg-white">
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
-          @page { size: A4; margin: 15mm; }
+          @page { size: A4 portrait; margin: 15mm; }
           body { background: white; margin: 0; }
           .print-hidden { display: none !important; }
           .print-rekap-only { display: ${printMode === 'rekap' ? 'block' : 'none'} !important; }

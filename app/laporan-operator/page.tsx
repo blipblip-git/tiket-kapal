@@ -174,7 +174,7 @@ function LaporanOperatorContent() {
     <>
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
-          @page { size: A4; margin: 0 !important; }
+          @page { size: A4 portrait; margin: 0 !important; }
           html, body {
             margin: 0 !important;
             padding: 0 !important;

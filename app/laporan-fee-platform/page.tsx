@@ -94,7 +94,7 @@ function LaporanFeePlatformContent() {
     <div className="min-h-screen bg-gray-50 p-3 md:p-6 print:bg-white print:p-0">
       <style dangerouslySetInnerHTML={{ __html: `
         @media print {
-          @page { size: A4; margin: 12mm; }
+          @page { size: A4 portrait; margin: 12mm; }
           body { background: white !important; }
           .print-hidden { display: none !important; }
           tr { page-break-inside: avoid; }

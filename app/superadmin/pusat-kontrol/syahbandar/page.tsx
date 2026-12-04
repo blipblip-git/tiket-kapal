@@ -258,7 +258,7 @@ function SyahbandarContent() {
     <>
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
-          @page { size: A4; margin: 15mm 15mm 20mm 15mm; }
+          @page { size: A4 portrait; margin: 15mm 15mm 20mm 15mm; }
           body { background: white; margin: 0; }
           .print-hidden { display: none !important; }
           html, body { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }

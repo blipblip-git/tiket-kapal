@@ -41,10 +41,12 @@ function bagiHalaman<T>(daftar: T[], perHalaman: number): T[][] {
 
 // Semua tanggal 1–31 + baris TOTAL harus muat dalam 1 lembar cetak (A4) supaya
 // petugas tidak perlu menyambung halaman hanya karena jumlah hari dalam bulan.
-// Caranya BUKAN cuma lewat angka ini: ukuran huruf/padding tabel saat dicetak
-// juga dirapatkan di CSS `.tabel-bulanan` (lihat <style> di bawah) — dengan
-// text-sm 14px hanya ±26 baris yang muat, sisanya (termasuk TOTAL) meluber ke
-// halaman 2 dan nomor halaman "1" tertinggal di halaman 2.
+// Caranya BUKAN cuma lewat angka ini: ukuran huruf/padding/line-height tabel saat
+// dicetak juga dirapatkan di CSS `.tabel-bulanan` (lihat <style> di bawah) — dengan
+// text-sm 14px + line-height 1.5 hanya ±26 baris yang muat, sisanya (termasuk
+// TOTAL) meluber ke halaman 2 dan nomor halaman "1" tertinggal di halaman 2.
+// Selain itu `@page` WAJIB memakai `size: A4 portrait`; kalau hanya `A4`, Chrome
+// memakai orientasi terakhir dialog cetak (landscape) dan lembar ini pecah lagi.
 const BARIS_CETAK_PER_HALAMAN = 31
 
 function LaporanBulananContent() {
@@ -269,28 +271,40 @@ function LaporanBulananContent() {
     <div className="print-container h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white flex flex-col overflow-hidden">
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
-          @page { size: A4; margin: 15mm; }
+          /* Kata "portrait" WAJIB ditulis, bukan sekadar "A4". Kalau CSS hanya
+             menyebut ukuran kertas, Chrome memakai orientasi terakhir dari
+             dialog cetak (di perangkat pemilik: landscape, tersisa dari laporan
+             gabungan/fee). Akibatnya lembar bulanan ini tercetak landscape dan
+             pemotongan halaman jadi kacau. Lihat juga .lembar-bulanan. */
+          @page { size: A4 portrait; margin: 15mm; }
           body { background: white; margin: 0; }
           .print-hidden { display: none !important; }
           html, body { height: auto !important; overflow: visible !important; }
           .print-container { height: auto !important; overflow: visible !important; display: block !important; padding: 0 !important; background: #fff !important; }
           .lembar { position: relative; page-break-after: always; break-after: page; box-sizing: border-box; }
           .lembar:last-child { page-break-after: auto; break-after: auto; }
-          /* Tinggi lembar sengaja 5mm lebih pendek dari area cetak (A4 297mm -
-             2x15mm = 267mm). Kalau dipatok 267mm penuh, pembulatan sub-pixel bisa
-             membuat lembar meluber 1-2 baris ke halaman kosong berikutnya — di situ
-             nomor halaman "1" muncul di halaman 2 (bug yang dikeluhkan pemilik). */
-          .lembar-bulanan { min-height: 260mm; }
+          /* Tinggi lembar TIDAK dipatok. Dulu min-height 260mm dipakai supaya
+             nomor halaman menempel di dasar lembar, tetapi kalau area cetak lebih
+             pendek dari 260mm (mis. Chrome mencetak landscape) tinggi itu meluber:
+             baris TOTAL + nomor halaman "1" terlempar ke halaman 2 — persis bug
+             yang dikeluhkan pemilik. Sekarang lembar mengikuti isi + padding
+             bawah 8mm, jadi nomor halaman selalu tepat di bawah tabel. */
+          .lembar-bulanan { min-height: 0; padding-bottom: 8mm; }
           .nomor-halaman { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: bold; color: #000; }
           thead { display: table-header-group; }
           tr, td, th { page-break-inside: avoid; break-inside: avoid; }
           /* Rapatkan isi lembar cetak: 31 baris tanggal + TOTAL harus muat 1 halaman.
-             Baris ±5,2mm → 32 baris ±166mm, kepala lembar ±34mm, total ±200mm
-             (aman di 260mm). Tanpa ini hanya ±26 baris yang muat. */
+             Baris ±4,6mm → 32 baris ±147mm, kepala lembar ±30mm, total ±180mm
+             (aman di area cetak portrait 267mm). Tanpa ini hanya ±26 baris yang muat. */
           .lembar-bulanan h1 { font-size: 15px !important; margin-bottom: 8px !important; }
           .kepala-bulanan { font-size: 11px !important; margin-bottom: 6px !important; row-gap: 1px !important; }
           .tabel-bulanan { font-size: 11px !important; }
-          .tabel-bulanan th, .tabel-bulanan td { padding: 1px 4px !important; }
+          /* line-height 1.2 (bukan 1.5 bawaan text-sm) memangkas tinggi tiap
+             baris. Dengan 32 baris, selisihnya ±15mm — cukup untuk membuat
+             TOTAL tetap di halaman yang sama bahkan kalau lembar ini tercetak
+             landscape (area cetak 180mm), jadi tidak ada lagi "TOTAL sendirian
+             di halaman 2". */
+          .tabel-bulanan th, .tabel-bulanan td { padding: 1px 4px !important; line-height: 1.2 !important; }
         }
       `}} />
 

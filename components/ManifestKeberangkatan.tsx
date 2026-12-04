@@ -255,7 +255,9 @@ export default function ManifestKeberangkatan({ lokasi, operatorId, judul, subju
     <>
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
-          @page { size: A4; margin: 15mm 15mm 20mm 15mm; }
+          /* Kata "portrait" eksplisit supaya orientasi tidak mengikuti setelan
+             terakhir dialog cetak (lihat catatan di manifest admin). */
+          @page { size: A4 portrait; margin: 15mm 15mm 20mm 15mm; }
           body { background: white; margin: 0; }
           .print-hidden { display: none !important; }
           html, body { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }

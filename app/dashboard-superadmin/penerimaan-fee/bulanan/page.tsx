@@ -68,7 +68,7 @@ function FeePlatformBulananContent() {
     <div className="min-h-screen bg-gray-900 p-4 md:p-6 text-white print:bg-white print:p-0">
       <style dangerouslySetInnerHTML={{ __html: `
         @media print {
-          @page { size: A4; margin: 12mm; }
+          @page { size: A4 portrait; margin: 12mm; }
           body { background: white !important; color: black !important; }
           .print-hidden { display: none !important; }
           .kartu-cetak { background: white !important; color: black !important; border-color: #ddd !important; }

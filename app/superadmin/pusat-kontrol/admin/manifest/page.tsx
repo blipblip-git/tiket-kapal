@@ -334,7 +334,12 @@ function ManifestSuperadminContent() {
     <>
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
-          @page { size: A4; margin: 15mm 15mm 20mm 15mm; }
+          /* Kata "portrait" ditulis eksplisit: kalau hanya "A4", Chrome memakai
+             orientasi terakhir dari dialog cetak (landscape sisa laporan
+             gabungan/fee), sehingga manifest admin tercetak landscape dan blok
+             tanda tangan (.page-break 250mm) terlempar ke halaman 2.
+             Syahbandar & petugas memakai orientasi yang sama (portrait). */
+          @page { size: A4 portrait; margin: 15mm 15mm 20mm 15mm; }
           body { background: white; margin: 0; }
           .print-hidden { display: none !important; }
           html, body { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }

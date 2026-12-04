@@ -123,7 +123,7 @@ function LaporanFeeRinciContent() {
     <div className="print-container min-h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white">
       <style dangerouslySetInnerHTML={{ __html: `
         @media print {
-          @page { size: A4; margin: 12mm; }
+          @page { size: A4 portrait; margin: 12mm; }
           body { background: white; margin: 0; }
           .print-hidden { display: none !important; }
           tr { page-break-inside: avoid; }

@@ -302,7 +302,7 @@ function RekapBagiHasilContent() {
     <div className="min-h-screen bg-gray-100 p-6 print:p-0 print:bg-white">
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
-          @page { size: A4; margin: 0; }
+          @page { size: A4 portrait; margin: 0; }
           body { background: white; margin: 15mm; }
           .print-hidden { display: none !important; }
           .print-harian-only { display: ${printMode === 'harian' ? 'block' : 'none'} !important; }

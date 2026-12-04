@@ -304,7 +304,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
     <div className="h-[100dvh] w-full bg-gray-100 flex flex-col overflow-hidden print:h-auto print:overflow-visible print:bg-white print:block">
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
-          @page { size: A4; margin: 15mm; }
+          @page { size: A4 portrait; margin: 15mm; }
           body { background: white; margin: 0; }
           .print-hidden { display: none !important; }
           .print-rekap-only { display: ${printMode === 'rekap' ? 'block' : 'none'} !important; }
