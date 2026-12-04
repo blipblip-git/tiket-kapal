@@ -20,6 +20,26 @@ export function pesanGagalSimpanAkun(err: unknown): string {
     return 'Nomor HP/Email sudah dipakai akun lain. Satu nomor HP hanya boleh untuk satu login. Silakan ganti nomor HP.'
   }
 
+  // 23514 = aturan CHECK di database dilanggar. Di aplikasi ini penyebab
+  // nyatanya cuma satu: role 'asisten' belum diizinkan pada
+  // profiles_role_check karena supabase/role-asisten.sql belum dijalankan di
+  // project Supabase yang sedang dipakai (gejalanya di console browser:
+  // POST /rest/v1/profiles 400).
+  if (
+    kesalahan?.code === '23514' ||
+    /violates check constraint/i.test(pesan)
+  ) {
+    if (/profiles_role_check|asisten|role/i.test(pesan)) {
+      return (
+        'Akun asisten belum bisa disimpan karena database masih menolak role "asisten". ' +
+        'Ini bukan salah isian: file supabase/role-asisten.sql belum dijalankan di project Supabase yang dipakai aplikasi. ' +
+        'Minta Superadmin membuka Supabase > SQL Editor, menempel isi file itu, lalu klik Run (sekali saja). ' +
+        'Setelah itu akun asisten bisa dibuat dan kunci "hanya lihat" otomatis aktif.'
+      )
+    }
+    return 'Data ditolak aturan database (check constraint): ' + pesan
+  }
+
   return pesan || 'Gagal menyimpan akun.'
 }
 

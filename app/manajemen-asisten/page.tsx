@@ -12,18 +12,28 @@ import SpinTombol from '@/components/SpinTombol'
 import BarisAkunHp, { KepalaDaftarHp } from '@/components/DaftarAkunHp'
 
 // app/manajemen-asisten/page.tsx
-// MANAJEMEN ASISTEN (khusus Admin Utama penyewa).
+// MANAJEMEN ASISTEN (bagian dari menu "Manajemen Petugas").
 //
 // Asisten = akun pendamping Admin Utama yang HANYA BISA MELIHAT dashboard.
 // Saat asisten login, ia langsung masuk /dashboard dalam mode hanya lihat:
 // angka penjualan/fee/net tampil sama, tetapi semua kartu menu, (Rincian),
 // dan Ganti Password dikunci.
 //
+// Halaman ini DIBUKA DARI: Dashboard -> Manajemen Petugas -> Asisten Admin
+// (dulu punya kartu sendiri di dashboard; sekarang digabung supaya semua akun
+// staf penyewa ada di satu pintu).
+//
 // Batas "hanya lihat" dijaga 3 lapis:
 //   1. Database — supabase/role-asisten.sql: policy RESTRICTIVE menolak semua
 //      INSERT/UPDATE/DELETE dari role 'asisten' pada seluruh tabel.
 //   2. Dashboard — app/dashboard/page.tsx tidak merender tombol aksi apa pun.
 //   3. Browser — components/PenandaHanyaLihat.tsx memblokir salin & cetak.
+//
+// PENTING (muncul sebagai error 400 "profiles_role_check"): file SQL di atas
+// WAJIB dijalankan SEKALI di Supabase > SQL Editor project yang dipakai
+// aplikasi. Tanpa itu, tabel profiles masih menolak role 'asisten' sehingga
+// akun asisten tidak bisa dibuat. Pesan errornya sudah diterjemahkan di
+// lib/validasiAkun.ts supaya admin tahu langkah yang harus dilakukan.
 //
 // Halaman ini SENGAJA tidak diletakkan di /superadmin supaya tetap bisa dibuka
 // di deployment demo (area /superadmin ditutup proxy.ts) dan supaya jelas
@@ -281,13 +291,14 @@ export default function ManajemenAsistenPage() {
     <div className="min-h-screen bg-gray-50 py-5 px-3 md:px-6">
       <div className="max-w-5xl mx-auto">
 
-        {/* KEPALA: judul + tombol Tambah/Kembali (susunan sama seperti
-            Manajemen Petugas, tetapi aksennya indigo = penanda halaman asisten). */}
+        {/* KEPALA: judul + tombol Tambah/Kembali. Halaman ini adalah bagian
+            dari menu "Manajemen Petugas", jadi tombol Kembali menuju halaman
+            pemilih akun (bukan langsung dashboard). */}
         <div className="mb-4 rounded-2xl border border-indigo-200 bg-white p-4 md:p-5 shadow-sm">
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-600">Asisten Admin</p>
-              <h1 className="text-xl md:text-2xl font-bold text-gray-900 leading-tight">Manajemen Asisten</h1>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-600">Manajemen Petugas &rsaquo; Asisten</p>
+              <h1 className="text-xl md:text-2xl font-bold text-gray-900 leading-tight">Asisten Admin</h1>
               <p className="mt-1 text-xs md:text-sm text-gray-600 leading-snug">
                 Kelola akun pendamping yang <strong>hanya bisa melihat</strong> dashboard Anda.
               </p>
@@ -300,7 +311,7 @@ export default function ManajemenAsistenPage() {
                 + Tambah Asisten
               </button>
               <button
-                onClick={() => router.push('/dashboard')}
+                onClick={() => router.push('/superadmin/pusat-kontrol/admin/petugas')}
                 className="flex-1 md:flex-none whitespace-nowrap text-sm bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 px-3 py-2 rounded-lg shadow-sm font-bold"
               >
                 ← Kembali
@@ -329,6 +340,25 @@ export default function ManajemenAsistenPage() {
         {pesan && (
           <div className={`mb-4 px-4 py-3 rounded-lg text-sm ${pesan.tipe === 'ok' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
             {pesan.teks}
+          </div>
+        )}
+
+        {/* Jalan keluar kalau database belum dijalankan role-asisten.sql:
+            tampilkan langkahnya, jangan biarkan admin menebak arti error 400. */}
+        {pesan?.tipe === 'err' && pesan.teks.includes('role-asisten.sql') && (
+          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 md:px-4">
+            <p className="text-[11px] md:text-xs font-bold uppercase tracking-wide text-amber-900 mb-1">
+              Satu langkah sekali jalan (Superadmin)
+            </p>
+            <ol className="list-decimal ml-4 space-y-0.5 text-[11px] md:text-xs text-amber-900 leading-snug">
+              <li>Buka <strong>supabase.com/dashboard</strong> &rarr; project yang dipakai aplikasi ini.</li>
+              <li>Pilih <strong>SQL Editor</strong> &rarr; <strong>New query</strong>.</li>
+              <li>Buka file <code>supabase/role-asisten.sql</code> di folder aplikasi, salin seluruh isinya, tempel di SQL Editor.</li>
+              <li>Klik <strong>Run</strong>, lalu kembali ke halaman ini dan tekan &quot;+ Tambah Asisten&quot; lagi.</li>
+            </ol>
+            <p className="mt-1 text-[10px] md:text-[11px] text-amber-800 leading-snug">
+              File itu juga yang memasang kunci &quot;hanya lihat&quot; di database, jadi jangan dilewati.
+            </p>
           </div>
         )}
 

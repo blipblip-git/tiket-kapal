@@ -231,7 +231,52 @@ Kalau `SUPABASE_SERVICE_ROLE_KEY` atau `SESI_TOKEN_SECRET` pernah terekspos
 
 ---
 
-## 11. Perawatan rutin (checklist)
+## 11. Skenario I — gagal menyimpan akun Asisten Admin (400 `profiles_role_check`)
+
+**Gejala.** Di Dashboard → Manajemen Petugas → Asisten Admin, tombol **Simpan**
+tidak menutup form. Console browser (F12) menampilkan:
+
+```
+POST https://<project>.supabase.co/rest/v1/profiles 400 (Bad Request)
+```
+
+**Sebab.** Tabel `profiles` punya aturan `profiles_role_check` yang hanya
+menerima role yang terdaftar. Role `asisten` baru terdaftar kalau file
+`supabase/role-asisten.sql` sudah dijalankan. Kalau file itu belum pernah
+dijalankan di project Supabase yang dipakai, semua insert dengan
+`role = 'asisten'` ditolak database (400). Bukan salah isian, bukan bug form.
+
+Cek cepat (menggantikan `SUPABASE_URL` dan `ANON_KEY` dari dashboard Supabase):
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$SUPABASE_URL/rest/v1/rpc/hanya_lihat" \
+  -H "apikey: $ANON_KEY" -H 'Content-Type: application/json' -d '{}'
+# 404 (PGRST202) = file role-asisten.sql BELUM dijalankan  -> lanjut perbaikan
+# 200           = sudah dijalankan (kalau masih 400, lihat pesan error di halaman)
+```
+
+Cara yang lebih gampang: pesan merah di halaman Asisten Admin sudah menyebut
+langkahnya sendiri.
+
+**Perbaikan (sekali saja, ±1 menit).**
+
+1. Buka <https://supabase.com/dashboard> → pilih project yang dipakai aplikasi
+   (lihat `NEXT_PUBLIC_SUPABASE_URL` di Vercel → Settings → Environment
+   Variables; jangan tertukar dengan project demo).
+2. **SQL Editor** → **New query**.
+3. Buka file `supabase/role-asisten.sql` di folder aplikasi, **salin seluruh
+   isinya**, tempel di SQL Editor.
+4. Klik **Run** (aman diulang; file ini idempoten).
+5. Kembali ke halaman Asisten Admin → **+ Tambah Asisten** → Simpan.
+
+**Kenapa jangan dilewati.** File yang sama memasang policy `RESTRICTIVE`
+(`hanya_lihat()`) yang menolak INSERT/UPDATE/DELETE dari akun asisten. Tanpa
+file itu, akun asisten tidak bisa dibuat sekaligus kunci "hanya lihat" belum
+aktif di database.
+
+---
+
+## 12. Perawatan rutin (checklist)
 
 **Harian (otomatis, cek hasilnya)**
 
@@ -275,7 +320,7 @@ alert Usage di dashboard Supabase bila pemakaian > 70%.
 
 ---
 
-## 12. Kuota & biaya (kenapa ini penting)
+## 13. Kuota & biaya (kenapa ini penting)
 
 | | Supabase Free | Supabase Pro ($25/bln) | Vercel Hobby | Vercel Pro ($20/bln) |
 |---|---|---|---|---|
@@ -292,7 +337,7 @@ berbayar: Supabase Pro + Vercel Pro, total ± Rp 750 ribu/bulan.
 
 ---
 
-## 13. Tautan & kontak
+## 14. Tautan & kontak
 
 - Status penyedia: <https://status.supabase.com>, <https://www.vercel-status.com>
 - Dashboard Supabase → Settings → Usage (kuota), Database → Backups (restore)

@@ -5,9 +5,13 @@ import { useEffect, useState } from 'react'
 import { supabase, getProfile } from '@/lib/supabase'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
-// Halaman pemilih: "Manajemen Petugas" punya 2 jenis akun.
+// Halaman pemilih: "Manajemen Petugas" punya 3 jenis akun.
 // - Petugas Keberangkatan: scan boarding & manifest (menu lama).
 // - Petugas Kolektor: penagih cash dari agen/petugas di lokasi yang sama.
+// - Asisten Admin: akun pendamping Admin Utama yang HANYA BISA MELIHAT
+//   dashboard (tidak bisa menambah/mengubah/menghapus apa pun). Dulu punya
+//   kartu sendiri di dashboard; sekarang digabung ke sini supaya semua akun
+//   staf penyewa ada di satu pintu.
 //
 // Halaman ini MILIK ADMIN UTAMA PENYEWA (akun petugas = akun tenant).
 // Superadmin TIDAK mengelola akun petugas; tulisan halaman ini hanya diatur
@@ -19,11 +23,13 @@ export default function ManajemenPetugasPage() {
 
   const [teks, setTeks] = useState({
     judul_akun_petugas: 'Manajemen Petugas',
-    ket_akun_petugas: 'Pilih jenis akun petugas yang ingin dikelola. (Halaman ini untuk akun login, bukan revisi tulisan.)',
+    ket_akun_petugas: 'Pilih jenis akun staf yang ingin dikelola. (Halaman ini untuk akun login, bukan revisi tulisan.)',
     menu_akun_keberangkatan: 'Manajemen Petugas',
     ket_akun_keberangkatan: 'Akun petugas keberangkatan (scan boarding & manifest) per lokasi.',
     menu_akun_kolektor: 'Manajemen Petugas Kolektor',
     ket_akun_kolektor: 'Akun penagih uang cash dari agen & petugas di lokasi yang sama (Tarakan, Tanjung Selor, KTT, dst).',
+    menu_akun_asisten: 'Asisten Admin',
+    ket_akun_asisten: 'Akun pendamping yang hanya bisa melihat dashboard Anda (untuk memantau angka, tanpa bisa mengubah data).',
   })
 
   useEffect(() => {
@@ -92,7 +98,7 @@ export default function ManajemenPetugasPage() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <button
             onClick={() => buka('/superadmin/pusat-kontrol/admin/petugas/keberangkatan')}
             className="text-left bg-white border border-blue-200 rounded-xl shadow-sm p-5 hover:border-blue-400 hover:bg-blue-50 transition flex flex-col gap-2"
@@ -111,6 +117,17 @@ export default function ManajemenPetugasPage() {
             <span className="text-lg font-bold text-emerald-900">{teks.menu_akun_kolektor}</span>
             <span className="text-sm text-gray-600">{teks.ket_akun_kolektor}</span>
             <span className="text-xs font-bold text-emerald-700 mt-1">Buka &rsaquo;</span>
+          </button>
+
+          {/* Asisten Admin: dulu kartu ke-10 di dashboard, sekarang di sini. */}
+          <button
+            onClick={() => buka('/manajemen-asisten')}
+            className="text-left bg-white border border-indigo-200 rounded-xl shadow-sm p-5 hover:border-indigo-400 hover:bg-indigo-50 transition flex flex-col gap-2"
+          >
+            <span className="text-3xl">👁️</span>
+            <span className="text-lg font-bold text-indigo-900">{teks.menu_akun_asisten}</span>
+            <span className="text-sm text-gray-600">{teks.ket_akun_asisten}</span>
+            <span className="text-xs font-bold text-indigo-700 mt-1">Buka &rsaquo;</span>
           </button>
         </div>
 

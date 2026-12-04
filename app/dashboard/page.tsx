@@ -92,7 +92,6 @@ function DashboardAdminContent() {
     menu_analisa: 'Laporan Analisa Penjualan',
     menu_audit: 'Audit Log',
     menu_backup: 'Backup Data (Excel)',
-    menu_asisten: 'Asisten Admin',
   })
 
   useEffect(() => {
@@ -433,9 +432,10 @@ function DashboardAdminContent() {
 
 
         {/* MENU GRID
-            Urutan 9 kartu lama TIDAK diubah supaya Admin Utama tetap hafal
-            posisinya. Kartu ke-10 "Asisten Admin" ditambahkan di ujung: membuka
-            halaman Manajemen Asisten (akun hanya-lihat milik penyewa). */}
+            Urutan 9 kartu TIDAK diubah supaya Admin Utama tetap hafal posisinya.
+            Akun asisten TIDAK lagi punya kartu sendiri di sini: pengelolaannya
+            digabung ke dalam kartu "Manajemen Petugas" (isinya 3 jenis akun:
+            petugas keberangkatan, petugas kolektor, dan asisten admin). */}
         <div className="bg-white p-2.5 md:p-6 rounded shadow flex flex-col">
           <div className="grid grid-cols-3 gap-1 md:gap-3 content-start">
             {kartuMenu('/kapal', teks.menu_kapal, 'border border-teal-200 bg-teal-50 hover:bg-teal-100', 'text-teal-800')}
@@ -447,7 +447,6 @@ function DashboardAdminContent() {
             {kartuMenu('/laporan-analisa', teks.menu_analisa || 'Laporan Analisa Penjualan', 'border border-cyan-200 bg-cyan-50 hover:bg-cyan-100', 'text-cyan-800')}
             {kartuMenu('/audit', teks.menu_audit, 'border border-yellow-200 bg-yellow-50 hover:bg-yellow-100', 'text-yellow-800')}
             {kartuMenu('/backup-data', teks.menu_backup || 'Backup Data (Excel)', 'border border-emerald-200 bg-emerald-50 hover:bg-emerald-100', 'text-emerald-800')}
-            {kartuMenu('/manajemen-asisten', teks.menu_asisten || 'Asisten Admin', 'border border-indigo-200 bg-indigo-50 hover:bg-indigo-100', 'text-indigo-800')}
           </div>
         </div>
       </div>

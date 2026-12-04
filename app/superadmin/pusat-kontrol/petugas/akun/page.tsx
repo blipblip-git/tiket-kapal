@@ -19,6 +19,8 @@ type TeksAkunPetugas = {
   ket_akun_keberangkatan: string
   menu_akun_kolektor: string
   ket_akun_kolektor: string
+  menu_akun_asisten: string
+  ket_akun_asisten: string
 }
 
 const TEKS_AWAL: TeksAkunPetugas = {
@@ -28,6 +30,8 @@ const TEKS_AWAL: TeksAkunPetugas = {
   ket_akun_keberangkatan: 'Akun petugas keberangkatan (scan boarding & manifest) per lokasi.',
   menu_akun_kolektor: 'Manajemen Petugas Kolektor',
   ket_akun_kolektor: 'Akun penagih uang cash dari agen & petugas di lokasi yang sama (Tarakan, Tanjung Selor, KTT, dst).',
+  menu_akun_asisten: 'Asisten Admin',
+  ket_akun_asisten: 'Akun pendamping yang hanya bisa melihat dashboard Anda (untuk memantau angka, tanpa bisa mengubah data).',
 }
 
 export default function MotherFileAkunPetugasPage() {
@@ -78,6 +82,8 @@ export default function MotherFileAkunPetugasPage() {
         ket_akun_keberangkatan: (semua.ket_akun_keberangkatan as string) || TEKS_AWAL.ket_akun_keberangkatan,
         menu_akun_kolektor: (semua.menu_akun_kolektor as string) || TEKS_AWAL.menu_akun_kolektor,
         ket_akun_kolektor: (semua.ket_akun_kolektor as string) || TEKS_AWAL.ket_akun_kolektor,
+        menu_akun_asisten: (semua.menu_akun_asisten as string) || TEKS_AWAL.menu_akun_asisten,
+        ket_akun_asisten: (semua.ket_akun_asisten as string) || TEKS_AWAL.ket_akun_asisten,
       })
       setLoading(false)
     }
@@ -94,7 +100,7 @@ export default function MotherFileAkunPetugasPage() {
     setPesan('')
 
     try {
-      // Gabungan: teks dashboard petugas (tidak diubah di sini) + 6 tulisan
+      // Gabungan: teks dashboard petugas (tidak diubah di sini) + 8 tulisan
       // halaman Akun Petugas yang sedang diedit.
       const gabungan = { ...teksLain, ...teks }
 
@@ -197,6 +203,20 @@ export default function MotherFileAkunPetugasPage() {
               <div>
                 <label className="block text-xs font-bold text-gray-400 mb-1">Keterangan Kartu</label>
                 <textarea name="ket_akun_kolektor" value={teks.ket_akun_kolektor} onChange={handleChange} rows={2} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t border-gray-700 pt-4 mt-2">
+            <h3 className="text-sm font-bold text-white mb-3">Kartu Asisten Admin</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-400 mb-1">Nama Kartu</label>
+                <input type="text" name="menu_akun_asisten" value={teks.menu_akun_asisten} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-400 mb-1">Keterangan Kartu</label>
+                <textarea name="ket_akun_asisten" value={teks.ket_akun_asisten} onChange={handleChange} rows={2} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
             </div>
           </div>
