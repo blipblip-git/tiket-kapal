@@ -13,6 +13,7 @@ import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
 import { formatAngka } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
+import TombolUnduhCsv from '@/components/TombolUnduhCsv'
 
 type RincianPenumpang = {
   id: string
@@ -860,6 +861,25 @@ function LaporanContent() {
                     <div className="flex items-center gap-2">
                       <span className="text-[9px] md:text-[11px] text-blue-100">Semua angka dalam Rp (Rupiah)</span>
                       <button onClick={() => handlePrint('rincian-penumpang')} className="bg-white text-blue-700 px-2 md:px-3 py-1 rounded text-[10px] md:text-sm font-bold hover:bg-gray-100">🖨️ Cetak</button>
+                      <TombolUnduhCsv
+                        nama={`rincian-penumpang-${selectedPetugas || 'semua'}-${tanggal}`}
+                        kolom={[
+                          { judul: 'Nama', nilai: (p: RincianPenumpang) => p.nama },
+                          { judul: 'Kursi', nilai: (p: RincianPenumpang) => p.kursi },
+                          { judul: 'L/P', nilai: (p: RincianPenumpang) => p.jenis_kelamin || '' },
+                          { judul: 'Balita', nilai: (p: RincianPenumpang) => (p.is_balita ? 'Ya' : 'Tidak') },
+                          { judul: 'Kode Tiket', nilai: (p: RincianPenumpang) => p.kode_tiket },
+                          { judul: 'Metode', nilai: (p: RincianPenumpang) => p.metode_bayar },
+                          { judul: 'Cash', nilai: (p: RincianPenumpang) => (p.metode_bayar === 'Cash' ? p.harga : 0) },
+                          { judul: 'QRIS', nilai: (p: RincianPenumpang) => (p.metode_bayar === 'Cash' ? 0 : p.harga) },
+                          { judul: 'Fee Agen', nilai: (p: RincianPenumpang) => p.fee_agen },
+                          { judul: 'Fee Platform', nilai: (p: RincianPenumpang) => p.fee_platform },
+                          { judul: 'Fee Online', nilai: (p: RincianPenumpang) => p.fee_online },
+                          { judul: 'Net Sales', nilai: (p: RincianPenumpang) => p.net },
+                          { judul: 'Petugas', nilai: (p: RincianPenumpang) => p.nama_petugas },
+                        ]}
+                        baris={dataRincianAktif}
+                      />
                       <button onClick={() => setSelectedPetugas(null)} className="bg-blue-700 text-white px-2 md:px-3 py-1 rounded text-[10px] md:text-sm hover:bg-blue-800">&larr; Kembali</button>
                     </div>
                   </div>

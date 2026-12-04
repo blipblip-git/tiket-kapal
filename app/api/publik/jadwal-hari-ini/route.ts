@@ -274,7 +274,22 @@ export async function GET(request: Request) {
       .sort((a, b) => a.asal.localeCompare(b.asal) || a.tujuan.localeCompare(b.tujuan))
 
     catatPermintaan(kunci, JENDELA)
-    return NextResponse.json({ tanggal, rute })
+
+    // CACHE DI TEPI JARINGAN (Vercel CDN) — 30 detik.
+    //
+    // Isi jawaban ini sama untuk SEMUA pengunjung (tidak ada data pribadi), jadi
+    // aman disajikan ulang tanpa menyentuh database. Efeknya: halaman publik
+    // /jadwal-kapal yang dibuka berulang kali — atau 100 pembeli dalam 1 menit —
+    // tidak lagi berarti 100 kali query template + jadwal + kapal.
+    //   s-maxage=30             -> CDN menyimpan 30 detik
+    //   stale-while-revalidate  -> selama CDN menyegarkan data, pembeli tetap
+    //                              dapat jawaban lama (cepat) sampai 2 menit.
+    // Endpoint TULIS (siapkan-jadwal / pesan / bayar / batal) sengaja TIDAK
+    // diberi header ini: kursi & pesanan harus selalu segar.
+    return NextResponse.json(
+      { tanggal, rute },
+      { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120' } }
+    )
   } catch (err) {
     const pesan = err instanceof Error ? err.message : 'Gagal memuat jadwal hari ini.'
     console.error('API jadwal-hari-ini:', err)

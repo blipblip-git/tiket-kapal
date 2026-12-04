@@ -90,16 +90,23 @@ export async function GET(request: Request) {
 
   catatPermintaan(kunci, JENDELA)
 
-  return NextResponse.json({
-    dasar,
-    harga,
-    /** Biaya admin online per tiket dewasa (0 = gratis / saklar mati). */
-    biayaAdmin: adminFee.biaya,
-    biayaAdminTotal: adminFee.biaya * dewasa,
-    sumberBiayaAdmin: adminFee.sumber,
-    jumlahDewasa: dewasa,
-    jumlahTiket: daftar.length,
-    termurah: kodeTermurah(metode),
-    metode,
-  })
+  // CACHE 60 DETIK: daftar metode bayar + biaya admin jarang berubah dalam satu
+  // menit, sedangkan halaman Cari Tiket bisa dibuka ratusan kali. Header ini
+  // membuat CDN Vercel menjawab tanpa menyentuh database; endpoint TULIS
+  // (pesan/bayar/batal) tetap tanpa cache.
+  return NextResponse.json(
+    {
+      dasar,
+      harga,
+      /** Biaya admin online per tiket dewasa (0 = gratis / saklar mati). */
+      biayaAdmin: adminFee.biaya,
+      biayaAdminTotal: adminFee.biaya * dewasa,
+      sumberBiayaAdmin: adminFee.sumber,
+      jumlahDewasa: dewasa,
+      jumlahTiket: daftar.length,
+      termurah: kodeTermurah(metode),
+      metode,
+    },
+    { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } }
+  )
 }

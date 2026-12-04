@@ -106,7 +106,9 @@ REAL (`bhbxupwrkyuymzozgvvv`) lewat REST PostgREST — `GET /rest/v1/<tabel>?sel
 untuk tabel/view, `GET /rest/v1/<tabel>?select=<kolom>&limit=0` (`42703` = kolom tidak ada),
 dan daftar RPC dari `GET /rest/v1/` (OpenAPI).
 
-Schema `public`: **DEMO 27 tabel/view, REAL 18**. Sembilan objek yang **tidak ada di REAL**:
+Schema `public`: **DEMO 27 tabel/view, REAL 27**. Sembilan objek berikut semula hanya ada di
+DEMO; **per 5 Des 2026 semuanya sudah terpasang di REAL** (diverifikasi lewat Management API,
+lihat P1-6). Daftar ini dipertahankan supaya jelas migrasi mana yang membawa objek apa:
 
 | Objek | Jenis | Dari migrasi |
 |---|---|---|
@@ -120,25 +122,29 @@ Schema `public`: **DEMO 27 tabel/view, REAL 18**. Sembilan objek yang **tidak ad
 | `v_wadah_kapal` | view | `supabase/wadah-kapal.sql` |
 | `v_wadah_pemilik` | view | `supabase/wadah-kapal.sql` |
 
-Kolom yang juga belum ada di REAL: `pengaturan_platform.biaya_layanan_aktif`,
-`pesanan.tagihan_id`, `pesanan.total_bayar`, `pesanan.biaya_layanan`, `kapal.kode`.
+Kolom yang dulu belum ada di REAL (`pengaturan_platform.biaya_layanan_aktif`,
+`pesanan.tagihan_id`, `pesanan.total_bayar`, `pesanan.biaya_layanan`, `kapal.kode`) kini
+**sudah ada**; `metode_bayar` juga sudah berisi 7 kanal contoh.
 
-RPC: dari **10** fungsi yang dipanggil kode, **7 sudah ada** di REAL (`bersih_harian`,
-`fn_rate_limit`, `hapus_penyewa_total`, `publik_fee_online`, `publik_manifest_jadwal`,
-`publik_pesanan_ids`, `publik_tiket_hp` — semuanya ada, jadi **cron harian aman**), dan
-**3 belum**: `hitung_wadah_kapal`, `tutup_wadah_kapal`, `siapkan_transfer_pemilik`.
+RPC: **11 fungsi** yang dipanggil kode semuanya ada di REAL — 7 fungsi lama
+(`bersih_harian`, `fn_rate_limit`, `hapus_penyewa_total`, `publik_fee_online`,
+`publik_manifest_jadwal`, `publik_pesanan_ids`, `publik_tiket_hp`), 3 RPC wadah
+(`hitung_wadah_kapal`, `tutup_wadah_kapal`, `siapkan_transfer_pemilik`), dan
+`fn_jadwal_tanpa_kursi` (P1-1).
 
-Akibat yang **sudah** terasa di REAL (tidak fatal, ada fallback di `lib/payment/`):
-daftar kanal `/api/publik/metode` memakai tarif bawaan `tarifBawaanAktif()` di kode, bukan
-tabel `metode_bayar`, sehingga Superadmin **tidak bisa** mengubah biaya layanan per kanal
-lewat database; saklar darurat `biaya_layanan_aktif = false` (harga online disamakan
-dengan loket) **tidak tersedia** — `lib/payment/biayaAdmin.ts` jatuh ke perilaku lama.
-Akibat yang **belum** terasa: `lib/payment/layanan.ts` (`catatPembayaran`), seluruh
-`lib/payment/wadah.ts`, dan RPC wadah belum dipanggil route/halaman mana pun — jadi saat
-ini belum ada menu yang benar-benar mati karena migrasi ini. Kalau nanti gateway dinyalakan,
-`catatPembayaran` akan langsung gagal (`kodeBayarBebas` membaca `tagihan`, melempar
-`Gagal memeriksa kode bayar`), jadi migrasi ini **wajib jalan sebelum** pembayaran online
-diaktifkan di REAL. Ini bukan bug kode, tapi **migrasi yang belum dijalankan**.
+Akibat yang **sekarang tidak berlaku lagi** (dulu dicatat di sini): daftar kanal
+`/api/publik/metode` kini membaca tabel `metode_bayar` di REAL (7 kanal), dan saklar
+`biaya_layanan_aktif = false` bisa dipakai. Halaman **Closing Wadah Kapal** dan
+**Transfer Pemilik** (`/superadmin/wadah-kapal`, `/superadmin/transfer-pemilik`) juga
+sudah memanggil RPC wadah lewat API server, jadi `supabase/wadah-kapal.sql` **wajib**
+ada di setiap project yang menjalankan menu itu — di REAL sudah ada.
+
+Satu hal yang masih kosong di REAL: tabel `tagihan` **0 baris** dan `rekening_penerima`
+**0 rekening bank aktif**. Artinya kedua halaman wadah akan menampilkan keadaan kosong
+("Belum ada tagihan lunas…") dan tombol *Siapkan transfer* akan menolak dengan pesan
+"PT … belum punya rekening bank berstatus aktif" sampai pembayaran online menulis
+`tagihan` dan rekening pemilik diisi lewat menu rekening. Itu perilaku yang benar,
+bukan bug.
 
 
 ---
@@ -257,12 +263,30 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
   `kursi_pakai(keberangkatan_key)` sudah ada; kandidat berikutnya
   `pesanan(jadwal_id, status)` dan `template_jadwal(aktif, rute_asal)`.
   Jangan tambah index tanpa query yang terbukti lambat.
-- [ ] **P1-5 Halaman laporan: tampilkan jumlah & batas** — kalau data > 5.000 baris,
-  jangan render semua ke tabel browser; tampilkan ringkasan + tombol "unduh CSV".
-- [ ] **P1-6 Migrasi REAL yang belum jalan** (T8): putuskan lalu jalankan
-  `supabase/tagihan-online.sql` dan `supabase/wadah-kapal.sql` di project REAL
-  (`bhbxupwrkyuymzozgvvv`), atau hapus menu yang membutuhkannya. Jangan dibiarkan
-  menggantung: beda skema REAL vs DEMO membuat bug tidak bisa direproduksi.
+- [x] **P1-5 Tombol unduh CSV di laporan** — 5 Des 2026 (batas render menyusul)
+  - **Baru:** `lib/unduhCsv.ts` (`buatCsv`, `unduhCsv`, BOM `\uFEFF` supaya Excel
+    membaca UTF-8 dengan benar, angka polos tanpa titik ribuan agar bisa di-SUM)
+    dan `components/TombolUnduhCsv.tsx` (tombol kecil, otomatis hilang saat cetak
+    lewat `print:hidden`, mati kalau 0 baris, menampilkan jumlah baris).
+  - **Sudah dipasang di 3 laporan:** `/laporan` mode *Rincian Penumpang*
+    (nama, kursi, L/P, balita, kode, metode, cash/qris, 3 fee, net, petugas),
+    `/laporan-kasir` mode *Rincian* (per jam), dan `/laporan-bulanan`
+    (per tanggal + kolom fee per agen, ikut jumlah agen yang ada).
+  - **Kenapa di browser:** halaman laporan sudah memegang datanya; tidak perlu
+    endpoint baru dan tidak ada data laporan yang lewat jaringan lagi.
+  - **Belum:** batas 5.000 baris (ringkasan otomatis kalau data lebih besar) dan
+    tombol yang sama di laporan lain (`/laporan-keuangan`, `/laporan-gabungan`,
+    `/laporan-operator`, `/laporan-fee-*`) — tinggal tambah satu blok `kolom=[...]`
+    per halaman karena helper-nya sudah umum.
+- [x] **P1-6 Migrasi REAL yang belum jalan** (T8) — **selesai 5 Des 2026**
+  - Kedua migrasi sudah terpasang di REAL (`bhbxupwrkyuymzozgvvv`), diverifikasi
+    lewat `information_schema` (bukan asumsi): `metode_bayar` (7 baris), `tagihan`,
+    `tagihan_split`, `rekening_penerima`, `closing_kapal`, `transfer_pemilik`,
+    `transfer_pemilik_item`, `v_wadah_kapal`, `v_wadah_pemilik`; kolom
+    `pesanan.tagihan_id`, `pengaturan_platform.biaya_layanan_aktif`, `kapal.kode`;
+    3 RPC wadah ada semua.
+  - **Sisa yang wajar (bukan migrasi):** `tagihan` masih 0 baris dan belum ada
+    rekening bank aktif, jadi menu wadah menampilkan keadaan kosong.
   - **Isi `tagihan-online.sql`** (aman diulang, semua `if not exists`): tabel
     `metode_bayar` (daftar kanal + biaya layanan + MDR) **beserta 7 baris contoh**
     `qris`, `qris_instan` (nonaktif), `va_h2`, `va_h0` (nonaktif), `retail`,
@@ -326,6 +350,28 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
     tepat jam berangkat = sudah berangkat, 1 menit sebelum = belum, toleransi 5
     menit, tanggal lampau, data jam kosong).
 
+- [x] **P1-8 Halaman Closing Wadah & Transfer Pemilik** — 5 Des 2026
+  - **Kenapa:** mesin wadah (`lib/payment/wadah.ts` + `supabase/wadah-kapal.sql`)
+    sudah ada, tetapi **tidak punya layar** — uang pemilik kapal hanya bisa
+    dipindahkan lewat SQL manual.
+  - **API server (gerbang `wajibSuperadmin`, sama dengan policy RLS
+    `closing_kapal_kelola`):** `app/api/superadmin/wadah/route.ts` — GET rekap
+    `v_wadah_kapal` + `v_wadah_pemilik` + status closing + antrean siap transfer;
+    POST tutup wadah lewat RPC `tutup_wadah_kapal`.
+    `app/api/superadmin/transfer-pemilik/route.ts` — GET antrean per PT + daftar
+    transfer + rincian wadahnya; POST `siapkan_transfer_pemilik`; PATCH catat
+    bukti/status (`tandaiTransferPemilik`).
+  - **Halaman:** `/superadmin/wadah-kapal` (baris per kapal per tanggal + kartu
+    ringkasan *belum ditutup / siap transfer / sudah selesai* + tombol
+    **Tutup wadah** berkonfirmasi) dan `/superadmin/transfer-pemilik` (antrean
+    **Siapkan transfer** per PT, daftar transfer dengan rekening tujuan + status +
+    bukti, dan form **Catat bukti**). Pintu masuk: dua kartu baru di
+    `/dashboard-superadmin`.
+  - **Angka tidak dihitung di browser:** nominal, rekening tujuan, dan
+    penggabungan per PT semuanya dari RPC; browser hanya mengirim id + tanggal.
+  - **Bukti:** `npx tsc --noEmit` = 0, `npx eslint` (9 berkas terkait) = 0,
+    `npx next build` = 0 dan kedua rute muncul di daftar build.
+
 ### P2 — sebelum 300 kapal / sebelum ramai
 
 - [ ] **P2-1 Uji beban di DEMO**: isi project demo dengan 300 kapal + 600 jadwal/hari
@@ -335,9 +381,17 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
   tanpa pause, DB 8 GB) dan Vercel Pro (log 1 hari, support, spend cap).
 - [ ] **P2-3 Pantau query lambat**: Supabase → Reports/Query Performance, simpan
   `explain analyze` query terberat ke dokumen ini setiap bulan.
-- [ ] **P2-4 Cache halaman publik**: `/jadwal-kapal` dan `/cari-tiket` boleh
-  `revalidate` 30–60 detik (harga/jadwal tidak berubah per detik) untuk memotong
-  beban DB saat musim ramai.
+- [x] **P2-4 Cache halaman publik** — 5 Des 2026
+  - **Kenyataan kode:** `/jadwal-kapal` dan `/cari-tiket` adalah halaman
+    `'use client'`, jadi `export const revalidate` tidak berlaku di sana. Yang bisa
+    di-cache adalah **API**-nya, dan itu yang dikerjakan:
+  - `/api/publik/jadwal-hari-ini` → `Cache-Control: public, s-maxage=30,
+    stale-while-revalidate=120`. Isinya sama untuk semua pengunjung (tanpa data
+    pribadi), jadi CDN Vercel menjawab tanpa menyentuh database selama 30 detik.
+  - `/api/publik/metode` (dipakai layar pembayaran) → `s-maxage=60,
+    stale-while-revalidate=300`; daftar kanal + biaya admin jarang berubah.
+  - Endpoint **tulis** (`siapkan-jadwal`, `pesan`, `bayar`, `batal`) sengaja tanpa
+    header cache: kursi & pesanan harus selalu segar.
 
 ### P3 — kalau kapal sudah benar-benar ratusan
 

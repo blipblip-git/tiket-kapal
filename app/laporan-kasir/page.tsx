@@ -9,6 +9,7 @@ import { petaFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
+import TombolUnduhCsv from '@/components/TombolUnduhCsv'
 import { formatAngka } from '@/lib/periode'
 
 type RincianPenumpang = {
@@ -473,6 +474,19 @@ export default function LaporanKasirPage() {
                 <div className="flex gap-2">
                   <span className="text-[9px] md:text-[11px] text-blue-100 self-center">Semua angka dalam Rp (Rupiah)</span>
                   <button onClick={() => handlePrint('rincian')} className="bg-white text-blue-700 px-3 py-1 rounded text-sm font-bold hover:bg-gray-100">🖨️ Cetak Rincian</button>
+                  <TombolUnduhCsv
+                    nama={`rincian-kasir-${tanggal}-${jamTerpilih}`}
+                    kolom={[
+                      { judul: 'Nama', nilai: (d: RincianPenumpang) => d.nama },
+                      { judul: 'Kursi', nilai: (d: RincianPenumpang) => d.kursi },
+                      { judul: 'Kode Tiket', nilai: (d: RincianPenumpang) => d.kode_tiket },
+                      { judul: 'Metode', nilai: (d: RincianPenumpang) => d.metode_bayar },
+                      { judul: 'Cash', nilai: (d: RincianPenumpang) => (d.metode_bayar === 'Cash' ? d.harga : 0) },
+                      { judul: 'QRIS', nilai: (d: RincianPenumpang) => (d.metode_bayar === 'Cash' ? 0 : d.harga) },
+                      { judul: 'Total', nilai: (d: RincianPenumpang) => d.harga },
+                    ]}
+                    baris={dataTerpilih.rincian}
+                  />
                   <button onClick={() => setJamTerpilih(null)} className="bg-blue-700 text-white px-3 py-1 rounded text-sm hover:bg-blue-800">&larr; Kembali</button>
                 </div>
               </div>

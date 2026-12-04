@@ -11,6 +11,7 @@ import { ambilSemua } from '@/lib/ambilSemua'
 import { NAMA_BULAN, bulanSekarang, daftarTanggalBulan, formatAngka, formatTanggalPendek, labelBulan, parseBulan, tanggalCetakSekarang } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
+import TombolUnduhCsv from '@/components/TombolUnduhCsv'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 
 type BarisBulanan = {
@@ -319,6 +320,21 @@ function LaporanBulananContent() {
             <p className="text-[9px] md:text-[11px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
             <div className="flex gap-2">
               <button onClick={handlePrint} className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition shadow-sm">🖨️ Cetak</button>
+              <TombolUnduhCsv
+                nama={`laporan-bulanan-${judulDaerah}-${bulanAktif}`}
+                kolom={[
+                  { judul: 'Tanggal', nilai: (b: BarisBulanan) => b.tanggal },
+                  { judul: 'Kursi', nilai: (b: BarisBulanan) => b.kursi },
+                  { judul: 'Total Penjualan', nilai: (b: BarisBulanan) => b.tiket },
+                  ...daftarAgen.map((nama) => ({
+                    judul: `Fee Agen ${nama}`,
+                    nilai: (b: BarisBulanan) => Number(b.feeAgen[nama] || 0),
+                  })),
+                  { judul: 'Fee Platform', nilai: (b: BarisBulanan) => b.feePlatform },
+                  { judul: 'Net Penjualan', nilai: (b: BarisBulanan) => b.net },
+                ]}
+                baris={baris}
+              />
               <button onClick={() => router.push(menuKembali ? `/laporan-penjualan-admin?menu=${menuKembali}` : '/laporan-penjualan-admin')} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1.5 md:px-4 md:py-2 rounded text-[10px] md:text-sm font-bold transition">Kembali</button>
             </div>
           </div>

@@ -104,6 +104,25 @@ export default function DashboardSuperadminPage() {
             <p className="text-sm text-red-200">Laporan Fee Platform real (harian &amp; bulanan) dan fee demo simulasi — khusus Superadmin.</p>
           </button>
 
+          {/* KHUSUS SUPERADMIN: uang pemilik kapal — tutup wadah, lalu transfer per PT */}
+          <button
+            onClick={() => router.push('/superadmin/wadah-kapal')}
+            className="bg-slate-800 p-8 rounded-xl shadow-lg hover:bg-slate-700 transition border border-slate-600 text-left flex flex-col items-start h-48 justify-center group"
+          >
+            <div className="text-5xl mb-4 group-hover:scale-110 transition">🧾</div>
+            <h2 className="text-xl font-bold text-white mb-2">Closing Wadah Kapal</h2>
+            <p className="text-sm text-gray-400">Kunci angka penjualan lunas per kapal per tanggal sebelum uang pemilik ditransfer.</p>
+          </button>
+
+          <button
+            onClick={() => router.push('/superadmin/transfer-pemilik')}
+            className="bg-slate-800 p-8 rounded-xl shadow-lg hover:bg-slate-700 transition border border-slate-600 text-left flex flex-col items-start h-48 justify-center group"
+          >
+            <div className="text-5xl mb-4 group-hover:scale-110 transition">🏦</div>
+            <h2 className="text-xl font-bold text-white mb-2">Transfer ke Pemilik</h2>
+            <p className="text-sm text-gray-400">Gabungkan wadah satu PT jadi satu transfer bank, catat bukti &amp; status pengiriman.</p>
+          </button>
+
           {/* KHUSUS SUPERADMIN: Backup data semua tenant (1 file Excel) */}
           <button
             onClick={() => router.push('/backup-data')}
