@@ -15,12 +15,7 @@
 
 import { NextResponse } from 'next/server'
 import { uuidValid, wajibSuperadmin } from '@/lib/serverAuth'
-import {
-  daftarSiapTransfer,
-  daftarWadahKapal,
-  daftarWadahPemilik,
-  tutupWadahKapal,
-} from '@/lib/payment/wadah'
+import { daftarSiapTransfer, daftarWadahKapal, tutupWadahKapal } from '@/lib/payment/wadah'
 
 const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/
 
@@ -54,9 +49,11 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: rentang.error }, { status: 400 })
     }
 
-    const [wadahKapal, wadahPemilik, siapTransfer] = await Promise.all([
+    // Wadah per kapal (baris tabel) + antrean PT yang siap ditransfer.
+    // Rekap per PT (v_wadah_pemilik) tidak dikirim ke halaman ini: halaman
+    // Transfer Pemilik memakai daftarSiapTransfer yang sudah menjumlahkan per PT.
+    const [wadahKapal, siapTransfer] = await Promise.all([
       daftarWadahKapal(admin, rentang),
-      daftarWadahPemilik(admin, rentang),
       daftarSiapTransfer(admin, rentang),
     ])
 
@@ -81,7 +78,6 @@ export async function GET(request: Request) {
     return NextResponse.json({
       ...rentang,
       wadahKapal,
-      wadahPemilik,
       siapTransfer,
       closing: closing || [],
     })
