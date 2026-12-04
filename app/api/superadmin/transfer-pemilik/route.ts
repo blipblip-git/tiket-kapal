@@ -75,14 +75,15 @@ export async function GET(request: Request) {
     const daftarTransfer = (transfer || []) as Array<Record<string, unknown> & { id: string }>
     const ids = daftarTransfer.map((t) => t.id)
 
-    // Rincian wadah kapal di dalam tiap transfer (nama kapal + nominal).
+    // Rincian wadah kapal di dalam tiap transfer. Kolomnya dibaca LANGSUNG dari
+    // `transfer_pemilik_item` (tabel ini sudah menyimpan nama_kapal/tanggal/nominal
+    // saat transfer disiapkan) — tanpa join, jadi tidak bergantung pada nama
+    // relasi PostgREST dan tetap benar walau data closing berubah kemudian.
     let item: Array<Record<string, unknown>> = []
     if (ids.length > 0) {
       const { data: itemData, error: errorItem } = await admin
         .from('transfer_pemilik_item')
-        .select(
-          'transfer_id, closing_kapal_id, nominal, closing_kapal:closing_kapal_id(tanggal, nama_kapal, bagian_pemilik, status)'
-        )
+        .select('transfer_id, closing_kapal_id, nominal, tanggal, nama_kapal')
         .in('transfer_id', ids)
 
       if (errorItem) {

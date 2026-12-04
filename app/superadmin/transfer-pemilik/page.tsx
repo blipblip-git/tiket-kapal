@@ -33,12 +33,8 @@ type ItemTransfer = {
   transfer_id: string
   closing_kapal_id: string
   nominal: number
-  closing_kapal: {
-    tanggal: string
-    nama_kapal: string | null
-    bagian_pemilik: number
-    status: string
-  } | null
+  tanggal: string
+  nama_kapal: string | null
 }
 
 type Transfer = {
@@ -501,8 +497,8 @@ export default function TransferPemilikPage() {
                               <ul className="mt-1 space-y-0.5">
                                 {rincian.map((i) => (
                                   <li key={i.closing_kapal_id} className="text-[10px] text-gray-400">
-                                    {tanggalPendek(i.closing_kapal?.tanggal)} &bull;{' '}
-                                    {i.closing_kapal?.nama_kapal || 'Kapal'} &bull;{' '}
+                                    {tanggalPendek(i.tanggal)} &bull;{' '}
+                                    {i.nama_kapal || 'Kapal'} &bull;{' '}
                                     {formatAngka(Number(i.nominal || 0))}
                                   </li>
                                 ))}
