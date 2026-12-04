@@ -26,6 +26,18 @@ function labelTanggal(tanggal: string): string {
   })
 }
 
+/**
+ * 13745000 -> "Rp.13.745.000"
+ *
+ * Awalan "Rp." ditulis di SETIAP angka (Sales, fee, net). Dulu hanya ada satu
+ * catatan "Semua angka dalam Rp (Rupiah)" di atas tabel, jadi angkanya bisa
+ * disalahartikan (mis. 95.000 dibaca 95 rupiah). Dengan awalan ini catatan
+ * tersebut tidak diperlukan lagi dan kartu jadi lebih rapat.
+ */
+function rupiah(nilai: number): string {
+  return `Rp.${formatAngka(nilai)}`
+}
+
 type PesananDashboard = {
   id: string
   is_balita: boolean | null
@@ -242,23 +254,27 @@ function DashboardAdminContent() {
         />
 
         {/* KARTU PENJUALAN */}
-        <div className="bg-white rounded-xl shadow-md p-4 md:p-6 mb-4 md:mb-6 flex-shrink-0 border border-gray-200">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <p className="text-xs md:text-sm text-gray-500 font-bold">
+        <div className="bg-white rounded-xl shadow-md p-3 md:p-5 mb-3 md:mb-4 flex-shrink-0 border border-gray-200">
+          {/* Tanggal + tombol ‹ kalender › dipaksa SATU BARIS. Dulu memakai
+              flex-wrap justify-between: label panjang membuat tombol terlipat ke
+              baris kedua. Ukuran tombol di HP juga dikecilkan (h-7) supaya
+              "Penjualan Jumat, 04 Desember 2026" tetap muat di layar 375px. */}
+          <div className="flex flex-nowrap items-center justify-between gap-2 mb-2">
+            <p className="min-w-0 text-[11px] md:text-sm text-gray-500 font-bold leading-tight">
               Penjualan {labelTanggal(tanggal)}
             </p>
 
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={() => geserTanggal(-1)}
                 aria-label="Hari sebelumnya"
-                className="h-8 w-8 rounded border border-gray-300 bg-white text-gray-700 font-bold hover:bg-gray-50"
+                className="h-7 w-7 md:h-8 md:w-8 rounded border border-gray-300 bg-white text-gray-700 font-bold leading-none hover:bg-gray-50"
               >
                 ‹
               </button>
 
-              <div className="relative h-8 w-9">
+              <div className="relative h-7 w-8 md:h-8 md:w-9">
                 <input
                   ref={inputTanggalRef}
                   type="date"
@@ -273,7 +289,7 @@ function DashboardAdminContent() {
                   type="button"
                   onClick={bukaKalender}
                   aria-label="Buka kalender"
-                  className="h-8 w-9 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                  className="h-7 w-8 md:h-8 md:w-9 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                 >
                   {/* Ikon kalender SVG (tanpa angka) — emoji 📅 selalu menampilkan "17" */}
                   <svg
@@ -283,7 +299,7 @@ function DashboardAdminContent() {
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    className="mx-auto h-4 w-4"
+                    className="mx-auto h-3.5 w-3.5 md:h-4 md:w-4"
                     aria-hidden="true"
                   >
                     <rect x="3" y="4" width="18" height="18" rx="2" />
@@ -296,32 +312,38 @@ function DashboardAdminContent() {
                 type="button"
                 onClick={() => geserTanggal(1)}
                 aria-label="Hari berikutnya"
-                className="h-8 w-8 rounded border border-gray-300 bg-white text-gray-700 font-bold hover:bg-gray-50"
+                className="h-7 w-7 md:h-8 md:w-8 rounded border border-gray-300 bg-white text-gray-700 font-bold leading-none hover:bg-gray-50"
               >
                 ›
               </button>
             </div>
           </div>
 
-          <p className="text-[9px] md:text-[11px] text-right text-gray-500 mb-1">Semua angka dalam Rp (Rupiah)</p>
-
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-[10px] md:text-xs font-bold text-gray-500 uppercase tracking-wide">Sales</span>
-            <p className="text-2xl md:text-3xl font-extrabold text-gray-900">
-              {formatAngka(totalPenjualan)}
-            </p>
-            <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs md:text-sm font-bold text-blue-800 whitespace-nowrap">
-              {totalTiket} tiket
-            </span>
-            {totalBalita > 0 && (
-              <span className="text-xs md:text-sm font-bold text-gray-500 whitespace-nowrap">
-                + {totalBalita} balita
-              </span>
-            )}
+          {/* Baris 1: SALES + nominal (berawalan Rp.) di kiri, (Rincian) di kanan.
+              Baris 2: jumlah tiket & balita turun ke bawah nominal. */}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-[10px] md:text-xs font-bold text-gray-500 uppercase tracking-wide">Sales</span>
+                <p className="text-xl md:text-3xl font-extrabold text-gray-900 whitespace-nowrap">
+                  {rupiah(totalPenjualan)}
+                </p>
+              </div>
+              <div className="mt-1 flex items-center gap-1.5">
+                <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] md:text-sm font-bold text-blue-800 whitespace-nowrap">
+                  {totalTiket} tiket
+                </span>
+                {totalBalita > 0 && (
+                  <span className="text-[11px] md:text-sm font-bold text-gray-500 whitespace-nowrap">
+                    + {totalBalita} balita
+                  </span>
+                )}
+              </div>
+            </div>
             <button
               type="button"
               onClick={() => router.push(`/laporan-gabungan?mode=harian&tanggal=${tanggal}`)}
-              className="ml-auto text-sm font-bold text-blue-700 hover:text-blue-900 hover:underline"
+              className="shrink-0 text-xs md:text-sm font-bold text-blue-700 hover:text-blue-900 hover:underline"
             >
               (Rincian)
             </button>
@@ -329,65 +351,65 @@ function DashboardAdminContent() {
 
           {/* NET = SALES − FEE AGEN − FEE PLTFRM − FEE ONLINE. Semua potongan
               ditampilkan terpisah supaya admin bisa mencocokkan sendiri. */}
-          <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2">
-            <div className="rounded-lg border border-gray-200 bg-white px-3 py-2">
+          <div className="mt-2 md:mt-3 grid grid-cols-2 md:grid-cols-4 gap-1.5 md:gap-2">
+            <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 md:px-3 md:py-2">
               <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Fee Agen</p>
-              <p className="text-sm md:text-lg font-bold text-red-700">{formatAngka(totalFeeAgen)}</p>
+              <p className="text-sm md:text-lg font-bold text-red-700 whitespace-nowrap">{rupiah(totalFeeAgen)}</p>
             </div>
-            <div className="rounded-lg border border-gray-200 bg-white px-3 py-2">
+            <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 md:px-3 md:py-2">
               <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Fee Pltfrm</p>
-              <p className="text-sm md:text-lg font-bold text-red-700">{formatAngka(totalFeePlatform)}</p>
+              <p className="text-sm md:text-lg font-bold text-red-700 whitespace-nowrap">{rupiah(totalFeePlatform)}</p>
             </div>
-            <div className="rounded-lg border border-gray-200 bg-white px-3 py-2">
+            <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 md:px-3 md:py-2">
               <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Fee Online</p>
-              <p className="text-sm md:text-lg font-bold text-red-700">{formatAngka(totalFeeOnline)}</p>
+              <p className="text-sm md:text-lg font-bold text-red-700 whitespace-nowrap">{rupiah(totalFeeOnline)}</p>
             </div>
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 md:px-3 md:py-2">
               <p className="text-[9px] md:text-[11px] font-bold text-emerald-700 uppercase tracking-wide">Net</p>
-              <p className="text-sm md:text-lg font-extrabold text-emerald-800">{formatAngka(totalNet)}</p>
+              <p className="text-sm md:text-lg font-extrabold text-emerald-800 whitespace-nowrap">{rupiah(totalNet)}</p>
             </div>
           </div>
         </div>
 
 
         {/* MENU GRID */}
-        <div className="bg-white p-3 md:p-6 rounded shadow flex flex-col">
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-3 content-start">
+        <div className="bg-white p-2.5 md:p-6 rounded shadow flex flex-col">
+          <div className="grid grid-cols-3 gap-1 md:gap-3 content-start">
 
-            <button onClick={() => router.push('/kapal')} className="flex items-center justify-center h-16 md:h-24 p-2 border border-teal-200 bg-teal-50 rounded-lg hover:bg-teal-100 text-center transition shadow-sm">
-              <p className="font-bold text-xs md:text-sm text-teal-800">{teks.menu_kapal}</p>
+            <button onClick={() => router.push('/kapal')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-teal-200 bg-teal-50 rounded-lg hover:bg-teal-100 text-center transition shadow-sm">
+              <p className="font-bold text-[11px] leading-tight md:text-sm text-teal-800">{teks.menu_kapal}</p>
             </button>
 
-            <button onClick={() => router.push('/template-jadwal')} className="flex items-center justify-center h-16 md:h-24 p-2 border border-orange-200 bg-orange-50 rounded-lg hover:bg-orange-100 text-center transition shadow-sm">
-              <p className="font-bold text-xs md:text-sm text-orange-800">{teks.menu_jadwal}</p>
+            <button onClick={() => router.push('/template-jadwal')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-orange-200 bg-orange-50 rounded-lg hover:bg-orange-100 text-center transition shadow-sm">
+              <p className="font-bold text-[11px] leading-tight md:text-sm text-orange-800">{teks.menu_jadwal}</p>
             </button>
 
-            <button onClick={() => router.push('/superadmin/pusat-kontrol/admin/petugas')} className="flex items-center justify-center h-16 md:h-24 p-2 border border-rose-200 bg-rose-50 rounded-lg hover:bg-rose-100 text-center transition shadow-sm">
-              <p className="font-bold text-xs md:text-sm text-rose-800">{teks.menu_petugas}</p>
+            <button onClick={() => router.push('/superadmin/pusat-kontrol/admin/petugas')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-rose-200 bg-rose-50 rounded-lg hover:bg-rose-100 text-center transition shadow-sm">
+              <p className="font-bold text-[11px] leading-tight md:text-sm text-rose-800">{teks.menu_petugas}</p>
             </button>
 
-            <button onClick={() => router.push('/agen-tenant')} className="flex items-center justify-center h-16 md:h-24 p-2 border border-purple-200 bg-purple-50 rounded-lg hover:bg-purple-100 text-center transition shadow-sm">
-              <p className="font-bold text-xs md:text-sm text-purple-800">{teks.menu_agen}</p>
+            <button onClick={() => router.push('/agen-tenant')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-purple-200 bg-purple-50 rounded-lg hover:bg-purple-100 text-center transition shadow-sm">
+              <p className="font-bold text-[11px] leading-tight md:text-sm text-purple-800">{teks.menu_agen}</p>
             </button>
 
-            <button onClick={() => router.push('/pengaturan')} className="flex items-center justify-center h-16 md:h-24 p-2 border border-gray-200 bg-gray-50 rounded-lg hover:bg-gray-100 text-center transition shadow-sm">
-              <p className="font-bold text-xs md:text-sm text-gray-800">{teks.menu_pengaturan}</p>
+            <button onClick={() => router.push('/pengaturan')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-gray-200 bg-gray-50 rounded-lg hover:bg-gray-100 text-center transition shadow-sm">
+              <p className="font-bold text-[11px] leading-tight md:text-sm text-gray-800">{teks.menu_pengaturan}</p>
             </button>
 
-            <button onClick={() => router.push('/laporan-penjualan-admin')} className="flex items-center justify-center h-16 md:h-24 p-2 border border-blue-200 bg-blue-50 rounded-lg hover:bg-blue-100 text-center transition shadow-sm">
-              <p className="font-bold text-xs md:text-sm text-blue-800">{teks.menu_laporan}</p>
+            <button onClick={() => router.push('/laporan-penjualan-admin')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-blue-200 bg-blue-50 rounded-lg hover:bg-blue-100 text-center transition shadow-sm">
+              <p className="font-bold text-[11px] leading-tight md:text-sm text-blue-800">{teks.menu_laporan}</p>
             </button>
 
-            <button onClick={() => router.push('/laporan-analisa')} className="flex items-center justify-center h-16 md:h-24 p-2 border border-cyan-200 bg-cyan-50 rounded-lg hover:bg-cyan-100 text-center transition shadow-sm">
-              <p className="font-bold text-xs md:text-sm text-cyan-800">{teks.menu_analisa || 'Laporan Analisa Penjualan'}</p>
+            <button onClick={() => router.push('/laporan-analisa')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-cyan-200 bg-cyan-50 rounded-lg hover:bg-cyan-100 text-center transition shadow-sm">
+              <p className="font-bold text-[11px] leading-tight md:text-sm text-cyan-800">{teks.menu_analisa || 'Laporan Analisa Penjualan'}</p>
             </button>
 
-            <button onClick={() => router.push('/audit')} className="flex items-center justify-center h-16 md:h-24 p-2 border border-yellow-200 bg-yellow-50 rounded-lg hover:bg-yellow-100 text-center transition shadow-sm">
-              <p className="font-bold text-xs md:text-sm text-yellow-800">{teks.menu_audit}</p>
+            <button onClick={() => router.push('/audit')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-yellow-200 bg-yellow-50 rounded-lg hover:bg-yellow-100 text-center transition shadow-sm">
+              <p className="font-bold text-[11px] leading-tight md:text-sm text-yellow-800">{teks.menu_audit}</p>
             </button>
 
-            <button onClick={() => router.push('/backup-data')} className="flex items-center justify-center h-16 md:h-24 p-2 border border-emerald-200 bg-emerald-50 rounded-lg hover:bg-emerald-100 text-center transition shadow-sm">
-              <p className="font-bold text-xs md:text-sm text-emerald-800">{teks.menu_backup || 'Backup Data (Excel)'}</p>
+            <button onClick={() => router.push('/backup-data')} className="flex items-center justify-center h-14 md:h-24 p-1.5 md:p-2 border border-emerald-200 bg-emerald-50 rounded-lg hover:bg-emerald-100 text-center transition shadow-sm">
+              <p className="font-bold text-[11px] leading-tight md:text-sm text-emerald-800">{teks.menu_backup || 'Backup Data (Excel)'}</p>
             </button>
 
           </div>
