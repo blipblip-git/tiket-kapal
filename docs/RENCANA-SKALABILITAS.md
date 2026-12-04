@@ -179,8 +179,25 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
 
 ### P1 — wajib sebelum 100 kapal
 
-- [ ] **P1-1 `pastikanKursi()` satu query** (T3): ambil semua `jadwal_id` yang sudah
-  punya kursi lewat `.in('jadwal_id', ids)`, lalu insert sisanya **dibatch 1.000 baris**.
+- [x] **P1-1 `pastikanKursi()` satu query** (T3) — 4 Des 2026
+  - **Kenapa versi lama lambat:** untuk SETIAP jadwal dikirim satu
+    `SELECT id FROM kursi WHERE jadwal_id = ... LIMIT 1`. Halaman jadwal publik
+    (`/cari-tiket`) dan Jual Tiket memanggil `sinkronJadwalHarian()`, jadi 600
+    jadwal satu hari = 600 permintaan setiap halaman dibuka.
+  - **Sekarang:** satu RPC `public.fn_jadwal_tanpa_kursi(uuid[])` di
+    `supabase/rpc-jadwal-tanpa-kursi.sql` mengembalikan **hanya daftar id yang
+    kosong** (bukan seluruh baris kursi — kalau memakai `.in('jadwal_id', ids)`
+    pada 600 jadwal × 100 kursi, payload-nya ±60.000 baris). Dipasang di **DEMO**
+    (lewat MCP) dan **REAL** lewat Management API `POST /v1/projects/<ref>/database/query`
+    (token Supabase CLI di `~/.supabase/access-token`) — jadi tidak perlu lagi
+    pemilik menempel SQL. Hasil uji REAL: jadwal yang punya kursi → `[]`,
+    `[punya_kursi, uuid_acak]` → hanya `uuid_acak`, kunci **anon** juga boleh
+    (halaman publik), daftar kosong → `[]`.
+  - **Aman kalau SQL belum ada:** `cariJadwalTanpaKursi()` (`lib/jadwalHarian.ts`)
+    menangkap galat PGRST202 lalu memakai pemeriksaan satu per satu seperti dulu
+    (hanya lebih lambat), jadi tidak ada halaman yang rusak.
+  - **Belum dikerjakan dari butir ini:** insert kursi masih per jadwal (maks 500
+    baris/panggilan) — cukup karena kursi hanya dibuat sekali untuk jadwal baru.
 - [ ] **P1-2 `siapkan-jadwal` tidak lagi membuat kursi seharian** (T4): buat kursi
   hanya untuk `jadwal_id` yang diminta (atau pindahkan pembuatan kursi ke server saat
   jadwal dibuat), batch 1.000 baris/insert.

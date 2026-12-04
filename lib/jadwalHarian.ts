@@ -114,6 +114,47 @@ async function ambilJadwal(
   return (data || []) as unknown as JadwalHarian[]
 }
 
+/**
+ * Jadwal mana saja yang BELUM punya kursi sama sekali.
+ *
+ * Cara utama: SATU panggilan RPC `fn_jadwal_tanpa_kursi`
+ * (`supabase/rpc-jadwal-tanpa-kursi.sql`) yang hanya mengembalikan daftar id
+ * kosong. Dulu pemeriksaannya satu per satu: 600 jadwal dalam satu hari berarti
+ * 600 permintaan ke database setiap halaman jadwal dibuka.
+ *
+ * Kalau RPC belum dipasang (PGRST202 = fungsi tidak ditemukan), pemeriksaan
+ * kembali ke cara satu per satu supaya halaman jadwal tetap jalan — hanya lebih
+ * lambat. Jadi tidak ada halaman yang rusak kalau SQL-nya belum dijalankan.
+ */
+async function cariJadwalTanpaKursi(
+  db: SupabaseClient,
+  jadwal: JadwalHarian[]
+): Promise<Set<string>> {
+  const ids = jadwal.map((j) => j.id).filter(Boolean)
+  if (ids.length === 0) return new Set()
+
+  try {
+    const { data, error } = await db.rpc('fn_jadwal_tanpa_kursi', { p_jadwal_ids: ids })
+    if (!error && Array.isArray(data)) return new Set(data.map((id) => String(id)))
+    if (error) {
+      console.warn('[jadwalHarian] RPC fn_jadwal_tanpa_kursi tidak tersedia:', error.message)
+    }
+  } catch (err) {
+    console.warn(
+      '[jadwalHarian] RPC fn_jadwal_tanpa_kursi gagal:',
+      err instanceof Error ? err.message : 'kesalahan tidak dikenal'
+    )
+  }
+
+  // Cadangan: periksa satu per satu (perilaku lama).
+  const tanpaKursi = new Set<string>()
+  for (const j of jadwal) {
+    const { data: adaKursi } = await db.from('kursi').select('id').eq('jadwal_id', j.id).limit(1)
+    if (!adaKursi || adaKursi.length === 0) tanpaKursi.add(String(j.id))
+  }
+  return tanpaKursi
+}
+
 /** Buat kursi untuk jadwal yang belum punya kursi sama sekali. */
 async function pastikanKursi(
   db: SupabaseClient,
@@ -122,6 +163,10 @@ async function pastikanKursi(
 ): Promise<number> {
   if (jadwal.length === 0) return 0
 
+  // Satu pertanyaan untuk semua jadwal (bukan satu per jadwal).
+  const tanpaKursi = await cariJadwalTanpaKursi(db, jadwal)
+  if (tanpaKursi.size === 0) return 0
+
   const kapalIds = [...new Set(jadwal.map((j) => j.kapal_id).filter(Boolean))]
   const { data: kapalData } = await db.from('kapal').select('id, kapasitas').in('id', kapalIds)
   const kapalMap = new Map((kapalData || []).map((k) => [String(k.id), Number(k.kapasitas) || 0]))
@@ -129,13 +174,7 @@ async function pastikanKursi(
   let dibuat = 0
 
   for (const j of jadwal) {
-    const { data: adaKursi } = await db
-      .from('kursi')
-      .select('id')
-      .eq('jadwal_id', j.id)
-      .limit(1)
-
-    if (adaKursi && adaKursi.length > 0) continue
+    if (!tanpaKursi.has(String(j.id))) continue
 
     const t = templatePerKunci.get(kunciRuteJadwal(j))
     const kapasitas =
