@@ -399,7 +399,9 @@ export default function WadahKapalPage() {
                           </span>
                         </td>
                         <td className="px-3 py-2 text-center">
-                          {!closing || closing.status === 'dibatalkan' ? (
+                          {!b.kapal_id ? (
+                            <span className="text-[11px] text-gray-500">tanpa kapal</span>
+                          ) : !closing || closing.status === 'dibatalkan' ? (
                             <button
                               onClick={() => tutupWadah(b)}
                               disabled={proses === kunci}
