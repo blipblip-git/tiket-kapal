@@ -1,8 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import * as XLSX from 'xlsx'
 import {
   supabase,
   getProfile,
@@ -13,6 +12,20 @@ import {
 } from '@/lib/supabase'
 import { feePesananAda, feePlatformBaris } from '@/lib/fee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
+import { buatRekap, susunWorkbook, workbookKeBerkas } from '@/lib/backupExcel'
+import {
+  ambilFolderBackup,
+  bacaSetelanOtomatis,
+  browserBisaPilihFolder,
+  labelWaktu,
+  lupakanFolderBackup,
+  pastikanIzinFolder,
+  pilihFolderBackup,
+  simpanSetelanOtomatis,
+  tulisFileKeFolder,
+  waktuBerikutnya,
+  type FolderBackup
+} from '@/lib/penyimpananBackup'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 // Supabase membatasi maksimal 1000 baris per permintaan → wajib ambil bertahap.
@@ -24,7 +37,9 @@ const UKURAN_CAMPUR = 100
 type Tenant = { operatorId: string; nama: string }
 
 const DAFTAR_LEMBAR = [
-  { nama: 'Info Backup', isi: 'Identitas tenant + jumlah baris tiap data' },
+  { nama: 'Info Backup', isi: 'Identitas perusahaan + jumlah baris tiap data' },
+  { nama: 'Rekap Harian', isi: 'Per tanggal: tiket, penumpang, balita, pendapatan, fee, bersih' },
+  { nama: 'Rekap Bulanan', isi: 'Ringkasan per bulan (untuk laporan & pajak)' },
   { nama: 'Kapal', isi: 'Armada kapal, kapten, dan ABK' },
   { nama: 'Template Jadwal', isi: 'Jadwal rutin (rute, jam, harga, hari operasi)' },
   { nama: 'Jadwal', isi: 'Jadwal per tanggal beserta harga & status' },
@@ -102,19 +117,6 @@ async function ambilBerdasarkanId(
   return [...hasil.values()]
 }
 
-/** Lembar Excel + lebar kolom otomatis. */
-function buatLembar(baris: Record<string, unknown>[]): XLSX.WorkSheet {
-  const lembar = XLSX.utils.json_to_sheet(baris)
-  const kunci = baris.length > 0 ? Object.keys(baris[0]) : []
-  lembar['!cols'] = kunci.map((k) => {
-    const terpanjang = baris
-      .slice(0, 100)
-      .reduce((maks, b) => Math.max(maks, String(b[k] ?? '').length), k.length)
-    return { wch: Math.min(45, Math.max(12, terpanjang + 2)) }
-  })
-  return lembar
-}
-
 /** Ambil seluruh data satu tenant (kapal s/d master rute). */
 async function ambilDataTenant(operatorId: string, lapor?: (pesan: string) => void) {
   lapor?.('Mengambil data kapal...')
@@ -160,6 +162,8 @@ async function ambilDataTenant(operatorId: string, lapor?: (pesan: string) => vo
 type DataTenant = Awaited<ReturnType<typeof ambilDataTenant>>
 
 type BarisExcel = {
+  'Rekap Harian': Record<string, unknown>[]
+  'Rekap Bulanan': Record<string, unknown>[]
   Kapal: Record<string, unknown>[]
   'Template Jadwal': Record<string, unknown>[]
   Jadwal: Record<string, unknown>[]
@@ -184,20 +188,19 @@ function buatBarisExcel(data: DataTenant, namaPerusahaan: string, kolomPerusahaa
 
   const kapal = data.kapal.map((k: any) =>
     tambah({
-      'ID Kapal': k.id,
       'Nama Kapal': k.nama ?? '',
       Kapasitas: k.kapasitas ?? '',
       'Layout Kursi': k.layout_kursi ?? '',
       Status: k.status ?? '',
       'Nama Kapten': k.nama_kapten ?? '',
       ABK: formatDaftarAbk(k.nama_abk),
-      Catatan: k.catatan ?? ''
+      Catatan: k.catatan ?? '',
+      'ID Kapal': k.id
     })
   )
 
   const template = data.template.map((t: any) =>
     tambah({
-      'ID Template': t.id,
       Kapal: petaKapal.get(t.kapal_id)?.nama || '',
       'Rute Asal': t.rute_asal ?? '',
       'Rute Tujuan': t.rute_tujuan ?? '',
@@ -205,13 +208,13 @@ function buatBarisExcel(data: DataTenant, namaPerusahaan: string, kolomPerusahaa
       Harga: t.harga ?? 0,
       Kapasitas: t.kapasitas ?? '',
       'Hari Operasi': Array.isArray(t.hari_operasi) ? t.hari_operasi.join(', ') : '',
-      Aktif: t.aktif ? 'Ya' : 'Tidak'
+      Aktif: t.aktif ? 'Ya' : 'Tidak',
+      'ID Template': t.id
     })
   )
 
   const jadwal = data.jadwal.map((j: any) =>
     tambah({
-      'ID Jadwal': j.id,
       Tanggal: j.tanggal ?? '',
       'Jam Berangkat': j.jam_berangkat ?? '',
       'Rute Asal': j.rute_asal ?? '',
@@ -219,7 +222,8 @@ function buatBarisExcel(data: DataTenant, namaPerusahaan: string, kolomPerusahaa
       Kapal: petaKapal.get(j.kapal_id)?.nama || '',
       Harga: j.harga ?? 0,
       'Status Jadwal': j.status_jadwal ?? '',
-      'Petugas Closing': j.petugas_closing ?? ''
+      'Petugas Closing': j.petugas_closing ?? '',
+      'ID Jadwal': j.id
     })
   )
 
@@ -250,14 +254,14 @@ function buatBarisExcel(data: DataTenant, namaPerusahaan: string, kolomPerusahaa
   const pembayaran = data.pembayaran.map((b: any) => {
     const p: any = petaPesanan.get(b.pesanan_id)
     return tambah({
-      'ID Pembayaran': b.id,
       'Kode Tiket': p?.kode_tiket ?? '',
       'Nama Penumpang': p?.nama_penumpang ?? '',
       Metode: b.metode ?? '',
       Jumlah: b.jumlah ?? 0,
       Status: b.status ?? '',
       Referensi: b.referensi ?? '',
-      'Waktu Bayar': b.waktu_bayar ?? ''
+      'Waktu Bayar': b.waktu_bayar ?? '',
+      'ID Pembayaran': b.id
     })
   })
 
@@ -285,6 +289,8 @@ function buatBarisExcel(data: DataTenant, namaPerusahaan: string, kolomPerusahaa
   )
 
   return {
+    'Rekap Harian': buatRekap(penjualan, 'hari'),
+    'Rekap Bulanan': buatRekap(penjualan, 'bulan'),
     Kapal: kapal,
     'Template Jadwal': template,
     Jadwal: jadwal,
@@ -295,19 +301,30 @@ function buatBarisExcel(data: DataTenant, namaPerusahaan: string, kolomPerusahaa
   }
 }
 
-/** Susun + unduh workbook dari daftar sheet. */
-function unduhExcel(
-  namaFile: string,
-  info: Record<string, unknown>[],
-  baris: Record<string, Record<string, unknown>[]>
-) {
-  const workbook = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(workbook, buatLembar(info), 'Info Backup')
-  Object.entries(baris).forEach(([nama, isi]) => {
-    XLSX.utils.book_append_sheet(workbook, buatLembar(isi), nama)
-  })
-  XLSX.writeFile(workbook, namaFile)
+/** Unduh biasa lewat folder Download browser (semua browser & HP bisa). */
+function unduhLewatBrowser(namaFile: string, berkas: Blob): void {
+  const url = URL.createObjectURL(berkas)
+  const tautan = document.createElement('a')
+  tautan.href = url
+  tautan.download = namaFile
+  document.body.appendChild(tautan)
+  tautan.click()
+  tautan.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
+
+/** Cap waktu WITA untuk nama file: 2026-12-04-2315 */
+function capWaktu(): string {
+  const kini = new Date()
+  const tanggal = kini.toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' })
+  const jam = kini
+    .toLocaleTimeString('en-GB', { timeZone: 'Asia/Makassar', hour: '2-digit', minute: '2-digit' })
+    .replace(':', '')
+  return `${tanggal}-${jam}`
+}
+
+/** Cara menyimpan hasil: ke folder laptop (tanpa dialog) atau unduh biasa. */
+type CaraSimpan = 'folder' | 'unduh'
 
 function namaAman(teks: string): string {
   return (teks || 'Penyewa').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
@@ -439,6 +456,15 @@ export default function BackupDataPage() {
   const [langkah, setLangkah] = useState('')
   const [pesan, setPesan] = useState('')
   const [galat, setGalat] = useState('')
+  // --- Penyimpanan ke folder laptop/PC + jadwal otomatis ---
+  const [folder, setFolder] = useState<FolderBackup | null>(null)
+  const [folderSiap, setFolderSiap] = useState(false)
+  const [bisaFolder, setBisaFolder] = useState<boolean | null>(null)
+  const [autoAktif, setAutoAktif] = useState(false)
+  const [autoJam, setAutoJam] = useState('23:00')
+  const [terakhirAuto, setTerakhirAuto] = useState('')
+  const [berikutnya, setBerikutnya] = useState('')
+  const sedangJalan = useRef(false)
 
   const superadmin = profile?.role === 'superadmin'
   const operatorSendiri = profile ? profile.operator_id || profile.id : ''
@@ -472,25 +498,205 @@ export default function BackupDataPage() {
     }
   }
 
+  // Muat setelan folder + jadwal otomatis milik laptop ini.
+  useEffect(() => {
+    if (!profile) return
+    let batal = false
+    ;(async () => {
+      const dukung = browserBisaPilihFolder()
+      if (batal) return
+      setBisaFolder(dukung)
+      const setelan = bacaSetelanOtomatis()
+      setAutoAktif(setelan.aktif)
+      setAutoJam(setelan.jam)
+      setTerakhirAuto(setelan.terakhir)
+      if (!dukung) return
+      const tersimpan = await ambilFolderBackup()
+      if (batal || !tersimpan) return
+      setFolder(tersimpan)
+      setFolderSiap(await pastikanIzinFolder(tersimpan, false))
+    })()
+    return () => {
+      batal = true
+    }
+  }, [profile])
+
+  // Penjaga jadwal: tiap 30 detik memeriksa apakah jam yang dipilih sudah tiba.
+  // Jalan hanya selama halaman ini terbuka (boleh diminimize).
+  useEffect(() => {
+    if (!profile || !autoAktif) return
+    let hidup = true
+
+    const periksa = async () => {
+      if (!hidup || sedangJalan.current) return
+      const setelan = bacaSetelanOtomatis()
+      if (!setelan.aktif) return
+      const sekarang = new Date()
+      const [jj, mm] = setelan.jam.split(':').map((n) => parseInt(n, 10))
+      const target = new Date(sekarang)
+      target.setHours(Number.isFinite(jj) ? jj : 23, Number.isFinite(mm) ? mm : 0, 0, 0)
+      const jadwalBerikut = () => labelWaktu(waktuBerikutnya(setelan.jam, sekarang), sekarang)
+
+      if (sekarang.getTime() < target.getTime()) {
+        setBerikutnya(labelWaktu(target, sekarang))
+        return
+      }
+      const terakhir = setelan.terakhir ? new Date(setelan.terakhir) : null
+      if (terakhir && terakhir.getTime() >= target.getTime()) {
+        setBerikutnya(jadwalBerikut())
+        return
+      }
+      if (!folder || !folderSiap) {
+        setBerikutnya('')
+        return
+      }
+
+      sedangJalan.current = true
+      const sekarangIso = new Date().toISOString()
+      simpanSetelanOtomatis({ ...setelan, terakhir: sekarangIso })
+      setTerakhirAuto(sekarangIso)
+      try {
+        await jalankanOtomatis()
+      } finally {
+        sedangJalan.current = false
+        if (hidup) setBerikutnya(jadwalBerikut())
+      }
+    }
+
+    periksa()
+    const timer = window.setInterval(periksa, 30000)
+    return () => {
+      hidup = false
+      window.clearInterval(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile, autoAktif, autoJam, folder, folderSiap])
+
   function pilihTarget(): Tenant | null {
     if (!profile || superadmin) return null
     return { operatorId: operatorSendiri, nama: namaPerusahaan || profile.nama }
   }
 
-  async function backupSatu() {
-    const target = pilihTarget()
-    if (!target) return
-    await jalankan([target])
+  /** Tulis berkas ke folder pilihan (atau unduh biasa bila folder belum ada). */
+  async function simpanBerkas(
+    namaFile: string,
+    berkas: Blob,
+    caraSimpan: CaraSimpan
+  ): Promise<string> {
+    if (caraSimpan === 'folder') {
+      if (!folder) throw new Error('Folder tujuan belum dipilih.')
+      if (!(await pastikanIzinFolder(folder, true))) {
+        throw new Error('Izin menulis ke folder ditolak. Klik "Pilih Folder" lagi untuk memberi izin.')
+      }
+      setFolderSiap(true)
+      const lokasi = await tulisFileKeFolder(folder, namaFile, berkas)
+      return `tersimpan di "${lokasi}"`
+    }
+    unduhLewatBrowser(namaFile, berkas)
+    return `sudah diunduh (cek folder Download): ${namaFile}`
   }
 
-  async function backupPlatform() {
+  /** Pilih/ganti folder tujuan (Desktop, Dokumen, atau folder lain). */
+  async function pilihFolder() {
+    setGalat('')
+    setPesan('')
+    try {
+      const baru = await pilihFolderBackup()
+      setFolder(baru)
+      const izin = await pastikanIzinFolder(baru, true)
+      setFolderSiap(izin)
+      setPesan(
+        izin
+          ? `Folder tujuan: "${baru.name}". Backup berikutnya langsung masuk ke folder itu tanpa dialog.`
+          : `Folder "${baru.name}" dipilih, tetapi izin tulis belum diberikan.`
+      )
+    } catch (err) {
+      // Pemilik menutup dialog pemilihan folder: bukan kesalahan.
+      const namaGalat = err instanceof Error ? err.name : ''
+      if (namaGalat === 'AbortError') return
+      setGalat(err instanceof Error ? err.message : 'Gagal memilih folder.')
+    }
+  }
+
+  /** Minta ulang izin menulis ke folder yang sudah pernah dipilih. */
+  async function mintaIzinFolder() {
+    if (!folder) return
+    const izin = await pastikanIzinFolder(folder, true)
+    setFolderSiap(izin)
+    setGalat('')
+    setPesan(
+      izin
+        ? `Izin folder "${folder.name}" aktif lagi — backup otomatis siap jalan.`
+        : `Izin menulis ke folder "${folder.name}" masih ditolak.`
+    )
+  }
+
+  /** Lepas folder (mis. laptop dipakai bergantian) + matikan jadwal otomatis. */
+  async function lupakanFolder() {
+    await lupakanFolderBackup()
+    setFolder(null)
+    setFolderSiap(false)
+    setAutoAktif(false)
+    setBerikutnya('')
+    simpanSetelanOtomatis({ aktif: false, jam: autoJam, terakhir: terakhirAuto })
+    setPesan('Folder tujuan dilepas. Backup kembali memakai tombol unduh biasa.')
+  }
+
+  /** Simpan jam pilihan pemilik (mis. 23:00) ke setelan laptop ini. */
+  function ubahJamAuto(nilai: string) {
+    setAutoJam(nilai)
+    simpanSetelanOtomatis({ aktif: autoAktif, jam: nilai, terakhir: terakhirAuto })
+    setBerikutnya(autoAktif && /^\d{2}:\d{2}$/.test(nilai) ? labelWaktu(waktuBerikutnya(nilai)) : '')
+  }
+
+  /** Hidupkan/matikan backup otomatis harian. */
+  function toggleAuto() {
+    if (!autoAktif) {
+      if (!bisaFolder) {
+        setGalat('Simpan otomatis hanya bisa di Chrome/Edge pada laptop/PC.')
+        return
+      }
+      if (!folder) {
+        setGalat('Pilih folder tujuan dulu, lalu hidupkan simpan otomatis.')
+        return
+      }
+    }
+    const baru = !autoAktif
+    setGalat('')
+    setAutoAktif(baru)
+    simpanSetelanOtomatis({ aktif: baru, jam: autoJam, terakhir: terakhirAuto })
+    setBerikutnya(baru ? labelWaktu(waktuBerikutnya(autoJam)) : '')
+    setPesan(
+      baru
+        ? `Backup otomatis aktif setiap hari pukul ${autoJam} ke folder "${folder?.name}". Biarkan halaman ini terbuka (boleh diminimize).`
+        : 'Backup otomatis dimatikan. Backup manual tetap bisa dipakai kapan saja.'
+    )
+  }
+
+  /** Dipanggil penjaga jadwal: backup tanpa dialog, langsung ke folder. */
+  async function jalankanOtomatis() {
+    const caraSimpan: CaraSimpan = 'folder'
+    if (superadmin) {
+      await backupPlatform(caraSimpan, true)
+      return
+    }
+    const target = pilihTarget()
+    if (target) await jalankan([target], caraSimpan, true)
+  }
+
+  async function backupSatu(caraSimpan: CaraSimpan) {
+    const target = pilihTarget()
+    if (!target) return
+    await jalankan([target], caraSimpan)
+  }
+
+  async function backupPlatform(caraSimpan: CaraSimpan = 'unduh', otomatis = false) {
     if (!profile) return
     setProses(true)
     setGalat('')
     setPesan('')
 
     try {
-      const tanggal = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' })
       const data = await ambilDataPlatform(setLangkah)
       const baris = buatBarisPlatform(data)
 
@@ -510,19 +716,23 @@ export default function BackupDataPage() {
       ]
 
       setLangkah('Menyusun file Excel...')
-      const namaFile = `Backup-Platform-${tanggal}.xlsx`
-      unduhExcel(namaFile, info, baris)
+      const namaFile = `Backup-Platform-${capWaktu()}.xlsx`
+      const berkas = workbookKeBerkas(susunWorkbook(info, baris))
+      const lokasi = await simpanBerkas(namaFile, berkas, caraSimpan)
 
       await catatAudit(profile, 'backup_data', {
         file: namaFile,
         cakupan: 'platform',
+        cara: caraSimpan,
+        otomatis,
+        lokasi,
         jumlah_tenant: data.tenant.length,
         jumlah_master_kota: data.masterKota.length,
         jumlah_master_rute: data.masterRute.length,
         total_fee_platform: totalFee
       })
 
-      setPesan(`Berhasil! File ${namaFile} sudah diunduh (cek folder Download).`)
+      setPesan(`${otomatis ? 'Backup otomatis berhasil' : 'Berhasil!'} ${namaFile} ${lokasi}`)
     } catch (err: any) {
       setGalat('Gagal membuat backup platform: ' + (err?.message || 'kesalahan tidak diketahui'))
     } finally {
@@ -531,7 +741,11 @@ export default function BackupDataPage() {
     }
   }
 
-  async function jalankan(daftar: Tenant[]) {
+  async function jalankan(
+    daftar: Tenant[],
+    caraSimpan: CaraSimpan = 'unduh',
+    otomatis = false
+  ) {
     if (!profile) return
     setProses(true)
     setGalat('')
@@ -539,7 +753,6 @@ export default function BackupDataPage() {
 
     try {
       const tenant = daftar[0]
-      const tanggal = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' })
       const data = await ambilDataTenant(tenant.operatorId, setLangkah)
       const baris = buatBarisExcel(data, tenant.nama, false)
 
@@ -559,12 +772,16 @@ export default function BackupDataPage() {
       ]
 
       setLangkah('Menyusun file Excel...')
-      const namaFile = `Backup-${namaAman(tenant.nama)}-${tanggal}.xlsx`
-      unduhExcel(namaFile, info, baris)
+      const namaFile = `Backup-${namaAman(tenant.nama)}-${capWaktu()}.xlsx`
+      const berkas = workbookKeBerkas(susunWorkbook(info, baris))
+      const lokasi = await simpanBerkas(namaFile, berkas, caraSimpan)
 
       await catatAudit(profile, 'backup_data', {
         file: namaFile,
         tenant: tenant.nama,
+        cara: caraSimpan,
+        otomatis,
+        lokasi,
         kapal: data.kapal.length,
         jadwal: data.jadwal.length,
         penjualan: data.pesanan.length,
@@ -572,7 +789,7 @@ export default function BackupDataPage() {
         master_rute: data.masterRute.length
       })
 
-      setPesan(`Berhasil! File ${namaFile} sudah diunduh (cek folder Download).`)
+      setPesan(`${otomatis ? 'Backup otomatis berhasil' : 'Berhasil!'} ${namaFile} ${lokasi}`)
     } catch (err: any) {
       setGalat('Gagal membuat backup: ' + (err?.message || 'kesalahan tidak diketahui'))
     } finally {
@@ -620,45 +837,158 @@ export default function BackupDataPage() {
           <p className="text-sm md:text-base text-gray-800">
             {superadmin ? (
               <>
-                Sekali klik, data <strong>milik platform</strong> diunduh jadi satu file Excel (.xlsx) berisi{' '}
+                Backup data <strong>milik platform</strong> jadi satu file Excel (.xlsx) berisi{' '}
                 {DAFTAR_LEMBAR_PLATFORM.length} sheet. Data penjualan, penumpang, kapal, dan jadwal tenant
                 <strong> tidak ikut</strong> — operasional tenant tetap aman.
               </>
             ) : (
               <>
-                Sekali klik, semua data perusahaan Anda diunduh jadi
-                <strong> satu file Excel (.xlsx)</strong> berisi {DAFTAR_LEMBAR.length} sheet.
+                Semua data perusahaan Anda jadi <strong>satu file Excel (.xlsx)</strong> berisi{' '}
+                {DAFTAR_LEMBAR.length} sheet, lengkap dengan <strong>Rekap Harian</strong> &amp;{' '}
+                <strong>Rekap Bulanan</strong> yang siap dibaca. File bisa langsung disimpan ke folder{' '}
+                <strong>Desktop</strong> di laptop ini, dan bisa dijadwalkan otomatis tiap hari pada jam
+                pilihan Anda.
               </>
             )}
           </p>
 
-          {superadmin ? (
-            <div className="space-y-3">
+          {/* ===== SIMPAN MANUAL ===== */}
+          <div className="space-y-2">
+            {bisaFolder && folder && (
               <button
-                onClick={backupPlatform}
+                onClick={() => (superadmin ? backupPlatform('folder') : backupSatu('folder'))}
                 disabled={proses}
-                className="w-full bg-emerald-700 text-white font-bold py-3 rounded-lg hover:bg-emerald-800 disabled:bg-gray-400 text-sm md:text-base"
+                className="w-full bg-green-600 text-white font-bold py-3 rounded-lg hover:bg-green-700 disabled:bg-gray-400 text-sm md:text-base"
               >
-                {proses ? 'Sedang Membuat Backup...' : 'Unduh Backup Platform (Excel)'}
+                {proses ? 'Sedang Membuat Backup...' : `Simpan ke Folder "${folder.name}"`}
               </button>
-              <div className="text-[11px] md:text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded p-2 space-y-1">
-                <p className="font-bold">Isi backup platform:</p>
-                <p>• Daftar tenant (nama perusahaan, admin, kontak, status) tanpa password</p>
-                <p>• Master Kota &amp; Master Rute (rute/harga default)</p>
-                <p>• Total fee platform per bulan per tenant (angka saja, tanpa data penumpang)</p>
-                <p>• Nilai fee platform yang berlaku sekarang</p>
+            )}
+            <button
+              onClick={() => (superadmin ? backupPlatform('unduh') : backupSatu('unduh'))}
+              disabled={proses}
+              className={
+                bisaFolder && folder
+                  ? 'w-full bg-white text-green-700 border-2 border-green-600 font-bold py-2.5 rounded-lg hover:bg-green-50 disabled:border-gray-300 disabled:text-gray-400 text-sm md:text-base'
+                  : 'w-full bg-green-600 text-white font-bold py-3 rounded-lg hover:bg-green-700 disabled:bg-gray-400 text-sm md:text-base'
+              }
+            >
+              {proses
+                ? 'Sedang Membuat Backup...'
+                : superadmin
+                  ? 'Unduh Backup Platform (Excel)'
+                  : 'Unduh Backup Excel (Semua Data)'}
+            </button>
+          </div>
+
+          {/* ===== SIMPAN OTOMATIS (langsung ke folder laptop/PC) ===== */}
+          {bisaFolder === null ? null : bisaFolder ? (
+            <div className="border border-indigo-300 bg-indigo-50 rounded-lg p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs md:text-sm font-bold text-indigo-900">🕒 Simpan Otomatis ke Laptop/PC</p>
+                <span
+                  className={`text-[10px] md:text-xs font-bold px-2 py-0.5 rounded ${
+                    autoAktif ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-700'
+                  }`}
+                >
+                  {autoAktif ? 'AKTIF' : 'MATI'}
+                </span>
               </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={pilihFolder}
+                  disabled={proses}
+                  className="bg-indigo-600 text-white px-3 py-1.5 rounded text-[11px] md:text-sm font-semibold hover:bg-indigo-700 disabled:bg-gray-400"
+                >
+                  {folder ? `Ganti Folder (${folder.name})` : 'Pilih Folder Tujuan'}
+                </button>
+                {folder && (
+                  <button
+                    onClick={lupakanFolder}
+                    className="text-gray-600 underline text-[11px] md:text-xs"
+                  >
+                    Lepas folder
+                  </button>
+                )}
+                {folder && !folderSiap && (
+                  <button
+                    onClick={mintaIzinFolder}
+                    className="bg-amber-600 text-white px-3 py-1.5 rounded text-[11px] md:text-sm font-semibold hover:bg-amber-700"
+                  >
+                    Beri Izin Lagi
+                  </button>
+                )}
+              </div>
+
+              <p className="text-[11px] md:text-xs text-indigo-900">
+                {folder ? (
+                  <>
+                    Folder tujuan: <strong>{folder.name}</strong>
+                    {folderSiap
+                      ? ' — izin aktif ✓'
+                      : ' — izin belum aktif, klik "Beri Izin Lagi"'}
+                  </>
+                ) : (
+                  <>
+                    Belum ada folder. Klik <strong>Pilih Folder Tujuan</strong>, lalu pilih{' '}
+                    <strong>Desktop</strong> supaya file langsung masuk ke sana.
+                  </>
+                )}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label
+                  htmlFor="jam-backup-auto"
+                  className="text-[11px] md:text-xs font-semibold text-indigo-900"
+                >
+                  Jam simpan otomatis (jam laptop)
+                </label>
+                <input
+                  id="jam-backup-auto"
+                  type="time"
+                  value={autoJam}
+                  onChange={(e) => ubahJamAuto(e.target.value)}
+                  className="border border-indigo-300 rounded px-2 py-1 text-sm bg-white"
+                />
+                <button
+                  onClick={toggleAuto}
+                  disabled={proses}
+                  className={`px-3 py-1.5 rounded text-[11px] md:text-sm font-semibold disabled:bg-gray-400 ${
+                    autoAktif
+                      ? 'bg-amber-600 text-white hover:bg-amber-700'
+                      : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                  }`}
+                >
+                  {autoAktif ? 'Matikan' : 'Aktifkan'}
+                </button>
+              </div>
+
+              {autoAktif && (
+                <p className="text-[11px] md:text-xs text-indigo-900">
+                  Berikutnya: <strong>{berikutnya || 'menunggu jam yang dipilih'}</strong>
+                </p>
+              )}
+              {terakhirAuto && (
+                <p className="text-[11px] md:text-xs text-indigo-900">
+                  Terakhir otomatis:{' '}
+                  <strong>{new Date(terakhirAuto).toLocaleString('id-ID')}</strong>
+                </p>
+              )}
+
+              <p className="text-[10px] md:text-xs text-indigo-800 bg-white/80 border border-indigo-200 rounded p-2">
+                ⚠️ Browser tidak bisa menulis file kalau halaman ini sudah ditutup. Biarkan halaman
+                Backup terbuka (boleh diminimize) dan laptop menyala pada jam tersebut. Kalau laptop
+                mati/tertidur, backup akan menyusul otomatis begitu halaman ini dibuka lagi pada hari
+                yang sama.
+              </p>
             </div>
           ) : (
-            <button
-              onClick={backupSatu}
-              disabled={proses}
-              className="w-full bg-green-600 text-white font-bold py-3 rounded-lg hover:bg-green-700 disabled:bg-gray-400 text-sm md:text-base"
-            >
-              {proses ? 'Sedang Membuat Backup...' : 'Unduh Backup Excel (Semua Data)'}
-            </button>
+            <p className="text-[11px] md:text-xs text-amber-900 bg-amber-50 border border-amber-300 rounded p-2">
+              <strong>Simpan langsung ke folder Desktop</strong> hanya tersedia di{' '}
+              <strong>Chrome/Edge pada laptop/PC</strong>. Di HP, Firefox, atau Safari, gunakan tombol{' '}
+              <strong>Unduh</strong> di atas (file masuk ke folder Download).
+            </p>
           )}
-
           {langkah && <p className="text-xs md:text-sm text-blue-700 font-medium">{langkah}</p>}
           {pesan && <p className="text-xs md:text-sm text-green-700 font-medium">{pesan}</p>}
           {galat && <p className="text-xs md:text-sm text-red-600 font-medium">{galat}</p>}
@@ -679,12 +1009,15 @@ export default function BackupDataPage() {
             {superadmin ? (
               <>
                 Catatan: backup platform TIDAK memuat data penjualan/penumpang/kapal tenant — hanya data
-                milik platform. Setiap backup tercatat di Audit Log.
+                milik platform. Setiap backup tercatat di Audit Log. Setelan folder &amp; jam otomatis
+                tersimpan di laptop ini saja.
               </>
             ) : (
               <>
-                Catatan: password petugas/agen tidak pernah ikut diekspor. Setiap backup tercatat di Audit Log.
-                Simpan file di tempat aman (HP/PC) karena file ini berisi data penumpang.
+                Catatan: password petugas/agen tidak pernah ikut diekspor. Setiap backup tercatat di Audit
+                Log. Setelan folder &amp; jam otomatis tersimpan <strong>di laptop ini saja</strong> (tidak
+                di server), jadi laptop lain perlu mengatur ulang. Simpan file di tempat aman karena file
+                ini berisi data penumpang.
               </>
             )}
           </p>
