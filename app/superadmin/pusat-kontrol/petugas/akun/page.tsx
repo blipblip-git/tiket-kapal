@@ -25,7 +25,11 @@ type TeksAkunPetugas = {
 
 const TEKS_AWAL: TeksAkunPetugas = {
   judul_akun_petugas: 'Manajemen Petugas',
-  ket_akun_petugas: 'Pilih jenis akun petugas yang ingin dikelola.',
+  // Harus SAMA dengan teks bawaan di halaman pemilih akun petugas
+  // (app/superadmin/pusat-kontrol/admin/petugas/page.tsx). Kalau beda,
+  // menyimpan dari editor ini tanpa mengubah kolom ini akan diam-diam
+  // mengganti kalimat yang dilihat Admin Utama.
+  ket_akun_petugas: 'Pilih jenis akun staf yang ingin dikelola. (Halaman ini untuk akun login, bukan revisi tulisan.)',
   menu_akun_keberangkatan: 'Manajemen Petugas',
   ket_akun_keberangkatan: 'Akun petugas keberangkatan (scan boarding & manifest) per lokasi.',
   menu_akun_kolektor: 'Manajemen Petugas Kolektor',
@@ -208,7 +212,10 @@ export default function MotherFileAkunPetugasPage() {
           </div>
 
           <div className="border-t border-gray-700 pt-4 mt-2">
-            <h3 className="text-sm font-bold text-white mb-3">Kartu Asisten Admin</h3>
+            <h3 className="text-sm font-bold text-white mb-1">Kartu Asisten Admin</h3>
+            <p className="text-[11px] text-gray-400 mb-3">
+              Nama kartu ini juga dipakai sebagai judul halaman Asisten Admin yang dibuka Admin Utama, dan keterangannya sebagai kalimat pembuka halaman itu.
+            </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-gray-400 mb-1">Nama Kartu</label>

@@ -51,7 +51,7 @@ const KARTU: Kartu[] = [
     path: '/superadmin/pusat-kontrol/petugas/akun',
     ikon: '📝',
     judul: 'Teks: Akun Petugas',
-    ket: 'Tulisan halaman Akun Petugas (judul, keterangan, 2 kartu). Hanya teks, bukan pembuatan akun.',
+    ket: 'Tulisan halaman Akun Petugas (judul, keterangan, 3 kartu: Keberangkatan, Kolektor, Asisten Admin). Hanya teks, bukan pembuatan akun.',
     jenis: 'teks',
   },
   {

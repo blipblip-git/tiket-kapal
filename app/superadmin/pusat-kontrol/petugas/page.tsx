@@ -147,7 +147,7 @@ export default function MotherFilePetugasPage() {
 
           <div className="border-t border-gray-700 pt-4 mt-2">
             <h3 className="text-sm font-bold text-white mb-1">Halaman Akun Petugas</h3>
-            <p className="text-[11px] text-gray-400 mb-3">Judul, keterangan, dan 2 kartu di halaman Akun Petugas punya editor sendiri. Halaman itu hanya untuk Admin Utama penyewa — bukan tempat membuat akun petugas.</p>
+            <p className="text-[11px] text-gray-400 mb-3">Judul, keterangan, dan 3 kartu (Keberangkatan, Kolektor, Asisten Admin) di halaman Akun Petugas punya editor sendiri. Halaman itu hanya untuk Admin Utama penyewa — bukan tempat membuat akun petugas.</p>
             <button onClick={() => router.push('/superadmin/pusat-kontrol/petugas/akun')} className="text-xs font-bold text-blue-400 hover:text-blue-300">
               Buka Teks: Akun Petugas &rarr;
             </button>

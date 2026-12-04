@@ -51,6 +51,13 @@ export default function ManajemenAsistenPage() {
   const [aksiLoading, setAksiLoading] = useState<string | null>(null)
   const [pesan, setPesan] = useState<{ tipe: 'ok' | 'err'; teks: string } | null>(null)
 
+  // Tulisan kepala halaman diambil dari pengaturan_teks role 'petugas'
+  // (kunci menu_akun_asisten / ket_akun_asisten) yang diatur Superadmin di
+  // Pusat Kontrol > Teks: Akun Petugas. Kalau belum pernah diatur, dipakai
+  // teks bawaan di bawah — halaman tetap tampil normal.
+  const [judulAsisten, setJudulAsisten] = useState('Asisten Admin')
+  const [ketAsisten, setKetAsisten] = useState('Kelola akun pendamping yang hanya bisa melihat dashboard Anda.')
+
   // Form tambah
   const [modalTambah, setModalTambah] = useState(false)
   const [inputNama, setInputNama] = useState('')
@@ -89,6 +96,21 @@ export default function ManajemenAsistenPage() {
         }
         return
       }
+
+      // Tulisan kepala halaman (diatur Superadmin di Pusat Kontrol).
+      // Kalau query gagal / belum diatur, teks bawaan tetap dipakai —
+      // membaca teks tidak boleh menghalangi pengelolaan akun.
+      const { data: teksData } = await supabase
+        .from('pengaturan_teks')
+        .select('data_teks')
+        .eq('role', 'petugas')
+        .maybeSingle()
+      if (!masihAktif) return
+      const semuaTeks = (teksData?.data_teks || {}) as Record<string, unknown>
+      const judulDariDb = String(semuaTeks.menu_akun_asisten || '').trim()
+      const ketDariDb = String(semuaTeks.ket_akun_asisten || '').trim()
+      if (judulDariDb) setJudulAsisten(judulDariDb)
+      if (ketDariDb) setKetAsisten(ketDariDb)
 
       const operatorId = profile.operator_id || profile.id
       if (!masihAktif) return
@@ -298,9 +320,9 @@ export default function ManajemenAsistenPage() {
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-600">Manajemen Petugas &rsaquo; Asisten</p>
-              <h1 className="text-xl md:text-2xl font-bold text-gray-900 leading-tight">Asisten Admin</h1>
+              <h1 className="text-xl md:text-2xl font-bold text-gray-900 leading-tight">{judulAsisten}</h1>
               <p className="mt-1 text-xs md:text-sm text-gray-600 leading-snug">
-                Kelola akun pendamping yang <strong>hanya bisa melihat</strong> dashboard Anda.
+                {ketAsisten}
               </p>
             </div>
             <div className="flex gap-2 w-full md:w-auto shrink-0">
