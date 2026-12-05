@@ -702,7 +702,11 @@ export function teksGemini(json: JawabanGemini | null | undefined): string {
 
 /** Hasil pencarian kartu KTP di dalam sebuah gambar. */
 export type KartuKtp = {
-  /** Kotak pembatas kartu, dalam koordinat piksel gambar yang dicari. */
+  /**
+   * Letak & ukuran kartu (bukan kotak pembatas bbox): untuk kartu miring, ini
+   * persegi kartu yang sudah "diluruskan", jadi potongan wilayah teks pas di
+   * dalam kartu tanpa memuat latar gelap di sisi-sisinya.
+   */
   kotak: Kotak
   /** Kemiringan kartu (derajat, searah jarum jam pada foto). 0 = lurus. */
   sudut: number
@@ -952,7 +956,6 @@ export function cariKartuKtp(piksel: PikselAbu): KartuKtp | null {
     keyakinan: Number((dasar * bentuk).toFixed(2)),
   }
 }
-
 
 /** Lebarkan kotak ke luar `bagian` (0–1 dari sisi masing-masing), tanpa keluar foto. */
 export function perluasKotak(kotak: Kotak, bagian: number, lebarFoto: number, tinggiFoto: number): Kotak {
