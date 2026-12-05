@@ -9,6 +9,7 @@ import { sudahBerangkat } from '@/lib/hariIni'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import PeringatanModal from '@/components/PeringatanModal'
+import KtpScanner from '@/components/KtpScanner'
 import { keJudul } from '@/lib/teks'
 import { bersihkanNik, nikTersamar, pesanNikTidakValid, pesanNomorHpWajib } from '@/lib/nik'
 
@@ -75,6 +76,8 @@ function LoketJualContent() {
   const [metodeBayar, setMetodeBayar] = useState<'cash' | 'qris'>('cash')
   const [showQrisModal, setShowQrisModal] = useState(false)
   const [showCashModal, setShowCashModal] = useState(false)
+  // Indeks penumpang yang sedang membuka panel "Scan KTP" (null = tertutup).
+  const [showScannerIndex, setShowScannerIndex] = useState<number | null>(null)
 
   useEffect(() => {
     async function init() {
@@ -234,6 +237,7 @@ function LoketJualContent() {
       return
     }
     setPenumpangList(kursiDipilih.map(() => ({ nama: '', nik: '', jenis_kelamin: '', balita: [] as string[] })))
+    setShowScannerIndex(null)
     setStep('form')
   }
 
@@ -249,6 +253,30 @@ function LoketJualContent() {
     const baru = [...penumpangList]
     baru[idx] = { ...baru[idx], [field]: nilai }
     setPenumpangList(baru)
+  }
+
+  /**
+   * Hasil "Scan KTP" (components/KtpScanner) dipakai untuk penumpang yang
+   * panelnya sedang terbuka. Nama dirapikan sama seperti saat diketik manual
+   * (`keJudul`), NIK dibersihkan jadi maksimal 16 digit. Keduanya diubah dalam
+   * SATU setPenumpangList supaya perubahan nama tidak tertimpa perubahan NIK.
+   */
+  const handleKtpScanSuccess = (nama: string, nik: string) => {
+    if (showScannerIndex === null) return
+    const idx = showScannerIndex
+    const baru = [...penumpangList]
+    const lama = baru[idx]
+    if (!lama) {
+      setShowScannerIndex(null)
+      return
+    }
+    baru[idx] = {
+      ...lama,
+      nama: nama ? keJudul(nama) : lama.nama,
+      nik: bersihkanNik(nik) || lama.nik,
+    }
+    setPenumpangList(baru)
+    setShowScannerIndex(null)
   }
 
   const toggleBalita = (idx: number) => {
@@ -686,7 +714,33 @@ function LoketJualContent() {
                   <div key={idx} className="bg-white p-3 md:p-4 rounded-lg shadow-sm border border-gray-200">
                     <div className="flex justify-between items-center mb-2">
                       <p className="text-xs md:text-sm font-bold text-gray-900">Penumpang #{idx + 1} — Kursi {kursi?.nomor_kursi || '?'}</p>
+                      {showScannerIndex !== idx && (
+                        <button
+                          type="button"
+                          onClick={() => setShowScannerIndex(idx)}
+                          className="text-[10px] md:text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded hover:bg-blue-200 font-medium"
+                        >
+                          📸 Scan KTP
+                        </button>
+                      )}
                     </div>
+
+                    {/* Scan KTP (foto kartu -> nama & NIK terisi). Sama seperti
+                        di /agen/loket-jual; hasil OCR tetap bisa dikoreksi di
+                        panelnya sebelum dipakai. */}
+                    {showScannerIndex === idx && (
+                      <div className="mb-2">
+                        <KtpScanner onScanSuccess={handleKtpScanSuccess} />
+                        <button
+                          type="button"
+                          onClick={() => setShowScannerIndex(null)}
+                          className="mt-1 text-[10px] md:text-xs text-gray-600 hover:underline"
+                        >
+                          Tutup panel scan
+                        </button>
+                      </div>
+                    )}
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div>
                         <label className="block mb-1 text-[10px] md:text-xs font-medium text-gray-700">Nama Lengkap</label>
