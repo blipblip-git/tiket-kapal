@@ -4,6 +4,13 @@
 // Layar "Scan KTP" (agen & petugas loket, juga pembelian online /form):
 // foto KTP -> **hanya Nama & NIK** terisi.
 //
+// ⚠️ 5 Des 2026: KOMPONEN INI SEDANG DIMATIKAN. Ketiga halaman pemakainya
+// (/form, /loket-jual, /agen/loket-jual) memeriksa `SCAN_KTP_AKTIF`
+// (lib/fiturKtp.ts) dan nilainya sekarang `false` → tombol "📸 Scan KTP" tidak
+// dirender, panel kamera tidak pernah dimuat, dan Nama & NIK diisi manual.
+// Kode di bawah sengaja TIDAK dihapus supaya bisa dihidupkan lagi dengan satu
+// saklar; /api/ktp/baca juga menolak lebih awal selama saklar mati.
+//
 // Cara kerja (diperbarui 5 Des 2026 — tambahan: mesin AI + pemeriksaan foto):
 //  0. FOTO DINILAI DULU. Foto kamera HP sering kabur/gelap/silau, dan itulah
 //     penyebab utama "tidak terdeteksi". Setelah foto diambil, ketajaman &

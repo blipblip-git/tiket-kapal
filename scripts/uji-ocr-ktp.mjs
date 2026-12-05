@@ -7,6 +7,7 @@
 //
 // Butuh Node ≥ 22.18 karena berkas .ts diimpor langsung (type stripping bawaan).
 // Keluar dengan kode 1 bila ada pemeriksaan yang salah, supaya bisa dipakai di CI.
+import { readFileSync } from 'node:fs'
 import {
   BATAS_SUDUT_AI,
   LEBAR_GAMBAR_AI,
@@ -35,6 +36,7 @@ import {
   bacaJawaban,
   teksGemini,
 } from '../lib/ocrKtp.ts'
+import { SCAN_KTP_AKTIF } from '../lib/fiturKtp.ts'
 
 let gagal = 0
 
@@ -405,6 +407,38 @@ cek(
   bagianMiring(kartuUji, WILAYAH_TEKS_AI, 20).lebar === 1000,
   true
 )
+
+// --- 12. Saklar fitur "Scan KTP" (lib/fiturKtp) --------------------------
+// 5 Des 2026: pemilik mematikan Scan KTP (hasil baca kamera HP belum layak) →
+// Nama & NIK diisi manual. Uji ini menjaga dua hal:
+//   (a) saklar tidak "hidup sendiri" tanpa disadari;
+//   (b) tombol & panel kamera tetap TERGANTUNG pada saklar — kalau penjaganya
+//       hilang dari salah satu halaman, kamera muncul lagi di form pembeli.
+cek('SCAN_KTP_AKTIF(mati → input manual)', SCAN_KTP_AKTIF, false)
+
+/** Isi berkas relatif terhadap folder scripts/ (bukan cwd). */
+function bacaBerkas(jalur) {
+  return readFileSync(new URL(`../${jalur}`, import.meta.url), 'utf8')
+}
+
+const halamanScan = ['app/form/page.tsx', 'app/loket-jual/page.tsx', 'app/agen/loket-jual/page.tsx']
+for (const berkas of halamanScan) {
+  const isi = bacaBerkas(berkas)
+  cek(`${berkas}: tombol "Scan KTP" memakai saklar`, isi.includes('SCAN_KTP_AKTIF && showScannerIndex !== idx'), true)
+  cek(`${berkas}: panel <KtpScanner> dijaga saklar`, isi.includes('SCAN_KTP_AKTIF && showScannerIndex === idx'), true)
+}
+
+// Route AI wajib berhenti SEBELUM menghubungi Gemini (kuota tidak terpakai).
+{
+  const isi = bacaBerkas('app/api/ktp/baca/route.ts')
+  const posisiSaklar = isi.indexOf('if (!SCAN_KTP_AKTIF)')
+  const posisiGemini = isi.indexOf('generativelanguage.googleapis.com')
+  cek(
+    'route /api/ktp/baca: menolak sebelum memanggil Gemini',
+    posisiSaklar > -1 && posisiGemini > -1 && posisiSaklar < posisiGemini,
+    true
+  )
+}
 
 console.log(gagal === 0 ? '\nSEMUA UJI LULUS' : `\n${gagal} UJI GAGAL`)
 process.exit(gagal === 0 ? 0 : 1)

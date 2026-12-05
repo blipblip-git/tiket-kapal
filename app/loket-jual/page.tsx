@@ -10,6 +10,7 @@ import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import PeringatanModal from '@/components/PeringatanModal'
 import KtpScanner from '@/components/KtpScanner'
+import { SCAN_KTP_AKTIF } from '@/lib/fiturKtp'
 import { keJudul } from '@/lib/teks'
 import { bersihkanNik, nikTersamar, pesanNikTidakValid, pesanNomorHpWajib } from '@/lib/nik'
 import { simpanNikUtuh } from '@/lib/nikSimpan'
@@ -78,6 +79,7 @@ function LoketJualContent() {
   const [showQrisModal, setShowQrisModal] = useState(false)
   const [showCashModal, setShowCashModal] = useState(false)
   // Indeks penumpang yang sedang membuka panel "Scan KTP" (null = tertutup).
+  // Selalu `null` selama lib/fiturKtp: SCAN_KTP_AKTIF = false.
   const [showScannerIndex, setShowScannerIndex] = useState<number | null>(null)
 
   useEffect(() => {
@@ -722,7 +724,7 @@ function LoketJualContent() {
                   <div key={idx} className="bg-white p-3 md:p-4 rounded-lg shadow-sm border border-gray-200">
                     <div className="flex justify-between items-center mb-2">
                       <p className="text-xs md:text-sm font-bold text-gray-900">Penumpang #{idx + 1} — Kursi {kursi?.nomor_kursi || '?'}</p>
-                      {showScannerIndex !== idx && (
+                      {SCAN_KTP_AKTIF && showScannerIndex !== idx && (
                         <button
                           type="button"
                           onClick={() => setShowScannerIndex(idx)}
@@ -735,8 +737,9 @@ function LoketJualContent() {
 
                     {/* Scan KTP (foto kartu -> nama & NIK terisi). Sama seperti
                         di /agen/loket-jual; hasil OCR tetap bisa dikoreksi di
-                        panelnya sebelum dipakai. */}
-                    {showScannerIndex === idx && (
+                        panelnya sebelum dipakai.
+                        Mati selama lib/fiturKtp: SCAN_KTP_AKTIF = false. */}
+                    {SCAN_KTP_AKTIF && showScannerIndex === idx && (
                       <div className="mb-2">
                         <KtpScanner onScanSuccess={handleKtpScanSuccess} />
                         <button

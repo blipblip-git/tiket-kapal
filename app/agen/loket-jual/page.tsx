@@ -6,6 +6,7 @@ import { supabase, getOperatorSession, catatAudit, type Profile } from '@/lib/su
 import { kunciKursi, lepasKunciKursi, nomorKursiTerpakai } from '@/lib/segmen'
 import { snapshotFee } from '@/lib/fee'
 import KtpScanner from '@/components/KtpScanner'
+import { SCAN_KTP_AKTIF } from '@/lib/fiturKtp'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import PeringatanModal from '@/components/PeringatanModal'
@@ -69,6 +70,8 @@ function LoketJualAgenContent() {
   const [peringatan, setPeringatan] = useState<{ judul: string; pesan: string } | null>(null)
   const [step, setStep] = useState<'pilih-kursi' | 'form'>('pilih-kursi')
   
+  // Indeks penumpang yang panel "Scan KTP"-nya terbuka. Selalu `null` selama
+  // lib/fiturKtp: SCAN_KTP_AKTIF = false (NIK & Nama diisi manual).
   const [showScannerIndex, setShowScannerIndex] = useState<number | null>(null)
   const [metodeBayar, setMetodeBayar] = useState<'cash' | 'qris'>('cash')
   
@@ -654,7 +657,7 @@ function LoketJualAgenContent() {
                   <div key={idx} className="bg-white p-2 md:p-3 rounded-lg shadow-sm border border-gray-200 flex-shrink-0">
                     <div className="flex justify-between items-center mb-1">
                       <p className="text-[11px] md:text-sm font-bold text-gray-900">Penumpang #{idx + 1} — Kursi {kursi?.nomor_kursi || '?'}</p>
-                      {showScannerIndex !== idx && (
+                      {SCAN_KTP_AKTIF && showScannerIndex !== idx && (
                         <button
                           type="button"
                           onClick={() => setShowScannerIndex(idx)}
@@ -665,7 +668,9 @@ function LoketJualAgenContent() {
                       )}
                     </div>
                     
-                    {showScannerIndex === idx && (
+                    {/* Panel Scan KTP: mati selama lib/fiturKtp:
+                        SCAN_KTP_AKTIF = false (NIK & Nama diisi manual). */}
+                    {SCAN_KTP_AKTIF && showScannerIndex === idx && (
                       <div className="mb-2">
                         <KtpScanner onScanSuccess={handleKtpScanSuccess} />
                       </div>

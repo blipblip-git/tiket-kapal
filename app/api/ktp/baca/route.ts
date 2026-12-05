@@ -2,6 +2,11 @@
 // Pembacaan KTP memakai model AI (Google Gemini) — jalur "kualitas tinggi"
 // untuk layar Scan KTP.
 //
+// ⚠️ 5 Des 2026: Scan KTP DIMATIKAN (lib/fiturKtp: `SCAN_KTP_AKTIF = false`).
+// Route ini menjawab `{ aktif: false }` di awal tanpa menghubungi Gemini, jadi
+// tidak ada kuota terpakai sekalipun endpoint ditembak langsung. Nama & NIK
+// diisi manual di form. Seluruh kode di bawah tetap utuh untuk dihidupkan lagi.
+//
 // Kenapa ada jalur ini?
 //   Mesin di HP (tesseract.js, lib/ocrKtp.ts) gratis dan foto tidak dikirim ke
 //   mana pun, TAPI akurasinya jatuh sekali pada foto kamera HP apa adanya:
@@ -23,6 +28,7 @@ import { NextResponse } from 'next/server'
 import { buatClientAdmin } from '@/lib/serverAuth'
 import { kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
+import { SCAN_KTP_AKTIF } from '@/lib/fiturKtp'
 import { bacaJawaban, teksGemini, type JawabanGemini } from '@/lib/ocrKtp'
 
 /** Maksimal 15 scan per IP per 10 menit & 60 per hari (kuota AI terbatas). */
@@ -47,6 +53,16 @@ Jawab hanya JSON: {"nama":"...","nik":"..."}`
 export async function POST(request: Request) {
   const tolakAsal = asalDiizinkan(request)
   if (tolakAsal) return tolakAsal
+
+  // Saklar fitur (5 Des 2026): selama Scan KTP dimatikan, endpoint ini berhenti
+  // di sini — TIDAK memanggil Gemini dan tidak memakai kuota, walau ada yang
+  // menembaknya langsung. Nama & NIK kini diisi manual di form.
+  if (!SCAN_KTP_AKTIF) {
+    return NextResponse.json(
+      { aktif: false, pesan: 'Scan KTP sedang dimatikan — isi Nama & NIK manual.' },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
 
   const kunciApi = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim()
   const dimatikan = String(process.env.KTP_AI_MATI || '').toLowerCase() === 'true'

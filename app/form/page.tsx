@@ -9,11 +9,18 @@ import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import { keJudul } from '@/lib/teks'
 import { bersihkanNik } from '@/lib/nik'
+import { SCAN_KTP_AKTIF } from '@/lib/fiturKtp'
 
 // Panel Scan KTP dimuat BELAKANGAN (bukan ikut bundle awal): mesin OCR
 // (tesseract.js) dan kamera (react-webcam) berat, sedangkan pembeli yang
 // mengetik NIK manual tidak perlu mengunduhnya. Panel baru diambil saat
 // tombol "📸 Scan KTP" ditekan.
+//
+// 5 Des 2026: fitur ini DIMATIKAN lewat `SCAN_KTP_AKTIF` (lib/fiturKtp.ts).
+// Hasil baca kamera HP untuk KTP asli belum layak, jadi pembeli mengisi Nama &
+// NIK manual. Tombol & panel di bawah sengaja tidak dihapus supaya mudah
+// dihidupkan lagi, tetapi TIDAK PERNAH dirender selama saklarnya mati (bundle
+// OCR pun tidak terunduh).
 const KtpScanner = dynamic(() => import('@/components/KtpScanner'), {
   ssr: false,
   loading: () => (
@@ -61,6 +68,8 @@ function FormContent() {
   // Panel "Scan KTP" yang sedang terbuka (indeks penumpang). Pembeli bisa
   // memotret KTP-nya supaya Nama & NIK terisi otomatis, lalu mengoreksi bila
   // ada yang salah baca.
+  // Selalu `null` selama lib/fiturKtp: SCAN_KTP_AKTIF = false — pembeli
+  // mengisi Nama & NIK manual dan state ini tidak pernah berubah.
   const [showScannerIndex, setShowScannerIndex] = useState<number | null>(null)
 
   // Dua jenis kesalahan dibedakan supaya isian pembeli tidak pernah hilang:
@@ -297,7 +306,7 @@ function FormContent() {
                   Penumpang #{idx + 1} 
                   {kursiList[idx] && <span className="text-sm font-normal text-gray-500 ml-2">(Kursi {kursiList[idx].nomor_kursi})</span>}
                 </p>
-                {showScannerIndex !== idx && (
+                {SCAN_KTP_AKTIF && showScannerIndex !== idx && (
                   <button
                     type="button"
                     onClick={() => setShowScannerIndex(idx)}
@@ -310,8 +319,9 @@ function FormContent() {
 
               {/* Scan KTP: foto kartu -> Nama & NIK terisi otomatis.
                   Foto TIDAK dikirim ke server; hasil bacanya tetap bisa
-                  dikoreksi sebelum lanjut ke pembayaran. */}
-              {showScannerIndex === idx && (
+                  dikoreksi sebelum lanjut ke pembayaran.
+                  Mati selama lib/fiturKtp: SCAN_KTP_AKTIF = false. */}
+              {SCAN_KTP_AKTIF && showScannerIndex === idx && (
                 <div className="mb-3">
                   <KtpScanner onScanSuccess={handleKtpScanSuccess} />
                   <button
