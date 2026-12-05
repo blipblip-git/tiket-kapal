@@ -1,19 +1,21 @@
 'use client'
 
 // components/KtpScanner.tsx
-// Layar "Scan KTP" (agen & petugas loket): foto KTP -> nama & NIK terisi.
+// Layar "Scan KTP" (agen & petugas loket): foto KTP -> **hanya Nama & NIK** terisi.
 //
-// Cara kerja (diperbarui 5 Des 2026 — hasil OCR lama sering salah baca):
-//  1. Kamera dibingkai sesuai ukuran KTP (85,6 : 54) supaya pengguna tahu
-//     batas kartu. Kotak bingkai itu ikut diukur, lalu dipakai memotong foto.
-//  2. Saat memproses, NIK dan NAMA TIDAK dibaca dari seluruh foto sekaligus.
-//     Potongan baris NIK diperbesar, dijadikan abu-abu, kontrasnya direnggangkan,
-//     lalu ditegaskan dengan Sauvola (ambang lokal) supaya angka yang tipis
-//     tetap terbaca. Semua itu dilakukan di <canvas>, tanpa unggah ke server.
-//  3. NIK dibaca dua variasi (tegas & lembut) + sekali dari seluruh kartu,
-//     lalu dipilih kandidat terbaik yang susunannya wajar (lihat lib/ocrKtp).
-//  4. Hasil selalu bisa dikoreksi; potongan baris NIK ditampilkan sebagai
-//     pratinjau supaya pengguna bisa menilai sendiri benar/salah bacanya.
+// Cara kerja (diperbarui 5 Des 2026 — fokus 2 poin: Nama & NIK):
+//  1. Kamera dibingkai sesuai ukuran KTP (85,6 : 54). Di dalam bingkai ada dua
+//     garis penuntun: kuning untuk baris NIK, biru untuk baris Nama.
+//  2. Mesin HANYA memotong dua baris itu (lib/ocrKtp: WILAYAH_NIK, WILAYAH_NAMA).
+//     Seluruh kartu tidak dibaca: data lain (tempat/tgl lahir, alamat, agama,
+//     pekerjaan) tidak dibutuhkan tiket dan dulu justru memperlambat proses.
+//  3. Potongan baris NIK diperbesar, dijadikan abu-abu, kontrasnya direnggangkan,
+//     lalu ditegaskan dengan Sauvola (ambang lokal) supaya angka tipis terbaca.
+//     NIK dibaca dua variasi (tegas & lembut), lalu dipilih kandidat terbaik
+//     yang susunannya wajar (lihat lib/ocrKtp).
+//  4. Hasil selalu bisa dikoreksi; potongan baris NIK dan baris Nama
+//     ditampilkan sebagai pratinjau supaya pengguna bisa menilai sendiri
+//     benar/salah bacanya.
 //
 // Catatan: NIK tetap OPSIONAL untuk penjualan offline (lib/nik.ts) dan yang
 // disimpan ke database hanya 4 digit terakhir — tapi mesin ini tetap membaca
@@ -58,6 +60,8 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
   const [hasilNik, setHasilNik] = useState('')
   const [keyakinanNik, setKeyakinanNik] = useState<number | null>(null)
   const [potonganNik, setPotonganNik] = useState<string | null>(null)
+  // Pratinjau potongan baris nama (yang dibaca mesin), pasangan dari potonganNik.
+  const [potonganNama, setPotonganNama] = useState<string | null>(null)
 
   const webcamRef = useRef<Webcam>(null)
   const bingkaiRef = useRef<HTMLDivElement>(null)
@@ -131,7 +135,9 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
       const kotakNik = kotakDiDalam(kotakKartu, WILAYAH_NIK)
       const kotakNama = kotakDiDalam(kotakKartu, WILAYAH_NAMA)
 
-      // Dua versi potongan baris NIK: tegas (Sauvola) dan lembut (kontras saja).
+      // FOKUS 2 POIN: yang dipotong hanya baris NIK dan baris Nama. Seluruh
+      // kartu tidak pernah dibaca lagi — dulu langkah itu yang paling lambat
+      // dan hasilnya (alamat, agama, pekerjaan) tidak dipakai sama sekali.
       const nikTegas = siapkanPotongan(gambar, kotakNik, {
         skala: hitungSkala(kotakNik),
         binar: true,
@@ -141,7 +147,13 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
         skala: hitungSkala(kotakNik),
         binar: false,
       })
+      const namaLembut = siapkanPotongan(gambar, kotakNama, {
+        skala: hitungSkala(kotakNama, 120),
+        binar: false,
+        bingkai: 16,
+      })
       setPotonganNik(kanvasKeDataUrl(nikTegas))
+      setPotonganNama(kanvasKeDataUrl(namaLembut))
 
       const worker = await Tesseract.createWorker('ind', Tesseract.OEM.LSTM_ONLY, {
         logger: (pesan) => {
@@ -150,6 +162,7 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
       })
 
       try {
+        // --- 1. NIK: hanya angka, satu baris ---
         await worker.setParameters({
           tessedit_char_whitelist: '0123456789',
           tessedit_pageseg_mode: Tesseract.PSM.SINGLE_LINE,
@@ -162,15 +175,7 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
         setTahap('Membaca NIK (2/2)...')
         const bacaNikLembut = await worker.recognize(nikLembut)
 
-        await worker.setParameters({
-          tessedit_char_whitelist: '',
-          tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
-        })
-
-        setTahap('Membaca nama...')
-        const bacaPenuh = await worker.recognize(gambar)
-
-        const kandidat = [
+        const nikTerpilih = pilihNik([
           ...kandidatNik(bacaNikTegas.data.text).map((nik) => ({
             nik,
             keyakinan: bacaNikTegas.data.confidence,
@@ -179,26 +184,29 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
             nik,
             keyakinan: bacaNikLembut.data.confidence,
           })),
-          ...kandidatNik(bacaPenuh.data.text).map((nik) => ({
-            nik,
-            keyakinan: bacaPenuh.data.confidence,
-          })),
-        ]
-        const nikTerpilih = pilihNik(kandidat)
+        ])
 
-        let nama = ekstrakNama(bacaPenuh.data.text)
+        // --- 2. NAMA: huruf, satu baris, hanya dari potongan baris nama ---
+        await worker.setParameters({
+          tessedit_char_whitelist: '',
+          tessedit_pageseg_mode: Tesseract.PSM.SINGLE_LINE,
+        })
+
+        setTahap('Membaca nama...')
+        const bacaNama = await worker.recognize(namaLembut)
+        let nama = ekstrakNama(bacaNama.data.text)
+
         if (!nama) {
+          // Cadangan: potongan nama ditegaskan (Sauvola) — membantu foto pudar.
           setTahap('Membaca nama (variasi 2)...')
-          const namaKanvas = siapkanPotongan(gambar, kotakNama, {
+          const namaTegas = siapkanPotongan(gambar, kotakNama, {
             skala: hitungSkala(kotakNama, 120),
-            binar: false,
+            binar: true,
+            k: 0.2,
+            bingkai: 16,
           })
-          await worker.setParameters({
-            tessedit_char_whitelist: '',
-            tessedit_pageseg_mode: Tesseract.PSM.SINGLE_LINE,
-          })
-          const bacaNama = await worker.recognize(namaKanvas)
-          nama = ekstrakNama(bacaNama.data.text)
+          const bacaNamaTegas = await worker.recognize(namaTegas)
+          nama = ekstrakNama(bacaNamaTegas.data.text)
         }
 
         setHasilNama(nama)
@@ -233,6 +241,7 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
     setHasilNik('')
     setKeyakinanNik(null)
     setPotonganNik(null)
+    setPotonganNama(null)
     setMode('pilih')
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
@@ -244,7 +253,7 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
     <div className="border border-gray-300 rounded-lg p-3 bg-gray-50">
       <div className="flex items-center justify-between gap-2 mb-2">
         <h3 className="text-sm font-semibold text-gray-700">Scan KTP</h3>
-        <span className="text-[10px] text-gray-500">Nama &amp; NIK terisi otomatis</span>
+        <span className="text-[10px] text-gray-500">Hanya Nama &amp; NIK</span>
       </div>
 
       <input
@@ -301,11 +310,13 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
               className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[92%] rounded-md border-2 border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"
             >
               <div className="absolute left-[3%] right-[3%] top-[14%] h-[16%] rounded-sm border border-dashed border-amber-300 bg-amber-300/15" />
+              {/* Penuntun baris Nama — sama dengan WILAYAH_NAMA (x 4%–72%, y 27%–40%). */}
+              <div className="absolute left-[4%] right-[28%] top-[27%] h-[13%] rounded-sm border border-dashed border-sky-300 bg-sky-300/15" />
             </div>
           </div>
 
           <p className="text-[11px] text-gray-600 text-center leading-snug">
-            Masukkan seluruh KTP ke dalam kotak putih; baris NIK harus berada di dalam garis kuning.
+            Masukkan seluruh KTP ke dalam kotak putih. Baris NIK ke garis kuning, baris Nama ke garis biru.
             Jangan sampai ada pantulan cahaya.
           </p>
 
@@ -340,8 +351,8 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
 
           <p className="text-[11px] text-gray-600 text-center leading-snug">
             {kartu
-              ? 'Foto siap dibaca: mesin memotong baris NIK & nama dari kotak tadi.'
-              : 'Foto dari galeri: mesin membaca seluruh gambar. Kalau hasilnya salah, foto ulang dengan KTP memenuhi layar.'}
+              ? 'Foto siap dibaca: mesin memotong baris NIK (garis kuning) & baris Nama (garis biru).'
+              : 'Foto dari galeri: mesin membaca baris NIK & Nama pada posisi yang sama seperti di kotak kamera. Kalau hasilnya salah, foto ulang lewat kamera supaya KTP pas di kotak.'}
           </p>
 
           {error && <p className="text-xs text-red-600 text-center">{error}</p>}
@@ -386,8 +397,8 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
         <div className="space-y-3">
           <div className="bg-blue-50 border border-blue-200 p-2.5 rounded-md space-y-2.5">
             <p className="text-[11px] text-blue-900 leading-snug">
-              <b>Hasil baca mesin — cek dulu sebelum dipakai.</b> Huruf/angka yang salah bisa
-              langsung dibetulkan di kolom di bawah.
+              <b>Hasil baca mesin (hanya Nama &amp; NIK) — cek dulu sebelum dipakai.</b> Huruf/angka
+              yang salah bisa langsung dibetulkan di kolom di bawah.
             </p>
 
             <div>
@@ -424,14 +435,28 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
               )}
             </div>
 
+            {/* Fokus 2 poin: yang ditampilkan hanya dua potongan yang dibaca mesin. */}
             {potonganNik && (
               <div>
                 <p className="text-[10px] font-medium text-gray-700 mb-0.5">
-                  Yang dibaca mesin (baris NIK)
+                  Yang dibaca mesin — baris NIK
                 </p>
                 <img
                   src={potonganNik}
                   alt="Potongan baris NIK yang dibaca"
+                  className="w-full max-h-20 object-contain rounded border border-blue-200 bg-white"
+                />
+              </div>
+            )}
+
+            {potonganNama && (
+              <div>
+                <p className="text-[10px] font-medium text-gray-700 mb-0.5">
+                  Yang dibaca mesin — baris Nama
+                </p>
+                <img
+                  src={potonganNama}
+                  alt="Potongan baris Nama yang dibaca"
                   className="w-full max-h-20 object-contain rounded border border-blue-200 bg-white"
                 />
               </div>

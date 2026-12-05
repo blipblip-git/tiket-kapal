@@ -108,6 +108,18 @@ cek(
 cek('ekstrakNama(tanpa label)', ekstrakNama('PROVINSI KALIMANTAN UTARA'), '')
 cek('ekstrakNama(judul KTP)', ekstrakNama('KARTU TANDA PENDUDUK'), '')
 cek('ekstrakNama(nama tanpa label)', ekstrakNama('AHMAD FAUZI'), 'Ahmad Fauzi')
+// Potongan baris nama bisa ikut memuat baris berikutnya, atau label "Nama"
+// terpotong sebagian ("ama :"). Nama tetap harus bersih.
+cek(
+  'ekstrakNama(ekor label Tempat/Tgl Lahir dibuang)',
+  ekstrakNama('Nama : BUDI SANTOSO Tempat/Tgl Lahir : TARAKAN 12-05-1990'),
+  'Budi Santoso'
+)
+cek(
+  'ekstrakNama(label terpotong "ama :")',
+  ekstrakNama('ama : SITI AMINAH'),
+  'Siti Aminah'
+)
 cek('rapikanNama(angka & spasi ganda)', rapikanNama('  BUDI   SANTOSO 12 '), 'Budi Santoso')
 cek('rapikanNama(terlalu pendek)', rapikanNama('AB'), '')
 

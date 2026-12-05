@@ -15,6 +15,10 @@
 //    DDMMYY harus tanggal yang masuk akal.
 //  • Nama diambil dari baris setelah label "NAMA", dengan cadangan baris
 //    berikutnya, lalu dibersihkan dari angka/simbol sisa OCR.
+//  • Yang dibaca HANYA Nama & NIK (permintaan pemilik, 5 Des 2026). Data lain
+//    di KTP (tempat/tgl lahir, alamat, agama, pekerjaan, ...) sengaja tidak
+//    dibaca: tidak dibutuhkan tiket, dan kalau dibaca justru memperlambat
+//    proses serta menambah peluang salah baca.
 
 /** Perbandingan sisi KTP asli: 85,6 mm x 54 mm. */
 export const RASIO_KTP = 85.6 / 54
@@ -178,9 +182,25 @@ const LABEL_AWAL =
   /^(PROVINSI|PROPINSI|KABUPATEN|KOTA|NAMA|NIK|REPUBLIK|INDONESIA|KARTU|TANDA|PENDUDUK|TEMPAT|TGL|LAHIR|JENIS|KELAMIN|ALAMAT|AGAMA|STATUS|PEKERJAAN|KEWARGANEGARAAN|BERLAKU)\b/i
 
 /**
+ * Potong nilai nama bila potongan gambar ikut memuat baris berikutnya
+ * ("Tempat/Tgl Lahir", "Jenis Kelamin", ...). Satu baris OCR kadang
+ * menggabungkan dua baris KTP, jadi nama tidak boleh ikut menelan label itu.
+ */
+function buangEkorLabel(nilai: unknown): string {
+  return String(nilai ?? '').split(
+    /\b(?:TEMPAT|TGL|LAHIR|JENIS|KELAMIN|ALAMAT|AGAMA|STATUS|PEKERJAAN|KEWARGANEGARAAN|BERLAKU|GOL|DARAH|SEUMUR|HIDUP|PROVINSI|KABUPATEN)\b/i,
+  )[0]
+}
+
+/**
  * Ambil nama dari teks OCR: cari baris berlabel "NAMA", pakai isinya;
  * kalau kosong pakai baris berikutnya. Cadangan terakhir: baris yang
  * seluruhnya huruf dan bukan label KTP.
+ *
+ * Catatan fokus (5 Des 2026): layar Scan KTP hanya mengambil **Nama & NIK**,
+ * jadi teks yang masuk ke sini adalah potongan baris nama saja. Karena
+ * potongannya bisa ikut memuat baris di bawahnya ("Tempat/Tgl Lahir"),
+ * nilai nama dipotong lebih dulu di tanda label berikutnya.
  */
 export function ekstrakNama(teks: unknown): string {
   const baris = String(teks ?? '')
@@ -192,21 +212,26 @@ export function ekstrakNama(teks: unknown): string {
     const cocok = baris[i].match(/^[^A-Za-z0-9]*N\s*A\s*M\s*A\b\s*[:\-]?\s*(.*)$/i)
     if (!cocok) continue
 
-    const sebaris = rapikanNama(cocok[1] ?? '')
+    const sebaris = rapikanNama(buangEkorLabel(cocok[1] ?? ''))
     if (sebaris) return sebaris
 
     for (let j = i + 1; j < Math.min(i + 3, baris.length); j += 1) {
-      const berikut = rapikanNama(baris[j])
+      const berikut = rapikanNama(buangEkorLabel(baris[j]))
       if (berikut) return berikut
     }
   }
 
   // Cadangan: baris pertama yang isinya hanya huruf/spasi dan bukan label.
+  // Sisa huruf label yang terpotong ("ama :") dibuang dulu supaya nama tetap
+  // terbaca saat potongan gambar tidak pas.
   for (const satu of baris) {
-    if (!/^[A-Za-z .'`]{4,}$/.test(satu)) continue
-    if (LABEL_KTP.test(satu.trim())) continue
-    if (LABEL_AWAL.test(satu.trim())) continue
-    const nama = rapikanNama(satu)
+    const tanpaSisaLabel = satu
+      .replace(/^[^A-Za-z]+/, '')
+      .replace(/^[A-Za-z]{0,3}\s*[:\-]\s*/, '')
+    if (!/^[A-Za-z .'`]{4,}$/.test(tanpaSisaLabel)) continue
+    if (LABEL_KTP.test(tanpaSisaLabel.trim())) continue
+    if (LABEL_AWAL.test(tanpaSisaLabel.trim())) continue
+    const nama = rapikanNama(tanpaSisaLabel)
     if (nama) return nama
   }
 
@@ -416,8 +441,14 @@ export function kanvasKeDataUrl(kanvas: HTMLCanvasElement): string {
 /** Wilayah (0–1) di dalam kartu KTP: baris NIK, di bawah judul PROVINSI. */
 export const WILAYAH_NIK = { x: 0.03, y: 0.14, lebar: 0.95, tinggi: 0.16 }
 
-/** Wilayah (0–1) di dalam kartu KTP: baris "Nama" (foto ada di kanan). */
-export const WILAYAH_NAMA = { x: 0.16, y: 0.28, lebar: 0.6, tinggi: 0.15 }
+/**
+ * Wilayah (0–1) di dalam kartu KTP: baris "Nama".
+ * Sejak 5 Des 2026 potongannya **dimulai dari label "Nama"** (x 0.04) dan
+ * berhenti sebelum foto (kanan 0.72): label yang ikut terbaca membuat
+ * `ekstrakNama` memakai jalur label (paling yakin), dan tepi kanan yang
+ * longgar menampung nama panjang tanpa memotong huruf.
+ */
+export const WILAYAH_NAMA = { x: 0.04, y: 0.27, lebar: 0.68, tinggi: 0.13 }
 
 /** Terjemahkan wilayah 0–1 menjadi kotak piksel di dalam kotak kartu. */
 export function kotakDiDalam(
