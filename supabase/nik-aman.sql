@@ -11,6 +11,14 @@
 --   anon key + sesi staf bisa membaca NIK mentah langsung dari browser.
 --   `pesanan.nik` tetap diisi versi TERSAMAR (untuk tampilan & cek-tiket
 --   4 digit terakhir), sedangkan NIK utuh hanya bisa dibaca service role.
+--
+-- AMAN DIJALANKAN BERULANG (idempotent): semua langkah memakai
+-- `if not exists` atau `create or replace`, dan satu-satunya yang di-drop
+-- hanyalah fungsi `publik_manifest_jadwal` (tipe kembaliannya berubah, jadi
+-- Postgres mewajibkan drop). Data pesanan tidak disentuh sama sekali.
+-- Jalankan di SEMUA project (REAL & DEMO) — kode aplikasi sudah memanggil
+-- RPC di sini, jadi database yang belum menjalankannya akan menampilkan
+-- kolom NIK kosong ("-") tanpa error.
 
 begin;
 
@@ -140,10 +148,27 @@ grant execute on function public.simpan_nik_penumpang(jsonb) to anon, authentica
 
 -- ============================================================
 -- 4. Manifest: kirim NIK TERSAMAR (layar + cetak)
---    Return type berubah -> fungsi lama harus di-drop dulu.
---    Yang keluar selalu hasil mask_nik(), tidak pernah NIK mentah.
--- ============================================================
-drop function if exists public.publik_manifest_jadwal(uuid[], integer, integer);
+-- Fungsi lama WAJIB dibuang dulu karena tipe kembaliannya berubah (tambah
+-- `nik` & `nik_cetak`) dan Postgres tidak bisa `create or replace` fungsi
+-- yang kolom hasilnya berbeda. Dibuang lewat DO blok — bukan satu
+-- `drop function public.publik_manifest_jadwal(uuid[], integer, integer)` —
+-- supaya tetap aman di server yang tanda tangannya sedikit berbeda (mis.
+-- parameter tambahan): `create function` bisa bentrok kalau ada overload
+-- lain yang tertinggal. Yang disentuh hanya fungsi bernama itu.
+do $$
+declare
+  f record;
+begin
+  for f in
+    select p.oid::regprocedure as sig
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = 'publik_manifest_jadwal'
+  loop
+    execute format('drop function if exists %s', f.sig);
+  end loop;
+end $$;
 
 create function public.publik_manifest_jadwal(
   p_jadwal_ids uuid[],
@@ -209,3 +234,8 @@ revoke all on function public.publik_manifest_jadwal(uuid[], integer, integer) f
 grant execute on function public.publik_manifest_jadwal(uuid[], integer, integer) to authenticated, service_role;
 
 commit;
+
+-- Supabase/PostgREST menyimpan daftar kolom hasil fungsi di cache-nya.
+-- Tanpa ini, aplikasi bisa tetap melihat versi LAMA (tanpa `nik`/`nik_cetak`)
+-- sampai project di-reload — gejalanya: API jalan tapi kolom NIK kosong.
+notify pgrst, 'reload schema';

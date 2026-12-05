@@ -7,7 +7,7 @@
 //
 // Gagal menyimpan NIK utuh TIDAK boleh menggagalkan transaksi: NIK versi
 // tersamar tetap tersimpan di kolom `pesanan.nik`, dan NIK utuh bisa menyusul
-// (mis. database demo yang belum menjalankan supabase/nik-aman.sql).
+// setelah `supabase/nik-aman.sql` dijalankan di database itu.
 
 import { supabase } from './supabase'
 import { nikUtuh } from './nik'

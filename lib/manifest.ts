@@ -43,7 +43,8 @@ export function keBarisManifest(p: any): BarisManifest {
     grup_transaksi_id: p.grup_transaksi_id ? String(p.grup_transaksi_id) : null,
     waktu_boarding: p.waktu_boarding || null,
     // NIK dari RPC manifest SUDAH tersamar (database yang menyamarkan).
-    // Database lama/demo yang belum punya kolom ini -> null, ditampilkan "-".
+    // Database yang belum menjalankan `supabase/nik-aman.sql` -> kolom ini
+    // tidak ikut terkirim, jadi nilainya null dan layar menampilkan "-".
     nik: p.nik ? String(p.nik) : null,
     nik_cetak: p.nik_cetak ? String(p.nik_cetak) : null,
   }
