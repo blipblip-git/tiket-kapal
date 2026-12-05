@@ -442,6 +442,13 @@ export function kanvasKeDataUrl(kanvas: HTMLCanvasElement): string {
 export const WILAYAH_NIK = { x: 0.03, y: 0.14, lebar: 0.95, tinggi: 0.16 }
 
 /**
+ * Seluruh kartu (0–1). Dipakai sebagai CADANGAN terakhir: kalau potongan baris
+ * NIK/Nama gagal total — biasanya karena kartu tidak pas di bingkai kamera —
+ * mesin membaca seluruh kartu lalu NIK & nama dicari dari semua teksnya.
+ */
+export const WILAYAH_KARTU = { x: 0, y: 0, lebar: 1, tinggi: 1 }
+
+/**
  * Wilayah (0–1) di dalam kartu KTP: baris "Nama".
  * Sejak 5 Des 2026 potongannya **dimulai dari label "Nama"** (x 0.04) dan
  * berhenti sebelum foto (kanan 0.72): label yang ikut terbaca membuat
@@ -492,3 +499,179 @@ export function siapkanPotongan(
   tulisPiksel(kanvas, piksel)
   return batasPutih(kanvas, bingkai)
 }
+
+// ---------------------------------------------------------------------------
+// 3. Kualitas foto (5 Des 2026)
+// ---------------------------------------------------------------------------
+//
+// Pengalaman pemilik: foto langsung dari kamera HP sering KABUR atau SILAU,
+// dan tanpa peringatan pengguna baru sadar setelah NIK tidak terbaca — lalu
+// menyalahkan mesinnya. Di sini foto dinilai dulu (ketajaman + kecerahan)
+// supaya layar bisa menyarankan "foto ulang" sebelum proses yang lama.
+//
+// Ketajaman = variansi Laplacian pada derajat keabuan. Angka ini hanya untuk
+// membandingkan foto satu KTP dengan KTP lain pada skala yang sama, jadi
+// pemanggil selalu menormalkan lebar gambar lebih dulu (lihat ukurKualitasFoto).
+
+/** Data piksel RGBA yang hanya dibaca (bisa berupa ImageData atau objek uji). */
+export type PikselAbu = { data: ArrayLike<number>; width: number; height: number }
+
+/** Variansi Laplacian: makin besar makin tajam. Tepi huruf yang hilang (kabur) menurunkan nilai ini. */
+export function ukurKetajaman(piksel: PikselAbu): number {
+  const { data, width, height } = piksel
+  if (width < 3 || height < 3) return 0
+  const abu = (x: number, y: number) => data[(y * width + x) * 4]
+  let jumlah = 0
+  let jumlahKuadrat = 0
+  let n = 0
+  for (let y = 1; y < height - 1; y += 1) {
+    for (let x = 1; x < width - 1; x += 1) {
+      // 4 * tengah - 4 tetangga = Laplacian 4-tetangga.
+      const nilai = 4 * abu(x, y) - abu(x - 1, y) - abu(x + 1, y) - abu(x, y - 1) - abu(x, y + 1)
+      jumlah += nilai
+      jumlahKuadrat += nilai * nilai
+      n += 1
+    }
+  }
+  if (n === 0) return 0
+  const rata = jumlah / n
+  return Math.max(0, jumlahKuadrat / n - rata * rata)
+}
+
+/** Rata-rata derajat keabuan (0–255). */
+export function ukurKecerahan(piksel: PikselAbu): number {
+  const { data, width, height } = piksel
+  const n = width * height
+  if (n <= 0) return 0
+  let jumlah = 0
+  for (let i = 0; i < n; i += 1) jumlah += data[i * 4]
+  return jumlah / n
+}
+
+export type KualitasFoto = { ketajaman: number; kecerahan: number }
+
+/**
+ * Ambang batas kualitas foto. Angkanya hasil pengamatan foto KTP sungguhan di
+ * HP loket; kalau di lapangan peringatan terlalu sering muncul, naikkan
+ * `BATAS_KETAJAMAN` (mis. 40) — peringatan ini hanya saran, bukan penghalang.
+ */
+export const BATAS_KETAJAMAN = 25
+export const BATAS_GELAP = 60
+export const BATAS_SILAU = 225
+
+/**
+ * Peringatan yang ditampilkan ke pengguna, atau `null` kalau foto cukup baik.
+ * Dipisah dari pengolahan piksel supaya bisa diuji tanpa browser.
+ */
+export function pesanKualitasFoto({ ketajaman, kecerahan }: KualitasFoto): string | null {
+  if (kecerahan < BATAS_GELAP) {
+    return 'Foto terlalu gelap — NIK biasanya tidak terbaca. Cari cahaya lebih terang lalu foto ulang.'
+  }
+  if (kecerahan > BATAS_SILAU) {
+    return 'Foto terlalu terang / ada pantulan. Miringkan KTP sedikit supaya tidak silau lalu foto ulang.'
+  }
+  if (ketajaman < BATAS_KETAJAMAN) {
+    return 'Foto tampak kabur. Pegang HP dengan mantap (atau sandarkan), tunggu fokus, lalu foto ulang.'
+  }
+  return null
+}
+
+/**
+ * Ukur kualitas potongan baris NIK (bukan seluruh kartu): di situlah hurufnya
+ * rapat, jadi angka ini paling mewakili "terbaca atau tidak". Lebar potongan
+ * dinormalkan ke ±360 px supaya nilainya bisa dibandingkan antarperangkat.
+ */
+export function ukurKualitasFoto(gambar: HTMLImageElement, kotakKartu: Kotak): KualitasFoto {
+  const kotakNik = kotakDiDalam(kotakKartu, WILAYAH_NIK)
+  const skala = Math.max(0.2, Math.min(4, 360 / Math.max(1, kotakNik.lebar)))
+  const kanvas = potongGambar(gambar, kotakNik, skala)
+  const piksel = ambilPiksel(kanvas)
+  jadikanAbuAbu(piksel)
+  return { ketajaman: ukurKetajaman(piksel), kecerahan: ukurKecerahan(piksel) }
+}
+
+/**
+ * Perkecil foto sebelum dikirim ke server AI (kalau mesin AI dipakai).
+ * Foto kamera 1920x1080 ±400 KB; setelah diperkecil ke 1400 px menjadi ±150 KB
+ * sehingga unggahan lebih cepat dan kuota AI tidak cepat habis — keterbacaan
+ * NIK tidak berkurang karena huruf di KTP masih puluhan piksel.
+ */
+export async function kecilkanDataUrl(sumber: string, maksSisi = 1400, mutu = 0.85): Promise<string> {
+  const gambar = await muatGambar(sumber)
+  const sisi = Math.max(gambar.naturalWidth, gambar.naturalHeight)
+  if (!sisi || sisi <= maksSisi) return sumber
+  const skala = maksSisi / sisi
+  const kanvas = kanvasBaru(gambar.naturalWidth * skala, gambar.naturalHeight * skala)
+  const ctx = konteks(kanvas)
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(gambar, 0, 0, kanvas.width, kanvas.height)
+  return kanvas.toDataURL('image/jpeg', mutu)
+}
+
+// ---------------------------------------------------------------------------
+// 4. Jawaban mesin AI (dipakai app/api/ktp/baca/route.ts)
+// ---------------------------------------------------------------------------
+//
+// Model AI (Gemini) diminta menjawab JSON, tapi jawabannya bisa terpotong atau
+// berupa teks bebas. Fungsi di sini menormalkan dua-duanya menjadi {nama, nik}
+// supaya route cukup memanggil satu tempat. Murni teks: bisa diuji tanpa
+// jaringan maupun browser.
+
+export type HasilBacaKtp = { nama: string; nik: string }
+
+/** Ambil nama & NIK dari jawaban model; JSON penuh, potongan JSON, atau teks bebas. */
+export function bacaJawaban(teks: unknown): HasilBacaKtp {
+  const mentah = String(teks ?? '').trim()
+  let nama = ''
+  let nik = ''
+
+  const cobaJson = (isi: string): boolean => {
+    try {
+      const data = JSON.parse(isi) as { nama?: unknown; nik?: unknown }
+      if (data && typeof data === 'object') {
+        nama = String(data.nama ?? '')
+        nik = String(data.nik ?? '')
+        return true
+      }
+    } catch {
+      /* bukan JSON — lanjut ke pencarian teks */
+    }
+    return false
+  }
+
+  if (!cobaJson(mentah)) {
+    const potongan = mentah.match(/\{[\s\S]*\}/)
+    if (!potongan || !cobaJson(potongan[0])) {
+      // Model membalas teks bebas: cari baris "Nama" dan kandidat 16 digit.
+      // kandidatNik() dipakai (bukan sekadar deret angka) supaya huruf pada
+      // label "Nama"/"NIK" tidak ikut menjadi digit.
+      const barisNama = mentah.match(/nama\s*[:=]\s*(.+)/i)
+      if (barisNama) nama = barisNama[1]
+      const kandidat = kandidatNik(mentah)
+      if (kandidat.length > 0) nik = kandidat[0]
+    }
+  }
+
+  // NIK dari model bisa memakai huruf mirip angka (O/0, I/1) — normalisasiAngka
+  // membetulkannya; kalau setelah itu tetap bukan 16 digit, dianggap gagal.
+  const nikBersih = normalisasiAngka(nik)
+  return {
+    nama: rapikanNama(nama),
+    nik: /^\d{16}$/.test(nikBersih) ? nikBersih : '',
+  }
+}
+
+type BagianGemini = { text?: unknown }
+export type JawabanGemini = { candidates?: { content?: { parts?: BagianGemini[] } }[] }
+
+/** Teks jawaban pertama dari Gemini (semua part digabung jadi satu teks). */
+export function teksGemini(json: JawabanGemini | null | undefined): string {
+  const parts = json?.candidates?.[0]?.content?.parts
+  if (!Array.isArray(parts)) return ''
+  return parts
+    .map((p) => (typeof p?.text === 'string' ? p.text : ''))
+    .join('\n')
+    .trim()
+}
+

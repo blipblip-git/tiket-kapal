@@ -1,30 +1,38 @@
 'use client'
 
 // components/KtpScanner.tsx
-// Layar "Scan KTP" (agen & petugas loket): foto KTP -> **hanya Nama & NIK** terisi.
+// Layar "Scan KTP" (agen & petugas loket, juga pembelian online /form):
+// foto KTP -> **hanya Nama & NIK** terisi.
 //
-// Cara kerja (diperbarui 5 Des 2026 — fokus 2 poin: Nama & NIK):
-//  1. Kamera dibingkai sesuai ukuran KTP (85,6 : 54). Di dalam bingkai ada dua
-//     garis penuntun: kuning untuk baris NIK, biru untuk baris Nama.
-//  2. Mesin HANYA memotong dua baris itu (lib/ocrKtp: WILAYAH_NIK, WILAYAH_NAMA).
-//     Seluruh kartu tidak dibaca: data lain (tempat/tgl lahir, alamat, agama,
-//     pekerjaan) tidak dibutuhkan tiket dan dulu justru memperlambat proses.
-//  3. Potongan baris NIK diperbesar, dijadikan abu-abu, kontrasnya direnggangkan,
-//     lalu ditegaskan dengan Sauvola (ambang lokal) supaya angka tipis terbaca.
-//     NIK dibaca dua variasi (tegas & lembut), lalu dipilih kandidat terbaik
-//     yang susunannya wajar (lihat lib/ocrKtp).
-//  4. Hasil selalu bisa dikoreksi; potongan baris NIK dan baris Nama
-//     ditampilkan sebagai pratinjau supaya pengguna bisa menilai sendiri
-//     benar/salah bacanya.
+// Cara kerja (diperbarui 5 Des 2026 — tambahan: mesin AI + pemeriksaan foto):
+//  0. FOTO DINILAI DULU. Foto kamera HP sering kabur/gelap/silau, dan itulah
+//     penyebab utama "tidak terdeteksi". Setelah foto diambil, ketajaman &
+//     kecerahan diukur (lib/ocrKtp: ukurKualitasFoto) dan pengguna diminta
+//     foto ulang SEBELUM menunggu proses yang lama.
+//  1. JALUR AI (opsional, hasil jauh lebih baik): kalau server punya
+//     `GEMINI_API_KEY`, foto (diperkecil) dibaca Google Gemini lewat
+//     /api/ktp/baca. KTP miring & silau tetap terbaca. Kalau kuncinya tidak
+//     ada, endpoint menjawab "tidak aktif" dan gambar TIDAK dikirim ke mana pun.
+//  2. KALAU AI TIDAK AKTIF / hasilnya kurang: mesin di HP (tesseract.js)
+//     memotong baris NIK (garis kuning) & baris Nama (garis biru), diperbesar,
+//     dijadikan abu-abu, kontrasnya direnggangkan, lalu ditegaskan dengan
+//     Sauvola. NIK dibaca dua variasi (tegas & lembut) dan dipilih kandidat
+//     paling wajar.
+//  3. CADANGAN TERAKHIR: kalau potongan baris tetap gagal (kartu tidak pas di
+//     bingkai), SELURUH kartu dibaca sekali lalu NIK & nama dicari dari semua
+//     teksnya.
+//  4. Hasil selalu bisa dikoreksi; potongan baris NIK & Nama yang dibaca mesin
+//     ditampilkan sebagai pratinjau supaya pengguna bisa menilai sendiri.
 //
 // Catatan: NIK tetap OPSIONAL untuk penjualan offline (lib/nik.ts) dan yang
-// disimpan ke database hanya 4 digit terakhir — tapi mesin ini tetap membaca
-// 16 digit karena kolom NIK di layar kasir menampilkan angka lengkap.
+// tersimpan di kolom pesanan.nik hanya versi tersamar — NIK utuh masuk tabel
+// tertutup public.pesanan_nik (lihat supabase/nik-aman.sql).
 
 import { useCallback, useRef, useState } from 'react'
 import Webcam from 'react-webcam'
 import Tesseract from 'tesseract.js'
 import { bersihkanNik, pesanNikTidakValid } from '@/lib/nik'
+import { bacaKtpDenganAi } from '@/lib/ktpAi'
 import {
   WILAYAH_NAMA,
   WILAYAH_NIK,
@@ -32,11 +40,14 @@ import {
   hitungSkala,
   kandidatNik,
   kanvasKeDataUrl,
+  kecilkanDataUrl,
   kotakDiDalam,
   muatGambar,
+  pesanKualitasFoto,
   pesanNikTidakWajar,
   pilihNik,
   siapkanPotongan,
+  ukurKualitasFoto,
   type Kotak,
 } from '@/lib/ocrKtp'
 
@@ -62,6 +73,10 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
   const [potonganNik, setPotonganNik] = useState<string | null>(null)
   // Pratinjau potongan baris nama (yang dibaca mesin), pasangan dari potonganNik.
   const [potonganNama, setPotonganNama] = useState<string | null>(null)
+  /** Saran "foto ulang" dari pemeriksaan ketajaman/kecerahan foto. */
+  const [peringatanFoto, setPeringatanFoto] = useState<string | null>(null)
+  /** Mesin yang akhirnya dipakai: "AI (gemini-..)" atau "pembaca HP". */
+  const [mesinBaca, setMesinBaca] = useState('')
 
   const webcamRef = useRef<Webcam>(null)
   const bingkaiRef = useRef<HTMLDivElement>(null)
@@ -94,6 +109,22 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
     return { x, y, lebar, tinggi }
   }, [])
 
+  /**
+   * Periksa ketajaman & kecerahan foto begitu diambil. Hasilnya hanya saran
+   * ("foto ulang"), tidak menghalangi: pengguna tetap boleh memproses foto.
+   */
+  const nilaiFoto = useCallback(async (sumber: string, kotak: Kotak | null) => {
+    setPeringatanFoto(null)
+    try {
+      const gambar = await muatGambar(sumber)
+      const kotakKartu: Kotak =
+        kotak ?? { x: 0, y: 0, lebar: gambar.naturalWidth, tinggi: gambar.naturalHeight }
+      setPeringatanFoto(pesanKualitasFoto(ukurKualitasFoto(gambar, kotakKartu)))
+    } catch {
+      setPeringatanFoto(null)
+    }
+  }, [])
+
   const capture = useCallback(() => {
     const kotak = ukurKotakKartu()
     const gambar = webcamRef.current?.getScreenshot()
@@ -104,19 +135,23 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
     setKartu(kotak)
     setImage(gambar)
     setError('')
+    setPeringatanFoto(null)
     setMode('review')
-  }, [ukurKotakKartu])
+    void nilaiFoto(gambar, kotak)
+  }, [nilaiFoto, ukurKotakKartu])
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
     const reader = new FileReader()
     reader.onload = (event) => {
-      setImage((event.target?.result as string) || null)
+      const sumber = (event.target?.result as string) || null
+      setImage(sumber)
       // Foto dari galeri tidak punya bingkai: seluruh gambar dianggap kartu.
       setKartu(null)
       setError('')
       setMode('review')
+      if (sumber) void nilaiFoto(sumber, null)
     }
     reader.readAsDataURL(file)
   }
@@ -134,6 +169,31 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
         kartu ?? { x: 0, y: 0, lebar: gambar.naturalWidth, tinggi: gambar.naturalHeight }
       const kotakNik = kotakDiDalam(kotakKartu, WILAYAH_NIK)
       const kotakNama = kotakDiDalam(kotakKartu, WILAYAH_NAMA)
+
+      // --- 0. JALUR AI (opsional) --------------------------------------
+      // Kalau server punya GEMINI_API_KEY, foto dibaca model AI yang jauh
+      // lebih tahan terhadap KTP miring/silau. Kalau tidak aktif, fungsi ini
+      // kembali tanpa mengirim apa pun — gambar tetap di HP.
+      setTahap('Mencoba mesin AI...')
+      const hasilAi = await bacaKtpDenganAi(await kecilkanDataUrl(image, 1400))
+      const namaAi = hasilAi.aktif ? hasilAi.nama : ''
+      const nikAi = hasilAi.aktif ? hasilAi.nik : ''
+      const nikAiSah = /^\d{16}$/.test(nikAi)
+      const labelAi = hasilAi.aktif ? `AI (${hasilAi.mesin || 'gemini'})` : ''
+
+      // AI sudah memberi nama DAN NIK: tesseract tidak perlu dijalankan
+      // (di HP kelas bawah prosesnya bisa 10–30 detik).
+      if (nikAiSah && namaAi) {
+        setHasilNama(namaAi)
+        setHasilNik(nikAi)
+        setKeyakinanNik(null)
+        setPotonganNik(null)
+        setPotonganNama(null)
+        setMesinBaca(labelAi)
+        setProgress(100)
+        setMode('hasil')
+        return
+      }
 
       // FOKUS 2 POIN: yang dipotong hanya baris NIK dan baris Nama. Seluruh
       // kartu tidak pernah dibaca lagi — dulu langkah itu yang paling lambat
@@ -162,56 +222,95 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
       })
 
       try {
-        // --- 1. NIK: hanya angka, satu baris ---
+        // --- 1. NIK dari potongan baris NIK ---
+        // `user_defined_dpi` wajib: tanpa itu mesin LSTM menebak ukuran huruf
+        // dan hasilnya lebih buruk pada gambar hasil perbesaran.
+        // `tessedit_char_whitelist` SENGAJA tidak dipakai: pada mesin LSTM
+        // whitelist sering "menghilangkan" digit, sedangkan normalisasiAngka()
+        // sudah membetulkan O->0, I->1, S->5, B->8, dst. Dua variasi gambar
+        // (tegas & lembut) dipakai supaya peluang NIK terbaca berlipat.
         await worker.setParameters({
-          tessedit_char_whitelist: '0123456789',
           tessedit_pageseg_mode: Tesseract.PSM.SINGLE_LINE,
+          user_defined_dpi: '300',
           preserve_interword_spaces: '0',
         })
 
-        setTahap('Membaca NIK (1/2)...')
-        const bacaNikTegas = await worker.recognize(nikTegas)
+        let nikTerpilih: ReturnType<typeof pilihNik> = null
+        if (!nikAiSah) {
+          setTahap('Membaca NIK (1/2)...')
+          const bacaNikTegas = await worker.recognize(nikTegas)
 
-        setTahap('Membaca NIK (2/2)...')
-        const bacaNikLembut = await worker.recognize(nikLembut)
+          setTahap('Membaca NIK (2/2)...')
+          const bacaNikLembut = await worker.recognize(nikLembut)
 
-        const nikTerpilih = pilihNik([
-          ...kandidatNik(bacaNikTegas.data.text).map((nik) => ({
-            nik,
-            keyakinan: bacaNikTegas.data.confidence,
-          })),
-          ...kandidatNik(bacaNikLembut.data.text).map((nik) => ({
-            nik,
-            keyakinan: bacaNikLembut.data.confidence,
-          })),
-        ])
-
-        // --- 2. NAMA: huruf, satu baris, hanya dari potongan baris nama ---
-        await worker.setParameters({
-          tessedit_char_whitelist: '',
-          tessedit_pageseg_mode: Tesseract.PSM.SINGLE_LINE,
-        })
-
-        setTahap('Membaca nama...')
-        const bacaNama = await worker.recognize(namaLembut)
-        let nama = ekstrakNama(bacaNama.data.text)
-
-        if (!nama) {
-          // Cadangan: potongan nama ditegaskan (Sauvola) — membantu foto pudar.
-          setTahap('Membaca nama (variasi 2)...')
-          const namaTegas = siapkanPotongan(gambar, kotakNama, {
-            skala: hitungSkala(kotakNama, 120),
-            binar: true,
-            k: 0.2,
-            bingkai: 16,
-          })
-          const bacaNamaTegas = await worker.recognize(namaTegas)
-          nama = ekstrakNama(bacaNamaTegas.data.text)
+          nikTerpilih = pilihNik([
+            ...kandidatNik(bacaNikTegas.data.text).map((nik) => ({
+              nik,
+              keyakinan: bacaNikTegas.data.confidence,
+            })),
+            ...kandidatNik(bacaNikLembut.data.text).map((nik) => ({
+              nik,
+              keyakinan: bacaNikLembut.data.confidence,
+            })),
+          ])
         }
 
-        setHasilNama(nama)
-        setHasilNik(nikTerpilih?.nik ?? '')
-        setKeyakinanNik(nikTerpilih ? nikTerpilih.keyakinan : null)
+        // --- 2. NAMA dari potongan baris Nama ---
+        let namaLokal = ''
+        if (!namaAi) {
+          await worker.setParameters({
+            tessedit_pageseg_mode: Tesseract.PSM.SINGLE_LINE,
+            user_defined_dpi: '300',
+          })
+
+          setTahap('Membaca nama...')
+          const bacaNama = await worker.recognize(namaLembut)
+          namaLokal = ekstrakNama(bacaNama.data.text)
+
+          if (!namaLokal) {
+            // Cadangan: potongan nama ditegaskan (Sauvola) — membantu foto pudar.
+            setTahap('Membaca nama (variasi 2)...')
+            const namaTegas = siapkanPotongan(gambar, kotakNama, {
+              skala: hitungSkala(kotakNama, 120),
+              binar: true,
+              k: 0.2,
+              bingkai: 16,
+            })
+            const bacaNamaTegas = await worker.recognize(namaTegas)
+            namaLokal = ekstrakNama(bacaNamaTegas.data.text)
+          }
+        }
+
+        // --- 3. CADANGAN: SELURUH kartu dibaca sekali -------------------
+        // Dipakai kalau potongan baris meleset: kartu tidak pas di bingkai,
+        // foto dari galeri, atau posisi KTP di dalam bingkai bergeser.
+        if (!nikTerpilih || !namaLokal) {
+          setTahap('Membaca ulang seluruh kartu...')
+          const kartuPenuh = siapkanPotongan(gambar, kotakKartu, {
+            skala: hitungSkala(kotakKartu, 60, 1800),
+            binar: false,
+          })
+          await worker.setParameters({
+            tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
+            user_defined_dpi: '300',
+          })
+          const bacaKartu = await worker.recognize(kartuPenuh)
+          const teksKartu = bacaKartu.data.text
+          if (!nikTerpilih) {
+            nikTerpilih = pilihNik(
+              kandidatNik(teksKartu).map((nik) => ({
+                nik,
+                keyakinan: bacaKartu.data.confidence,
+              })),
+            )
+          }
+          if (!namaLokal) namaLokal = ekstrakNama(teksKartu)
+        }
+
+        setHasilNama(namaAi || namaLokal)
+        setHasilNik(nikAiSah ? nikAi : nikTerpilih?.nik || '')
+        setKeyakinanNik(nikAiSah ? null : nikTerpilih ? nikTerpilih.keyakinan : null)
+        setMesinBaca(labelAi ? `${labelAi} + pembaca HP` : 'pembaca HP (tesseract)')
         setProgress(100)
         setMode('hasil')
       } finally {
@@ -242,6 +341,8 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
     setKeyakinanNik(null)
     setPotonganNik(null)
     setPotonganNama(null)
+    setPeringatanFoto(null)
+    setMesinBaca('')
     setMode('pilih')
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
@@ -316,8 +417,8 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
           </div>
 
           <p className="text-[11px] text-gray-600 text-center leading-snug">
-            Masukkan seluruh KTP ke dalam kotak putih. Baris NIK ke garis kuning, baris Nama ke garis biru.
-            Jangan sampai ada pantulan cahaya.
+            Letakkan KTP di meja, masukkan seluruh kartu ke dalam kotak putih (baris NIK ke garis kuning,
+            baris Nama ke garis biru), lalu tahan HP dengan mantap. Hindari pantulan cahaya.
           </p>
 
           {error && <p className="text-xs text-red-600 text-center">{error}</p>}
@@ -354,6 +455,12 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
               ? 'Foto siap dibaca: mesin memotong baris NIK (garis kuning) & baris Nama (garis biru).'
               : 'Foto dari galeri: mesin membaca baris NIK & Nama pada posisi yang sama seperti di kotak kamera. Kalau hasilnya salah, foto ulang lewat kamera supaya KTP pas di kotak.'}
           </p>
+
+          {peringatanFoto && !loading && (
+            <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-300 rounded-md px-2 py-1.5 leading-snug">
+              ⚠️ {peringatanFoto}
+            </p>
+          )}
 
           {error && <p className="text-xs text-red-600 text-center">{error}</p>}
 
@@ -400,6 +507,16 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
               <b>Hasil baca mesin (hanya Nama &amp; NIK) — cek dulu sebelum dipakai.</b> Huruf/angka
               yang salah bisa langsung dibetulkan di kolom di bawah.
             </p>
+
+            {mesinBaca && (
+              <p className="text-[10px] text-gray-600 leading-snug">Dibaca dengan: {mesinBaca}</p>
+            )}
+
+            {peringatanFoto && (
+              <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-300 rounded px-2 py-1.5 leading-snug">
+                ⚠️ {peringatanFoto}
+              </p>
+            )}
 
             <div>
               <label className="block text-[10px] font-medium text-gray-700 mb-0.5">Nama</label>

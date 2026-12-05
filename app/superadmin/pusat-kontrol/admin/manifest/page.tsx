@@ -535,6 +535,7 @@ function ManifestSuperadminContent() {
                 nomorHalaman={pageIdx + 1}
                 jumlahHalaman={halamanData.length}
                 mulaiNo={pageIdx * barisPerHalaman + 1}
+                tampilkanNik
               />
             </div>
           ))}

@@ -261,8 +261,9 @@ export function BlokCetakManifest({
   jumlahHalaman: number
   mulaiNo: number
   /**
-   * Cetak kolom NIK (tersamar 1234XXXX9012XXXX). Dipakai HANYA oleh laporan
-   * manifest Syahbandar; manifest petugas/admin tetap tanpa kolom NIK.
+   * Cetak kolom NIK (tersamar 1234XXXX9012XXXX). Sejak 5 Des 2026 dipakai
+   * SEMUA laporan manifest (Syahbandar, Petugas, dan Admin Utama) — permintaan
+   * pemilik. Yang dicetak selalu versi tersamar dari database, bukan NIK utuh.
    */
   tampilkanNik?: boolean
 }) {
