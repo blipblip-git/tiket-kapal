@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile } from '@/lib/supabase'
 import { formatJam } from '@/lib/periode'
+import { maskNikLayar } from '@/lib/nik'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 type Penumpang = {
@@ -82,7 +83,8 @@ function DaftarPenumpangContent() {
         list.push({
           id: p.id,
           nama: p.nama_penumpang,
-          nik: p.nik,
+          // NIK tidak pernah ditampilkan mentah: 4 digit depan & belakang saja.
+          nik: maskNikLayar(p.nik) || '-',
           nomor_hp: p.nomor_hp || '-',
           kursi: k?.nomor_kursi || '-',
           kanal: p.kanal,

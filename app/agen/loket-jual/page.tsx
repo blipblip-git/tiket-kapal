@@ -11,6 +11,7 @@ import SpinTombol from '@/components/SpinTombol'
 import PeringatanModal from '@/components/PeringatanModal'
 import { keJudul } from '@/lib/teks'
 import { bersihkanNik, nikTersamar, pesanNikTidakValid, pesanNomorHpWajib } from '@/lib/nik'
+import { simpanNikUtuh } from '@/lib/nikSimpan'
 
 type ProfileAgen = Profile & {
   nomor_hp?: string
@@ -351,12 +352,16 @@ function LoketJualAgenContent() {
 
       const pesananData: any[] = []
       const kunciList: { nomor_kursi: string; pesanan_id: string }[] = []
+      // NIK utuh (16 digit) ditulis ke tabel tertutup pesanan_nik setelah baris
+      // pesanan tersimpan. Kolom pesanan.nik tetap versi TERSAMAR.
+      const nikList: { id: string; nik: string }[] = []
 
       penumpangList.forEach((p, idx) => {
         const indukId = generateUuid()
         const namaRapi = keJudul(p.nama);
         const nomorKursi = kursiList.find((k) => k.id === kursiDipilih[idx])?.nomor_kursi
         if (nomorKursi) kunciList.push({ nomor_kursi: String(nomorKursi), pesanan_id: indukId })
+        if (p.nik) nikList.push({ id: indukId, nik: p.nik })
 
         pesananData.push({
           id: indukId,
@@ -443,6 +448,9 @@ function LoketJualAgenContent() {
         .from('kursi')
         .update({ status: 'terisi' })
         .in('id', kursiDipilih)
+
+      // NIK utuh disimpan setelah pesanan ada (tabel tertutup, RPC security definer).
+      await simpanNikUtuh(nikList)
 
       const insertedDewasa = inserted.filter((p) => !p.is_balita)
       const pembayaranData = insertedDewasa.map((p) => ({

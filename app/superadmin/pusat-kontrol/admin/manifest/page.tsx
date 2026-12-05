@@ -505,7 +505,7 @@ function ManifestSuperadminContent() {
 
             <div className="flex-1 overflow-y-auto w-full">
               <div className="max-w-md mx-auto">
-                <TabelManifestLayar baris={dataUrut} />
+                <TabelManifestLayar baris={dataUrut} bolehLihatNik={profile?.role === 'superadmin'} />
               </div>
             </div>
 

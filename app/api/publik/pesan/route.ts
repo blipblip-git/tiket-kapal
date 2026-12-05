@@ -12,6 +12,7 @@ import { biayaAdminPenyewa } from '@/lib/payment/biayaAdmin'
 import { sudahBerangkat } from '@/lib/hariIni'
 import { varianNomorHp } from '@/lib/nomorHp'
 import { keJudul } from '@/lib/teks'
+import { maskNikLayar } from '@/lib/nik'
 
 const BATAS = 20
 const JENDELA = 10 * 60 * 1000
@@ -26,13 +27,8 @@ const BATAS_PENDING_PER_HP = Math.max(1, Number(process.env.BATAS_PENDING_PER_HP
 
 type PenumpangMasuk = { nama?: unknown; nik?: unknown; jenis_kelamin?: unknown; balita?: unknown }
 
-
-// NIK disimpan tersamar seperti alur lama (hanya 4 digit terakhir).
-const maskNik = (nik: string) => {
-  const bersih = String(nik || '').replace(/\D/g, '')
-  if (bersih.length !== 16) return bersih
-  return `****************${bersih.slice(-4)}`
-}
+// NIK disimpan TERSAMAR di kolom pesanan.nik (4 depan & 4 belakang) dan UTUH
+// (16 digit) di tabel tertutup public.pesanan_nik — lihat supabase/nik-aman.sql.
 
 const ALFABET_KODE = 'ABCDEFGHIJKLMNPQRSTUVWXYZ0123456789'
 
@@ -85,7 +81,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Kursi yang dipilih tidak boleh dobel.' }, { status: 400 })
   }
 
-  let dataPenumpang: { nama: string; nik: string; jenis_kelamin: string; balita: string[] }[]
+  let dataPenumpang: { nama: string; nik: string; nikUtuh: string; jenis_kelamin: string; balita: string[] }[]
   try {
     dataPenumpang = penumpang.map((p, i) => {
       const nama = String(p?.nama || '').trim()
@@ -102,7 +98,7 @@ export async function POST(request: Request) {
       }
       if (balita.length > 4) throw new Error(`Balita penumpang #${i + 1} terlalu banyak.`)
 
-      return { nama: keJudul(nama), nik: maskNik(nik), jenis_kelamin: jenisKelamin, balita }
+      return { nama: keJudul(nama), nik: maskNikLayar(nik), nikUtuh: nik, jenis_kelamin: jenisKelamin, balita }
     })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 400 })
@@ -201,10 +197,14 @@ export async function POST(request: Request) {
     const waktuExpired = new Date(sekarang.getTime() + 15 * 60 * 1000).toISOString()
     const rows: any[] = []
     const daftarKunci: { nomor_kursi: string; pesanan_id: string }[] = []
+    // NIK utuh disimpan terpisah di tabel tertutup setelah pesanan tersimpan.
+    const daftarNik: { pesanan_id: string; nik: string }[] = []
 
     dataPenumpang.forEach((p, idx) => {
       const kursiId = kursiIds[idx]
       const indukId = crypto.randomUUID()
+
+      if (p.nikUtuh) daftarNik.push({ pesanan_id: indukId, nik: p.nikUtuh })
 
       rows.push({
         id: indukId,
@@ -275,6 +275,13 @@ export async function POST(request: Request) {
     if (errInsert) {
       await lepasKunciKursi(admin, daftarKunci.map((d) => d.pesanan_id))
       throw new Error('Gagal menyimpan pesanan: ' + errInsert.message)
+    }
+
+    // NIK utuh -> tabel tertutup (hanya service role yang bisa membacanya).
+    // Gagal di sini TIDAK membatalkan pesanan: NIK tersamar tetap tersimpan.
+    if (daftarNik.length > 0) {
+      const { error: errNik } = await admin.from('pesanan_nik').insert(daftarNik)
+      if (errNik) console.error('Gagal simpan NIK utuh:', errNik.message)
     }
 
     catatPermintaan(kunci, JENDELA)

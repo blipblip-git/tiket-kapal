@@ -28,6 +28,7 @@ import {
   type KepalaManifest,
 } from '@/components/ManifestPenumpang'
 import { ambilManifestJadwal, keDaftarManifest, petaNamaOperator } from '@/lib/manifest'
+import { useApakahSuperadmin } from '@/lib/useSuperadmin'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 // Satu baris manifest = satu keberangkatan (jam + kapal + rute).
@@ -70,6 +71,8 @@ export default function ManifestKeberangkatan({ lokasi, operatorId, judul, subju
   const [loading, setLoading] = useState(true)
   const [galat, setGalat] = useState('')
   const [expandedKunci, setExpandedKunci] = useState<string | null>(null)
+  // Tombol "Lihat NIK Asli" hanya untuk Superadmin (server tetap memeriksa ulang).
+  const bolehLihatNik = useApakahSuperadmin()
 
   useEffect(() => {
     async function fetchData() {
@@ -406,7 +409,7 @@ export default function ManifestKeberangkatan({ lokasi, operatorId, judul, subju
 
             <div className="flex-1 overflow-y-auto w-full">
               <div className="max-w-md mx-auto">
-                <TabelManifestLayar baris={dataUrut} />
+                <TabelManifestLayar baris={dataUrut} bolehLihatNik={bolehLihatNik} />
               </div>
             </div>
 

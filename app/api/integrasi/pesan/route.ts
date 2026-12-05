@@ -20,15 +20,13 @@ import { wajibApiKey, catatIntegrasi, jadwalMilikTenant } from '@/lib/integrasiA
 import { sudahBerangkat } from '@/lib/hariIni'
 import { kunciKursi, lepasKunciKursi, lepasKunciKedaluwarsa, nomorKursiTerpakai } from '@/lib/segmen'
 import { keJudul } from '@/lib/teks'
+import { maskNikLayar } from '@/lib/nik'
 
 const MAKS_PENUMPANG = 8
 
 
-const maskNik = (nik: string) => {
-  const bersih = String(nik || '').replace(/\D/g, '')
-  if (bersih.length !== 16) return bersih
-  return `****************${bersih.slice(-4)}`
-}
+// NIK: kolom `pesanan.nik` menyimpan versi TERSAMAR (4 depan & 4 belakang),
+// NIK utuh 16 digit disimpan di tabel tertutup public.pesanan_nik.
 
 const ALFABET_KODE = 'ABCDEFGHIJKLMNPQRSTUVWXYZ0123456789'
 
@@ -73,7 +71,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Nomor HP tidak valid.' }, { status: 400 })
   }
 
-  let dataPenumpang: { nama: string; nik: string; jenis_kelamin: string | null; balita: string[] }[]
+  let dataPenumpang: { nama: string; nik: string; nikUtuh: string; jenis_kelamin: string | null; balita: string[] }[]
   try {
     dataPenumpang = penumpang.map((p, i) => {
       const nama = String(p?.nama || '').trim()
@@ -90,7 +88,13 @@ export async function POST(request: Request) {
       }
       if (balita.length > 4) throw new Error(`Balita penumpang #${i + 1} terlalu banyak.`)
 
-      return { nama: keJudul(nama), nik: maskNik(nik), jenis_kelamin: jenisKelamin || null, balita }
+      return {
+        nama: keJudul(nama),
+        nik: maskNikLayar(nik),
+        nikUtuh: nik,
+        jenis_kelamin: jenisKelamin || null,
+        balita,
+      }
     })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 400 })
@@ -154,12 +158,15 @@ export async function POST(request: Request) {
     const rows: any[] = []
     const ringkas: any[] = []
     const idDewasa: string[] = []
+    // NIK utuh disimpan terpisah di tabel tertutup setelah pesanan tersimpan.
+    const daftarNik: { pesanan_id: string; nik: string }[] = []
 
     dataPenumpang.forEach((p, idx) => {
       const kursiId = kursiIds[idx]
       const indukId = crypto.randomUUID()
       const kode = kodeAcak('TKT')
       idDewasa.push(indukId)
+      if (p.nikUtuh) daftarNik.push({ pesanan_id: indukId, nik: p.nikUtuh })
 
       rows.push({
         id: indukId,
@@ -233,6 +240,12 @@ export async function POST(request: Request) {
     if (errInsert) {
       await lepasKunciKursi(admin, daftarKunci.map((d) => d.pesanan_id))
       throw new Error('Gagal menyimpan pesanan: ' + errInsert.message)
+    }
+
+    // NIK utuh -> tabel tertutup (hanya service role yang bisa membacanya).
+    if (daftarNik.length > 0) {
+      const { error: errNik } = await admin.from('pesanan_nik').insert(daftarNik)
+      if (errNik) console.error('Gagal simpan NIK utuh:', errNik.message)
     }
 
     if (sudahDibayar) {

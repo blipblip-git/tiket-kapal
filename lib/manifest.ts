@@ -42,6 +42,10 @@ export function keBarisManifest(p: any): BarisManifest {
     induk_id: p.induk_id ? String(p.induk_id) : null,
     grup_transaksi_id: p.grup_transaksi_id ? String(p.grup_transaksi_id) : null,
     waktu_boarding: p.waktu_boarding || null,
+    // NIK dari RPC manifest SUDAH tersamar (database yang menyamarkan).
+    // Database lama/demo yang belum punya kolom ini -> null, ditampilkan "-".
+    nik: p.nik ? String(p.nik) : null,
+    nik_cetak: p.nik_cetak ? String(p.nik_cetak) : null,
   }
 }
 

@@ -18,6 +18,8 @@
 // teks jabatan) supaya formulirnya rapi.
 
 import { formatNomorHalaman } from '@/lib/laporanCetak'
+import { maskNikLayar, maskNikCetak } from '@/lib/nik'
+import TombolNikAsli from '@/components/TombolNikAsli'
 
 /** Teks jabatan di bawah garis tanda tangan; juga jadi patokan panjang garis. */
 const JABATAN_TTD = 'Petugas Syahbandar / KSOP'
@@ -34,7 +36,15 @@ export type BarisManifest = {
   induk_id: string | null
   grup_transaksi_id: string | null
   waktu_boarding: string | null
+  /**
+   * NIK versi TERSAMAR LAYAR (1234XXXXXXXX9012) dari RPC manifest.
+   * NIK mentah tidak pernah sampai ke browser — lihat supabase/nik-aman.sql.
+   */
+  nik: string | null
+  /** NIK versi TERSAMAR CETAK (1234XXXX9012XXXX) untuk laporan Syahbandar. */
+  nik_cetak: string | null
 }
+
 
 export type KepalaManifest = {
   jam: string
@@ -66,6 +76,17 @@ export function nomorTiketManifest(baris: BarisManifest): string {
 export function nomorTeleponManifest(baris: BarisManifest): string {
   const hp = String(baris.nomor_hp || '').trim()
   return hp || '-'
+}
+
+/**
+ * NIK untuk kolom CETAK laporan manifest Syahbandar: 1234XXXX9012XXXX.
+ * Nilai `nik_cetak` dari RPC sudah tersamar di database (aman); kalau database
+ * lama belum mengirimnya, disamarkan di sini dari `nik` yang tersedia.
+ */
+export function nikCetakManifest(baris: BarisManifest): string {
+  const dariRpc = String(baris.nik_cetak || '').trim()
+  if (dariRpc) return dariRpc
+  return maskNikCetak(baris.nik) || '-'
 }
 
 /**
@@ -157,8 +178,18 @@ export function urutkanManifest(baris: BarisManifest[]): BarisManifest[] {
   return grupArray.flat()
 }
 
-/** Tabel manifest untuk layar HP (6 kolom, termasuk jam scan tiket). */
-export function TabelManifestLayar({ baris }: { baris: BarisManifest[] }) {
+/**
+ * Tabel manifest untuk layar HP (7 kolom, termasuk jam scan tiket).
+ * Kolom NIK SELALU tersamar. Tombol "Lihat NIK Asli" hanya dirender untuk
+ * Superadmin (`bolehLihatNik`), dan server tetap memeriksa ulang izinnya.
+ */
+export function TabelManifestLayar({
+  baris,
+  bolehLihatNik = false,
+}: {
+  baris: BarisManifest[]
+  bolehLihatNik?: boolean
+}) {
   // Nomor tiket tampil utuh (mis. TKT-1796014938212-L0-77); kalau layar
   // terlalu sempit tabel bisa digeser mendatar, bukan dipotong.
   return (
@@ -169,6 +200,7 @@ export function TabelManifestLayar({ baris }: { baris: BarisManifest[] }) {
             <th className="px-1 py-3 text-[10px] font-bold" style={{ width: '28px' }}>No</th>
             <th className="px-1 py-3 text-[10px] font-bold text-left">Nama</th>
             <th className="px-1 py-3 text-[10px] font-bold" style={{ width: '34px' }}>L/P/B</th>
+            <th className="px-1 py-3 text-[10px] font-bold">NIK</th>
             <th className="px-1 py-3 text-[10px] font-bold">No Tiket</th>
             <th className="px-1 py-3 text-[10px] font-bold">No Telp</th>
             <th className="px-1 py-3 text-[10px] font-bold" style={{ width: '44px' }}>Scan</th>
@@ -177,7 +209,7 @@ export function TabelManifestLayar({ baris }: { baris: BarisManifest[] }) {
         <tbody className="bg-white divide-y divide-gray-100">
           {baris.length === 0 ? (
             <tr>
-              <td colSpan={6} className="px-4 py-6 text-center text-gray-400 italic text-xs">
+              <td colSpan={7} className="px-4 py-6 text-center text-gray-400 italic text-xs">
                 Belum ada penumpang.
               </td>
             </tr>
@@ -187,6 +219,10 @@ export function TabelManifestLayar({ baris }: { baris: BarisManifest[] }) {
                 <td className="px-1 py-3 text-[11px]">{idx + 1}</td>
                 <td className="px-1 py-3 text-[11px] font-bold text-left break-words">{p.nama}</td>
                 <td className="px-1 py-3 text-[11px] font-bold">{labelKelamin(p)}</td>
+                <td className="px-1 py-3 text-[10px] whitespace-nowrap font-mono">
+                  {maskNikLayar(p.nik) || '-'}
+                  {bolehLihatNik && p.nik && <TombolNikAsli pesananId={p.id} nama={p.nama} />}
+                </td>
                 <td className="px-1 py-3 text-[9px] whitespace-nowrap">{nomorTiketManifest(p)}</td>
                 <td className="px-1 py-3 text-[10px] whitespace-nowrap">{nomorTeleponManifest(p)}</td>
                 <td className="px-1 py-3 text-[10px] whitespace-nowrap">{jamScanManifest(p)}</td>
@@ -198,6 +234,7 @@ export function TabelManifestLayar({ baris }: { baris: BarisManifest[] }) {
     </div>
   )
 }
+
 
 /** Satu halaman manifest versi cetak (A4). Dipakai di dalam `.page-break`. */
 export function BlokCetakManifest({
@@ -211,6 +248,7 @@ export function BlokCetakManifest({
   nomorHalaman,
   jumlahHalaman,
   mulaiNo,
+  tampilkanNik = false,
 }: {
   kepala: KepalaManifest
   halaman: BarisManifest[]
@@ -222,7 +260,13 @@ export function BlokCetakManifest({
   nomorHalaman: number
   jumlahHalaman: number
   mulaiNo: number
+  /**
+   * Cetak kolom NIK (tersamar 1234XXXX9012XXXX). Dipakai HANYA oleh laporan
+   * manifest Syahbandar; manifest petugas/admin tetap tanpa kolom NIK.
+   */
+  tampilkanNik?: boolean
 }) {
+  const jumlahKolom = tampilkanNik ? 7 : 6
   const barisTerakhir = nomorHalaman === jumlahHalaman
   const abk = formatDaftarAbk(kepala.nama_abk)
   const belumDiisi = Math.max(totalDewasa - totalDewasaP - totalDewasaL, 0)
@@ -278,6 +322,9 @@ export function BlokCetakManifest({
             <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '40px' }}>NO</th>
             <th className="border border-gray-400 px-2 py-2 text-center">NAMA</th>
             <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '50px' }}>L/P/B</th>
+            {tampilkanNik && (
+              <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '110px' }}>NIK</th>
+            )}
             <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '32%' }}>NO TIKET</th>
             <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '105px' }}>NO TELP</th>
             <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '70px' }}>SCAN TIKET</th>
@@ -286,7 +333,7 @@ export function BlokCetakManifest({
         <tbody>
           {halaman.length === 0 && (
             <tr>
-              <td colSpan={6} className="border border-gray-400 px-2 py-2 text-center text-gray-600">
+              <td colSpan={jumlahKolom} className="border border-gray-400 px-2 py-2 text-center text-gray-600">
                 Belum ada penumpang pada jam ini.
               </td>
             </tr>
@@ -296,6 +343,11 @@ export function BlokCetakManifest({
               <td className="border border-gray-400 px-2 py-1 text-center">{mulaiNo + idx}</td>
               <td className="border border-gray-400 px-2 py-1 font-bold text-left">{p.nama}</td>
               <td className="border border-gray-400 px-2 py-1 text-center">{labelKelamin(p)}</td>
+              {tampilkanNik && (
+                <td className="border border-gray-400 px-2 py-1 text-center" style={{ whiteSpace: 'nowrap', fontSize: '10px' }}>
+                  {nikCetakManifest(p)}
+                </td>
+              )}
               <td className="border border-gray-400 px-2 py-1 text-center" style={{ whiteSpace: 'nowrap', fontSize: '10px' }}>{nomorTiketManifest(p)}</td>
               <td className="border border-gray-400 px-2 py-1 text-center" style={{ whiteSpace: 'nowrap', fontSize: '10px' }}>{nomorTeleponManifest(p)}</td>
               <td className="border border-gray-400 px-2 py-1 text-center" style={{ whiteSpace: 'nowrap', fontSize: '10px' }}>{jamScanManifest(p)}</td>
@@ -306,7 +358,7 @@ export function BlokCetakManifest({
             <tr className="font-bold bg-gray-300 text-center text-gray-900">
               <td colSpan={2} className="border border-gray-400 px-2 py-1 text-center">TOTAL PENUMPANG</td>
               <td className="border border-gray-400 px-2 py-1 text-center">{total}</td>
-              <td colSpan={3} className="border border-gray-400 px-2 py-1 text-center">
+              <td colSpan={jumlahKolom - 3} className="border border-gray-400 px-2 py-1 text-center">
                 Dewasa {totalDewasa} + Balita {totalBalita}
               </td>
             </tr>

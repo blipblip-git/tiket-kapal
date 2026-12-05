@@ -11,6 +11,7 @@ import {
   type Profile
 } from '@/lib/supabase'
 import { feePesananAda, feePlatformBaris } from '@/lib/fee'
+import { maskNikLayar } from '@/lib/nik'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
 import { buatRekap, susunWorkbook, workbookKeBerkas } from '@/lib/backupExcel'
 import {
@@ -232,7 +233,9 @@ function buatBarisExcel(data: DataTenant, namaPerusahaan: string, kolomPerusahaa
     return tambah({
       'Kode Tiket': p.kode_tiket ?? '',
       'Nama Penumpang': p.nama_penumpang ?? '',
-      NIK: p.nik ?? '',
+      // NIK selalu versi TERSAMAR (4 depan & 4 belakang), walau file backup
+      // diunduh pemilik/penyewa. NIK utuh tidak pernah ikut terunduh.
+      NIK: maskNikLayar(p.nik),
       'No HP': p.nomor_hp ?? '',
       Rute: j ? `${j.rute_asal || ''} - ${j.rute_tujuan || ''}` : '',
       Tanggal: j?.tanggal ?? '',

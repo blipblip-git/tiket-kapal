@@ -1,12 +1,25 @@
 'use client'
 
 import { useEffect, useState, Suspense } from 'react'
+import dynamic from 'next/dynamic'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { fetchPublik } from '@/lib/publikFetch'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import { keJudul } from '@/lib/teks'
+import { bersihkanNik } from '@/lib/nik'
+
+// Panel Scan KTP dimuat BELAKANGAN (bukan ikut bundle awal): mesin OCR
+// (tesseract.js) dan kamera (react-webcam) berat, sedangkan pembeli yang
+// mengetik NIK manual tidak perlu mengunduhnya. Panel baru diambil saat
+// tombol "📸 Scan KTP" ditekan.
+const KtpScanner = dynamic(() => import('@/components/KtpScanner'), {
+  ssr: false,
+  loading: () => (
+    <p className="py-4 text-center text-xs text-gray-500">Menyiapkan kamera & mesin baca KTP...</p>
+  ),
+})
 
 type Kursi = {
   id: string
@@ -22,11 +35,9 @@ type Penumpang = {
 }
 
 
-const maskNik = (nik: string) => {
-  if (!nik || nik.length !== 16) return nik;
-  return nik.slice(0, 4) + '********' + nik.slice(12);
-}
-
+// Catatan: /form dipakai PEMBELI (bukan petugas), jadi NIK di sini WAJIB dan
+// tidak pernah ditampilkan tersamar di layar pembeli — pembeli sedang mengisi
+// KTP-nya sendiri. Yang tersamar adalah tampilan di sisi petugas/laporan.
 function LayarMemuat({ teks }: { teks: string }) {
   return (
     <MemuatPenuh teks={teks} />
@@ -47,6 +58,10 @@ function FormContent() {
 
   const [penumpangList, setPenumpangList] = useState<Penumpang[]>([])
   const [noHp, setNoHp] = useState('')
+  // Panel "Scan KTP" yang sedang terbuka (indeks penumpang). Pembeli bisa
+  // memotret KTP-nya supaya Nama & NIK terisi otomatis, lalu mengoreksi bila
+  // ada yang salah baca.
+  const [showScannerIndex, setShowScannerIndex] = useState<number | null>(null)
 
   // Dua jenis kesalahan dibedakan supaya isian pembeli tidak pernah hilang:
   // - `error`      : jadwal/kursi gagal dimuat -> form memang tidak bisa dipakai.
@@ -103,6 +118,30 @@ function FormContent() {
     const baru = [...penumpangList]
     baru[idx] = { ...baru[idx], [field]: nilai }
     setPenumpangList(baru)
+  }
+
+  /**
+   * Hasil "Scan KTP" (components/KtpScanner): Nama & NIK penumpang yang
+   * panelnya sedang terbuka. Keduanya diubah dalam SATU setPenumpangList —
+   * kalau dipanggil dua kali berturut-turut, perubahan nama bisa tertimpa
+   * perubahan NIK karena state lama dipakai sebagai dasar.
+   */
+  const handleKtpScanSuccess = (nama: string, nik: string) => {
+    if (showScannerIndex === null) return
+    const idx = showScannerIndex
+    const baru = [...penumpangList]
+    const lama = baru[idx]
+    if (!lama) {
+      setShowScannerIndex(null)
+      return
+    }
+    baru[idx] = {
+      ...lama,
+      nama: nama ? keJudul(nama) : lama.nama,
+      nik: bersihkanNik(nik) || lama.nik,
+    }
+    setPenumpangList(baru)
+    setShowScannerIndex(null)
   }
 
   const toggleBalita = (idx: number) => {
@@ -258,7 +297,32 @@ function FormContent() {
                   Penumpang #{idx + 1} 
                   {kursiList[idx] && <span className="text-sm font-normal text-gray-500 ml-2">(Kursi {kursiList[idx].nomor_kursi})</span>}
                 </p>
+                {showScannerIndex !== idx && (
+                  <button
+                    type="button"
+                    onClick={() => setShowScannerIndex(idx)}
+                    className="text-[10px] sm:text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded hover:bg-blue-200 font-bold"
+                  >
+                    📸 Scan KTP
+                  </button>
+                )}
               </div>
+
+              {/* Scan KTP: foto kartu -> Nama & NIK terisi otomatis.
+                  Foto TIDAK dikirim ke server; hasil bacanya tetap bisa
+                  dikoreksi sebelum lanjut ke pembayaran. */}
+              {showScannerIndex === idx && (
+                <div className="mb-3">
+                  <KtpScanner onScanSuccess={handleKtpScanSuccess} />
+                  <button
+                    type="button"
+                    onClick={() => setShowScannerIndex(null)}
+                    className="mt-1 text-[10px] sm:text-xs text-gray-600 hover:underline"
+                  >
+                    Tutup panel scan
+                  </button>
+                </div>
+              )}
 
               <div className="space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

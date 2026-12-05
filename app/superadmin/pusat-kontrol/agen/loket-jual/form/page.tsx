@@ -8,6 +8,7 @@ import MemuatPenuh from '@/components/MemuatPenuh'
 import PeringatanModal from '@/components/PeringatanModal'
 import { keJudul } from '@/lib/teks'
 import { bersihkanNik, nikTersamar, pesanNikTidakValid, pesanNomorHpWajib } from '@/lib/nik'
+import { simpanNikUtuh } from '@/lib/nikSimpan'
 
 type Kursi = {
   id: string
@@ -187,12 +188,16 @@ function FormAgenSuperadminContent() {
       const identitasPenjual = profile.nomor_hp || profile.email || profile.nama
 
       const pesananPayload: any[] = []
+      // NIK utuh (16 digit) ditulis ke tabel tertutup pesanan_nik setelah baris
+      // pesanan tersimpan. Kolom pesanan.nik tetap versi TERSAMAR.
+      const nikList: { id: string; nik: string }[] = []
 
       penumpangList.forEach((p, idx) => {
         const kursiId = kursiList[idx]?.id
         if (!kursiId) throw new Error(`Kursi untuk penumpang #${idx + 1} tidak ditemukan.`)
 
         const indukId = crypto.randomUUID()
+        if (p.nik) nikList.push({ id: indukId, nik: p.nik })
 
         // DEWASA
         pesananPayload.push({
@@ -248,6 +253,9 @@ function FormAgenSuperadminContent() {
         .select()
 
       if (errPesanan) throw errPesanan
+
+      // NIK utuh disimpan setelah pesanan ada (tabel tertutup, RPC security definer).
+      await simpanNikUtuh(nikList)
 
       if (insertedPesanan && insertedPesanan.length > 0) {
         const idList = insertedPesanan.map(p => p.id).join(',')
