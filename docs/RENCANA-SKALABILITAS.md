@@ -443,6 +443,11 @@ Semua ini harus benar **sekaligus**:
 
 ## 7. Butir lain yang masih menggantung (di luar skala kapal)
 
+- [ ] **Laporan kas vs pendapatan diakui (kartu tiket belum jatuh tempo)** — belum ada.
+  Semua laporan menghitung per `jadwal.tanggal`, tidak ada yang memakai `pesanan.waktu_bayar`,
+  sehingga uang yang diterima hari ini untuk keberangkatan besok/lusa tidak terlihat di
+  laporan hari ini (bisa jadi bahan keributan "kok 10jt?"). Rencana lengkap, bukti angka,
+  dan TODO bertahap: `docs/RENCANA-LAPORAN-KAS.md`.
 - [ ] **Data rute Tanjung Batu → Tarakan**: template produksi `hari_operasi` hanya
   `selasa, kamis, sabtu` sehingga rute tidak muncul di hari lain (bukan bug kode).
   Perlu keputusan pemilik: jadikan 7 hari atau biarkan 3 hari.
