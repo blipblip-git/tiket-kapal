@@ -1,136 +1,252 @@
-'use client';
+'use client'
 
-import { useState, useRef, useCallback } from 'react';
-import Webcam from 'react-webcam';
-import Tesseract from 'tesseract.js';
+// components/KtpScanner.tsx
+// Layar "Scan KTP" (agen & petugas loket): foto KTP -> nama & NIK terisi.
+//
+// Cara kerja (diperbarui 5 Des 2026 — hasil OCR lama sering salah baca):
+//  1. Kamera dibingkai sesuai ukuran KTP (85,6 : 54) supaya pengguna tahu
+//     batas kartu. Kotak bingkai itu ikut diukur, lalu dipakai memotong foto.
+//  2. Saat memproses, NIK dan NAMA TIDAK dibaca dari seluruh foto sekaligus.
+//     Potongan baris NIK diperbesar, dijadikan abu-abu, kontrasnya direnggangkan,
+//     lalu ditegaskan dengan Sauvola (ambang lokal) supaya angka yang tipis
+//     tetap terbaca. Semua itu dilakukan di <canvas>, tanpa unggah ke server.
+//  3. NIK dibaca dua variasi (tegas & lembut) + sekali dari seluruh kartu,
+//     lalu dipilih kandidat terbaik yang susunannya wajar (lihat lib/ocrKtp).
+//  4. Hasil selalu bisa dikoreksi; potongan baris NIK ditampilkan sebagai
+//     pratinjau supaya pengguna bisa menilai sendiri benar/salah bacanya.
+//
+// Catatan: NIK tetap OPSIONAL untuk penjualan offline (lib/nik.ts) dan yang
+// disimpan ke database hanya 4 digit terakhir — tapi mesin ini tetap membaca
+// 16 digit karena kolom NIK di layar kasir menampilkan angka lengkap.
+
+import { useCallback, useRef, useState } from 'react'
+import Webcam from 'react-webcam'
+import Tesseract from 'tesseract.js'
+import { bersihkanNik, pesanNikTidakValid } from '@/lib/nik'
+import {
+  WILAYAH_NAMA,
+  WILAYAH_NIK,
+  ekstrakNama,
+  hitungSkala,
+  kandidatNik,
+  kanvasKeDataUrl,
+  kotakDiDalam,
+  muatGambar,
+  pesanNikTidakWajar,
+  pilihNik,
+  siapkanPotongan,
+  type Kotak,
+} from '@/lib/ocrKtp'
 
 interface KtpScannerProps {
-  onScanSuccess: (nama: string, nik: string) => void;
+  onScanSuccess: (nama: string, nik: string) => void
 }
 
-export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
-  const [mode, setMode] = useState<'pilih' | 'kamera' | 'review' | 'hasil'>('pilih');
-  const [image, setImage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [error, setError] = useState('');
-  
-  // State untuk hasil OCR yang bisa diedit
-  const [hasilNama, setHasilNama] = useState('');
-  const [hasilNik, setHasilNik] = useState('');
+type Tahap = 'pilih' | 'kamera' | 'review' | 'hasil'
 
-  const webcamRef = useRef<Webcam>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
+  const [mode, setMode] = useState<Tahap>('pilih')
+  const [image, setImage] = useState<string | null>(null)
+  const [kartu, setKartu] = useState<Kotak | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [tahap, setTahap] = useState('')
+  const [progress, setProgress] = useState(0)
+  const [error, setError] = useState('')
+
+  // Hasil OCR yang bisa diedit
+  const [hasilNama, setHasilNama] = useState('')
+  const [hasilNik, setHasilNik] = useState('')
+  const [keyakinanNik, setKeyakinanNik] = useState<number | null>(null)
+  const [potonganNik, setPotonganNik] = useState<string | null>(null)
+
+  const webcamRef = useRef<Webcam>(null)
+  const bingkaiRef = useRef<HTMLDivElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  /**
+   * Ukuran bingkai di layar -> kotak piksel di dalam foto.
+   * getScreenshot() menghasilkan gambar seukuran video asli, sedangkan bingkai
+   * diukur dalam piksel layar, jadi keduanya harus dikalikan skala yang sama.
+   */
+  const ukurKotakKartu = useCallback((): Kotak | null => {
+    const video = webcamRef.current?.video
+    const bingkai = bingkaiRef.current
+    if (!video || !bingkai) return null
+
+    const kotakVideo = video.getBoundingClientRect()
+    const kotakBingkai = bingkai.getBoundingClientRect()
+    if (kotakVideo.width < 8 || kotakVideo.height < 8 || kotakBingkai.width < 8) return null
+
+    const lebarAsli = video.videoWidth || kotakVideo.width
+    const tinggiAsli = video.videoHeight || kotakVideo.height
+    const skala = lebarAsli / kotakVideo.width
+
+    const x = Math.max(0, (kotakBingkai.left - kotakVideo.left) * skala)
+    const y = Math.max(0, (kotakBingkai.top - kotakVideo.top) * skala)
+    const lebar = Math.min(lebarAsli - x, kotakBingkai.width * skala)
+    const tinggi = Math.min(tinggiAsli - y, kotakBingkai.height * skala)
+    if (lebar < 80 || tinggi < 40) return null
+
+    return { x, y, lebar, tinggi }
+  }, [])
 
   const capture = useCallback(() => {
-    const imageSrc = webcamRef.current?.getScreenshot();
-    if (imageSrc) {
-      setImage(imageSrc);
-      setMode('review');
+    const kotak = ukurKotakKartu()
+    const gambar = webcamRef.current?.getScreenshot()
+    if (!gambar) {
+      setError('Kamera belum siap. Tunggu sebentar lalu tekan Ambil Gambar lagi.')
+      return
     }
-  }, [webcamRef]);
+    setKartu(kotak)
+    setImage(gambar)
+    setError('')
+    setMode('review')
+  }, [ukurKotakKartu])
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setImage(event.target?.result as string);
-        setMode('review');
-        setError('');
-      };
-      reader.readAsDataURL(file);
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      setImage((event.target?.result as string) || null)
+      // Foto dari galeri tidak punya bingkai: seluruh gambar dianggap kartu.
+      setKartu(null)
+      setError('')
+      setMode('review')
     }
-  };
+    reader.readAsDataURL(file)
+  }
 
-  const processImage = async () => {
-    if (!image) return;
-    setLoading(true);
-    setError('');
-    setProgress(0);
+  const prosesOcr = async () => {
+    if (!image) return
+    setLoading(true)
+    setError('')
+    setProgress(0)
+    setTahap('Menyiapkan mesin pembaca...')
 
     try {
-      const result = await Tesseract.recognize(image, 'ind', {
-        logger: (m) => {
-          if (m.status === 'recognizing text') {
-            setProgress(Math.round(m.progress * 100));
-          }
+      const gambar = await muatGambar(image)
+      const kotakKartu: Kotak =
+        kartu ?? { x: 0, y: 0, lebar: gambar.naturalWidth, tinggi: gambar.naturalHeight }
+      const kotakNik = kotakDiDalam(kotakKartu, WILAYAH_NIK)
+      const kotakNama = kotakDiDalam(kotakKartu, WILAYAH_NAMA)
+
+      // Dua versi potongan baris NIK: tegas (Sauvola) dan lembut (kontras saja).
+      const nikTegas = siapkanPotongan(gambar, kotakNik, {
+        skala: hitungSkala(kotakNik),
+        binar: true,
+        k: 0.18,
+      })
+      const nikLembut = siapkanPotongan(gambar, kotakNik, {
+        skala: hitungSkala(kotakNik),
+        binar: false,
+      })
+      setPotonganNik(kanvasKeDataUrl(nikTegas))
+
+      const worker = await Tesseract.createWorker('ind', Tesseract.OEM.LSTM_ONLY, {
+        logger: (pesan) => {
+          if (pesan.status === 'recognizing text') setProgress(Math.round(pesan.progress * 100))
         },
-      });
+      })
 
-      const text = result.data.text;
-      console.log('Teks Mentah OCR:', text);
+      try {
+        await worker.setParameters({
+          tessedit_char_whitelist: '0123456789',
+          tessedit_pageseg_mode: Tesseract.PSM.SINGLE_LINE,
+          preserve_interword_spaces: '0',
+        })
 
-      const textCleaned = text.replace(/[^\d\s]/g, '');
-      let nik = '';
-      const words = textCleaned.split(/\s+/);
-      let longestNum = '';
-      
-      for (const word of words) {
-        if (word.length > longestNum.length && word.length >= 10) {
-          longestNum = word;
+        setTahap('Membaca NIK (1/2)...')
+        const bacaNikTegas = await worker.recognize(nikTegas)
+
+        setTahap('Membaca NIK (2/2)...')
+        const bacaNikLembut = await worker.recognize(nikLembut)
+
+        await worker.setParameters({
+          tessedit_char_whitelist: '',
+          tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
+        })
+
+        setTahap('Membaca nama...')
+        const bacaPenuh = await worker.recognize(gambar)
+
+        const kandidat = [
+          ...kandidatNik(bacaNikTegas.data.text).map((nik) => ({
+            nik,
+            keyakinan: bacaNikTegas.data.confidence,
+          })),
+          ...kandidatNik(bacaNikLembut.data.text).map((nik) => ({
+            nik,
+            keyakinan: bacaNikLembut.data.confidence,
+          })),
+          ...kandidatNik(bacaPenuh.data.text).map((nik) => ({
+            nik,
+            keyakinan: bacaPenuh.data.confidence,
+          })),
+        ]
+        const nikTerpilih = pilihNik(kandidat)
+
+        let nama = ekstrakNama(bacaPenuh.data.text)
+        if (!nama) {
+          setTahap('Membaca nama (variasi 2)...')
+          const namaKanvas = siapkanPotongan(gambar, kotakNama, {
+            skala: hitungSkala(kotakNama, 120),
+            binar: false,
+          })
+          await worker.setParameters({
+            tessedit_char_whitelist: '',
+            tessedit_pageseg_mode: Tesseract.PSM.SINGLE_LINE,
+          })
+          const bacaNama = await worker.recognize(namaKanvas)
+          nama = ekstrakNama(bacaNama.data.text)
         }
+
+        setHasilNama(nama)
+        setHasilNik(nikTerpilih?.nik ?? '')
+        setKeyakinanNik(nikTerpilih ? nikTerpilih.keyakinan : null)
+        setProgress(100)
+        setMode('hasil')
+      } finally {
+        await worker.terminate()
       }
-
-      if (longestNum.length >= 15) {
-        nik = longestNum.substring(0, 16);
-      } else {
-        const noSpace = text.replace(/[^\d]/g, '');
-        const match = noSpace.match(/\d{16}/);
-        if (match) nik = match[0];
-      }
-
-      let nama = '';
-      const lines = text.split('\n');
-      for (let i = 0; i < lines.length; i++) {
-        let line = lines[i].toUpperCase();
-        if (line.includes('NAMA')) {
-          let extracted = line.replace(/NAMA\s*:?\s*/i, '').trim();
-          extracted = extracted.replace(/^[-—|_]+|[-—|_]+$/g, '').trim();
-          
-          if (extracted.length > 2) {
-            nama = extracted;
-            break;
-          } else if (i + 1 < lines.length) {
-            let nextLine = lines[i + 1].toUpperCase().replace(/^[-—|_]+|[-—|_]+$/g, '').trim();
-            if (nextLine.length > 2) {
-              nama = nextLine;
-              break;
-            }
-          }
-        }
-      }
-
-      setHasilNama(nama);
-      setHasilNik(nik);
-      setMode('hasil'); // Pindah ke layar preview hasil OCR
-
-    } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan saat membaca KTP.');
+    } catch (err) {
+      const pesan = err instanceof Error ? err.message : String(err)
+      setError(`Gagal membaca KTP: ${pesan}. Coba foto ulang dengan cahaya cukup.`)
     } finally {
-      setLoading(false);
+      setLoading(false)
+      setTahap('')
     }
-  };
+  }
 
   const handleGunakanData = () => {
-    onScanSuccess(hasilNama, hasilNik);
-    resetAll();
-  };
+    onScanSuccess(hasilNama.trim(), bersihkanNik(hasilNik))
+    resetAll()
+  }
 
   const resetAll = () => {
-    setImage(null);
-    setError('');
-    setProgress(0);
-    setHasilNama('');
-    setHasilNik('');
-    setMode('pilih');
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
+    setImage(null)
+    setKartu(null)
+    setError('')
+    setProgress(0)
+    setTahap('')
+    setHasilNama('')
+    setHasilNik('')
+    setKeyakinanNik(null)
+    setPotonganNik(null)
+    setMode('pilih')
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  const peringatanNik = hasilNik ? pesanNikTidakWajar(hasilNik) || pesanNikTidakValid(hasilNik, 'penumpang') : null
+  const adaIsi = Boolean(hasilNama.trim() || bersihkanNik(hasilNik))
 
   return (
-    <div className="border border-gray-300 rounded-lg p-4 bg-gray-50">
-      <h3 className="text-sm font-medium text-gray-700 mb-2">Scan KTP</h3>
-      
+    <div className="border border-gray-300 rounded-lg p-3 bg-gray-50">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <h3 className="text-sm font-semibold text-gray-700">Scan KTP</h3>
+        <span className="text-[10px] text-gray-500">Nama &amp; NIK terisi otomatis</span>
+      </div>
+
       <input
         type="file"
         accept="image/*"
@@ -143,32 +259,58 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
         <div className="space-y-2">
           <button
             type="button"
-            onClick={() => setMode('kamera')}
-            className="w-full py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 flex items-center justify-center gap-2"
+            onClick={() => {
+              setError('')
+              setMode('kamera')
+            }}
+            className="w-full py-2.5 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 flex items-center justify-center gap-2"
           >
             📷 Buka Kamera
           </button>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="w-full py-3 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 flex items-center justify-center gap-2"
+            className="w-full py-2.5 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 flex items-center justify-center gap-2"
           >
-            🖼️ Pilih dari Galeri
+            🖼️ Pilih Foto dari Galeri
           </button>
+          <p className="text-[10px] text-gray-500 text-center leading-snug">
+            Foto diproses di HP ini saja — gambar KTP tidak dikirim ke server.
+          </p>
         </div>
       )}
 
       {mode === 'kamera' && (
         <div className="space-y-3">
-          <div className="relative rounded-md overflow-hidden bg-black flex justify-center">
+          <div className="relative rounded-md overflow-hidden bg-black">
             <Webcam
               audio={false}
               ref={webcamRef}
               screenshotFormat="image/jpeg"
-              videoConstraints={{ facingMode: 'environment' }}
-              className="w-full h-auto max-h-64 object-cover"
+              videoConstraints={{
+                facingMode: { ideal: 'environment' },
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+              }}
+              className="w-full h-auto"
             />
+            {/* Bingkai ukuran KTP. Kotak ini yang diukur saat memotong foto. */}
+            <div
+              ref={bingkaiRef}
+              style={{ aspectRatio: '85.6 / 54' }}
+              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[92%] rounded-md border-2 border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"
+            >
+              <div className="absolute left-[3%] right-[3%] top-[14%] h-[16%] rounded-sm border border-dashed border-amber-300 bg-amber-300/15" />
+            </div>
           </div>
+
+          <p className="text-[11px] text-gray-600 text-center leading-snug">
+            Masukkan seluruh KTP ke dalam kotak putih; baris NIK harus berada di dalam garis kuning.
+            Jangan sampai ada pantulan cahaya.
+          </p>
+
+          {error && <p className="text-xs text-red-600 text-center">{error}</p>}
+
           <div className="flex gap-2">
             <button
               type="button"
@@ -189,26 +331,40 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
       )}
 
       {mode === 'review' && image && (
-        <div className="space-y-4">
-          <img src={image} alt="Preview KTP" className="w-full h-auto max-h-48 object-contain rounded-md border bg-white" />
-          
-          <p className="text-xs text-gray-500 text-center">
-            Pastikan KTP terlihat jelas, tidak silau, dan angka NIK terbaca.
+        <div className="space-y-3">
+          <img
+            src={image}
+            alt="Pratinjau foto KTP"
+            className="w-full h-auto max-h-48 object-contain rounded-md border bg-white"
+          />
+
+          <p className="text-[11px] text-gray-600 text-center leading-snug">
+            {kartu
+              ? 'Foto siap dibaca: mesin memotong baris NIK & nama dari kotak tadi.'
+              : 'Foto dari galeri: mesin membaca seluruh gambar. Kalau hasilnya salah, foto ulang dengan KTP memenuhi layar.'}
           </p>
 
-          {error && <p className="text-xs text-red-500 text-center">{error}</p>}
+          {error && <p className="text-xs text-red-600 text-center">{error}</p>}
 
           {loading ? (
-            <div className="text-center">
-              <p className="text-sm text-blue-600 font-medium mb-1">Membaca KTP... {progress}%</p>
-              <div className="w-full bg-gray-200 rounded-full h-2">
-                <div className="bg-blue-600 h-2 rounded-full" style={{ width: `${progress}%` }}></div>
+            <div>
+              <p className="text-xs text-blue-700 font-medium mb-1 text-center">
+                {tahap || 'Membaca KTP...'} {progress > 0 ? `${progress}%` : ''}
+              </p>
+              <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+                <div
+                  className="bg-blue-600 h-2 rounded-full transition-all"
+                  style={{ width: `${Math.max(5, progress)}%` }}
+                />
               </div>
+              <p className="text-[10px] text-gray-500 text-center mt-1">
+                Pemakaian pertama butuh beberapa detik untuk memuat mesin pembaca.
+              </p>
             </div>
           ) : (
             <div className="flex gap-2">
               <button
-                onClick={processImage}
+                onClick={prosesOcr}
                 type="button"
                 className="flex-1 py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700"
               >
@@ -219,52 +375,75 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
                 type="button"
                 className="flex-1 py-2 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
               >
-                Ulangi
+                Foto Ulang
               </button>
             </div>
           )}
         </div>
       )}
 
-      {/* LAYAR HASIL OCR (BISA DIEDIT) */}
       {mode === 'hasil' && (
-        <div className="space-y-4">
-          <div className="bg-blue-50 border border-blue-200 p-3 rounded-md">
-            <p className="text-xs text-blue-800 mb-2">
-              <b>Hasil Scan Mesin (Cek Kembali):</b><br/>
-              Silakan koreksi jika ada angka/huruf yang salah baca.
+        <div className="space-y-3">
+          <div className="bg-blue-50 border border-blue-200 p-2.5 rounded-md space-y-2.5">
+            <p className="text-[11px] text-blue-900 leading-snug">
+              <b>Hasil baca mesin — cek dulu sebelum dipakai.</b> Huruf/angka yang salah bisa
+              langsung dibetulkan di kolom di bawah.
             </p>
-            
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">Nama</label>
-                <input
-                  type="text"
-                  value={hasilNama}
-                  onChange={(e) => setHasilNama(e.target.value)}
-                  className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm text-gray-900 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Nama tidak terbaca"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">NIK (16 Digit)</label>
-                <input
-                  type="text"
-                  maxLength={16}
-                  value={hasilNik}
-                  onChange={(e) => setHasilNik(e.target.value.replace(/\D/g, ''))}
-                  className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm text-gray-900 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="NIK tidak terbaca"
-                />
-              </div>
+
+            <div>
+              <label className="block text-[10px] font-medium text-gray-700 mb-0.5">Nama</label>
+              <input
+                type="text"
+                value={hasilNama}
+                onChange={(e) => setHasilNama(e.target.value)}
+                className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm text-gray-900 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="Nama tidak terbaca — isi manual"
+              />
             </div>
+
+            <div>
+              <label className="block text-[10px] font-medium text-gray-700 mb-0.5">
+                NIK (16 digit)
+                {keyakinanNik !== null && (
+                  <span className="ml-1 font-normal text-gray-500">
+                    keyakinan mesin {keyakinanNik}%
+                  </span>
+                )}
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={16}
+                value={hasilNik}
+                onChange={(e) => setHasilNik(bersihkanNik(e.target.value))}
+                className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm text-gray-900 tracking-wider focus:ring-blue-500 focus:border-blue-500"
+                placeholder="NIK tidak terbaca — isi manual"
+              />
+              {peringatanNik && (
+                <p className="text-[10px] text-amber-700 mt-1 leading-snug">{peringatanNik}</p>
+              )}
+            </div>
+
+            {potonganNik && (
+              <div>
+                <p className="text-[10px] font-medium text-gray-700 mb-0.5">
+                  Yang dibaca mesin (baris NIK)
+                </p>
+                <img
+                  src={potonganNik}
+                  alt="Potongan baris NIK yang dibaca"
+                  className="w-full max-h-20 object-contain rounded border border-blue-200 bg-white"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2">
             <button
               onClick={handleGunakanData}
               type="button"
-              className="flex-1 py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700"
+              disabled={!adaIsi}
+              className="flex-1 py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 disabled:bg-gray-300 disabled:text-gray-500"
             >
               ✓ Gunakan Data Ini
             </button>
@@ -273,11 +452,11 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
               type="button"
               className="flex-1 py-2 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
             >
-              Ulangi Foto
+              Scan Ulang
             </button>
           </div>
         </div>
       )}
     </div>
-  );
+  )
 }

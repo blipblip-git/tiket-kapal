@@ -1,0 +1,143 @@
+// Uji cepat bagian teks lib/ocrKtp.ts (pembacaan NIK & nama di layar Scan KTP).
+// Tidak butuh browser: yang diuji hanya fungsi murni (angka & nama). Bagian
+// gambar (<canvas>) baru bisa diuji di browser sungguhan.
+//
+//   npm run uji:ocr-ktp
+//   node scripts/uji-ocr-ktp.mjs
+//
+// Butuh Node ≥ 22.18 karena berkas .ts diimpor langsung (type stripping bawaan).
+// Keluar dengan kode 1 bila ada pemeriksaan yang salah, supaya bisa dipakai di CI.
+import {
+  RASIO_KTP,
+  WILAYAH_NAMA,
+  WILAYAH_NIK,
+  ekstrakNama,
+  hitungSkala,
+  kandidatNik,
+  kotakDiDalam,
+  normalisasiAngka,
+  pesanNikTidakWajar,
+  pilihNik,
+  rapikanNama,
+} from '../lib/ocrKtp.ts'
+
+let gagal = 0
+
+function cek(nama, dapat, harap) {
+  const ok = JSON.stringify(dapat) === JSON.stringify(harap)
+  if (!ok) gagal += 1
+  console.log(
+    `${ok ? 'OK   ' : 'SALAH'} ${nama}: ${JSON.stringify(dapat)}` +
+      (ok ? '' : ` (harap ${JSON.stringify(harap)})`)
+  )
+}
+
+// --- 1. Normalisasi angka -------------------------------------------------
+// Huruf yang mirip angka (O, I, S, B, Z, T) dibetulkan dulu sebelum dihitung.
+cek('normalisasiAngka(huruf mirip)', normalisasiAngka('6471O123456789OI'), '6471012345678901')
+cek('normalisasiAngka(titik & spasi)', normalisasiAngka('6471 0123-4567 8901'), '6471012345678901')
+
+// --- 2. Pencarian NIK ----------------------------------------------------
+// Label "NIK" tidak boleh ikut jadi digit: huruf I/K pada label dulu berubah
+// menjadi 1 sehingga muncul kandidat palsu.
+cek(
+  'kandidatNik(label NIK tidak jadi digit)',
+  kandidatNik('PROVINSI KALIMANTAN UTARA\nNIK : 6471O123456789OI'),
+  ['6471012345678901']
+)
+cek(
+  'kandidatNik(kode provinsi diutamakan)',
+  kandidatNik('NIK : 0123456789012345\nNIK : 6471015508900001'),
+  ['6471015508900001']
+)
+cek('kandidatNik(teks tanpa NIK)', kandidatNik('Nama : BUDI'), [])
+
+// --- 3. Kelayakan NIK ----------------------------------------------------
+cek('pesanNikTidakWajar(wajar)', pesanNikTidakWajar('6471015508900001'), null)
+cek(
+  'pesanNikTidakWajar(kurang digit)',
+  String(pesanNikTidakWajar('6471') || '').includes('16 digit'),
+  true
+)
+cek(
+  'pesanNikTidakWajar(bulan 45)',
+  String(pesanNikTidakWajar('6471012345678901') || '').includes('Bulan'),
+  true
+)
+cek(
+  'pesanNikTidakWajar(provinsi 00)',
+  String(pesanNikTidakWajar('0011015508900001') || '').includes('provinsi'),
+  true
+)
+cek(
+  'pesanNikTidakWajar(tanggal 99)',
+  String(pesanNikTidakWajar('6471999908900001') || '').includes('Tanggal'),
+  true
+)
+
+// --- 4. Pemilihan NIK terbaik -------------------------------------------
+// NIK yang susunannya wajar menang walau keyakinan mesinnya lebih rendah.
+cek(
+  'pilihNik(utamakan yang wajar)',
+  pilihNik([
+    { nik: '6471012345678901', keyakinan: 95 },
+    { nik: '6471015508900001', keyakinan: 40 },
+  ]),
+  { nik: '6471015508900001', keyakinan: 40, wajar: true }
+)
+cek('pilihNik(daftar kosong)', pilihNik([]), null)
+cek(
+  'pilihNik(keyakinan dibulatkan)',
+  pilihNik([{ nik: '6471015508900001', keyakinan: 87.6 }]),
+  { nik: '6471015508900001', keyakinan: 88, wajar: true }
+)
+
+// --- 5. Nama -------------------------------------------------------------
+cek(
+  'ekstrakNama(sebaris label)',
+  ekstrakNama(
+    'PROVINSI KALIMANTAN UTARA\nNIK : 6471015508900001\nNama : BUDI SANTOSO\nTempat/Tgl Lahir : TARAKAN'
+  ),
+  'Budi Santoso'
+)
+cek(
+  'ekstrakNama(nilai di baris berikutnya)',
+  ekstrakNama('NIK : 6471015508900001\nNAMA\nSITI AMINAH'),
+  'Siti Aminah'
+)
+cek('ekstrakNama(tanpa label)', ekstrakNama('PROVINSI KALIMANTAN UTARA'), '')
+cek('ekstrakNama(judul KTP)', ekstrakNama('KARTU TANDA PENDUDUK'), '')
+cek('ekstrakNama(nama tanpa label)', ekstrakNama('AHMAD FAUZI'), 'Ahmad Fauzi')
+cek('rapikanNama(angka & spasi ganda)', rapikanNama('  BUDI   SANTOSO 12 '), 'Budi Santoso')
+cek('rapikanNama(terlalu pendek)', rapikanNama('AB'), '')
+
+// --- 6. Wilayah & skala potong gambar -----------------------------------
+cek('RASIO_KTP(85,6 x 54 mm)', Number(RASIO_KTP.toFixed(4)), 1.5852)
+
+const wilayahWajar = [...Object.values(WILAYAH_NIK), ...Object.values(WILAYAH_NAMA)]
+cek(
+  'wilayah di dalam kartu (0–1)',
+  wilayahWajar.every((n) => n >= 0 && n <= 1),
+  true
+)
+cek(
+  'kotakDiDalam(kartu 1000x630)',
+  kotakDiDalam(
+    { x: 0, y: 0, lebar: 1000, tinggi: 630 },
+    { x: 0.5, y: 0.5, lebar: 0.5, tinggi: 0.5 }
+  ),
+  { x: 500, y: 315, lebar: 500, tinggi: 315 }
+)
+cek(
+  'hitungSkala(maks 6x)',
+  hitungSkala({ x: 0, y: 0, lebar: 50, tinggi: 20 }),
+  6
+)
+cek(
+  'hitungSkala(minimal 1x)',
+  hitungSkala({ x: 0, y: 0, lebar: 2000, tinggi: 900 }),
+  1
+)
+
+console.log(gagal === 0 ? '\nSEMUA UJI LULUS' : `\n${gagal} UJI GAGAL`)
+process.exit(gagal === 0 ? 0 : 1)
