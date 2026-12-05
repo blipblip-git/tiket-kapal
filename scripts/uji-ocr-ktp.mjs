@@ -8,19 +8,27 @@
 // Butuh Node ≥ 22.18 karena berkas .ts diimpor langsung (type stripping bawaan).
 // Keluar dengan kode 1 bila ada pemeriksaan yang salah, supaya bisa dipakai di CI.
 import {
+  BATAS_SUDUT_AI,
+  LEBAR_GAMBAR_AI,
   RASIO_KTP,
   WILAYAH_KARTU,
   WILAYAH_NAMA,
   WILAYAH_NIK,
+  WILAYAH_TEKS_AI,
+  bagianMiring,
+  cariKartuKtp,
   ekstrakNama,
   hitungSkala,
+  hitungSkalaTeks,
   kandidatNik,
   kotakDiDalam,
   normalisasiAngka,
+  perluasKotak,
   pesanKualitasFoto,
   pesanNikTidakWajar,
   pilihNik,
   rapikanNama,
+  ringkasUkuranDataUrl,
   ukurKecerahan,
   ukurKetajaman,
   bacaJawaban,
@@ -234,6 +242,126 @@ cek(
   'satu\ndua'
 )
 cek('teksGemini(tanpa kandidat)', teksGemini(null), '')
+
+// --- 9. Auto-crop area NIK & Nama untuk mesin AI (V-KTPCROP1) --------------
+// Tujuan: foto KTP utuh TIDAK dikirim ke Gemini — hanya potongan baris NIK &
+// Nama. Yang diuji di sini bagian murninya (tanpa <canvas>): pencarian kartu,
+// toleransi kemiringan, skala potongan, dan hitungan ukuran berkas.
+function cekMirip(nama, dapat, harap, toleransi = 0.5) {
+  const kunci = dapat ? Object.keys(harap) : []
+  const ok = Boolean(dapat) && kunci.every((k) => Math.abs(dapat[k] - harap[k]) <= toleransi)
+  if (!ok) gagal += 1
+  console.log(
+    `${ok ? 'OK   ' : 'SALAH'} ${nama}: ${JSON.stringify(dapat)}` +
+      (ok ? '' : ` (harap ±${toleransi} dari ${JSON.stringify(harap)})`)
+  )
+}
+
+// Kartu terang 230 di atas meja gelap 35 — kasus normal foto di loket.
+const kartuLurus = pikselUji(320, 220, (x, y) => (x >= 40 && x < 280 && y >= 35 && y < 185 ? 230 : 35))
+const hasilLurus = cariKartuKtp(kartuLurus)
+cekMirip('cariKartuKtp(kartu lurus: posisi)', hasilLurus?.kotak, {
+  x: 40,
+  y: 35,
+  lebar: 240,
+  tinggi: 150,
+})
+cek('cariKartuKtp(kartu lurus: sudut 0)', hasilLurus?.sudut, 0)
+cek('cariKartuKtp(kartu lurus: yakin)', hasilLurus?.keyakinan >= 0.7, true)
+
+// KTP difoto MIRING 15°: titik uji diputar balik dulu supaya bentuknya persegi
+// panjang miring (bukan bayangan kotak pembatasnya).
+function diDalamKartuMiring(x, y, cx, cy, lebar, tinggi, derajat) {
+  const rad = (derajat * Math.PI) / 180
+  const dx = x - cx
+  const dy = y - cy
+  const px = dx * Math.cos(rad) + dy * Math.sin(rad)
+  const py = -dx * Math.sin(rad) + dy * Math.cos(rad)
+  return Math.abs(px) <= lebar / 2 && Math.abs(py) <= tinggi / 2
+}
+
+const kartuMiring = pikselUji(320, 220, (x, y) =>
+  diDalamKartuMiring(x, y, 160, 110, 240, 150, 15) ? 230 : 35
+)
+const hasilMiring = cariKartuKtp(kartuMiring)
+cek(
+  'cariKartuKtp(kartu miring 15°: sudut terdeteksi ±2°)',
+  Math.abs(Math.abs(hasilMiring?.sudut ?? 0) - 15) <= 2,
+  true
+)
+cek(
+  'cariKartuKtp(kartu miring: kotak menutup seluruh kartu)',
+  Boolean(hasilMiring && hasilMiring.kotak.lebar >= 240 && hasilMiring.kotak.tinggi >= 150),
+  true
+)
+cek('BATAS_SUDUT_AI(sudut koreksi 25°)', BATAS_SUDUT_AI, 25)
+
+// CADANGAN: foto rata (gelap/putih total) & gambar terlalu kecil → tidak ada kartu,
+// sehingga pemanggil memakai foto utuh. Scan tidak boleh error.
+cek('cariKartuKtp(foto rata: null)', cariKartuKtp(fotoRata), null)
+cek('cariKartuKtp(gambar terlalu kecil: null)', cariKartuKtp({ data: [], width: 8, height: 8 }), null)
+cek(
+  'cariKartuKtp(meja gelap tanpa kartu: null)',
+  cariKartuKtp(pikselUji(120, 80, (x) => 30 + (x % 5))),
+  null
+)
+
+// Wilayah potongan WAJIB menutup baris NIK (14–30%) dan baris Nama (27–40%).
+cek(
+  'WILAYAH_TEKS_AI(menutup baris NIK & Nama)',
+  WILAYAH_TEKS_AI.y <= WILAYAH_NIK.y &&
+    WILAYAH_TEKS_AI.y + WILAYAH_TEKS_AI.tinggi >= WILAYAH_NAMA.y + WILAYAH_NAMA.tinggi &&
+    WILAYAH_TEKS_AI.x <= 0.04 &&
+    WILAYAH_TEKS_AI.x + WILAYAH_TEKS_AI.lebar >= 0.72,
+  true
+)
+// Potongan hanya sebagian kartu: itulah sumber penghematan token.
+cek('WILAYAH_TEKS_AI(±setengah tinggi kartu)', WILAYAH_TEKS_AI.tinggi < 0.5, true)
+
+cek('hitungSkalaTeks(kartu 1000x230)', hitungSkalaTeks({ x: 0, y: 0, lebar: 1000, tinggi: 230 }), 1.15)
+cek('LEBAR_GAMBAR_AI(1152 px)', LEBAR_GAMBAR_AI, 1152)
+cek('hitungSkalaTeks(maksimal 3x)', hitungSkalaTeks({ x: 0, y: 0, lebar: 200, tinggi: 60 }), 3)
+cek('hitungSkalaTeks(minimal 0,35x)', hitungSkalaTeks({ x: 0, y: 0, lebar: 4000, tinggi: 1000 }), 0.35)
+cek(
+  'hitungSkalaTeks(tinggi dibatasi 720 px)',
+  hitungSkalaTeks({ x: 0, y: 0, lebar: 1000, tinggi: 900 }),
+  0.8
+)
+cek(
+  'perluasKotak(6% tiap sisi, tidak keluar foto)',
+  perluasKotak({ x: 100, y: 50, lebar: 200, tinggi: 100 }, 0.1, 500, 400),
+  { x: 80, y: 40, lebar: 240, tinggi: 120 }
+)
+cek(
+  'perluasKotak(dipotong di tepi foto)',
+  perluasKotak({ x: 0, y: 0, lebar: 100, tinggi: 50 }, 0.2, 100, 50),
+  { x: 0, y: 0, lebar: 100, tinggi: 50 }
+)
+cek('ringkasUkuranDataUrl(4 huruf base64)', ringkasUkuranDataUrl('data:image/jpeg;base64,AAAA'), 3)
+cek('ringkasUkuranDataUrl(bukan data URL)', ringkasUkuranDataUrl(''), 0)
+
+// Geometri potongan: KTP miring membuat titik tengah potongan ikut bergeser —
+// inilah yang membuat baris NIK & Nama tetap masuk walau kartu difoto miring.
+const kartuUji = { x: 0, y: 0, lebar: 1000, tinggi: 630 }
+cekMirip('bagianMiring(kartu lurus: tengah & ukuran)', bagianMiring(kartuUji, WILAYAH_TEKS_AI, 0), {
+  cx: 500,
+  cy: 182.7,
+  lebar: 1000,
+  tinggi: 289.8,
+}, 0.2)
+cekMirip(
+  'bagianMiring(kartu miring 15°: tengah bergeser)',
+  bagianMiring(kartuUji, WILAYAH_TEKS_AI, 15),
+  { cx: 534.24, cy: 187.21, lebar: 1000, tinggi: 289.8 },
+  0.2
+)
+// Bagian tidak boleh membesar/berubah ukuran karena kemiringan (yang berubah
+// hanya posisinya) — kalau membesar, potongan ikut memuat area lain.
+cek(
+  'bagianMiring(ukuran tetap walau miring)',
+  bagianMiring(kartuUji, WILAYAH_TEKS_AI, 20).lebar === 1000,
+  true
+)
 
 console.log(gagal === 0 ? '\nSEMUA UJI LULUS' : `\n${gagal} UJI GAGAL`)
 process.exit(gagal === 0 ? 0 : 1)

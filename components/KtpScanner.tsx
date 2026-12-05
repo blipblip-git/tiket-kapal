@@ -10,9 +10,13 @@
 //     kecerahan diukur (lib/ocrKtp: ukurKualitasFoto) dan pengguna diminta
 //     foto ulang SEBELUM menunggu proses yang lama.
 //  1. JALUR AI (opsional, hasil jauh lebih baik): kalau server punya
-//     `GEMINI_API_KEY`, foto (diperkecil) dibaca Google Gemini lewat
-//     /api/ktp/baca. KTP miring & silau tetap terbaca. Kalau kuncinya tidak
-//     ada, endpoint menjawab "tidak aktif" dan gambar TIDAK dikirim ke mana pun.
+//     `GEMINI_API_KEY`, foto **dipotong dulu** ke area baris NIK + baris Nama
+//     (V-KTPCROP1, lib/ocrKtp: siapkanGambarAi) lalu potongan itu yang dikirim
+//     ke /api/ktp/baca. Foto KTP utuh TIDAK dikirim → kuota token Gemini hemat
+//     & jawaban lebih cepat. KTP miring dikoreksi dulu (toleransi ±25°); kalau
+//     area NIK/Nama tidak terdeteksi, foto utuh dipakai sebagai cadangan. Kalau
+//     kuncinya tidak ada, endpoint menjawab "tidak aktif" dan gambar TIDAK
+//     dikirim ke mana pun.
 //  2. KALAU AI TIDAK AKTIF / hasilnya kurang: mesin di HP (tesseract.js)
 //     memotong baris NIK (garis kuning) & baris Nama (garis biru), diperbesar,
 //     dijadikan abu-abu, kontrasnya direnggangkan, lalu ditegaskan dengan
@@ -40,14 +44,16 @@ import {
   hitungSkala,
   kandidatNik,
   kanvasKeDataUrl,
-  kecilkanDataUrl,
   kotakDiDalam,
   muatGambar,
   pesanKualitasFoto,
   pesanNikTidakWajar,
   pilihNik,
+  ringkasUkuranDataUrl,
+  siapkanGambarAi,
   siapkanPotongan,
   ukurKualitasFoto,
+  type HasilGambarAi,
   type Kotak,
 } from '@/lib/ocrKtp'
 
@@ -56,6 +62,13 @@ interface KtpScannerProps {
 }
 
 type Tahap = 'pilih' | 'kamera' | 'review' | 'hasil'
+
+/** Ukuran berkas untuk ditampilkan ke pengguna: 48 (KB) atau 1,2 (MB). */
+function ukuranRingkas(byte: number): string {
+  if (!byte) return '0'
+  if (byte < 1024 * 1024) return String(Math.max(1, Math.round(byte / 1024)))
+  return (byte / (1024 * 1024)).toFixed(1).replace('.', ',')
+}
 
 export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
   const [mode, setMode] = useState<Tahap>('pilih')
@@ -77,6 +90,12 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
   const [peringatanFoto, setPeringatanFoto] = useState<string | null>(null)
   /** Mesin yang akhirnya dipakai: "AI (gemini-..)" atau "pembaca HP". */
   const [mesinBaca, setMesinBaca] = useState('')
+  /**
+   * Potongan gambar yang benar-benar dikirim ke mesin AI + ukuran foto aslinya.
+   * Ditampilkan di layar hasil supaya pengguna (dan pemilik) bisa melihat bahwa
+   * yang dikirim hanya baris NIK & Nama, bukan foto KTP utuh.
+   */
+  const [kirimanAi, setKirimanAi] = useState<{ potongan: HasilGambarAi; asli: number } | null>(null)
 
   const webcamRef = useRef<Webcam>(null)
   const bingkaiRef = useRef<HTMLDivElement>(null)
@@ -171,11 +190,21 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
       const kotakNama = kotakDiDalam(kotakKartu, WILAYAH_NAMA)
 
       // --- 0. JALUR AI (opsional) --------------------------------------
-      // Kalau server punya GEMINI_API_KEY, foto dibaca model AI yang jauh
+      // Sebelum dikirim, foto DIPOTONG dulu ke area baris NIK + baris Nama
+      // (lib/ocrKtp: siapkanGambarAi, V-KTPCROP1). Foto KTP utuh TIDAK dikirim:
+      // token Gemini jauh lebih hemat, jawaban lebih cepat, dan huruf NIK/Nama
+      // tetap tajam karena hanya sekali penskalaan. Kalau kartu tidak terdeteksi
+      // (foto gelap/kabur), fungsi itu mengembalikan foto utuh yang diperkecil
+      // sebagai cadangan — scan tidak pernah gagal karena auto-crop.
+      setTahap('Memotong area NIK & Nama...')
+      const potongan = siapkanGambarAi(gambar, { kotakKartu: kartu })
+      setKirimanAi({ potongan, asli: ringkasUkuranDataUrl(image) })
+
+      // Kalau server punya GEMINI_API_KEY, potongan dibaca model AI yang jauh
       // lebih tahan terhadap KTP miring/silau. Kalau tidak aktif, fungsi ini
       // kembali tanpa mengirim apa pun — gambar tetap di HP.
       setTahap('Mencoba mesin AI...')
-      const hasilAi = await bacaKtpDenganAi(await kecilkanDataUrl(image, 1400))
+      const hasilAi = await bacaKtpDenganAi(potongan.dataUrl)
       const namaAi = hasilAi.aktif ? hasilAi.nama : ''
       const nikAi = hasilAi.aktif ? hasilAi.nik : ''
       const nikAiSah = /^\d{16}$/.test(nikAi)
@@ -343,6 +372,7 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
     setPotonganNama(null)
     setPeringatanFoto(null)
     setMesinBaca('')
+    setKirimanAi(null)
     setMode('pilih')
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
@@ -385,7 +415,8 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
             🖼️ Pilih Foto dari Galeri
           </button>
           <p className="text-[10px] text-gray-500 text-center leading-snug">
-            Foto diproses di HP ini saja — gambar KTP tidak dikirim ke server.
+            Foto diproses di HP ini. Kalau mesin AI aktif, yang dikirim hanya potongan baris NIK &amp;
+            Nama — bukan foto KTP utuh.
           </p>
         </div>
       )}
@@ -510,6 +541,27 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
 
             {mesinBaca && (
               <p className="text-[10px] text-gray-600 leading-snug">Dibaca dengan: {mesinBaca}</p>
+            )}
+
+            {/* V-KTPCROP1: bukti bahwa yang dikirim ke AI hanya potongan NIK & Nama. */}
+            {kirimanAi && mesinBaca.startsWith('AI') && (
+              <div>
+                <p className="text-[10px] text-gray-600 leading-snug">
+                  Dikirim ke mesin AI:{' '}
+                  {kirimanAi.potongan.sumber === 'penuh'
+                    ? 'foto utuh (area NIK tidak terdeteksi — cadangan)'
+                    : 'potongan baris NIK & Nama'}
+                  {kirimanAi.potongan.sudut !== 0 && `, kemiringan ${Math.abs(kirimanAi.potongan.sudut)}° dikoreksi`}
+                  {' — '}
+                  {kirimanAi.potongan.lebar}×{kirimanAi.potongan.tinggi} px, ±
+                  {ukuranRingkas(kirimanAi.potongan.byte)} KB (foto asli ±{ukuranRingkas(kirimanAi.asli)} KB).
+                </p>
+                <img
+                  src={kirimanAi.potongan.dataUrl}
+                  alt="Potongan gambar yang dikirim ke mesin AI"
+                  className="w-full max-h-24 object-contain rounded border border-emerald-200 bg-white mt-1"
+                />
+              </div>
             )}
 
             {peringatanFoto && (

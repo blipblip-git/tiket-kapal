@@ -19,6 +19,10 @@
 //    di KTP (tempat/tgl lahir, alamat, agama, pekerjaan, ...) sengaja tidak
 //    dibaca: tidak dibutuhkan tiket, dan kalau dibaca justru memperlambat
 //    proses serta menambah peluang salah baca.
+//  • Sejak 5 Des 2026 (V-KTPCROP1) foto **dipotong dulu** ke area NIK + Nama
+//    sebelum dikirim ke mesin AI (bagian 5) supaya kuota token Gemini hemat,
+//    termasuk bila KTP difoto miring. Kalau potongan gagal dideteksi, foto
+//    utuh dipakai sebagai cadangan — scan tidak pernah jadi error.
 
 /** Perbandingan sisi KTP asli: 85,6 mm x 54 mm. */
 export const RASIO_KTP = 85.6 / 54
@@ -600,13 +604,10 @@ export async function kecilkanDataUrl(sumber: string, maksSisi = 1400, mutu = 0.
   const gambar = await muatGambar(sumber)
   const sisi = Math.max(gambar.naturalWidth, gambar.naturalHeight)
   if (!sisi || sisi <= maksSisi) return sumber
-  const skala = maksSisi / sisi
-  const kanvas = kanvasBaru(gambar.naturalWidth * skala, gambar.naturalHeight * skala)
-  const ctx = konteks(kanvas)
-  ctx.imageSmoothingEnabled = true
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(gambar, 0, 0, kanvas.width, kanvas.height)
-  return kanvas.toDataURL('image/jpeg', mutu)
+  // Sejak V-KTPCROP1 jalur AI memakai `siapkanGambarAi` (potong dulu, baru
+  // perkecil). Fungsi ini tinggal cadangan umum; isinya sama dengan
+  // `perkecilSeluruhFoto` sehingga tidak ada dua salinan logika penskalaan.
+  return perkecilSeluruhFoto(gambar, maksSisi, mutu).dataUrl
 }
 
 // ---------------------------------------------------------------------------
@@ -673,5 +674,506 @@ export function teksGemini(json: JawabanGemini | null | undefined): string {
     .map((p) => (typeof p?.text === 'string' ? p.text : ''))
     .join('\n')
     .trim()
+}
+
+
+// ---------------------------------------------------------------------------
+// 5. Auto-crop area NIK & Nama sebelum dikirim ke mesin AI (5 Des 2026)
+// ---------------------------------------------------------------------------
+//
+// Tujuan (permintaan pemilik): kuota token Gemini tidak cepat habis dan proses
+// lebih cepat. Foto KTP **utuh tidak dikirim**; yang dikirim hanya potongan
+// baris NIK (16 digit) + baris Nama.
+//
+// Cara kerja:
+//  1. `cariKartuKtp` — fungsi MURNI (bisa diuji tanpa browser): cari bagian
+//     TERANG terbesar (kartu KTP di atas meja biasanya paling terang), hitung
+//     kotak pembatas + kemiringannya dari momen kedua piksel. Gambar dicari
+//     pada skala kecil (±320 px) supaya cepat walau di HP kelas bawah.
+//  2. `deteksiKartuDiGambar` — jalankan langkah 1 di <canvas> kecil, lalu
+//     terjemahkan hasilnya kembali ke koordinat foto asli.
+//  3. `siapkanGambarAi` — potong `WILAYAH_TEKS_AI` (gabungan baris NIK & Nama)
+//     setelah gambar DIMIRINGKAN sesuai kemiringan kartu (toleransi ±25°),
+//     lalu diskalakan ke lebar ±1152 px. Semua dalam SATU `drawImage` kualitas
+//     tinggi, jadi huruf tidak pecah karena hanya sekali penskalaan.
+//  4. CADANGAN (wajib): kalau kartu tidak ditemukan — foto gelap, kabur, atau
+//     KTP tidak di atas meja — seluruh foto diperkecil seperti perilaku lama.
+//     Fitur scan tidak boleh berakhir kosong/error hanya karena auto-crop.
+
+/** Hasil pencarian kartu KTP di dalam sebuah gambar. */
+export type KartuKtp = {
+  /** Kotak pembatas kartu, dalam koordinat piksel gambar yang dicari. */
+  kotak: Kotak
+  /** Kemiringan kartu (derajat, searah jarum jam pada foto). 0 = lurus. */
+  sudut: number
+  /** 0–1: keyakinan bahwa kotak ini benar-benar kartu (bukan meja/dinding terang). */
+  keyakinan: number
+}
+
+/**
+ * Wilayah (0–1) di dalam kartu yang dikirim ke mesin AI: baris NIK + baris Nama
+ * beserta labelnya, selebar kartu.
+ *
+ * Angka ini sengaja dibuat sedikit lebih longgar dari `WILAYAH_NIK`/`WILAYAH_NAMA`
+ * (baris NIK 14–30%, baris Nama 27–40%): tepi atas 6% & tinggi 46% (sampai 52%)
+ * memberi ruang 8% di atas dan 12% di bawah, cukup untuk menampung sisa
+ * kemiringan yang tidak terdeteksi (deteksi meleset ±2°) tanpa memotong angka
+ * NIK. Lebar tetap 100% karena NIK 16 digit bisa memanjang sampai tepi kanan
+ * kartu — memotong sisi kanan berarti kehilangan 4 digit terakhir.
+ */
+export const WILAYAH_TEKS_AI = { x: 0, y: 0.06, lebar: 1, tinggi: 0.46 }
+
+/** Kemiringan maksimal yang masih dikoreksi. Lebih dari ini dianggap salah ukur. */
+export const BATAS_SUDUT_AI = 25
+
+/** Lebar gambar yang dikirim ke AI (±1152 px = ±2 petak 768 px Gemini). */
+export const LEBAR_GAMBAR_AI = 1152
+
+/**
+ * Ambang Otsu: nilai yang memisahkan piksel gelap & terang secara otomatis.
+ * Dipakai untuk memisahkan kartu (terang) dari meja/latar (gelap).
+ */
+function ambangOtsu(abu: Float32Array): number {
+  const histogram = new Array<number>(256).fill(0)
+  for (let i = 0; i < abu.length; i += 1) {
+    const nilai = Math.max(0, Math.min(255, Math.round(abu[i])))
+    histogram[nilai] += 1
+  }
+
+  const total = abu.length
+  let jumlahSemua = 0
+  for (let nilai = 0; nilai < 256; nilai += 1) jumlahSemua += nilai * histogram[nilai]
+
+  let bobotLatar = 0
+  let jumlahLatar = 0
+  let terbaik = -1
+  let ambang = 128
+  for (let nilai = 0; nilai < 256; nilai += 1) {
+    bobotLatar += histogram[nilai]
+    if (bobotLatar === 0) continue
+    const bobotDepan = total - bobotLatar
+    if (bobotDepan === 0) break
+    jumlahLatar += nilai * histogram[nilai]
+    const rataLatar = jumlahLatar / bobotLatar
+    const rataDepan = (jumlahSemua - jumlahLatar) / bobotDepan
+    const selisih = rataLatar - rataDepan
+    const antarKelas = bobotLatar * bobotDepan * selisih * selisih
+    if (antarKelas > terbaik) {
+      terbaik = antarKelas
+      ambang = nilai
+    }
+  }
+  return ambang
+}
+
+
+/**
+ * Cari kartu KTP di dalam gambar: bagian TERANG terbesar dianggap kartu.
+ *
+ * Kemiringan dihitung dari momen kedua (arah sumbu panjang) sehingga KTP yang
+ * difoto miring tetap terdeteksi. `null` = tidak ada kandidat yang wajar
+ * (mis. foto gelap, kabur, atau KTP menutupi seluruh gambar tanpa latar).
+ *
+ * Murni angka — tidak memakai <canvas>, jadi bisa diuji di Node.
+ */
+export function cariKartuKtp(piksel: PikselAbu): KartuKtp | null {
+  const { data, width, height } = piksel
+  if (width < 24 || height < 16) return null
+
+  const jumlahTitik = width * height
+  const abu = new Float32Array(jumlahTitik)
+  for (let p = 0; p < jumlahTitik; p += 1) abu[p] = data[p * 4]
+
+  // Foto rata (gelap total / putih total) tidak punya kartu untuk dicari.
+  let terkecil = 255
+  let terbesar = 0
+  for (let p = 0; p < jumlahTitik; p += 1) {
+    if (abu[p] < terkecil) terkecil = abu[p]
+    if (abu[p] > terbesar) terbesar = abu[p]
+  }
+  if (terbesar - terkecil < 20) return null
+
+  const ambang = ambangOtsu(abu)
+  const terang = new Uint8Array(jumlahTitik)
+  // `>` (bukan `>=`): ambang Otsu biasanya jatuh TEPAT di puncak warna latar,
+  // dan dengan `>=` seluruh latar ikut dianggap terang sehingga "kartu" menjadi
+  // seluruh foto (potongan lalu tidak berguna).
+  for (let p = 0; p < jumlahTitik; p += 1) terang[p] = abu[p] > ambang ? 1 : 0
+
+  const dilihat = new Uint8Array(jumlahTitik)
+  const tumpukan = new Int32Array(jumlahTitik)
+
+  let luasTerbaik = 0
+  let x1 = 0
+  let y1 = 0
+  let x2 = 0
+  let y2 = 0
+  let sx = 0
+  let sy = 0
+  let sxx = 0
+  let syy = 0
+  let sxy = 0
+
+  for (let awal = 0; awal < jumlahTitik; awal += 1) {
+    if (terang[awal] === 0 || dilihat[awal] === 1) continue
+
+    let tinggiTumpukan = 1
+    tumpukan[0] = awal
+    dilihat[awal] = 1
+
+    let luas = 0
+    let kx1 = width
+    let ky1 = height
+    let kx2 = 0
+    let ky2 = 0
+    let ksx = 0
+    let ksy = 0
+    let ksxx = 0
+    let ksyy = 0
+    let ksxy = 0
+
+    while (tinggiTumpukan > 0) {
+      tinggiTumpukan -= 1
+      const p = tumpukan[tinggiTumpukan]
+      const x = p % width
+      const y = (p - x) / width
+
+      luas += 1
+      ksx += x
+      ksy += y
+      ksxx += x * x
+      ksyy += y * y
+      ksxy += x * y
+      if (x < kx1) kx1 = x
+      if (x > kx2) kx2 = x
+      if (y < ky1) ky1 = y
+      if (y > ky2) ky2 = y
+
+      const tetangga = [
+        x > 0 ? p - 1 : -1,
+        x + 1 < width ? p + 1 : -1,
+        y > 0 ? p - width : -1,
+        y + 1 < height ? p + width : -1,
+      ]
+      for (const tetanggaP of tetangga) {
+        if (tetanggaP >= 0 && terang[tetanggaP] === 1 && dilihat[tetanggaP] === 0) {
+          dilihat[tetanggaP] = 1
+          tumpukan[tinggiTumpukan] = tetanggaP
+          tinggiTumpukan += 1
+        }
+      }
+    }
+
+    if (luas > luasTerbaik) {
+      luasTerbaik = luas
+      x1 = kx1
+      y1 = ky1
+      x2 = kx2
+      y2 = ky2
+      sx = ksx
+      sy = ksy
+      sxx = ksxx
+      syy = ksyy
+      sxy = ksxy
+    }
+  }
+
+  // Terlalu kecil = bukan kartu (noda/cahaya); terlalu berantakan = bukan persegi.
+  if (luasTerbaik < jumlahTitik * 0.06) return null
+
+  const lebar = x2 - x1 + 1
+  const tinggi = y2 - y1 + 1
+  if (lebar < 24 || tinggi < 16) return null
+
+  const isiKotak = luasTerbaik / (lebar * tinggi)
+  if (isiKotak < 0.45) return null
+
+  const rasio = lebar / tinggi
+  if (rasio < 0.8 || rasio > 3.2) return null
+
+  // Arah sumbu panjang komponen = kemiringan kartu (0,5 * atan2 momen silang).
+  const cx = sx / luasTerbaik
+  const cy = sy / luasTerbaik
+  const cxx = sxx / luasTerbaik - cx * cx
+  const cyy = syy / luasTerbaik - cy * cy
+  const cxy = sxy / luasTerbaik - cx * cy
+  let sudut = (Math.atan2(2 * cxy, cxx - cyy) * 180) / Math.PI / 2
+  if (sudut > 45) sudut -= 90
+  if (sudut < -45) sudut += 90
+  if (Math.abs(sudut) > BATAS_SUDUT_AI) sudut = 0 // ukuran meleset, jangan diputar
+
+  // Isi kotak 0,45 → keyakinan 0; 0,85 ke atas → 1.
+  const dasar = Math.max(0, Math.min(1, (isiKotak - 0.45) / 0.4))
+  const bentuk = Math.abs(rasio - RASIO_KTP) <= 0.7 ? 1 : 0.6
+
+  return {
+    kotak: { x: x1, y: y1, lebar, tinggi },
+    sudut: Number(sudut.toFixed(1)),
+    keyakinan: Number((dasar * bentuk).toFixed(2)),
+  }
+}
+
+
+/** Lebarkan kotak ke luar `bagian` (0–1 dari sisi masing-masing), tanpa keluar foto. */
+export function perluasKotak(kotak: Kotak, bagian: number, lebarFoto: number, tinggiFoto: number): Kotak {
+  const dx = kotak.lebar * bagian
+  const dy = kotak.tinggi * bagian
+  const x = Math.max(0, kotak.x - dx)
+  const y = Math.max(0, kotak.y - dy)
+  return {
+    x,
+    y,
+    lebar: Math.max(1, Math.min(lebarFoto - x, kotak.lebar + dx * 2)),
+    tinggi: Math.max(1, Math.min(tinggiFoto - y, kotak.tinggi + dy * 2)),
+  }
+}
+
+/**
+ * Jalankan `cariKartuKtp` pada <canvas> kecil, lalu kembalikan hasilnya dalam
+ * koordinat foto asli. `kotakCari` = daerah yang dicari (biasanya bingkai
+ * kamera yang dilebarkan sedikit); kosong = seluruh foto.
+ */
+export function deteksiKartuDiGambar(
+  gambar: HTMLImageElement,
+  kotakCari?: Kotak | null,
+  maksSisi = 320,
+): KartuKtp | null {
+  const lebarFoto = gambar.naturalWidth || gambar.width
+  const tinggiFoto = gambar.naturalHeight || gambar.height
+  if (!lebarFoto || !tinggiFoto) return null
+
+  const cari: Kotak = kotakCari && kotakCari.lebar > 0 && kotakCari.tinggi > 0
+    ? kotakCari
+    : { x: 0, y: 0, lebar: lebarFoto, tinggi: tinggiFoto }
+
+  const skala = Math.min(1, maksSisi / Math.max(1, Math.max(cari.lebar, cari.tinggi)))
+  const kanvas = kanvasBaru(cari.lebar * skala, cari.tinggi * skala)
+  const ctx = konteks(kanvas)
+  ctx.fillStyle = '#000000'
+  ctx.fillRect(0, 0, kanvas.width, kanvas.height)
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(gambar, cari.x, cari.y, cari.lebar, cari.tinggi, 0, 0, kanvas.width, kanvas.height)
+
+  const piksel = ambilPiksel(kanvas)
+  jadikanAbuAbu(piksel)
+  const hasil = cariKartuKtp(piksel)
+  if (!hasil) return null
+
+  const balik = 1 / skala
+  return {
+    kotak: {
+      x: cari.x + hasil.kotak.x * balik,
+      y: cari.y + hasil.kotak.y * balik,
+      lebar: hasil.kotak.lebar * balik,
+      tinggi: hasil.kotak.tinggi * balik,
+    },
+    sudut: hasil.sudut,
+    keyakinan: hasil.keyakinan,
+  }
+}
+
+/**
+ * Skala potongan gambar untuk mesin AI: lebar sedekat mungkin ke `targetLebar`
+ * tanpa membuat tingginya melebihi `maksTinggi`, dan tidak pernah lebih dari
+ * 3x (memperbesar gambar kecil tidak menambah informasi, hanya token).
+ */
+export function hitungSkalaTeks(kotak: Kotak, targetLebar = LEBAR_GAMBAR_AI, maksTinggi = 720): number {
+  const skalaLebar = targetLebar / Math.max(1, kotak.lebar)
+  const skalaTinggi = maksTinggi / Math.max(1, kotak.tinggi)
+  const skala = Math.min(skalaLebar, skalaTinggi)
+  return Number(Math.max(0.35, Math.min(3, skala)).toFixed(2))
+}
+
+/**
+ * Ukuran berkas (byte) sebuah data URL — dipakai untuk menampilkan berapa besar
+ * gambar yang benar-benar dikirim ke server, tanpa perlu memuat gambarnya.
+ */
+export function ringkasUkuranDataUrl(dataUrl: string): number {
+  const teks = String(dataUrl ?? '')
+  const koma = teks.indexOf(',')
+  if (koma < 0) return 0
+  const isi = teks.slice(koma + 1).replace(/=+$/, '')
+  return Math.floor((isi.length * 3) / 4)
+}
+
+/** Hasil satu kali pemotongan gambar untuk mesin AI. */
+export type HasilGambarAi = {
+  /** Data URL JPEG yang siap dikirim ke /api/ktp/baca. */
+  dataUrl: string
+  /** Dari mana kotak kartunya: bingkai kamera, deteksi otomatis, atau foto utuh (cadangan). */
+  sumber: 'bingkai' | 'deteksi' | 'penuh'
+  /** Kemiringan kartu yang dikoreksi (derajat). 0 = tidak diputar. */
+  sudut: number
+  lebar: number
+  tinggi: number
+  /** Ukuran berkas hasil (byte). */
+  byte: number
+}
+
+/** Letak & ukuran satu bagian kartu setelah kartu dimiringkan. */
+export type BagianMiring = { cx: number; cy: number; lebar: number; tinggi: number }
+
+/**
+ * Hitung titik tengah & ukuran wilayah (mis. `WILAYAH_TEKS_AI`) di dalam kartu
+ * yang miring `sudutDerajat` derajat. Murni angka → bisa diuji tanpa browser.
+ */
+export function bagianMiring(
+  kartu: Kotak,
+  wilayah: { x: number; y: number; lebar: number; tinggi: number },
+  sudutDerajat: number,
+): BagianMiring {
+  const rad = (sudutDerajat * Math.PI) / 180
+  const cos = Math.cos(rad)
+  const sin = Math.sin(rad)
+
+  // Selisih titik tengah bagian terhadap titik tengah kartu, lalu ikut diputar.
+  const dx = kartu.lebar * (wilayah.x + wilayah.lebar / 2) - kartu.lebar / 2
+  const dy = kartu.tinggi * (wilayah.y + wilayah.tinggi / 2) - kartu.tinggi / 2
+
+  return {
+    cx: kartu.x + kartu.lebar / 2 + dx * cos - dy * sin,
+    cy: kartu.y + kartu.tinggi / 2 + dx * sin + dy * cos,
+    lebar: kartu.lebar * wilayah.lebar,
+    tinggi: kartu.tinggi * wilayah.tinggi,
+  }
+}
+
+/**
+ * Potong wilayah (mis. `WILAYAH_TEKS_AI`) dari kamera miring sekaligus
+ * diskalakan — semuanya dalam SATU `drawImage` supaya huruf tidak pecah karena
+ * hanya sekali penskalaan (bukan potong lalu perbesar lagi).
+ *
+ * `null` = wilayah terlalu kecil untuk berguna (kartu tak masuk akal).
+ */
+function potongWilayahMiring(
+  gambar: HTMLImageElement,
+  kartu: Kotak,
+  wilayah: { x: number; y: number; lebar: number; tinggi: number },
+  sudutDerajat: number,
+  targetLebar: number,
+): { dataUrl: string; lebar: number; tinggi: number } | null {
+  const bagian = bagianMiring(kartu, wilayah, sudutDerajat)
+  if (bagian.lebar < 120 || bagian.tinggi < 40) return null
+
+  const rad = (sudutDerajat * Math.PI) / 180
+  const skala = hitungSkalaTeks(
+    { x: 0, y: 0, lebar: bagian.lebar, tinggi: bagian.tinggi },
+    targetLebar,
+  )
+  const kanvas = kanvasBaru(bagian.lebar * skala, bagian.tinggi * skala)
+  const ctx = konteks(kanvas)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, kanvas.width, kanvas.height)
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+
+  // Lukis foto dalam keadaan diputar balik (kartu jadi lurus di tengah kanvas).
+  ctx.translate(kanvas.width / 2, kanvas.height / 2)
+  ctx.rotate(-rad)
+  ctx.scale(skala, skala)
+  ctx.translate(-bagian.cx, -bagian.cy)
+  ctx.drawImage(gambar, 0, 0)
+
+  return {
+    dataUrl: kanvas.toDataURL('image/jpeg', 0.92),
+    lebar: kanvas.width,
+    tinggi: kanvas.height,
+  }
+}
+
+
+/** Seluruh foto diperkecil — cadangan terakhir bila kartu tidak terdeteksi. */
+function perkecilSeluruhFoto(
+  gambar: HTMLImageElement,
+  maksSisi: number,
+  mutu: number,
+): { dataUrl: string; lebar: number; tinggi: number } {
+  const lebarFoto = gambar.naturalWidth || gambar.width
+  const tinggiFoto = gambar.naturalHeight || gambar.height
+  const skala = Math.min(1, maksSisi / Math.max(1, Math.max(lebarFoto, tinggiFoto)))
+  const kanvas = kanvasBaru(lebarFoto * skala, tinggiFoto * skala)
+  const ctx = konteks(kanvas)
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(gambar, 0, 0, kanvas.width, kanvas.height)
+  return {
+    dataUrl: kanvas.toDataURL('image/jpeg', mutu),
+    lebar: kanvas.width,
+    tinggi: kanvas.height,
+  }
+}
+
+/**
+ * Siapkan gambar yang dikirim ke mesin AI (/api/ktp/baca): **hanya potongan
+ * baris NIK + baris Nama**, bukan foto KTP utuh (hemat kuota token Gemini).
+ *
+ * Urutan keputusan:
+ *  1. Cari kartu di sekitar `kotakKartu` (bingkai kamera) atau di seluruh foto;
+ *     hasil deteksi yang cukup yakin dipakai sebagai kotak kartu.
+ *  2. Kalau deteksi tidak yakin tapi bingkai kamera ada → pakai bingkai.
+ *  3. Kalau tidak ada dua-duanya → **foto utuh diperkecil** (cadangan, ±1400 px).
+ *
+ * Kemiringan kartu dikoreksi dulu (toleransi ±25°), jadi KTP yang difoto agak
+ * miring tetap menghasilkan potongan berisi baris NIK & Nama secara utuh.
+ */
+export function siapkanGambarAi(
+  gambar: HTMLImageElement,
+  opsi: { kotakKartu?: Kotak | null; targetLebar?: number } = {},
+): HasilGambarAi {
+  const lebarFoto = gambar.naturalWidth || gambar.width
+  const tinggiFoto = gambar.naturalHeight || gambar.height
+  const targetLebar = opsi.targetLebar ?? LEBAR_GAMBAR_AI
+  const bingkai =
+    opsi.kotakKartu && opsi.kotakKartu.lebar > 0 && opsi.kotakKartu.tinggi > 0
+      ? opsi.kotakKartu
+      : null
+
+  // Daerah pencarian: seluruh foto, atau bingkai yang dilebarkan 6% supaya tepi
+  // kartu yang sedikit keluar bingkai tetap ikut terdeteksi.
+  const daerahCari = bingkai
+    ? perluasKotak(bingkai, 0.06, lebarFoto, tinggiFoto)
+    : { x: 0, y: 0, lebar: lebarFoto, tinggi: tinggiFoto }
+
+  let kartu: Kotak | null = bingkai
+  let sumber: HasilGambarAi['sumber'] = bingkai ? 'bingkai' : 'penuh'
+  let sudut = 0
+
+  try {
+    const deteksi = deteksiKartuDiGambar(gambar, daerahCari)
+    if (deteksi) {
+      if (Math.abs(deteksi.sudut) <= BATAS_SUDUT_AI) sudut = deteksi.sudut
+      // Deteksi yang yakin lebih tepat daripada bingkai (kartu bisa lebih kecil
+      // dari bingkai). Tanpa bingkai, deteksi apa pun dipakai supaya tidak
+      // mengirim foto utuh.
+      if (deteksi.keyakinan >= 0.7 || !bingkai) {
+        kartu = deteksi.kotak
+        sumber = 'deteksi'
+      }
+    }
+  } catch {
+    // Kanvas tidak tersedia / gambar belum siap: lanjut ke cadangan.
+  }
+
+  if (kartu) {
+    const potong = potongWilayahMiring(gambar, kartu, WILAYAH_TEKS_AI, sudut, targetLebar)
+    if (potong) {
+      return {
+        ...potong,
+        sumber,
+        sudut: Number(sudut.toFixed(1)),
+        byte: ringkasUkuranDataUrl(potong.dataUrl),
+      }
+    }
+  }
+
+  // CADANGAN: seluruh foto diperkecil (perilaku sebelum auto-crop).
+  const penuh = perkecilSeluruhFoto(gambar, 1400, 0.85)
+  return {
+    ...penuh,
+    sumber: 'penuh',
+    sudut: 0,
+    byte: ringkasUkuranDataUrl(penuh.dataUrl),
+  }
 }
 
