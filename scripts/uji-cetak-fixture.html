@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<!-- CSS hasil `next build` disuntikkan oleh scripts/uji-cetak.mjs supaya yang
+     diuji benar-benar aturan cetak yang dikirim ke browser, bukan salinan. -->
+<title>Uji aturan cetak</title>
+</head>
+<body>
+  <!-- 1. Kontrol layar harus hilang saat cetak -->
+  <div id="kontrol" class="print-hidden bg-white p-4">Tombol filter tanggal</div>
+
+  <!-- 2. Kartu bertema gelap (kasus halaman fee DEMO) -->
+  <div id="kartu" class="bg-gray-800 text-white p-4">
+    <p id="label" class="text-gray-400">Tiket Demo</p>
+    <p id="nilai" class="text-2xl font-bold text-white">123</p>
+  </div>
+
+  <!-- 3. Tabel laporan: kepala diulang tiap halaman + baris TOTAL gelap -->
+  <table>
+    <thead id="kepala" class="bg-gray-200"><tr><th>Jam</th><th>Total</th></tr></thead>
+    <tbody><tr><td id="sel">08:00</td><td>1</td></tr></tbody>
+    <tfoot id="kaki" class="bg-gray-800 text-white">
+      <tr><td>TOTAL</td><td id="total" class="text-green-300 font-bold">9.999.999</td></tr>
+    </tfoot>
+  </table>
+</body>
+</html>

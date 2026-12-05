@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile, type AuditLog } from '@/lib/supabase'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import JudulCetak from '@/components/JudulCetak'
 import { formatAngka } from '@/lib/periode'
 
 type DetailPenumpang = {
@@ -196,9 +197,47 @@ export default function AuditPage() {
   if (!profile) return null
 
   return (
-    <div className="min-h-screen bg-gray-100 p-6">
+    <div className="min-h-screen bg-gray-100 p-6 print:p-0 print:bg-white">
+      {/* Aturan cetak. Dulu halaman ini tidak punya aturan print sama sekali,
+          jadi kotak filter, tombol Kembali, dan tautan bawah ikut tercetak,
+          sementara kartu log terbelah dua halaman. Sekarang kontrol
+          disembunyikan, kartu log diberi garis dan tidak terpotong. */}
+      <style dangerouslySetInnerHTML={{ __html: `
+        @media print {
+          @page { size: A4 portrait; margin: 12mm; }
+          body { background: white !important; }
+          .print-hidden { display: none !important; }
+          .kartu-audit {
+            break-inside: avoid;
+            page-break-inside: avoid;
+            box-shadow: none !important;
+            border: 1px solid #9ca3af !important;
+            padding: 6px 8px !important;
+          }
+        }
+      `}} />
+
       <div className="max-w-5xl mx-auto">
-        <div className="flex justify-between items-center mb-6">
+
+        {/* Kepala cetak (hanya tampil di kertas/PDF). */}
+        <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
+          <JudulCetak align="left">
+            <p className="text-sm font-bold text-gray-900">
+              Audit Log{profile.nama_perusahaan ? ` — ${profile.nama_perusahaan}` : ''}
+            </p>
+            <p className="text-[11px] text-gray-700">
+              Aksi finansial petugas
+              {filterPetugas !== 'semua' ? ` • Petugas ${filterPetugas}` : ''}
+              {filterAksi !== 'semua' ? ` • Aksi ${labelAksi(filterAksi)}` : ''}
+              {filterTanggal ? ` • Tanggal ${filterTanggal.split('-').reverse().join('/')}` : ''}
+            </p>
+            <p className="text-[11px] text-gray-700">
+              {filtered.length} entri{totalKeseluruhan > 0 ? ` • Total pendapatan (cash) ${formatAngka(totalKeseluruhan)}` : ''}
+            </p>
+          </JudulCetak>
+        </div>
+
+        <div className="flex justify-between items-center mb-6 print-hidden">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Audit Log</h1>
             <p className="text-sm text-gray-700">
@@ -207,14 +246,19 @@ export default function AuditPage() {
           </div>
           <div className="flex flex-col items-end gap-1">
             <p className="text-[9px] md:text-[11px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
-            <button onClick={() => router.push('/dashboard')} className="text-sm text-blue-600 hover:underline px-2 font-medium">
-              ← Kembali
-            </button>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setTimeout(() => window.print(), 100)} className="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-sm font-bold">
+                🖨️ Cetak
+              </button>
+              <button onClick={() => router.push('/dashboard')} className="text-sm text-blue-600 hover:underline px-2 font-medium">
+                ← Kembali
+              </button>
+            </div>
           </div>
         </div>
 
         {/* FILTER */}
-        <div className="bg-white p-4 rounded shadow mb-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="bg-white p-4 rounded shadow mb-4 grid grid-cols-1 md:grid-cols-3 gap-3 print-hidden">
           <div>
             <label className="block mb-1 text-xs font-medium text-gray-700">Aksi</label>
             <select value={filterAksi} onChange={(e) => setFilterAksi(e.target.value)} className="w-full border rounded px-3 py-2 text-sm text-gray-900">
@@ -246,7 +290,7 @@ export default function AuditPage() {
           <p className="text-sm text-gray-700">
             Menampilkan <b>{filtered.length}</b> dari <b>{logs.length}</b> entri
             {(filterAksi !== 'semua' || filterPetugas !== 'semua' || filterTanggal) && (
-              <button onClick={() => { setFilterAksi('semua'); setFilterPetugas('semua'); setFilterTanggal('') }} className="ml-3 text-blue-600 hover:underline text-xs">
+              <button onClick={() => { setFilterAksi('semua'); setFilterPetugas('semua'); setFilterTanggal('') }} className="ml-3 text-blue-600 hover:underline text-xs print-hidden">
                 Reset filter
               </button>
             )}
@@ -270,7 +314,7 @@ export default function AuditPage() {
           )}
 
           {filtered.map((log) => (
-            <div key={log.id} className="bg-white rounded shadow p-4">
+            <div key={log.id} className="bg-white rounded shadow p-4 kartu-audit">
               <div className="flex flex-wrap justify-between items-start gap-2 mb-3 pb-2 border-b border-gray-100">
                 <div className="flex items-center gap-3 flex-wrap">
                   <span className="text-sm font-bold text-gray-900">
@@ -290,7 +334,7 @@ export default function AuditPage() {
           ))}
         </div>
 
-        <div className="text-center mt-6">
+        <div className="text-center mt-6 print-hidden">
           <a href="/dashboard" className="text-blue-600 text-sm hover:underline">
             ← Kembali ke Dashboard
           </a>

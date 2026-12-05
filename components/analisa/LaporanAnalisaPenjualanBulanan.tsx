@@ -10,7 +10,7 @@ import {
   type HasilBulananAnalisa
 } from '@/lib/analisaPenjualan'
 import MemuatPenuh from '@/components/MemuatPenuh'
-import JudulCetak from '@/components/JudulCetak'
+import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 
 function kategoriTampil(hasil: HasilBulananAnalisa) {
   return hasil.kategori.filter(
@@ -122,6 +122,8 @@ export default function LaporanAnalisaPenjualanBulanan({ profile }: { profile: P
         <div className="hidden print:block mb-3">
           <JudulCetak>LAPORAN ANALISA PENJUALAN PER BULAN</JudulCetak>
           <p className="text-sm text-gray-700 mt-1 text-center">Bulan : {labelBulan(bulan)}</p>
+          {/* Catatan satuan uang menempel di atas tabel (aturan JudulCetak). */}
+          <SatuanRupiah />
         </div>
 
         {loading ? (

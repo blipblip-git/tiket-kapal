@@ -7,6 +7,7 @@ import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import JudulCetak from '@/components/JudulCetak'
 import { formatAngka } from '@/lib/periode'
 
 function LaporanKeuanganContent() {
@@ -243,10 +244,55 @@ function LaporanKeuanganContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-100 p-6">
+    <div className="min-h-screen bg-gray-100 p-6 print:p-0 print:bg-white">
+      {/* Aturan cetak. Halaman ini sebelumnya TIDAK punya aturan print sama
+          sekali, jadi hasil cetak/PDF-nya berantakan: tombol filter, kolom
+          "Aksi", dan tombol "Rincian/Tutup" ikut tercetak, sementara baris
+          TOTAL berlatar gelap tercetak kosong (teks putih di kertas putih).
+          Sekarang: tombol & kolom aksi disembunyikan, tabel diberi garis,
+          dan semua angka tetap hitam. */}
+      <style dangerouslySetInnerHTML={{ __html: `
+        @media print {
+          @page { size: A4 portrait; margin: 12mm; }
+          body { background: white !important; }
+          .print-hidden { display: none !important; }
+          .print-baris { page-break-inside: avoid; }
+          .tabel-cetak { width: 100% !important; font-size: 9px !important; }
+          .tabel-cetak th, .tabel-cetak td {
+            border: 1px solid #9ca3af !important;
+            padding: 2px 4px !important;
+          }
+          .tabel-cetak thead th {
+            background: #e5e7eb !important;
+            color: #111 !important;
+            font-size: 8px !important;
+          }
+          .tabel-cetak tfoot td {
+            background: #f3f4f6 !important;
+            color: #111 !important;
+            font-weight: bold !important;
+          }
+        }
+      `}} />
+
       <div className="max-w-5xl mx-auto">
-        
-        <div className="flex justify-between items-center mb-6 bg-white p-4 rounded shadow-sm border border-gray-200">
+
+        {/* Kepala cetak (hanya tampil di kertas/PDF). */}
+        <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
+          <JudulCetak align="left">
+            <p className="text-sm font-bold text-gray-900">Laporan Harian {asalRute}</p>
+            <p className="text-[11px] text-gray-700">
+              Tanggal {tanggal.split('-').reverse().join('/')} &bull; Rute {asalRute} -{' '}
+              {asalRute === 'Tarakan' ? 'Tanjung Selor' : 'Tarakan'}
+              {filterKanal !== 'semua' ? ` • Kanal ${filterKanal}` : ''}
+            </p>
+            <p className="text-[11px] text-gray-700">
+              Dicetak oleh {profile.nama}{profile.nama_perusahaan ? ` — ${profile.nama_perusahaan}` : ''}
+            </p>
+          </JudulCetak>
+        </div>
+
+        <div className="flex justify-between items-center mb-6 bg-white p-4 rounded shadow-sm border border-gray-200 print-hidden">
           <div>
             <h1 className="text-xl font-bold text-gray-900">Laporan Harian {asalRute}</h1>
           </div>
@@ -255,7 +301,7 @@ function LaporanKeuanganContent() {
           </button>
         </div>
 
-        <div className="bg-white p-4 rounded shadow mb-6 flex flex-col md:flex-row gap-4 items-center justify-between">
+        <div className="bg-white p-4 rounded shadow mb-6 flex flex-col md:flex-row gap-4 items-center justify-between print-hidden">
           <div className="flex items-center gap-2">
             <label className="text-sm font-medium text-gray-700">Tanggal:</label>
             <input 
@@ -280,7 +326,7 @@ function LaporanKeuanganContent() {
             <h2 className="font-bold">Penumpang Siap Berangkat (Sudah Boarding)</h2>
           </div>
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
+            <table className="min-w-full divide-y divide-gray-200 tabel-cetak">
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">No</th>
@@ -318,10 +364,11 @@ function LaporanKeuanganContent() {
         <div className="bg-white rounded shadow overflow-hidden">
           <div className="bg-gray-800 text-white px-4 py-3 flex items-center justify-between gap-2">
             <h2 className="font-bold">Rekap Penjualan Per Jam</h2>
-            <span className="text-[9px] md:text-[11px] text-gray-200">Semua angka dalam Rp (Rupiah)</span>
+            {/* Catatan satuan ganda: kepala cetak sudah memuatnya (SatuanRupiah). */}
+            <span className="text-[9px] md:text-[11px] text-gray-200 print-hidden">Semua angka dalam Rp (Rupiah)</span>
           </div>
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
+            <table className="min-w-full divide-y divide-gray-200 tabel-cetak">
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Jam</th>
@@ -332,7 +379,7 @@ function LaporanKeuanganContent() {
                   <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Fee Agen</th>
                   <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Fee Platform</th>
                   <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Net</th>
-                  <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Aksi</th>
+                  <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase print-hidden">Aksi</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
@@ -351,7 +398,7 @@ function LaporanKeuanganContent() {
                       <td className="px-4 py-3 text-sm text-gray-700 text-right">{formatAngka(row.total_fee_agen)}</td>
                       <td className="px-4 py-3 text-sm text-gray-700 text-right">{formatAngka(row.total_fee_platform)}</td>
                       <td className="px-4 py-3 text-sm font-bold text-green-700 text-right">{formatAngka(row.total_net)}</td>
-                      <td className="px-4 py-3 text-center">
+                      <td className="px-4 py-3 text-center print-hidden">
                         <button onClick={() => setExpandedJam(expandedJam === row.jam ? null : row.jam)} className="text-blue-600 text-sm font-medium hover:underline">
                           {expandedJam === row.jam ? 'Tutup' : 'Rincian'}
                         </button>
@@ -387,10 +434,10 @@ function LaporanKeuanganContent() {
           <div className="mt-6 bg-white rounded shadow border-2 border-blue-400 overflow-hidden">
             <div className="bg-blue-600 text-white px-4 py-3 flex justify-between items-center">
               <h3 className="font-bold">Rincian Jam {expandedJam}</h3>
-              <button onClick={() => setExpandedJam(null)} className="text-sm bg-white text-blue-700 px-3 py-1 rounded hover:bg-gray-100 font-medium">Tutup</button>
+              <button onClick={() => setExpandedJam(null)} className="text-sm bg-white text-blue-700 px-3 py-1 rounded hover:bg-gray-100 font-medium print-hidden">Tutup</button>
             </div>
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
+              <table className="min-w-full divide-y divide-gray-200 tabel-cetak">
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">No</th>

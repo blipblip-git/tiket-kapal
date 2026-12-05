@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { bulanSekarang, formatAngka, labelBulan } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 
 const langgananBulan = () => () => {}
 const bacaBulanBrowser = () => bulanSekarang()
@@ -126,10 +127,54 @@ export default function PenerimaanFeeDemoPage() {
   }, [bulan, router])
 
   return (
-    <div className="min-h-screen bg-gray-900 p-6 text-white">
+    <div className="min-h-screen bg-gray-900 p-6 text-white print:bg-white print:p-0 print:text-black">
+      {/* Aturan cetak. Halaman ini bertema gelap (bg-gray-900 + teks putih),
+          sedangkan browser TIDAK mencetak latar belakang — jadi hasil cetak/PDF
+          sebelumnya nyaris kosong (teks putih di kertas putih). Semua kartu
+          dipaksa putih + teks hitam lewat kelas .kartu-cetak, dan identitas
+          laporan dibuat khusus untuk kertas (.print-hidden di sisi layar). */}
+      <style dangerouslySetInnerHTML={{ __html: `
+        @media print {
+          @page { size: A4 portrait; margin: 12mm; }
+          body { background: white !important; color: black !important; }
+          .print-hidden { display: none !important; }
+          .kartu-cetak {
+            background: #fff !important;
+            color: #111 !important;
+            border: 1px solid #9ca3af !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            padding: 8px !important;
+          }
+          .kartu-cetak * { color: #111 !important; }
+          .tabel-cetak { width: 100% !important; font-size: 9px !important; border-collapse: collapse !important; }
+          .tabel-cetak th, .tabel-cetak td {
+            border: 1px solid #9ca3af !important;
+            padding: 3px 6px !important;
+          }
+          .tabel-cetak thead th { background: #e5e7eb !important; color: #111 !important; }
+          .tabel-cetak tfoot td { background: #f3f4f6 !important; color: #111 !important; font-weight: bold !important; }
+        }
+      `}} />
+
       <div className="max-w-5xl mx-auto">
 
-        <div className="flex flex-wrap justify-between items-center gap-3 mb-6 bg-amber-950 border border-amber-800 p-5 rounded-xl">
+        {/* Kepala cetak (kertas/PDF saja). */}
+        <div className="hidden print:block mb-2">
+          <JudulCetak>Penerimaan Fee Demo — {labelBulan(bulan)}</JudulCetak>
+          <div className="text-sm text-left mt-2 grid grid-cols-[120px_10px_1fr] gap-y-1">
+            <span>Sumber data</span><span>:</span><span>Database DEMO (bukan data real)</span>
+            <span>Bulan</span><span>:</span><span>{labelBulan(bulan)}</span>
+            <span>Penyewa demo</span><span>:</span><span>{hasil?.penyewa.length || 0}</span>
+            <span>Total tiket</span><span>:</span><span>{hasil?.totalTiket || 0}</span>
+            <span>Total fee</span><span>:</span><span>{formatAngka(hasil?.totalFee || 0)}</span>
+          </div>
+          <p className="mt-2 border-2 border-gray-900 px-2 py-1 text-center text-[11px] font-black">
+            SIMULASI — BUKAN PENDAPATAN NYATA
+          </p>
+        </div>
+
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-6 bg-amber-950 border border-amber-800 p-5 rounded-xl print-hidden">
           <div>
             <h1 className="text-2xl font-bold">Penerimaan Fee Demo</h1>
             <p className="text-sm text-amber-200">Dibaca dari database demo terpisah, bukan dari database real.</p>
@@ -153,11 +198,11 @@ export default function PenerimaanFeeDemoPage() {
           </div>
         </div>
 
-        <div className="bg-amber-500 text-gray-950 rounded-xl p-4 mb-6 font-black tracking-wide text-center">
+        <div className="bg-amber-500 text-gray-950 rounded-xl p-4 mb-6 font-black tracking-wide text-center print-hidden">
           SIMULASI — BUKAN PENDAPATAN NYATA
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 mb-6 flex flex-wrap items-center gap-3">
+        <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 mb-6 flex flex-wrap items-center gap-3 print-hidden">
           <label className="text-sm font-bold text-gray-300" htmlFor="bulan-demo">Bulan</label>
           <input
             id="bulan-demo"
@@ -198,23 +243,28 @@ export default function PenerimaanFeeDemoPage() {
         ) : (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-              <div className="bg-gray-800 border border-gray-700 rounded-xl p-4">
+              <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 kartu-cetak">
                 <p className="text-xs text-gray-400">Tiket Demo</p>
                 <p className="text-2xl font-bold text-white">{hasil?.totalTiket || 0}</p>
               </div>
-              <div className="bg-gray-800 border border-gray-700 rounded-xl p-4">
+              <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 kartu-cetak">
                 <p className="text-xs text-gray-400">Fee Demo {labelBulan(bulan)}</p>
                 <p className="text-2xl font-bold text-amber-300">{formatAngka(hasil?.totalFee || 0)}</p>
               </div>
-              <div className="bg-gray-800 border border-gray-700 rounded-xl p-4">
+              <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 kartu-cetak">
                 <p className="text-xs text-gray-400">Penyewa Demo</p>
                 <p className="text-2xl font-bold text-white">{hasil?.penyewa.length || 0}</p>
               </div>
             </div>
 
-            <div className="bg-gray-800 rounded-xl shadow-lg border border-gray-700 overflow-hidden">
+            {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
+            <div className="hidden print:block">
+              <SatuanRupiah />
+            </div>
+
+            <div className="bg-gray-800 rounded-xl shadow-lg border border-gray-700 overflow-hidden kartu-cetak print:overflow-visible">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm text-gray-300">
+                <table className="w-full text-left text-sm text-gray-300 tabel-cetak">
                   <thead className="bg-gray-900 text-xs uppercase text-gray-400 border-b border-gray-700">
                     <tr>
                       <th className="px-6 py-4">Penyewa Demo</th>
@@ -258,7 +308,7 @@ export default function PenerimaanFeeDemoPage() {
               </div>
             </div>
 
-            <p className="mt-4 text-[11px] text-gray-400">
+            <p className="mt-4 text-[11px] text-gray-400 print:text-black">
               Fee demo memakai snapshot fee di setiap transaksi demo. Kalau snapshot belum ada,
               fee penyewa demo yang berlaku sekarang dipakai (bukan tarif global). Tidak ada data
               real yang dibaca atau ditampilkan di halaman ini.

@@ -174,7 +174,11 @@ function LaporanOperatorContent() {
     <>
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
-          @page { size: A4 portrait; margin: 0 !important; }
+          /* Margin 0 + .print-container position:absolute dulu membuat
+             manifest yang lebih panjang dari 1 halaman TERPOTONG (isi
+             absolute tidak ikut pindah halaman). Sekarang margin kertas
+             dipakai sebagai batas dan isi mengalir normal (bisa >1 halaman). */
+          @page { size: A4 portrait; margin: 15mm; }
           html, body {
             margin: 0 !important;
             padding: 0 !important;
@@ -185,13 +189,15 @@ function LaporanOperatorContent() {
           body * { visibility: hidden; }
           .print-container, .print-container * { visibility: visible; }
           .print-container {
-            position: absolute;
-            left: 0;
-            top: 0;
+            position: static;
             width: 100%;
-            padding: 15mm !important;
+            padding: 0 !important;
             box-sizing: border-box;
             background: white;
+          }
+          .print-container tr, .print-container td, .print-container th {
+            break-inside: avoid;
+            page-break-inside: avoid;
           }
           .screen-only { display: none !important; }
         }

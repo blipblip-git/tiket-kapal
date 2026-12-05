@@ -13,7 +13,7 @@ import {
   type HasilHarianAnalisa
 } from '@/lib/analisaPenjualan'
 import MemuatPenuh from '@/components/MemuatPenuh'
-import JudulCetak from '@/components/JudulCetak'
+import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 
 function tanggalValid(tanggal: string | null): tanggal is string {
   if (!tanggal || !/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return false
@@ -121,6 +121,8 @@ export default function LaporanAnalisaPenjualanHarian({ profile }: { profile: Pr
         <div className="hidden print:block mb-4">
           <JudulCetak>LAPORAN ANALISA PENJUALAN PER HARI</JudulCetak>
           <p className="text-sm text-gray-700 mt-1 text-center">Tanggal : {labelTanggal(tanggal)}</p>
+          {/* Catatan satuan uang menempel di atas tabel (aturan JudulCetak). */}
+          <SatuanRupiah />
         </div>
 
         {loading ? (

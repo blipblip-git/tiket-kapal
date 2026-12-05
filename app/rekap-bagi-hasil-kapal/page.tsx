@@ -310,8 +310,11 @@ function RekapBagiHasilKapalContent() {
     <div className="min-h-screen bg-gray-100 p-6 print:p-0 print:bg-white">
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
-          @page { size: A4 portrait; margin: 0; }
-          body { background: white; margin: 15mm; }
+          /* Margin diambil dari @page, bukan dari body: margin pada body
+             hanya menggeser halaman pertama, halaman ke-2 dst. kembali
+             menempel tepi kertas (terlihat "terpotong"). */
+          @page { size: A4 portrait; margin: 12mm; }
+          body { background: white !important; margin: 0 !important; }
           .print-hidden { display: none !important; }
           .print-harian-only { display: ${printMode === 'harian' ? 'block' : 'none'} !important; }
           .print-jam-only { display: ${printMode === 'jam' ? 'block' : 'none'} !important; }

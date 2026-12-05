@@ -71,11 +71,52 @@ body {
   }
 }
 
-/* 3. LEPAS KUNCIAN TINGGI SAAT MODE PRINT BIAR BISA PINDAH HALAMAN */
+/* 3. ATURAN DASAR CETAK / SIMPAN PDF (berlaku untuk SEMUA halaman laporan)
+   Ditaruh di sini, bukan di tiap halaman, karena keluhan pemilik (5 Des 2026)
+   selalu sama di banyak laporan: hasil cetak/PDF "berantakan" karena
+   a) tabel panjang kehilangan kepala tabel di halaman ke-2 dan seterusnya,
+   b) satu baris terbelah dua halaman,
+   c) kartu berlatar gelap (bg-gray-800/bg-blue-600) TIDAK ikut tercetak —
+      Chrome mematikan latar belakang saat mencetak — sehingga teks putihnya
+      hilang sama sekali (halaman tampak kosong / angka tidak terbaca),
+   d) tabel terpotong karena terbungkus wadah scroll (overflow-x-auto).
+   Halaman laporan tetap boleh menambah aturan sendiri (mis. @page, ukuran
+   huruf tabel) — aturan di sini hanya jaring pengaman. */
 @media print {
   html, body {
     height: auto !important;
     overflow: visible !important;
+    background: #fff !important;
+  }
+
+  /* a) Kepala/footer tabel diulang di setiap halaman. */
+  thead { display: table-header-group; }
+  tfoot { display: table-footer-group; }
+
+  /* b) Baris tabel jangan dipotong dua halaman. */
+  tr, td, th { break-inside: avoid; page-break-inside: avoid; }
+
+  /* d) Wadah gulir dibuka supaya isi tabel utuh saat dicetak. */
+  table { border-collapse: collapse; }
+  .overflow-x-auto, .overflow-y-auto, .overflow-auto { overflow: visible !important; }
+
+  /* c) Latar gelap dipaksa putih dan seluruh teksnya hitam. Tanpa ini angka
+     di kartu gelap benar-benar hilang di kertas putih. */
+  :is(.bg-gray-700, .bg-gray-800, .bg-gray-900, .bg-slate-700, .bg-slate-800,
+      .bg-slate-900, .bg-black, .bg-blue-600, .bg-blue-700, .bg-blue-800,
+      .bg-indigo-600, .bg-indigo-700, .bg-red-600, .bg-red-700, .bg-red-800,
+      .bg-red-900, .bg-red-950, .bg-amber-500, .bg-amber-900, .bg-amber-950) {
+    background: #fff !important;
+    color: #111 !important;
+    border-color: #d1d5db !important;
+    box-shadow: none !important;
+  }
+  :is(.bg-gray-700, .bg-gray-800, .bg-gray-900, .bg-slate-700, .bg-slate-800,
+      .bg-slate-900, .bg-black, .bg-blue-600, .bg-blue-700, .bg-blue-800,
+      .bg-indigo-600, .bg-indigo-700, .bg-red-600, .bg-red-700, .bg-red-800,
+      .bg-red-900, .bg-red-950, .bg-amber-500, .bg-amber-900, .bg-amber-950) * {
+    color: #111 !important;
+    border-color: #d1d5db !important;
   }
 }
 
