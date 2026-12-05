@@ -3,6 +3,19 @@
 // components/TombolUnduhCsv.tsx
 // Tombol "Unduh CSV" untuk halaman laporan.
 //
+// =====================================================================
+// NONAKTIF SEMENTARA (5 Des 2026, permintaan pemilik):
+// tombol CSV disembunyikan dari SEMUA halaman laporan karena berkasnya
+// "mengganggu dan hasilnya buruk di Excel".
+// Penyebab yang sudah pasti: `lib/unduhCsv.ts` memakai pemisah koma DAN
+// tidak menulis baris `sep=;`. Excel dengan locale Indonesia memakai
+// pemisah daftar ";" sehingga seluruh baris masuk ke SATU kolom.
+// Komponen ini TIDAK dihapus dan pemanggilnya (app/laporan,
+// app/laporan-bulanan, app/laporan-kasir) TIDAK diubah: cukup ubah
+// TAMPILKAN_CSV menjadi true untuk memunculkannya lagi — sebaiknya
+// setelah `lib/unduhCsv.ts` diperbaiki (pemisah ";" + baris "sep=;").
+// =====================================================================
+//
 // ATURAN PAKAI:
 //   <TombolUnduhCsv
 //     nama={`laporan-${tanggal}`}            <- tanpa ".csv"
@@ -16,6 +29,9 @@
 //  • menampilkan jumlah baris supaya pengguna tahu isinya.
 
 import { unduhCsv, type KolomCsv } from '@/lib/unduhCsv'
+
+/** Ubah ke true setelah format CSV diperbaiki (lihat catatan di atas). */
+const TAMPILKAN_CSV = false
 
 export default function TombolUnduhCsv<T>({
   nama,
@@ -33,6 +49,10 @@ export default function TombolUnduhCsv<T>({
   /** Ganti tulisan tombol bila perlu. */
   teks?: string
 }) {
+  // Nonaktif: tidak merender tombol sama sekali, jadi tidak ada ruang kosong
+  // tersisa di kepala laporan.
+  if (!TAMPILKAN_CSV) return null
+
   const jumlah = baris?.length || 0
 
   return (
