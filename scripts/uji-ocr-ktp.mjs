@@ -11,6 +11,7 @@ import {
   BATAS_SUDUT_AI,
   LEBAR_GAMBAR_AI,
   RASIO_KTP,
+  SUDUT_MINIMUM_AI,
   WILAYAH_KARTU,
   WILAYAH_NAMA,
   WILAYAH_NIK,
@@ -260,12 +261,14 @@ function cekMirip(nama, dapat, harap, toleransi = 0.5) {
 // Kartu terang 230 di atas meja gelap 35 — kasus normal foto di loket.
 const kartuLurus = pikselUji(320, 220, (x, y) => (x >= 40 && x < 280 && y >= 35 && y < 185 ? 230 : 35))
 const hasilLurus = cariKartuKtp(kartuLurus)
-cekMirip('cariKartuKtp(kartu lurus: posisi)', hasilLurus?.kotak, {
-  x: 40,
-  y: 35,
-  lebar: 240,
-  tinggi: 150,
-})
+// Jarak antar sudut = 239 px untuk kotak 240 px (pusat piksel pertama↔terakhir),
+// jadi toleransi 2 px.
+cekMirip(
+  'cariKartuKtp(kartu lurus: posisi)',
+  hasilLurus?.kotak,
+  { x: 40, y: 35, lebar: 240, tinggi: 150 },
+  2
+)
 cek('cariKartuKtp(kartu lurus: sudut 0)', hasilLurus?.sudut, 0)
 cek('cariKartuKtp(kartu lurus: yakin)', hasilLurus?.keyakinan >= 0.7, true)
 
@@ -289,12 +292,16 @@ cek(
   Math.abs(Math.abs(hasilMiring?.sudut ?? 0) - 15) <= 2,
   true
 )
-cek(
-  'cariKartuKtp(kartu miring: kotak menutup seluruh kartu)',
-  Boolean(hasilMiring && hasilMiring.kotak.lebar >= 240 && hasilMiring.kotak.tinggi >= 150),
-  true
-)
+// Kotak yang dikembalikan = ukuran kartu sebenarnya (bukan bbox yang lebih besar).
+cekMirip('cariKartuKtp(kartu miring: ukuran kartu asli)', hasilMiring?.kotak, {
+  x: 40,
+  y: 35,
+  lebar: 240,
+  tinggi: 150,
+}, 2)
+cek('cariKartuKtp(kartu miring: tetap yakin)', (hasilMiring?.keyakinan ?? 0) >= 0.7, true)
 cek('BATAS_SUDUT_AI(sudut koreksi 25°)', BATAS_SUDUT_AI, 25)
+cek('SUDUT_MINIMUM_AI(derau < 4° diabaikan)', SUDUT_MINIMUM_AI, 4)
 
 // CADANGAN: foto rata (gelap/putih total) & gambar terlalu kecil → tidak ada kartu,
 // sehingga pemanggil memakai foto utuh. Scan tidak boleh error.

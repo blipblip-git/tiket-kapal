@@ -726,6 +726,13 @@ export const WILAYAH_TEKS_AI = { x: 0, y: 0.06, lebar: 1, tinggi: 0.46 }
 /** Kemiringan maksimal yang masih dikoreksi. Lebih dari ini dianggap salah ukur. */
 export const BATAS_SUDUT_AI = 25
 
+/**
+ * Kemiringan di bawah ini dianggap derau ukur (pita judul gelap, foto, & teks di
+ * KTP sedikit menggeser momen kedua sehingga kartu lurus pun terukur ±3°) —
+ * memutar potongan karena 3° hanya menambah buram tanpa manfaat.
+ */
+export const SUDUT_MINIMUM_AI = 4
+
 /** Lebar gambar yang dikirim ke AI (±1152 px = ±2 petak 768 px Gemini). */
 export const LEBAR_GAMBAR_AI = 1152
 
@@ -770,9 +777,13 @@ function ambangOtsu(abu: Float32Array): number {
 /**
  * Cari kartu KTP di dalam gambar: bagian TERANG terbesar dianggap kartu.
  *
- * Kemiringan dihitung dari momen kedua (arah sumbu panjang) sehingga KTP yang
- * difoto miring tetap terdeteksi. `null` = tidak ada kandidat yang wajar
- * (mis. foto gelap, kabur, atau KTP menutupi seluruh gambar tanpa latar).
+ * Kemiringan & ukuran kartu dihitung dari 4 sudut ekstrem komponen (bukan momen
+ * kedua): momen ikut tergeser oleh pita judul gelap, foto, dan teks di dalam
+ * kartu sehingga kartu miring 15° bisa terukur hanya 11°. Sudut ekstrem tidak
+ * terpengaruh isi kartu, jadi KTP miring tetap terukur tepat dan ukurannya pas.
+ *
+ * `null` = tidak ada kandidat yang wajar (mis. foto gelap, kabur, atau komponen
+ * terang yang bentuknya bukan persegi panjang).
  *
  * Murni angka — tidak memakai <canvas>, jadi bisa diuji di Node.
  */
@@ -804,15 +815,16 @@ export function cariKartuKtp(piksel: PikselAbu): KartuKtp | null {
   const tumpukan = new Int32Array(jumlahTitik)
 
   let luasTerbaik = 0
-  let x1 = 0
-  let y1 = 0
-  let x2 = 0
-  let y2 = 0
-  let sx = 0
-  let sy = 0
-  let sxx = 0
-  let syy = 0
-  let sxy = 0
+  // Empat sudut ekstrem komponen terbesar: kiri-atas (min x+y), kanan-atas
+  // (max x−y), kanan-bawah (max x+y), kiri-bawah (min x−y).
+  let s1x = 0
+  let s1y = 0
+  let s2x = 0
+  let s2y = 0
+  let s3x = 0
+  let s3y = 0
+  let s4x = 0
+  let s4y = 0
 
   for (let awal = 0; awal < jumlahTitik; awal += 1) {
     if (terang[awal] === 0 || dilihat[awal] === 1) continue
@@ -822,15 +834,18 @@ export function cariKartuKtp(piksel: PikselAbu): KartuKtp | null {
     dilihat[awal] = 1
 
     let luas = 0
-    let kx1 = width
-    let ky1 = height
-    let kx2 = 0
-    let ky2 = 0
-    let ksx = 0
-    let ksy = 0
-    let ksxx = 0
-    let ksyy = 0
-    let ksxy = 0
+    let k1v = Infinity
+    let k2v = -Infinity
+    let k3v = -Infinity
+    let k4v = Infinity
+    let k1x = 0
+    let k1y = 0
+    let k2x = 0
+    let k2y = 0
+    let k3x = 0
+    let k3y = 0
+    let k4x = 0
+    let k4y = 0
 
     while (tinggiTumpukan > 0) {
       tinggiTumpukan -= 1
@@ -839,15 +854,28 @@ export function cariKartuKtp(piksel: PikselAbu): KartuKtp | null {
       const y = (p - x) / width
 
       luas += 1
-      ksx += x
-      ksy += y
-      ksxx += x * x
-      ksyy += y * y
-      ksxy += x * y
-      if (x < kx1) kx1 = x
-      if (x > kx2) kx2 = x
-      if (y < ky1) ky1 = y
-      if (y > ky2) ky2 = y
+      const diagonalA = x + y
+      const diagonalB = x - y
+      if (diagonalA < k1v) {
+        k1v = diagonalA
+        k1x = x
+        k1y = y
+      }
+      if (diagonalB > k2v) {
+        k2v = diagonalB
+        k2x = x
+        k2y = y
+      }
+      if (diagonalA > k3v) {
+        k3v = diagonalA
+        k3x = x
+        k3y = y
+      }
+      if (diagonalB < k4v) {
+        k4v = diagonalB
+        k4x = x
+        k4y = y
+      }
 
       const tetangga = [
         x > 0 ? p - 1 : -1,
@@ -866,48 +894,60 @@ export function cariKartuKtp(piksel: PikselAbu): KartuKtp | null {
 
     if (luas > luasTerbaik) {
       luasTerbaik = luas
-      x1 = kx1
-      y1 = ky1
-      x2 = kx2
-      y2 = ky2
-      sx = ksx
-      sy = ksy
-      sxx = ksxx
-      syy = ksyy
-      sxy = ksxy
+      s1x = k1x
+      s1y = k1y
+      s2x = k2x
+      s2y = k2y
+      s3x = k3x
+      s3y = k3y
+      s4x = k4x
+      s4y = k4y
     }
   }
 
-  // Terlalu kecil = bukan kartu (noda/cahaya); terlalu berantakan = bukan persegi.
+  // Terlalu kecil = bukan kartu (noda/cahaya).
   if (luasTerbaik < jumlahTitik * 0.06) return null
 
-  const lebar = x2 - x1 + 1
-  const tinggi = y2 - y1 + 1
-  if (lebar < 24 || tinggi < 16) return null
+  // Sisi-sisi kartu = jarak antar sudut ekstrem yang berurutan. Dua sisi yang
+  // berbeda panjangnya; yang lebih panjang selalu lebar kartu (85,6 : 54).
+  const sisiA = Math.hypot(s2x - s1x, s2y - s1y)
+  const sisiB = Math.hypot(s3x - s2x, s3y - s2y)
+  const lebarKartu = Math.max(sisiA, sisiB)
+  const tinggiKartu = Math.min(sisiA, sisiB)
+  if (!(lebarKartu >= 24) || !(tinggiKartu >= 16)) return null
 
-  const isiKotak = luasTerbaik / (lebar * tinggi)
-  if (isiKotak < 0.45) return null
-
-  const rasio = lebar / tinggi
+  const rasio = lebarKartu / tinggiKartu
   if (rasio < 0.8 || rasio > 3.2) return null
 
-  // Arah sumbu panjang komponen = kemiringan kartu (0,5 * atan2 momen silang).
-  const cx = sx / luasTerbaik
-  const cy = sy / luasTerbaik
-  const cxx = sxx / luasTerbaik - cx * cx
-  const cyy = syy / luasTerbaik - cy * cy
-  const cxy = sxy / luasTerbaik - cx * cy
-  let sudut = (Math.atan2(2 * cxy, cxx - cyy) * 180) / Math.PI / 2
-  if (sudut > 45) sudut -= 90
-  if (sudut < -45) sudut += 90
-  if (Math.abs(sudut) > BATAS_SUDUT_AI) sudut = 0 // ukuran meleset, jangan diputar
+  // Komponen harus benar-benar mengisi persegi itu; blob berantakan (bukan
+  // kartu) menyisakan banyak ruang kosong. Isi kartu asli ±0,75–0,95 karena
+  // pita judul, foto, dan teks memang gelap.
+  const isiKartu = luasTerbaik / (lebarKartu * tinggiKartu)
+  if (isiKartu < 0.5) return null
 
-  // Isi kotak 0,45 → keyakinan 0; 0,85 ke atas → 1.
-  const dasar = Math.max(0, Math.min(1, (isiKotak - 0.45) / 0.4))
+  // Sudut = arah sisi terpanjang; dinormalkan ke −45°…45°.
+  let sudut = (Math.atan2(s2y - s1y, s2x - s1x) * 180) / Math.PI
+  if (sisiB > sisiA) sudut = (Math.atan2(s3y - s2y, s3x - s2x) * 180) / Math.PI
+  while (sudut > 45) sudut -= 90
+  while (sudut < -45) sudut += 90
+  // Terlalu besar = ukuran meleset; terlalu kecil = derau unsur gelap di kartu.
+  if (Math.abs(sudut) > BATAS_SUDUT_AI || Math.abs(sudut) < SUDUT_MINIMUM_AI) sudut = 0
+
+  // Titik tengah kartu = titik tengah keempat sudut (tahan terhadap isi kartu).
+  const cx = (s1x + s2x + s3x + s4x) / 4
+  const cy = (s1y + s2y + s3y + s4y) / 4
+
+  // Isi 0,5 → keyakinan 0, 0,85 ke atas → 1.
+  const dasar = Math.max(0, Math.min(1, (isiKartu - 0.5) / 0.35))
   const bentuk = Math.abs(rasio - RASIO_KTP) <= 0.7 ? 1 : 0.6
 
   return {
-    kotak: { x: x1, y: y1, lebar, tinggi },
+    kotak: {
+      x: cx - lebarKartu / 2,
+      y: cy - tinggiKartu / 2,
+      lebar: lebarKartu,
+      tinggi: tinggiKartu,
+    },
     sudut: Number(sudut.toFixed(1)),
     keyakinan: Number((dasar * bentuk).toFixed(2)),
   }
