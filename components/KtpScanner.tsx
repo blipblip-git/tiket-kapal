@@ -195,9 +195,9 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
         return
       }
 
-      // FOKUS 2 POIN: yang dipotong hanya baris NIK dan baris Nama. Seluruh
-      // kartu tidak pernah dibaca lagi — dulu langkah itu yang paling lambat
-      // dan hasilnya (alamat, agama, pekerjaan) tidak dipakai sama sekali.
+      // Yang dibaca lebih dulu hanya baris NIK & baris Nama (data lain di KTP
+      // tidak dibutuhkan tiket). Kalau dua potongan itu gagal, langkah 3 di
+      // bawah membaca seluruh kartu sebagai cadangan.
       const nikTegas = siapkanPotongan(gambar, kotakNik, {
         skala: hitungSkala(kotakNik),
         binar: true,
