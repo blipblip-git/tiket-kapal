@@ -272,6 +272,41 @@ cekMirip(
 cek('cariKartuKtp(kartu lurus: sudut 0)', hasilLurus?.sudut, 0)
 cek('cariKartuKtp(kartu lurus: yakin)', hasilLurus?.keyakinan >= 0.7, true)
 
+// KTP BIRU: latar biru-cyan dengan kanal MERAH RENDAH (40) — praktis sama
+// terangnya dengan meja (45) kalau keabuan dihitung dari kanal merah saja,
+// padahal luminansinya jauh lebih terang (154). Dengan luminansi kartu biru
+// tetap terdeteksi & yakin; dengan kanal merah deteksi gagal (uji ini yang
+// menjaga perbaikan tersebut).
+const kartuBiru = (() => {
+  const lebar = 320
+  const tinggi = 220
+  const data = new Uint8ClampedArray(lebar * tinggi * 4)
+  for (let y = 0; y < tinggi; y += 1) {
+    for (let x = 0; x < lebar; x += 1) {
+      const i = (y * lebar + x) * 4
+      const diKartu = x >= 40 && x < 280 && y >= 35 && y < 185
+      // Meja gelap netral / kertas biru ber-garis putih / teks gelap.
+      const garisPutih = diKartu && (x + y) % 9 === 0
+      const teksGelap = diKartu && y >= 70 && y <= 100 && x >= 60 && x < 260 && x % 4 !== 0
+      const [r, g, b] = teksGelap
+        ? [12, 30, 60]
+        : garisPutih
+          ? [190, 245, 252]
+          : diKartu
+            ? [40, 190, 215]
+            : [45, 45, 45]
+      data[i] = r
+      data[i + 1] = g
+      data[i + 2] = b
+      data[i + 3] = 255
+    }
+  }
+  return { data, width: lebar, height: tinggi }
+})()
+const hasilBiru = cariKartuKtp(kartuBiru)
+cekMirip('cariKartuKtp(kartu biru: posisi)', hasilBiru?.kotak, { x: 40, y: 35, lebar: 240, tinggi: 150 }, 2)
+cek('cariKartuKtp(kartu biru: tetap yakin)', (hasilBiru?.keyakinan ?? 0) >= 0.7, true)
+
 // KTP difoto MIRING 15°: titik uji diputar balik dulu supaya bentuknya persegi
 // panjang miring (bukan bayangan kotak pembatasnya).
 function diDalamKartuMiring(x, y, cx, cy, lebar, tinggi, derajat) {
@@ -322,8 +357,9 @@ cek(
     WILAYAH_TEKS_AI.x + WILAYAH_TEKS_AI.lebar >= 0.72,
   true
 )
-// Potongan hanya sebagian kartu: itulah sumber penghematan token.
-cek('WILAYAH_TEKS_AI(±setengah tinggi kartu)', WILAYAH_TEKS_AI.tinggi < 0.5, true)
+// Potongan hanya sebagian kartu: itulah sumber penghematan token. Batas 36%
+// tinggi kartu = NIK + Nama + ruang aman, tanpa Alamat/RT-RW/Kel-Desa.
+cek('WILAYAH_TEKS_AI(±sepertiga tinggi kartu)', WILAYAH_TEKS_AI.tinggi <= 0.36, true)
 
 cek('hitungSkalaTeks(kartu 1000x230)', hitungSkalaTeks({ x: 0, y: 0, lebar: 1000, tinggi: 230 }), 1.15)
 cek('LEBAR_GAMBAR_AI(1152 px)', LEBAR_GAMBAR_AI, 1152)
@@ -352,14 +388,14 @@ cek('ringkasUkuranDataUrl(bukan data URL)', ringkasUkuranDataUrl(''), 0)
 const kartuUji = { x: 0, y: 0, lebar: 1000, tinggi: 630 }
 cekMirip('bagianMiring(kartu lurus: tengah & ukuran)', bagianMiring(kartuUji, WILAYAH_TEKS_AI, 0), {
   cx: 500,
-  cy: 182.7,
+  cy: 151.2,
   lebar: 1000,
-  tinggi: 289.8,
+  tinggi: 214.2,
 }, 0.2)
 cekMirip(
   'bagianMiring(kartu miring 15°: tengah bergeser)',
   bagianMiring(kartuUji, WILAYAH_TEKS_AI, 15),
-  { cx: 534.24, cy: 187.21, lebar: 1000, tinggi: 289.8 },
+  { cx: 542.39, cy: 156.78, lebar: 1000, tinggi: 214.2 },
   0.2
 )
 // Bagian tidak boleh membesar/berubah ukuran karena kemiringan (yang berubah

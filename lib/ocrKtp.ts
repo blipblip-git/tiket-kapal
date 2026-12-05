@@ -715,17 +715,19 @@ export type KartuKtp = {
 }
 
 /**
- * Wilayah (0–1) di dalam kartu yang dikirim ke mesin AI: baris NIK + baris Nama
- * beserta labelnya, selebar kartu.
+ * Wilayah (0–1) di dalam kartu yang dikirim ke mesin AI: **hanya baris NIK +
+ * baris Nama** beserta labelnya, selebar kartu.
  *
- * Angka ini sengaja dibuat sedikit lebih longgar dari `WILAYAH_NIK`/`WILAYAH_NAMA`
- * (baris NIK 14–30%, baris Nama 27–40%): tepi atas 6% & tinggi 46% (sampai 52%)
- * memberi ruang 8% di atas dan 12% di bawah, cukup untuk menampung sisa
- * kemiringan yang tidak terdeteksi (deteksi meleset ±2°) tanpa memotong angka
- * NIK. Lebar tetap 100% karena NIK 16 digit bisa memanjang sampai tepi kanan
- * kartu — memotong sisi kanan berarti kehilangan 4 digit terakhir.
+ * Diukur dari KTP asli (foto 876×558): baris NIK 16–25% dan baris Nama 27–31%
+ * tinggi kartu, baris "Tempat/Tgl Lahir" mulai 32%. Tepi atas 7% & tinggi 34%
+ * (sampai 41%) memberi ruang ±9% di atas NIK dan ±9% di bawah Nama — cukup untuk
+ * menampung sisa kemiringan/kotak deteksi yang meleset beberapa persen, tanpa
+ * ikut mengirim Alamat, RT/RW, Kel/Desa, dan sisa kartu.
+ *
+ * Lebar tetap 100% karena NIK 16 digit bisa memanjang sampai tepi kanan kartu —
+ * memotong sisi kanan berarti kehilangan 4 digit terakhir.
  */
-export const WILAYAH_TEKS_AI = { x: 0, y: 0.06, lebar: 1, tinggi: 0.46 }
+export const WILAYAH_TEKS_AI = { x: 0, y: 0.07, lebar: 1, tinggi: 0.34 }
 
 /** Kemiringan maksimal yang masih dikoreksi. Lebih dari ini dianggap salah ukur. */
 export const BATAS_SUDUT_AI = 25
@@ -797,7 +799,13 @@ export function cariKartuKtp(piksel: PikselAbu): KartuKtp | null {
 
   const jumlahTitik = width * height
   const abu = new Float32Array(jumlahTitik)
-  for (let p = 0; p < jumlahTitik; p += 1) abu[p] = data[p * 4]
+  // Keabuan = luminansi (bukan kanal merah saja): latar KTP biru-cyan punya kanal
+  // merah rendah, sehingga dengan kanal merah separuh kartu tampak "gelap" dan
+  // deteksi jadi tidak yakin (terukur 0,54 pada KTP biru asli). Dengan luminansi
+  // kartu biru tetap terbaca terang.
+  for (let p = 0; p < jumlahTitik; p += 1) {
+    abu[p] = 0.299 * data[p * 4] + 0.587 * data[p * 4 + 1] + 0.114 * data[p * 4 + 2]
+  }
 
   // Foto rata (gelap total / putih total) tidak punya kartu untuk dicari.
   let terkecil = 255
