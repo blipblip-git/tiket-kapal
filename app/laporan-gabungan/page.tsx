@@ -14,6 +14,8 @@ import { formatNomorHalaman } from '@/lib/laporanCetak'
 import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
+import RingkasanPenumpang from '@/components/RingkasanPenumpang'
+import { hitungPenumpang, kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 
 // Penumpang dipisah Laki-laki / Perempuan / Total (L/P/T). `jenis_kelamin`
 // hanya ada untuk tiket baru; data lama bernilai NULL sehingga L dan P = 0
@@ -50,6 +52,8 @@ type JadwalRingkas = {
 type PesananRingkas = {
   id: string
   is_balita: boolean | null
+  /** true = ANAK (> 3 th): bayar penuh, kursi sendiri. */
+  is_anak?: boolean | null
   jenis_kelamin?: string | null
   kanal?: string | null
   petugas_jual?: string | null
@@ -163,6 +167,8 @@ function LaporanGabunganContent() {
   const [error, setError] = useState('')
   const [tanggal, setTanggal] = useState(() => (tanggalValid(tanggalParam) ? tanggalParam : tanggalWITA()))
   const [ringkasan, setRingkasan] = useState<{ [daerah: string]: SelDaerah }>({})
+  /** Komposisi penumpang gabungan: DEWASA (L/P), ANAK, BAYI. */
+  const [hitung, setHitung] = useState<HitungPenumpang>(kosongPenumpang())
   const [keberangkatan, setKeberangkatan] = useState<BarisKeberangkatan[]>([])
   // Cetak ringkasan dan rincian dipisah supaya PDF ringkasan tidak ikut
   // membawa tabel rincian yang lebar, dan rincian bisa dicetak landscape.
@@ -199,7 +205,7 @@ function LaporanGabunganContent() {
           supabase
             .from('pesanan')
             .select(`
-              id, is_balita, jenis_kelamin, kanal, petugas_jual, fee_agen, fee_platform,
+              id, is_balita, is_anak, jenis_kelamin, kanal, petugas_jual, fee_agen, fee_platform,
               jadwal:jadwal_id!inner (id, rute_asal, rute_tujuan, harga, tanggal, jam_berangkat, kapal_id, operator_id)
             `)
             .eq('status', 'paid')
@@ -363,6 +369,8 @@ function LaporanGabunganContent() {
 
       if (!masihAktif) return
       setRingkasan(mapRingkasan)
+      // Komposisi penumpang gabungan (DEWASA L/P, ANAK, BAYI) dari baris mentah.
+      setHitung(hitungPenumpang(pesananCocok))
       setKeberangkatan(
         Object.values(mapBaris).sort((a, b) =>
           a.jam.localeCompare(b.jam) || a.kapal.localeCompare(b.kapal)
@@ -492,6 +500,7 @@ function LaporanGabunganContent() {
             <div>
               <h2 className="text-sm md:text-base font-bold text-gray-900">Ringkasan per Daerah</h2>
               <p className="text-[10px] md:text-xs text-gray-600 mt-0.5">Tanggal : {labelTanggal(tanggal)}</p>
+              <RingkasanPenumpang hitung={hitung} className="mt-2 max-w-[320px]" />
             </div>
             <div className="flex flex-col items-end gap-1">
               <span className="text-[9px] md:text-[11px] text-gray-500 whitespace-nowrap">Semua angka dalam Rp (Rupiah)</span>
@@ -663,6 +672,7 @@ function LaporanGabunganContent() {
                     <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>
                   </div>
                   <SatuanRupiah />
+                  <RingkasanPenumpang hitung={hitung} className="max-w-[360px] mb-2" />
                   <table className="tabel-ringkasan w-full border-collapse border border-gray-400">
                     <thead>
                       <tr className="bg-gray-200 text-center text-gray-900">

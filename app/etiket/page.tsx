@@ -107,9 +107,17 @@ function TiketCard({ tiket, detail }: { tiket: TiketLengkap; detail: Detail }) {
             {' / '}{tiket.nomor_kursi}
           </span>
         </div>
+        {/* Penanda ANAK (> 3 th): bayar penuh & punya kursi sendiri, jadi
+            petugas di kapal tahu ini anak tanpa menganggapnya bayi. */}
+        {tiket.pesanan.is_anak && (
+          <div className="flex justify-between">
+            <span className="text-gray-500">Kategori</span>
+            <span className="font-bold text-gray-900 text-right">ANAK (&gt; 3 th)</span>
+          </div>
+        )}
         {tiket.nama_balita.length > 0 && (
           <div className="flex justify-between">
-            <span className="text-gray-500">Balita</span>
+            <span className="text-gray-500">Bayi</span>
             <span className="font-medium text-gray-900 text-right">{daftarBalitaBerkode(tiket.nama_balita)}</span>
           </div>
         )}
@@ -123,7 +131,7 @@ function TiketCard({ tiket, detail }: { tiket: TiketLengkap; detail: Detail }) {
 
       <div className="flex justify-between items-center thermal-text">
         <span className="font-bold text-gray-900 text-center w-full block text-xs md:text-sm">
-          {tiket.pesanan.is_balita ? 'GRATIS (Balita)' : `TOTAL: Rp ${hargaTampil.toLocaleString('id-ID')}`}
+          {tiket.pesanan.is_balita ? 'GRATIS (Bayi < 3 th, dipangku)' : `TOTAL: Rp ${hargaTampil.toLocaleString('id-ID')}`}
         </span>
       </div>
 

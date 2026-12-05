@@ -6,6 +6,8 @@ import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/su
 import { beroperasiPada } from '@/lib/hari'
 import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import RingkasanPenumpang from '@/components/RingkasanPenumpang'
+import { kosongPenumpang, tambahBaris, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 
 type RincianPenumpang = {
   id: string; nama: string; kursi: string; kanal: string; kode_tiket: string; harga: number; status_boarding: string; waktu_boarding: string | null; nama_kapal: string; nama_kapten: string; rute: string
@@ -13,6 +15,8 @@ type RincianPenumpang = {
 
 type LaporanPerJam = {
   jam: string; total_terjual: number; total_pendapatan: number; rincian: RincianPenumpang[]; nama_kapal: string; nama_kapten: string; status_jadwal: string
+  /** Komposisi DEWASA (L/P) / ANAK / BAYI untuk jam ini. */
+  hitung: HitungPenumpang
 }
 
 function LaporanOperatorContent() {
@@ -78,7 +82,7 @@ function LaporanOperatorContent() {
       }
 
       let queryPesanan = supabase.from('pesanan').select(`
-          id, nama_penumpang, kode_tiket, kanal, status, status_boarding, waktu_boarding, is_balita,
+          id, nama_penumpang, kode_tiket, kanal, status, status_boarding, waktu_boarding, is_balita, is_anak, jenis_kelamin,
           jadwal:jadwal_id (rute_asal, rute_tujuan, harga, tanggal, jam_berangkat, status_jadwal, kapal_id, operator_id),
           kursi:kursi_id (nomor_kursi)
         `).eq('status', 'paid').eq('jadwal.tanggal', tanggal)
@@ -118,17 +122,22 @@ function LaporanOperatorContent() {
           jam, total_terjual: 0, total_pendapatan: 0, rincian: [], 
           nama_kapal: dataKapal?.nama || '-', 
           nama_kapten: dataKapal?.nama_kapten || '-',
-          status_jadwal: 'open'
+          status_jadwal: 'open',
+          hitung: kosongPenumpang()
         }
       })
 
       filtered.forEach((item: any) => {
+        const jam = item.jadwal.jam_berangkat.substring(0, 5)
+        if (!groupedByJam[jam]) groupedByJam[jam] = { jam, total_terjual: 0, total_pendapatan: 0, rincian: [], nama_kapal: '-', nama_kapten: '-', status_jadwal: 'open', hitung: kosongPenumpang() }
+
+        const group = groupedByJam[jam]
+        // Komposisi penumpang dihitung dari SEMUA baris (bayi ikut), baru
+        // setelah itu bayi dilewati untuk tiket terjual & pendapatan.
+        tambahBaris(group.hitung, item)
+
         // Balita gratis: tidak menambah tiket terjual / pendapatan
         if (item.is_balita) return
-        const jam = item.jadwal.jam_berangkat.substring(0, 5)
-        if (!groupedByJam[jam]) groupedByJam[jam] = { jam, total_terjual: 0, total_pendapatan: 0, rincian: [], nama_kapal: '-', nama_kapten: '-', status_jadwal: 'open' }
-        
-        const group = groupedByJam[jam]
         group.total_terjual += 1
         group.total_pendapatan += item.jadwal.harga || 0
         
@@ -280,6 +289,10 @@ function LaporanOperatorContent() {
                   <span className="whitespace-nowrap">Jumlah Penumpang</span><span>:</span><span className="font-bold">{rincianAktif.total_terjual} Orang</span>
                 </div>
 
+                <div className="px-4 py-3 border-b bg-white">
+                  <RingkasanPenumpang hitung={rincianAktif.hitung} className="max-w-[320px]" />
+                </div>
+
                 <div className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
@@ -330,6 +343,8 @@ function LaporanOperatorContent() {
             <span>Kapten</span><span>:</span><span>{rincianAktif.nama_kapten}</span>
             <span className="whitespace-nowrap">Jumlah Penumpang</span><span>:</span><span className="font-bold">{rincianAktif.total_terjual} Orang</span>
           </div>
+
+          <RingkasanPenumpang hitung={rincianAktif.hitung} className="max-w-[340px] mb-3" />
           
           <table className="w-full text-sm border-collapse border border-gray-400">
             <thead>

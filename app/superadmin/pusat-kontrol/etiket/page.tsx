@@ -28,6 +28,8 @@ type Pesanan = {
   petugas_jual: string | null
   metode_bayar?: string
   is_balita: boolean
+  /** true = ANAK (> 3 th): bayar penuh 1 tiket & punya kursi sendiri. */
+  is_anak?: boolean | null
   induk_id?: string | null
 }
 
@@ -411,6 +413,7 @@ function EtiketSuperadminContent() {
       jam: detail?.jam_berangkat || '00:00',
       tanggal: detail?.tanggal || '-',
       harga: t.pesanan.is_balita ? 0 : (detail?.harga || 0),
+      is_anak: Boolean(t.pesanan.is_anak),
       kursi: t.nomor_kursi,
       nama_balita: t.nama_balita,
       teks_loket: t.pesanan.teks_loket_print 
@@ -496,9 +499,15 @@ function EtiketSuperadminContent() {
               {' / '}{tiket.nomor_kursi}
             </span>
           </div>
+          {tiket.pesanan.is_anak && (
+            <div className="flex justify-between">
+              <span className="text-gray-500">Kategori</span>
+              <span className="font-bold text-gray-900 text-right">ANAK (&gt; 3 th)</span>
+            </div>
+          )}
           {tiket.nama_balita.length > 0 && (
             <div className="flex justify-between">
-              <span className="text-gray-500">Nama Balita</span>
+              <span className="text-gray-500">Nama Bayi</span>
               <span className="font-medium text-gray-900 text-right">{daftarBalitaBerkode(tiket.nama_balita)}</span>
             </div>
           )}
@@ -512,7 +521,7 @@ function EtiketSuperadminContent() {
         
         <div className="flex justify-between items-center gap-2 thermal-text">
           <span className="font-bold text-gray-900 text-xs md:text-sm">
-            {tiket.pesanan.is_balita ? 'GRATIS (Balita)' : `TOTAL: Rp ${hargaTampil.toLocaleString('id-ID')}`}
+            {tiket.pesanan.is_balita ? 'GRATIS (Bayi < 3 th, dipangku)' : `TOTAL: Rp ${hargaTampil.toLocaleString('id-ID')}`}
           </span>
           {labelBayar && (
             <span className="font-bold text-gray-900 text-xs md:text-sm whitespace-nowrap">{labelBayar}</span>

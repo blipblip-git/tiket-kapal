@@ -38,6 +38,8 @@ type Penumpang = {
   nama: string
   nik: string
   jenis_kelamin: string
+  /** true = kursi ini untuk ANAK > 3 th (bayar penuh 1 tiket, tiket sendiri). */
+  is_anak: boolean
   balita: string[]
 }
 
@@ -109,7 +111,9 @@ function FormContent() {
         if (kData.length !== kursiIds.length) throw new Error('Beberapa kursi tidak valid.')
 
         setJadwal(jData)
-        setPenumpangList(kData.map(() => ({ nama: '', nik: '', jenis_kelamin: '', balita: [] as string[] })))
+        setPenumpangList(
+          kData.map(() => ({ nama: '', nik: '', jenis_kelamin: '', is_anak: false, balita: [] as string[] }))
+        )
         setKursiList(kData)
       } catch (err: any) {
         setError(err.message)
@@ -225,10 +229,22 @@ function FormContent() {
       const balitaKosong = penumpangList[i].balita.findIndex((n) => !n.trim())
       if (balitaKosong !== -1) {
         const labelBalita = penumpangList[i].balita.length > 1 ? ` ${balitaKosong + 1}` : ''
-        setErrorForm(`Nama balita${labelBalita} untuk penumpang #${i + 1} wajib diisi.`)
+        setErrorForm(`Nama bayi${labelBalita} untuk penumpang #${i + 1} wajib diisi.`)
         fokusKolom(`balita-${i}-${balitaKosong}`)
         return
       }
+    }
+
+    // Bayi (< 3 th) dipangku & gratis, jadi transaksi WAJIB punya minimal 1
+    // penumpang DEWASA yang memangku. Anak (> 3 th) selalu punya kursi sendiri,
+    // sehingga transaksi berisi anak saja tidak sah.
+    if (!penumpangList.some((p) => !p.is_anak)) {
+      setErrorForm(
+        'Setiap pembelian wajib ada minimal 1 penumpang DEWASA. ' +
+          'Anak (> 3 th) harus punya kursi sendiri — tambahkan 1 kursi lagi di halaman pilih kursi untuk dewasa.'
+      )
+      fokusKolom('anak-0')
+      return
     }
 
     if (!noHp.trim()) {
@@ -249,6 +265,8 @@ function FormContent() {
           nama: p.nama,
           nik: p.nik,
           jenis_kelamin: p.jenis_kelamin,
+          // 'anak' (> 3 th) = bayar penuh, dapat kode tiket ANK- sendiri.
+          kategori: p.is_anak ? 'anak' : 'dewasa',
           balita: p.balita
         }))
       }
@@ -335,7 +353,7 @@ function FormContent() {
               )}
 
               <div className="space-y-3">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-gray-700">Nama Lengkap</label>
                     <input
@@ -350,26 +368,84 @@ function FormContent() {
                   </div>
                   
                   <div>
-                    <label className="block text-xs font-medium text-gray-700">Status</label>
-                    <button
-                      type="button"
-                      onClick={() => toggleBalita(idx)}
-                      className={`mt-1 flex items-start gap-2 w-full text-left p-1.5 rounded transition-colors ${p.balita.length > 0 ? 'bg-orange-50' : 'hover:bg-gray-50'}`}
-                    >
-                      <div className={`w-4 h-4 mt-0.5 rounded border flex items-center justify-center flex-shrink-0 ${p.balita.length > 0 ? 'bg-orange-600 border-orange-600' : 'bg-white border-gray-300'}`}>
-                        {p.balita.length > 0 && (
-                          <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                          </svg>
-                        )}
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="text-xs font-bold text-orange-900 leading-tight">
-                          {p.balita.length > 0 ? `Balita: ${p.balita.length} anak` : 'Apakah ada balita ?'}
-                        </span>
-                        <span className="text-[10px] text-orange-800 leading-tight">(Free dibawah 4 th dipangku)</span>
-                      </div>
-                    </button>
+                    <label className="block text-xs font-medium text-gray-700">
+                      Apakah bawa anak / balita ?
+                    </label>
+                    <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {/* BAYI (< 3 th): gratis, dipangku, tanpa kursi. Nama
+                          bayinya diisi di kotak oranye di bawah dan boarding
+                          pass-nya menempel di e-tiket penumpang ini. */}
+                      <button
+                        type="button"
+                        onClick={() => toggleBalita(idx)}
+                        aria-pressed={p.balita.length > 0}
+                        className={`flex items-start gap-2 w-full text-left p-2 rounded-md border transition-colors ${
+                          p.balita.length > 0
+                            ? 'bg-orange-50 border-orange-300'
+                            : 'bg-white border-gray-300 hover:bg-gray-50'
+                        }`}
+                      >
+                        <div
+                          className={`w-4 h-4 mt-0.5 rounded border flex items-center justify-center flex-shrink-0 ${
+                            p.balita.length > 0 ? 'bg-orange-600 border-orange-600' : 'bg-white border-gray-300'
+                          }`}
+                        >
+                          {p.balita.length > 0 && (
+                            <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                            </svg>
+                          )}
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-xs font-bold text-orange-900 leading-tight">Bayi</span>
+                          <span className="text-[10px] text-orange-800 leading-tight">
+                            &lt; 3 th, free, dipangku
+                          </span>
+                          {p.balita.length > 0 && (
+                            <span className="text-[10px] text-orange-700 leading-tight">
+                              {p.balita.length} bayi
+                            </span>
+                          )}
+                        </div>
+                      </button>
+
+                      {/* ANAK (> 3 th): BAYAR PENUH 1 tiket. Penanda ini
+                          membuat kursi ini dicetak sebagai tiket anak dengan
+                          kode ANK- sendiri. */}
+                      <button
+                        type="button"
+                        id={`anak-${idx}`}
+                        onClick={() => updatePenumpang(idx, 'is_anak', !p.is_anak)}
+                        aria-pressed={p.is_anak}
+                        className={`flex items-start gap-2 w-full text-left p-2 rounded-md border transition-colors ${
+                          p.is_anak ? 'bg-aqua-muda border-aqua' : 'bg-white border-gray-300 hover:bg-gray-50'
+                        }`}
+                      >
+                        <div
+                          className={`w-4 h-4 mt-0.5 rounded border flex items-center justify-center flex-shrink-0 ${
+                            p.is_anak ? 'bg-aqua-tua border-aqua-tua' : 'bg-white border-gray-300'
+                          }`}
+                        >
+                          {p.is_anak && (
+                            <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                            </svg>
+                          )}
+                        </div>
+                        <div className="flex flex-col">
+                          <span className={`text-xs font-bold leading-tight ${p.is_anak ? 'text-aqua-tua' : 'text-gray-800'}`}>
+                            Anak
+                          </span>
+                          <span className="text-[10px] text-gray-600 leading-tight">
+                            &gt; 3 th, 1 tiket
+                          </span>
+                        </div>
+                      </button>
+                    </div>
+                    <p className="mt-1 text-[10px] leading-snug text-gray-500">
+                      Centang <b>Anak</b> kalau kursi ini untuk anak &gt; 3 th (bayar penuh, tiket sendiri).
+                      Bayi &lt; 3 th gratis dipangku, ikut di e-tiket penumpang ini.
+                    </p>
                   </div>
                 </div>
 
@@ -383,7 +459,7 @@ function FormContent() {
                           id={`balita-${idx}-${bIdx}`}
                           value={namaBalita}
                           onChange={(e) => updateBalita(idx, bIdx, e.target.value)}
-                          placeholder={p.balita.length > 1 ? `Nama Balita ${bIdx + 1}` : 'Nama Balita'}
+                          placeholder={p.balita.length > 1 ? `Nama Bayi ${bIdx + 1}` : 'Nama Bayi'}
                         />
                         <button
                           type="button"
@@ -399,7 +475,7 @@ function FormContent() {
                       onClick={() => tambahBalita(idx)}
                       className="text-xs font-bold text-orange-700 hover:underline"
                     >
-                      + Tambah Balita
+                      + Tambah Bayi
                     </button>
                   </div>
                 )}

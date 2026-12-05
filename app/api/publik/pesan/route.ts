@@ -25,7 +25,14 @@ const MAKS_PENUMPANG = 8
 // memori proses) supaya tetap berlaku walau request jatuh ke instance lain.
 const BATAS_PENDING_PER_HP = Math.max(1, Number(process.env.BATAS_PENDING_PER_HP) || 10)
 
-type PenumpangMasuk = { nama?: unknown; nik?: unknown; jenis_kelamin?: unknown; balita?: unknown }
+type PenumpangMasuk = {
+  nama?: unknown
+  nik?: unknown
+  jenis_kelamin?: unknown
+  /** 'dewasa' (bawaan) atau 'anak' (> 3 th: bayar penuh, kursi & tiket sendiri). */
+  kategori?: unknown
+  balita?: unknown
+}
 
 // NIK disimpan TERSAMAR di kolom pesanan.nik (4 depan & 4 belakang) dan UTUH
 // (16 digit) di tabel tertutup public.pesanan_nik — lihat supabase/nik-aman.sql.
@@ -81,7 +88,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Kursi yang dipilih tidak boleh dobel.' }, { status: 400 })
   }
 
-  let dataPenumpang: { nama: string; nik: string; nikUtuh: string; jenis_kelamin: string; balita: string[] }[]
+  let dataPenumpang: {
+    nama: string
+    nik: string
+    nikUtuh: string
+    jenis_kelamin: string
+    is_anak: boolean
+    balita: string[]
+  }[]
   try {
     dataPenumpang = penumpang.map((p, i) => {
       const nama = String(p?.nama || '').trim()
@@ -90,6 +104,9 @@ export async function POST(request: Request) {
       const balita = Array.isArray(p?.balita)
         ? (p.balita as unknown[]).map((b) => String(b || '').trim()).filter(Boolean)
         : []
+      // Kategori umur. Nilai tak dikenal dianggap DEWASA supaya aplikasi
+      // lama/mitra yang belum mengirim `kategori` tetap jalan.
+      const isAnak = String(p?.kategori || '').trim().toLowerCase() === 'anak'
 
       if (nama.length < 2 || nama.length > 100) throw new Error(`Nama penumpang #${i + 1} tidak valid.`)
       if (nik.length !== 16) throw new Error(`NIK penumpang #${i + 1} harus 16 digit.`)
@@ -98,10 +115,34 @@ export async function POST(request: Request) {
       }
       if (balita.length > 4) throw new Error(`Balita penumpang #${i + 1} terlalu banyak.`)
 
-      return { nama: keJudul(nama), nik: maskNikLayar(nik), nikUtuh: nik, jenis_kelamin: jenisKelamin, balita }
+      return {
+        nama: keJudul(nama),
+        nik: maskNikLayar(nik),
+        nikUtuh: nik,
+        jenis_kelamin: jenisKelamin,
+        is_anak: isAnak,
+        balita,
+      }
     })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 400 })
+  }
+
+  // Bayi dipangku: wajib ada minimal 1 DEWASA yang memangku di transaksi ini.
+  // Tanpa aturan ini, penjualan "anak + bayi" bisa lolos tanpa penumpang dewasa.
+  const adaDewasa = dataPenumpang.some((p) => !p.is_anak)
+  const adaBayi = dataPenumpang.some((p) => p.balita.length > 0)
+  if (!adaDewasa) {
+    return NextResponse.json(
+      {
+        error: adaBayi
+          ? 'Bayi (< 3 th) harus dipangku minimal 1 penumpang DEWASA. ' +
+            'Anak (> 3 th) harus 1 kursi sendiri — tambah 1 kursi lagi untuk anak.'
+          : 'Setiap transaksi wajib punya minimal 1 penumpang DEWASA. ' +
+            'Anak (> 3 th) harus 1 kursi sendiri — tambah 1 kursi lagi untuk anak.'
+      },
+      { status: 400 }
+    )
   }
 
   try {
@@ -192,6 +233,13 @@ export async function POST(request: Request) {
     const { error: errFee } = await admin.from('pesanan').select('fee_platform').limit(1)
     const adaKolomFee = !errFee
 
+    // Penanda ANAK (> 3 th) — lihat supabase/kategori-penumpang.sql.
+    // Kalau SQL itu belum dijalankan di database, pesanan TETAP bisa masuk
+    // (kolomnya tidak dikirim); kode tiket ANK- masih membedakan anak di
+    // e-tiket & laporan karena lib/publikPesanan.ts membaca awalan kode.
+    const { error: errKolomAnak } = await admin.from('pesanan').select('is_anak').limit(1)
+    const adaKolomAnak = !errKolomAnak
+
     const grupId = crypto.randomUUID()
     const sekarang = new Date()
     const waktuExpired = new Date(sekarang.getTime() + 15 * 60 * 1000).toISOString()
@@ -216,11 +264,12 @@ export async function POST(request: Request) {
         nomor_hp: nomorHp,
         kanal: 'online',
         status: 'pending',
-        kode_tiket: kodeAcak('TKT'),
+        kode_tiket: kodeAcak(p.is_anak ? 'ANK' : 'TKT'),
         grup_transaksi_id: grupId,
         waktu_pesan: sekarang.toISOString(),
         waktu_expired: waktuExpired,
         is_balita: false,
+        ...(adaKolomAnak ? { is_anak: p.is_anak } : {}),
         induk_id: null,
         ...(adaKolomFee ? { fee_agen: 0, fee_platform: feePlatform } : {})
       })

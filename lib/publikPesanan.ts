@@ -18,6 +18,8 @@ export type PesananPublik = {
   jadwal_id: string
   kursi_id: string | null
   is_balita: boolean
+  /** true = ANAK (> 3 th): bayar penuh, kursi & kode tiket sendiri. */
+  is_anak: boolean
   induk_id: string | null
   grup_transaksi_id: string | null
   kanal: string | null
@@ -33,6 +35,7 @@ export type TiketPublik = {
   grup_transaksi_id: string
   jadwal_id: string
   is_balita: boolean
+  is_anak: boolean
   induk_id: string | null
   jadwal?: {
     rute_asal: string
@@ -51,6 +54,7 @@ type BarisPesananDb = {
   jadwal_id?: string | null
   kursi_id?: string | null
   is_balita?: boolean | null
+  is_anak?: boolean | null
   induk_id?: string | null
   grup_transaksi_id?: string | null
   kanal?: string | null
@@ -63,16 +67,17 @@ type BarisPesananDb = {
 }
 
 const KOLOM_PESANAN =
-  'id, nama_penumpang, jenis_kelamin, kode_tiket, status, jadwal_id, kursi_id, is_balita, induk_id, grup_transaksi_id, kanal'
+  'id, nama_penumpang, jenis_kelamin, kode_tiket, status, jadwal_id, kursi_id, is_balita, is_anak, induk_id, grup_transaksi_id, kanal'
 
 /**
  * Samakan bentuk data dari RPC lama/baru maupun SELECT tabel.
- * RPC tahap 3 versi lama belum mengirim is_balita/induk_id; kode tiket
- * `BALITA-...` dipakai sebagai penanda cadangan supaya balita tetap
- * menempel ke tiket orang tuanya.
+ * RPC tahap 3 versi lama belum mengirim is_balita/induk_id/is_anak; kode tiket
+ * `BALITA-...` / `ANK-...` dipakai sebagai penanda cadangan supaya bayi tetap
+ * menempel ke tiket orang tuanya dan anak tetap dikenali sebagai anak.
  */
 function rapikanPesanan(row: BarisPesananDb): PesananPublik {
   const kode = String(row?.kode_tiket || '')
+  const isBalita = typeof row?.is_balita === 'boolean' ? row.is_balita : /^BALITA/i.test(kode)
   return {
     id: String(row?.id || ''),
     nama_penumpang: String(row?.nama_penumpang || ''),
@@ -81,7 +86,14 @@ function rapikanPesanan(row: BarisPesananDb): PesananPublik {
     status: String(row?.status || ''),
     jadwal_id: String(row?.jadwal_id || ''),
     kursi_id: row?.kursi_id ? String(row.kursi_id) : null,
-    is_balita: typeof row?.is_balita === 'boolean' ? row.is_balita : /^BALITA/i.test(kode),
+    is_balita: isBalita,
+    // Anak tidak pernah sekaligus bayi: kalau penanda balita sudah true,
+    // is_anak diabaikan supaya rekap BAYI/ANAK tidak dobel.
+    is_anak: isBalita
+      ? false
+      : typeof row?.is_anak === 'boolean'
+        ? row.is_anak
+        : /^ANK-/i.test(kode),
     induk_id: row?.induk_id ? String(row.induk_id) : null,
     grup_transaksi_id: row?.grup_transaksi_id ? String(row.grup_transaksi_id) : null,
     kanal: row?.kanal ? String(row.kanal) : null
@@ -156,6 +168,7 @@ export async function cariTiketPublik(
         grup_transaksi_id: String(t.grup_transaksi_id || ''),
         jadwal_id: rap.jadwal_id,
         is_balita: rap.is_balita,
+        is_anak: rap.is_anak,
         induk_id: rap.induk_id,
         jadwal: {
           rute_asal: t.rute_asal || '-',
@@ -173,7 +186,7 @@ export async function cariTiketPublik(
     .from('pesanan')
     .select(`
       id, nama_penumpang, jenis_kelamin, kode_tiket, status, waktu_pesan, grup_transaksi_id, jadwal_id,
-      is_balita, induk_id,
+      is_balita, is_anak, induk_id,
       jadwal:jadwal_id (rute_asal, rute_tujuan, tanggal, jam_berangkat)
     `)
     .eq('nomor_hp', hp)

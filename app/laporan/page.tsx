@@ -14,6 +14,8 @@ import { formatAngka } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 import TombolUnduhCsv from '@/components/TombolUnduhCsv'
+import RingkasanPenumpang from '@/components/RingkasanPenumpang'
+import { hitungPenumpang } from '@/lib/ringkasanPenumpang'
 
 type RincianPenumpang = {
   id: string
@@ -32,6 +34,8 @@ type RincianPenumpang = {
   nama_petugas: string
   metode_bayar: string
   is_balita: boolean
+  /** true = ANAK (> 3 th): bayar penuh & punya kursi sendiri. */
+  is_anak: boolean
   /** 'L' / 'P' dari form penjualan. Data lama & balita bisa kosong. */
   jenis_kelamin: string | null
   /** Potongan fee untuk tiket ini (0 untuk balita). */
@@ -49,6 +53,8 @@ type LaporanPerJam = {
   total_dewasa_l: number
   /** Dewasa perempuan (sub-kolom P). */
   total_dewasa_p: number
+  /** ANAK (> 3 th): bayar penuh, kursi sendiri. */
+  total_anak: number
   total_balita: number
   /** Balita laki-laki (sub-kolom L). */
   total_balita_l: number
@@ -161,7 +167,7 @@ function LaporanContent() {
         let query = supabase
           .from('pesanan')
           .select(`
-            id, nama_penumpang, kode_tiket, kanal, status, status_boarding, waktu_boarding, petugas_jual, jenis_kelamin, is_balita${pakaiSnapshotFee ? ', fee_agen, fee_platform' : ''},
+            id, nama_penumpang, kode_tiket, kanal, status, status_boarding, waktu_boarding, petugas_jual, jenis_kelamin, is_balita, is_anak${pakaiSnapshotFee ? ', fee_agen, fee_platform' : ''},
             jadwal:jadwal_id (rute_asal, rute_tujuan, harga, tanggal, jam_berangkat, status_jadwal, kapal_id, operator_id),
             kursi:kursi_id (nomor_kursi)
           `)
@@ -310,6 +316,7 @@ function LaporanContent() {
             total_dewasa: 0,
             total_dewasa_l: 0,
             total_dewasa_p: 0,
+            total_anak: 0,
             total_balita: 0,
             total_balita_l: 0,
             total_balita_p: 0,
@@ -335,6 +342,7 @@ function LaporanContent() {
               total_dewasa: 0,
               total_dewasa_l: 0,
               total_dewasa_p: 0,
+              total_anak: 0,
               total_balita: 0,
               total_balita_l: 0,
               total_balita_p: 0,
@@ -354,10 +362,16 @@ function LaporanContent() {
           const group = groupedByJam[jam]
           
           const jenisKelamin = String(item.jenis_kelamin || '').trim().toUpperCase()
+          // ANAK (> 3 th) dihitung TERPISAH dari DEWASA: bayar penuh & punya
+          // kursi sendiri, tetapi bukan dewasa. Data lama tanpa kolom is_anak
+          // tetap dikenali dari kode tiket ANK-.
+          const barisAnak = item.is_anak === true || (!item.is_balita && /^ANK-/i.test(String(item.kode_tiket || '')))
           if (item.is_balita) {
             group.total_balita += 1
             if (jenisKelamin === 'L') group.total_balita_l += 1
             else if (jenisKelamin === 'P') group.total_balita_p += 1
+          } else if (barisAnak) {
+            group.total_anak += 1
           } else {
             group.total_dewasa += 1
             // Sub-kolom L/P memakai data jenis kelamin; data lama yang kosong
@@ -421,6 +435,7 @@ function LaporanContent() {
             nama_petugas: namaPetugas,
             metode_bayar: labelMetode,
             is_balita: item.is_balita || false,
+            is_anak: barisAnak,
             jenis_kelamin: item.jenis_kelamin || null,
             fee_agen: biaya.feeAgen,
             fee_platform: biaya.feePlatform,
@@ -518,6 +533,8 @@ function LaporanContent() {
       dewasa: number
       dewasaL: number
       dewasaP: number
+      /** ANAK (> 3 th): bayar penuh, kursi sendiri. */
+      anak: number
       balita: number
       balitaL: number
       balitaP: number
@@ -537,6 +554,7 @@ function LaporanContent() {
           dewasa: 0,
           dewasaL: 0,
           dewasaP: 0,
+          anak: 0,
           balita: 0,
           balitaL: 0,
           balitaP: 0
@@ -549,6 +567,9 @@ function LaporanContent() {
         pt.balita += 1
         if (jenisKelamin === 'L') pt.balitaL += 1
         else if (jenisKelamin === 'P') pt.balitaP += 1
+      } else if (p.is_anak) {
+        // ANAK (> 3 th) tidak digabung ke DEWASA di rekap petugas.
+        pt.anak += 1
       } else {
         pt.dewasa += 1
         if (jenisKelamin === 'L') pt.dewasaL += 1
@@ -581,7 +602,16 @@ function LaporanContent() {
   const totalDewasa = laporan.reduce((sum, item) => sum + item.total_dewasa, 0)
   const totalDewasaL = laporan.reduce((sum, item) => sum + item.total_dewasa_l, 0)
   const totalDewasaP = laporan.reduce((sum, item) => sum + item.total_dewasa_p, 0)
+  const totalAnak = laporan.reduce((sum, item) => sum + item.total_anak, 0)
   const totalBalita = laporan.reduce((sum, item) => sum + item.total_balita, 0)
+  // Komposisi resmi: TOTAL PENUMPANG = DEWASA (L+P) + ANAK + BAYI.
+  const hitungHarian = {
+    dewasaL: totalDewasaL,
+    dewasaP: totalDewasaP,
+    dewasaLain: Math.max(totalDewasa - totalDewasaL - totalDewasaP, 0),
+    anak: totalAnak,
+    bayi: totalBalita
+  }
   const totalBoarding = laporan.reduce((sum, item) => sum + item.rincian.filter(p => p.status_boarding === 'sudah').length, 0)
 
   const isOperator = profile.role === 'terminal_keberangkatan' || profile.role === 'agen'
@@ -589,11 +619,16 @@ function LaporanContent() {
   const tanggalFormatHeader = new Date(tanggal).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })
 
   const dataRincianAktif = selectedJam && selectedPetugas ? getRincianPenumpang(selectedJam, selectedPetugas) : []
-  const jmlDewasa = dataRincianAktif.filter(p => !p.is_balita).length
-  const jmlBalita = dataRincianAktif.filter(p => p.is_balita).length
-  // Dewasa dipecah L/P seperti daftar manifest. Penumpang dewasa yang jenis
-  // kelaminnya kosong (data lama) dihitung L supaya L + P selalu = jmlDewasa.
-  const jmlDewasaP = dataRincianAktif.filter(p => !p.is_balita && p.jenis_kelamin === 'P').length
+  // Komposisi pada daftar rincian yang sedang dibuka (L/P/ANAK/BAYI) — memakai
+  // lib/ringkasanPenumpang supaya angkanya sama dengan laporan lain.
+  const hitungRincianAktif = hitungPenumpang(dataRincianAktif)
+  const jmlDewasa =
+    hitungRincianAktif.dewasaL + hitungRincianAktif.dewasaP + hitungRincianAktif.dewasaLain
+  const jmlAnak = hitungRincianAktif.anak
+  const jmlBalita = hitungRincianAktif.bayi
+  // Dewasa dipecah L/P seperti daftar manifest; yang jenis kelaminnya kosong
+  // (data lama) dihitung L supaya L + P selalu = jmlDewasa.
+  const jmlDewasaP = hitungRincianAktif.dewasaP
   const jmlDewasaL = jmlDewasa - jmlDewasaP
 
   return (
@@ -668,16 +703,21 @@ function LaporanContent() {
                     </div>
                   </div>
                   
+                  <div className="px-3 py-2 border-b bg-gray-50">
+                    <RingkasanPenumpang hitung={hitungHarian} className="max-w-[340px]" />
+                  </div>
+
                   <div className="overflow-x-auto flex-1">
                     <table className="w-full border-collapse text-gray-900">
                       <thead className="bg-gray-200 text-gray-900">
-                        {/* DEWASA dipecah L / P / T. BALITA cukup satu kolom
-                            karena yang dibutuhkan hanya total penumpang. */}
+                        {/* DEWASA dipecah L / P / T, lalu ANAK & BAYI masing-masing
+                            satu kolom supaya komposisi penumpang terbaca. */}
                         <tr className="border-b">
                           <th className="border p-1 text-[10px] md:text-sm font-bold" rowSpan={2}>No</th>
                           <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap" rowSpan={2}>Jam / Kapal</th>
                           <th className="border p-1 text-[10px] md:text-sm font-bold" colSpan={3}>DEWASA</th>
-                          <th className="border p-1 text-[10px] md:text-sm font-bold align-middle" rowSpan={2}>BALITA</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold align-middle" rowSpan={2}>ANAK</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold align-middle" rowSpan={2}>BAYI</th>
                           <th className="border p-1 text-[10px] md:text-sm font-bold" rowSpan={2}>CASH</th>
                           <th className="border p-1 text-[10px] md:text-sm font-bold" rowSpan={2}>QRIS</th>
                           <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap" rowSpan={2}>FEE AGEN</th>
@@ -707,6 +747,7 @@ function LaporanContent() {
                             <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{l.total_dewasa_l}</td>
                             <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{l.total_dewasa_p}</td>
                             <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{l.total_dewasa}</td>
+                            <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-amber-600">{l.total_anak}</td>
                             <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-emerald-600">{l.total_balita}</td>
                             <td className="border p-1 text-[10px] md:text-sm font-medium text-right whitespace-nowrap">{formatAngka(l.total_cash)}</td>
                             <td className="border p-1 text-[10px] md:text-sm font-medium text-right whitespace-nowrap">{formatAngka(l.total_qris)}</td>
@@ -726,6 +767,7 @@ function LaporanContent() {
                           <td className="p-1 border text-[10px] md:text-sm">{totalDewasaL}</td>
                           <td className="p-1 border text-[10px] md:text-sm">{totalDewasaP}</td>
                           <td className="p-1 border text-[10px] md:text-sm">{totalDewasa}</td>
+                          <td className="p-1 border text-[10px] md:text-sm">{totalAnak}</td>
                           <td className="p-1 border text-[10px] md:text-sm">{totalBalita}</td>
                           <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalCashHarian)}</td>
                           <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalQrisHarian)}</td>
@@ -764,7 +806,8 @@ function LaporanContent() {
                           <th className="border p-1 text-[10px] md:text-sm font-bold" rowSpan={2}>No</th>
                           <th className="border p-1 text-[10px] md:text-sm font-bold uppercase" rowSpan={2}>Petugas</th>
                           <th className="border p-1 text-[10px] md:text-sm font-bold" colSpan={3}>DEWASA</th>
-                          <th className="border p-1 text-[10px] md:text-sm font-bold align-middle" rowSpan={2}>BALITA</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold align-middle" rowSpan={2}>ANAK</th>
+                          <th className="border p-1 text-[10px] md:text-sm font-bold align-middle" rowSpan={2}>BAYI</th>
                           <th className="border p-1 text-[10px] md:text-sm font-bold" rowSpan={2}>CASH</th>
                           <th className="border p-1 text-[10px] md:text-sm font-bold" rowSpan={2}>QRIS</th>
                           <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap" rowSpan={2}>FEE AGEN</th>
@@ -787,6 +830,7 @@ function LaporanContent() {
                             <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{pt.dewasaL}</td>
                             <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{pt.dewasaP}</td>
                             <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-blue-600">{pt.dewasa}</td>
+                            <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-amber-600">{pt.anak}</td>
                             <td className="border px-1 py-1 text-[10px] md:text-sm font-bold text-emerald-600">{pt.balita}</td>
                             <td className="border p-1 text-[10px] md:text-sm font-medium text-right whitespace-nowrap">{formatAngka(pt.cash)}</td>
                             <td className="border p-1 text-[10px] md:text-sm font-medium text-right whitespace-nowrap">{formatAngka(pt.qris)}</td>
@@ -806,6 +850,7 @@ function LaporanContent() {
                           const tDewasaL = dataPt.reduce((s, x) => s + x.dewasaL, 0);
                           const tDewasaP = dataPt.reduce((s, x) => s + x.dewasaP, 0);
                           const tDewasa = dataPt.reduce((s, x) => s + x.dewasa, 0);
+                          const tAnak = dataPt.reduce((s, x) => s + x.anak, 0);
                           const tBalita = dataPt.reduce((s, x) => s + x.balita, 0);
                           const tCash = dataPt.reduce((s, x) => s + x.cash, 0);
                           const tQris = dataPt.reduce((s, x) => s + x.qris, 0);
@@ -819,6 +864,7 @@ function LaporanContent() {
                               <td className="p-1 border text-[10px] md:text-sm">{tDewasaL}</td>
                               <td className="p-1 border text-[10px] md:text-sm">{tDewasaP}</td>
                               <td className="p-1 border text-[10px] md:text-sm">{tDewasa}</td>
+                              <td className="p-1 border text-[10px] md:text-sm">{tAnak}</td>
                               <td className="p-1 border text-[10px] md:text-sm">{tBalita}</td>
                               <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(tCash)}</td>
                               <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(tQris)}</td>
@@ -852,9 +898,10 @@ function LaporanContent() {
                         <span aria-hidden="true" />
                         <span aria-hidden="true" />
                         <span className="flex flex-wrap gap-x-4 whitespace-nowrap">
-                          <span>DEWASA (L) = {jmlDewasaL} ORANG</span>
-                          <span>DEWASA (P) = {jmlDewasaP} ORANG</span>
-                          <span>BALITA = {jmlBalita} ORANG</span>
+                          <span>DEWASA (L) = {jmlDewasaL}</span>
+                          <span>DEWASA (P) = {jmlDewasaP}</span>
+                          <span>ANAK = {jmlAnak}</span>
+                          <span>BAYI = {jmlBalita}</span>
                         </span>
                       </div>
                     </div>
@@ -867,6 +914,7 @@ function LaporanContent() {
                           { judul: 'Nama', nilai: (p: RincianPenumpang) => p.nama },
                           { judul: 'Kursi', nilai: (p: RincianPenumpang) => p.kursi },
                           { judul: 'L/P', nilai: (p: RincianPenumpang) => p.jenis_kelamin || '' },
+                          { judul: 'Anak', nilai: (p: RincianPenumpang) => (p.is_anak ? 'Ya' : 'Tidak') },
                           { judul: 'Balita', nilai: (p: RincianPenumpang) => (p.is_balita ? 'Ya' : 'Tidak') },
                           { judul: 'Kode Tiket', nilai: (p: RincianPenumpang) => p.kode_tiket },
                           { judul: 'Metode', nilai: (p: RincianPenumpang) => p.metode_bayar },
@@ -970,7 +1018,7 @@ function LaporanContent() {
                               <span className="font-bold text-xs md:text-sm text-gray-900">Scan Boarding Jam {l.jam}</span>
                               <span className="text-[9px] md:text-xs bg-blue-200 text-blue-800 px-1.5 py-0.5 rounded">Berjalan</span>
                             </div>
-                            <span className="text-[10px] md:text-sm font-bold text-blue-600">{boardingList.length} / {l.total_dewasa + l.total_balita} Boarding</span>
+                            <span className="text-[10px] md:text-sm font-bold text-blue-600">{boardingList.length} / {l.total_dewasa + l.total_anak + l.total_balita} Boarding</span>
                           </div>
                           <div className="overflow-x-auto">
                             <table className="w-full border-collapse text-gray-900">
@@ -1038,7 +1086,7 @@ function LaporanContent() {
                               <span className="text-[9px] md:text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">Closed</span>
                             </div>
                             <div className="flex items-center gap-2 md:gap-4">
-                              <span className="text-[10px] md:text-sm font-bold text-blue-600">{boardingList.length} / {l.total_dewasa + l.total_balita} Boarding</span>
+                              <span className="text-[10px] md:text-sm font-bold text-blue-600">{boardingList.length} / {l.total_dewasa + l.total_anak + l.total_balita} Boarding</span>
                               <span className="text-blue-600 text-[10px]">{expandedJam === l.jam ? '▲' : '▼'}</span>
                             </div>
                           </button>
@@ -1110,6 +1158,7 @@ function LaporanContent() {
           </div>
           {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
           <SatuanRupiah />
+          <RingkasanPenumpang hitung={hitungHarian} className="max-w-[360px] mb-2" />
           <table className="w-full text-sm border-collapse border border-gray-400">
             <thead>
               <tr className="bg-gray-200 text-center text-gray-900">
@@ -1117,7 +1166,8 @@ function LaporanContent() {
                 <th className="border border-gray-400 px-1 py-2 whitespace-nowrap" rowSpan={2}>Jam</th>
                 <th className="border border-gray-400 px-1 py-2" rowSpan={2}>Kapal</th>
                 <th className="border border-gray-400 px-1 py-2" colSpan={3}>DEWASA</th>
-                <th className="border border-gray-400 px-1 py-2" rowSpan={2}>BALITA</th>
+                <th className="border border-gray-400 px-1 py-2" rowSpan={2}>ANAK</th>
+                <th className="border border-gray-400 px-1 py-2" rowSpan={2}>BAYI</th>
                 <th className="border border-gray-400 px-1 py-2" rowSpan={2}>Cash</th>
                 <th className="border border-gray-400 px-1 py-2" rowSpan={2}>Qris</th>
                 <th className="border border-gray-400 px-1 py-2 whitespace-nowrap" rowSpan={2}>Fee Agen</th>
@@ -1140,6 +1190,7 @@ function LaporanContent() {
                   <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{l.total_dewasa_l}</td>
                   <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{l.total_dewasa_p}</td>
                   <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{l.total_dewasa}</td>
+                  <td className="border border-gray-400 px-1 py-1 font-bold text-amber-700">{l.total_anak}</td>
                   <td className="border border-gray-400 px-1 py-1 font-bold text-emerald-700">{l.total_balita}</td>
                   <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(l.total_cash)}</td>
                   <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(l.total_qris)}</td>
@@ -1154,6 +1205,7 @@ function LaporanContent() {
                 <td className="border border-gray-400 px-1 py-1">{totalDewasaL}</td>
                 <td className="border border-gray-400 px-1 py-1">{totalDewasaP}</td>
                 <td className="border border-gray-400 px-1 py-1">{totalDewasa}</td>
+                <td className="border border-gray-400 px-1 py-1">{totalAnak}</td>
                 <td className="border border-gray-400 px-1 py-1">{totalBalita}</td>
                 <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalCashHarian)}</td>
                 <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalQrisHarian)}</td>
@@ -1185,7 +1237,8 @@ function LaporanContent() {
                   <th className="border border-gray-400 px-1 py-2" rowSpan={2}>No</th>
                   <th className="border border-gray-400 px-1 py-2" rowSpan={2}>Petugas</th>
                   <th className="border border-gray-400 px-1 py-2" colSpan={3}>DEWASA</th>
-                  <th className="border border-gray-400 px-1 py-2" rowSpan={2}>BALITA</th>
+                  <th className="border border-gray-400 px-1 py-2" rowSpan={2}>ANAK</th>
+                  <th className="border border-gray-400 px-1 py-2" rowSpan={2}>BAYI</th>
                   <th className="border border-gray-400 px-1 py-2" rowSpan={2}>Cash</th>
                   <th className="border border-gray-400 px-1 py-2" rowSpan={2}>Qris</th>
                   <th className="border border-gray-400 px-1 py-2 whitespace-nowrap" rowSpan={2}>Fee Agen</th>
@@ -1207,6 +1260,7 @@ function LaporanContent() {
                     <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{pt.dewasaL}</td>
                     <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{pt.dewasaP}</td>
                     <td className="border border-gray-400 px-1 py-1 font-bold text-blue-700">{pt.dewasa}</td>
+                    <td className="border border-gray-400 px-1 py-1 font-bold text-amber-700">{pt.anak}</td>
                     <td className="border border-gray-400 px-1 py-1 font-bold text-emerald-700">{pt.balita}</td>
                     <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(pt.cash)}</td>
                     <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(pt.qris)}</td>
@@ -1221,6 +1275,7 @@ function LaporanContent() {
                   const tDewasaL = dataPt.reduce((s, x) => s + x.dewasaL, 0);
                   const tDewasaP = dataPt.reduce((s, x) => s + x.dewasaP, 0);
                   const tDewasa = dataPt.reduce((s, x) => s + x.dewasa, 0);
+                  const tAnak = dataPt.reduce((s, x) => s + x.anak, 0);
                   const tBalita = dataPt.reduce((s, x) => s + x.balita, 0);
                   const tCash = dataPt.reduce((s, x) => s + x.cash, 0);
                   const tQris = dataPt.reduce((s, x) => s + x.qris, 0);
@@ -1234,6 +1289,7 @@ function LaporanContent() {
                       <td className="border border-gray-400 px-1 py-1">{tDewasaL}</td>
                       <td className="border border-gray-400 px-1 py-1">{tDewasaP}</td>
                       <td className="border border-gray-400 px-1 py-1">{tDewasa}</td>
+                      <td className="border border-gray-400 px-1 py-1">{tAnak}</td>
                       <td className="border border-gray-400 px-1 py-1">{tBalita}</td>
                       <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(tCash)}</td>
                       <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(tQris)}</td>
@@ -1282,8 +1338,8 @@ function LaporanContent() {
                   <tr>
                     <td className="align-top"></td>
                     <td className="align-top"></td>
-                    <td className="align-top whitespace-nowrap">
-                      DEWASA (L) = {jmlDewasaL} ORANG | DEWASA (P) = {jmlDewasaP} ORANG | BALITA = {jmlBalita} ORANG
+                    <td className="align-top">
+                      <RingkasanPenumpang hitung={hitungRincianAktif} className="mt-1" />
                     </td>
                   </tr>
                 </tbody>
@@ -1410,14 +1466,14 @@ function LaporanContent() {
                 return (
                   <tr key={l.jam} className="text-center text-gray-900">
                     <td className="border border-gray-400 px-2 py-1">{l.jam}</td>
-                    <td className="border border-gray-400 px-2 py-1">{l.total_dewasa + l.total_balita}</td>
+                    <td className="border border-gray-400 px-2 py-1">{l.total_dewasa + l.total_anak + l.total_balita}</td>
                     <td className="border border-gray-400 px-2 py-1">{boardingCount}</td>
                   </tr>
                 )
               })}
               <tr className="font-bold bg-gray-300 text-center text-gray-900">
                 <td className="border border-gray-400 px-2 py-1 text-center">TOTAL</td>
-                <td className="border border-gray-400 px-2 py-1 text-center">{totalDewasa + totalBalita}</td>
+                <td className="border border-gray-400 px-2 py-1 text-center">{totalDewasa + totalAnak + totalBalita}</td>
                 <td className="border border-gray-400 px-2 py-1 text-center">{totalBoarding}</td>
               </tr>
             </tbody>

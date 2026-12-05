@@ -228,6 +228,8 @@ export default function ManifestKeberangkatan({ lokasi, operatorId, judul, subju
   const rekapAktif = rincianAktif ? rekapManifest(rincianAktif.rincian) : null
   const totalDewasa = rekapAktif ? rekapAktif.dewasaP + rekapAktif.dewasaL + rekapAktif.belumDiisi : 0
   const totalBalita = dataUrut.filter((p) => p.is_balita).length
+  // ANAK (> 3 th): bayar penuh & punya kursi sendiri — dihitung terpisah.
+  const totalAnak = dataUrut.filter((p) => !p.is_balita && p.is_anak).length
 
   // 25 baris/halaman: baris cetak dirapatkan (line-height 1.35 di CSS print)
   // supaya tabel + blok tanda tangan yang menempel di dasar lembar halaman
@@ -401,7 +403,8 @@ export default function ManifestKeberangkatan({ lokasi, operatorId, judul, subju
                 <span className="font-bold">Total Penumpang</span><span className="font-bold">:</span><span className="font-bold">{rincianAktif?.total_terjual} Orang</span>
                 <span /><span />
                 <span className="text-[10px] text-gray-600">
-                  Dewasa (P) = {rekapAktif?.dewasaP ?? 0} orang / Dewasa (L) = {rekapAktif?.dewasaL ?? 0} orang / Balita = {totalBalita} orang
+                  Dewasa (P) = {rekapAktif?.dewasaP ?? 0} / Dewasa (L) = {rekapAktif?.dewasaL ?? 0}
+                  {' / '}Anak = {rekapAktif?.anak ?? totalAnak} / Bayi = {totalBalita}
                   {rekapAktif && rekapAktif.belumDiisi > 0 ? ` / Belum diisi = ${rekapAktif.belumDiisi} orang` : ''}
                 </span>
               </div>
@@ -435,6 +438,7 @@ export default function ManifestKeberangkatan({ lokasi, operatorId, judul, subju
                 totalDewasa={totalDewasa}
                 totalDewasaP={rekapAktif?.dewasaP ?? 0}
                 totalDewasaL={rekapAktif?.dewasaL ?? 0}
+                totalAnak={totalAnak}
                 totalBalita={totalBalita}
                 nomorHalaman={pageIdx + 1}
                 jumlahHalaman={halamanData.length}

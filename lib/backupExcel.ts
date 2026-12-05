@@ -82,6 +82,7 @@ export function buatRekap(
   type Rekap = {
     tiket: number
     penumpang: number
+    anak: number
     balita: number
     lunas: number
     pendapatan: number
@@ -98,6 +99,7 @@ export function buatRekap(
       peta.set(kunci, {
         tiket: 0,
         penumpang: 0,
+        anak: 0,
         balita: 0,
         lunas: 0,
         pendapatan: 0,
@@ -107,7 +109,11 @@ export function buatRekap(
     }
     const r = peta.get(kunci)!
     const balita = String(p.Balita ?? '').toLowerCase() === 'ya'
+    // ANAK (> 3 th) tetap BAYAR penuh, jadi masuk juga ke Penumpang &
+    // Pendapatan; kolom Anak hanya memecah komposisinya.
+    const anak = !balita && String(p.Anak ?? '').toLowerCase() === 'ya'
     r.tiket += 1
+    if (anak) r.anak += 1
     if (balita) {
       r.balita += 1
     } else {
@@ -133,6 +139,7 @@ export function buatRekap(
       [per === 'hari' ? 'Tanggal' : 'Bulan']: labelKunci(kunci),
       'Jumlah Tiket': r.tiket,
       Penumpang: r.penumpang,
+      Anak: r.anak,
       Balita: r.balita,
       'Tiket Lunas': r.lunas,
       Pendapatan: r.pendapatan,
@@ -148,6 +155,7 @@ export function buatRekap(
       [per === 'hari' ? 'Tanggal' : 'Bulan']: `TOTAL (${hasil.length} ${satuan})`,
       'Jumlah Tiket': jumlah('Jumlah Tiket'),
       Penumpang: jumlah('Penumpang'),
+      Anak: jumlah('Anak'),
       Balita: jumlah('Balita'),
       'Tiket Lunas': jumlah('Tiket Lunas'),
       Pendapatan: jumlah('Pendapatan'),

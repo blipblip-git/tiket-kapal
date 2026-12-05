@@ -545,7 +545,7 @@ function BerandaContent() {
 
           <button
             type="submit"
-            className="w-full bg-aqua-tua text-white py-[clamp(8px,1.5vh,12px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-aqua-gelap shadow-md transition-colors"
+            className="w-full bg-aqua text-white py-[clamp(8px,1.5vh,12px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-aqua-tua shadow-md transition-colors"
           >
             Cari Jadwal
           </button>
@@ -554,13 +554,13 @@ function BerandaContent() {
       </div>
 
       {/* Kartu Cek Jadwal Speed: teks judul sekarang berada DI DALAM tombol
-          ungu (judul terpisah dihapus) supaya tombolnya bisa diklik. */}
+          plum (Pantone 2593 C) supaya tombolnya bisa diklik. */}
       <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm p-[clamp(8px,1.4vh,12px)]">
         <button
           type="button"
           onClick={() => router.push('/jadwal-kapal')}
           title="Semua rute & jam keberangkatan hari ini"
-          className="w-full flex items-center justify-center gap-2 bg-aqua-tua text-white py-[clamp(8px,1.6vh,14px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-aqua-gelap shadow-md transition-colors"
+          className="w-full flex items-center justify-center gap-2 bg-plum text-white py-[clamp(8px,1.6vh,14px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-plum-gelap shadow-md transition-colors"
         >
           <svg
             className="w-[clamp(15px,2.4vh,18px)] h-[clamp(15px,2.4vh,18px)] shrink-0"
@@ -581,16 +581,17 @@ function BerandaContent() {
       </div>
 
       {/* Kartu Cek Transaksi / Tiket: keterangan "Lupa / belum simpan e-tiket"
-          sekarang diselipkan DI DALAM tombol ungu (di bawah judul) dengan huruf
-          lebih kecil, jadi tidak ada lagi teks di luar tombol. Tinggi tombol
-          dipatok memakai rumus yang sama dengan tombol "Cek Jadwal Speed Hari
-          Ini" (2 x padding vertikal + 1,5 x ukuran huruf) supaya kedua kotak
-          ungu selalu sama tinggi dan kartu putihnya ikut rata. */}
+          sekarang diselipkan DI DALAM tombol hot pink (Pantone 214 C) (di bawah
+          judul) dengan huruf lebih kecil, jadi tidak ada lagi teks di luar
+          tombol. Tinggi tombol dipatok memakai rumus yang sama dengan tombol
+          "Cek Jadwal Speed Hari Ini" (2 x padding vertikal + 1,5 x ukuran
+          huruf) supaya kedua kotak selalu sama tinggi dan kartu putihnya ikut
+          rata. */}
       <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm p-[clamp(8px,1.4vh,12px)]">
         <button
           type="button"
           onClick={() => router.push('/cek-tiket')}
-          className="w-full h-[calc(2*clamp(8px,1.6vh,14px)+1.5*clamp(13px,2.1vh,16px))] flex flex-col items-center justify-center gap-[clamp(0px,0.3vh,2px)] bg-aqua-tua text-white rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] leading-tight hover:bg-aqua-gelap shadow-md transition-colors"
+          className="w-full h-[calc(2*clamp(8px,1.6vh,14px)+1.5*clamp(13px,2.1vh,16px))] flex flex-col items-center justify-center gap-[clamp(0px,0.3vh,2px)] bg-hotpink text-white rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] leading-tight hover:bg-hotpink-gelap shadow-md transition-colors"
         >
           <span className="flex items-center justify-center gap-2">
             <svg

@@ -44,6 +44,16 @@
   --color-aqua-muda: #e6f8fb;
   --color-aqua-lembut: #cdeff4;
   --color-aqua-garis: #a5e3ec;
+
+  /* ===== WARNA TOMBOL BERANDA (3 kartu CTA) =====
+     Aqua   : Pantone 3262 C = #00b5cc (tombol "Cari Jadwal")
+     Plum   : Pantone 2593 C  (~#7b3fa0, ungu violet) "Cek Jadwal Speed"
+     HotPink: Pantone 214 C   (~#e8467c, pink magenta) "Cek Transaksi / Tiket"
+     -gelap dipakai untuk hover supaya tombol tetap terasa "ditekan". */
+  --color-plum: #7b3fa0;
+  --color-plum-gelap: #5f2f7d;
+  --color-hotpink: #e8467c;
+  --color-hotpink-gelap: #c92f63;
 }
 
 /* 1. Matikan efek goyang / pull-to-refresh */

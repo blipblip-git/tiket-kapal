@@ -8,6 +8,8 @@ import { petaFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak from '@/components/JudulCetak'
+import RingkasanPenumpang from '@/components/RingkasanPenumpang'
+import { hitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { formatAngka } from '@/lib/periode'
 
 function LaporanKeuanganContent() {
@@ -57,7 +59,7 @@ function LaporanKeuanganContent() {
       const asalRute = view === 'tarakan' ? 'Tarakan' : 'Tanjung Selor'
 
       const kolomDasar = `
-          id, nama_penumpang, kode_tiket, kanal, status_boarding, is_balita, petugas_jual,
+          id, nama_penumpang, kode_tiket, kanal, status_boarding, is_balita, is_anak, jenis_kelamin, petugas_jual,
           jadwal:jadwal_id (rute_asal, rute_tujuan, jam_berangkat, harga, tanggal, status_jadwal, operator_id, kapal:kapal_id(nama)),
           kursi:kursi_id (nomor_kursi)
         `
@@ -210,6 +212,11 @@ function LaporanKeuanganContent() {
   })
 
   const tableData = Object.values(grouped).sort((a: any, b: any) => a.jam.localeCompare(b.jam))
+
+  // Komposisi penumpang (DEWASA L/P, ANAK, BAYI) untuk tanggal + filter aktif.
+  const hitungTotal = hitungPenumpang(
+    data.filter((item: any) => filterKanal === 'semua' || item.kanal === filterKanal)
+  )
 
   // Total fee & net (hanya tiket dewasa yang masuk grouping).
   const grandFee = tableData.reduce(
@@ -366,6 +373,9 @@ function LaporanKeuanganContent() {
             <h2 className="font-bold">Rekap Penjualan Per Jam</h2>
             {/* Catatan satuan ganda: kepala cetak sudah memuatnya (SatuanRupiah). */}
             <span className="text-[9px] md:text-[11px] text-gray-200 print-hidden">Semua angka dalam Rp (Rupiah)</span>
+          </div>
+          <div className="px-4 py-3 border-b bg-gray-50">
+            <RingkasanPenumpang hitung={hitungTotal} className="max-w-[340px]" />
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 tabel-cetak">

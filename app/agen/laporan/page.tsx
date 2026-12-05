@@ -6,6 +6,8 @@ import { supabase, getOperatorSession, type Profile } from '@/lib/supabase'
 import { ambilSemua } from '@/lib/ambilSemua'
 import SpinWarna from '@/components/SpinWarna'
 import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
+import RingkasanPenumpang from '@/components/RingkasanPenumpang'
+import { hitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { formatAngka } from '@/lib/periode'
 
 type LaporanDetail = {
@@ -16,6 +18,8 @@ type LaporanDetail = {
   metode: string
   harga: number
   is_balita: boolean
+  /** true = ANAK (> 3 th): bayar penuh & punya kursi sendiri. */
+  is_anak: boolean
   /** 'L' / 'P' dari form penjualan (untuk ringkasan DEWASA L/P). */
   jenis_kelamin: string | null
 }
@@ -68,7 +72,7 @@ export default function LaporanAgenPage() {
       supabase
         .from('pesanan')
         .select(`
-          id, nama_penumpang, kode_tiket, is_balita, jenis_kelamin, petugas_jual, created_at,
+          id, nama_penumpang, kode_tiket, is_balita, is_anak, jenis_kelamin, petugas_jual, created_at,
           jadwal:jadwal_id (harga, rute_asal, rute_tujuan, jam_berangkat, tanggal),
           kursi:kursi_id (nomor_kursi),
           pembayaran:pembayaran (metode)
@@ -140,6 +144,7 @@ export default function LaporanAgenPage() {
         metode,
         harga: harga,
         is_balita: item.is_balita || false,
+        is_anak: item.is_anak === true || (!item.is_balita && /^ANK-/i.test(String(item.kode_tiket || ''))),
         jenis_kelamin: item.jenis_kelamin || null,
       })
     })
@@ -181,11 +186,14 @@ export default function LaporanAgenPage() {
   const tujuan = asal === 'Tarakan' ? 'Tanjung Selor' : 'Tarakan'
   const teksRute = `${asal} - ${tujuan}`
 
-  const jmlDewasa = dataTerpilih ? dataTerpilih.detail.filter(p => !p.is_balita).length : 0
-  const jmlBalita = dataTerpilih ? dataTerpilih.detail.filter(p => p.is_balita).length : 0
+  // Komposisi penumpang rincian (L/P/ANAK/BAYI) — satu aturan dengan laporan lain.
+  const hitungRincian = hitungPenumpang(dataTerpilih ? dataTerpilih.detail : [])
+  const jmlDewasa = hitungRincian.dewasaL + hitungRincian.dewasaP + hitungRincian.dewasaLain
+  const jmlAnak = hitungRincian.anak
+  const jmlBalita = hitungRincian.bayi
   // Dewasa L/P: penumpang dewasa tanpa jenis kelamin dihitung L supaya
   // L + P selalu = jmlDewasa.
-  const jmlDewasaP = dataTerpilih ? dataTerpilih.detail.filter(p => !p.is_balita && p.jenis_kelamin === 'P').length : 0
+  const jmlDewasaP = hitungRincian.dewasaP
   const jmlDewasaL = jmlDewasa - jmlDewasaP
 
   return (
@@ -320,9 +328,10 @@ export default function LaporanAgenPage() {
                     <span aria-hidden="true" />
                     <span aria-hidden="true" />
                     <span className="flex flex-wrap gap-x-4 whitespace-nowrap">
-                      <span>DEWASA (L) = {jmlDewasaL} ORANG</span>
-                      <span>DEWASA (P) = {jmlDewasaP} ORANG</span>
-                      <span>BALITA = {jmlBalita} ORANG</span>
+                      <span>DEWASA (L) = {jmlDewasaL}</span>
+                      <span>DEWASA (P) = {jmlDewasaP}</span>
+                      <span>ANAK = {jmlAnak}</span>
+                      <span>BAYI = {jmlBalita}</span>
                     </span>
                   </div>
                 </div>
@@ -354,6 +363,7 @@ export default function LaporanAgenPage() {
                           <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 text-left border border-gray-300">
                             {d.nama_penumpang} / {d.kursi}
                             {d.is_balita && <span className="text-[8px] md:text-[10px] text-orange-600 ml-1">(Balita)</span>}
+                            {d.is_anak && <span className="text-[8px] md:text-[10px] text-amber-600 ml-1">(Anak)</span>}
                           </td>
                           <td className="px-1 py-1 md:px-4 md:py-2 text-gray-800 border border-gray-300">{potongKode(d.kode_tiket)}</td>
                           <td className="px-1 py-1 md:px-4 md:py-2 text-gray-900 border border-gray-300 text-right">{isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
@@ -465,8 +475,8 @@ export default function LaporanAgenPage() {
                 <tr>
                   <td className="align-top"></td>
                   <td className="align-top"></td>
-                  <td className="align-top whitespace-nowrap">
-                    DEWASA (L) = {jmlDewasaL} ORANG | DEWASA (P) = {jmlDewasaP} ORANG | BALITA = {jmlBalita} ORANG
+                  <td className="align-top">
+                    <RingkasanPenumpang hitung={hitungRincian} className="mt-1" />
                   </td>
                 </tr>
               </tbody>
@@ -495,6 +505,7 @@ export default function LaporanAgenPage() {
                     <td className="border border-gray-400 px-2 py-1 text-left font-bold">
                       {d.nama_penumpang} / {d.kursi}
                       {d.is_balita && <span className="text-xs text-orange-600 ml-1">(Balita)</span>}
+                      {d.is_anak && <span className="text-xs text-amber-600 ml-1">(Anak)</span>}
                     </td>
                     <td className="border border-gray-400 px-2 py-1 text-xs">{potongKode(d.kode_tiket)}</td>
                     <td className="border border-gray-400 px-2 py-1 text-right">{isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>

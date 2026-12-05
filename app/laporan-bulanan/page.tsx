@@ -13,6 +13,8 @@ import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 import TombolUnduhCsv from '@/components/TombolUnduhCsv'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
+import RingkasanPenumpang from '@/components/RingkasanPenumpang'
+import { hitungPenumpang, kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 
 type BarisBulanan = {
   tanggal: string
@@ -61,6 +63,8 @@ function LaporanBulananContent() {
   const [error, setError] = useState('')
   const [baris, setBaris] = useState<BarisBulanan[]>([])
   const [rekapNet, setRekapNet] = useState<RekapNetPenjualan | null>(null)
+  /** Komposisi penumpang sebulan: DEWASA (L/P), ANAK, BAYI. */
+  const [hitung, setHitung] = useState<HitungPenumpang>(kosongPenumpang())
 
   const bulanAktif = parseBulan(bulanParam) ? (bulanParam as string) : bulanSekarang()
   const infoBulan = parseBulan(bulanAktif)
@@ -112,7 +116,7 @@ function LaporanBulananContent() {
       const { data, error: errPesanan } = await ambilSemua<any>((dari, sampai) =>
         supabase
           .from('pesanan')
-          .select(`id, is_balita, induk_id, kanal, petugas_jual${pakaiSnapshotFee ? ', fee_agen, fee_platform' : ''}, jadwal:jadwal_id(rute_asal, rute_tujuan, harga, tanggal, kapal_id, operator_id)`)
+          .select(`id, is_balita, is_anak, jenis_kelamin, induk_id, kanal, petugas_jual${pakaiSnapshotFee ? ', fee_agen, fee_platform' : ''}, jadwal:jadwal_id(rute_asal, rute_tujuan, harga, tanggal, kapal_id, operator_id)`)
           .eq('status', 'paid')
           .eq('jadwal.rute_asal', lokasiParam)
           .gte('jadwal.tanggal', tanggalList[0])
@@ -223,6 +227,17 @@ function LaporanBulananContent() {
         target.net = b.net
       })
       setRekapNet(rekap)
+
+      // Komposisi penumpang sebulan (DEWASA L/P, ANAK, BAYI) untuk daerah ini.
+      setHitung(
+        hitungPenumpang(
+          (data || []).filter((item: any) => {
+            const jadwal = item.jadwal
+            if (!jadwal || !jadwal.tanggal) return false
+            return cocokOperator(jadwal, operatorId, petaOperatorKapal)
+          })
+        )
+      )
 
       setBaris(tanggalList.map((t) => mapTanggal[t]))
       setLoading(false)
@@ -357,6 +372,10 @@ function LaporanBulananContent() {
           </span>
         </div>
 
+        <div className="print-hidden mb-3">
+          <RingkasanPenumpang hitung={hitung} className="max-w-[340px]" />
+        </div>
+
         <div className="print-hidden bg-white rounded shadow border border-gray-200 overflow-hidden flex-1 flex flex-col min-h-0">
           <div className="overflow-y-auto flex-1">
             <table className="w-full border-collapse text-gray-900">
@@ -441,6 +460,7 @@ function LaporanBulananContent() {
                 </div>
                 {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
                 <SatuanRupiah />
+                <RingkasanPenumpang hitung={hitung} className="max-w-[360px] mb-2" />
                 <table className="tabel-bulanan w-full text-sm border-collapse border border-gray-400">
                   <thead>
                     <tr className="bg-gray-200 text-center text-gray-900">

@@ -33,6 +33,8 @@ export type BarisManifest = {
   kode_induk: string | null
   nomor_hp: string | null
   is_balita: boolean
+  /** true = ANAK (> 3 th): bayar penuh, duduk di kursi sendiri (kode ANK-). */
+  is_anak?: boolean
   induk_id: string | null
   grup_transaksi_id: string | null
   waktu_boarding: string | null
@@ -110,11 +112,14 @@ export function formatDaftarAbk(abk: (string | null | undefined)[] | null | unde
   return nama.map((n, i) => `${i + 1}. ${n}`).join('  ')
 }
 
-/** Rekap penumpang: dewasa perempuan, dewasa laki-laki, balita, dan sisanya. */
+/** Rekap penumpang: dewasa perempuan, dewasa laki-laki, anak, dan bayi. */
 export type RekapManifest = {
   total: number
   dewasaP: number
   dewasaL: number
+  /** ANAK (> 3 th): bayar penuh, punya kursi sendiri. Dihitung terpisah. */
+  anak: number
+  /** BAYI (< 3 th): gratis, dipangku (data lama memakai sebutan "balita"). */
   balita: number
   /** Dewasa yang jenis kelaminnya belum diisi (data lama) agar angka tetap cocok. */
   belumDiisi: number
@@ -122,13 +127,16 @@ export type RekapManifest = {
 
 export function rekapManifest(baris: BarisManifest[]): RekapManifest {
   const balita = baris.filter((b) => b.is_balita).length
-  const dewasa = baris.filter((b) => !b.is_balita)
+  const anak = baris.filter((b) => !b.is_balita && b.is_anak).length
+  // DEWASA = penumpang bayar penuh yang bukan anak (bayi sudah dipisah).
+  const dewasa = baris.filter((b) => !b.is_balita && !b.is_anak)
   const dewasaP = dewasa.filter((b) => String(b.jenis_kelamin || '').toUpperCase() === 'P').length
   const dewasaL = dewasa.filter((b) => String(b.jenis_kelamin || '').toUpperCase() === 'L').length
   return {
     total: baris.length,
     dewasaP,
     dewasaL,
+    anak,
     balita,
     belumDiisi: Math.max(dewasa.length - dewasaP - dewasaL, 0),
   }
@@ -244,6 +252,7 @@ export function BlokCetakManifest({
   totalDewasa,
   totalDewasaP,
   totalDewasaL,
+  totalAnak = 0,
   totalBalita,
   nomorHalaman,
   jumlahHalaman,
@@ -256,6 +265,8 @@ export function BlokCetakManifest({
   totalDewasa: number
   totalDewasaP: number
   totalDewasaL: number
+  /** ANAK (> 3 th): bayar penuh & punya kursi sendiri. */
+  totalAnak?: number
   totalBalita: number
   nomorHalaman: number
   jumlahHalaman: number
@@ -311,8 +322,8 @@ export function BlokCetakManifest({
           <span className="font-bold">{total} Orang</span>
           <span /><span />
           <span style={{ fontSize: '11px' }}>
-            Dewasa (P) = {totalDewasaP} orang / Dewasa (L) = {totalDewasaL} orang / Balita = {totalBalita} orang
-            {belumDiisi > 0 ? ` / Belum diisi = ${belumDiisi} orang` : ''}
+            Dewasa (P) = {totalDewasaP} / Dewasa (L) = {totalDewasaL} / Anak = {totalAnak} / Bayi = {totalBalita}
+            {belumDiisi > 0 ? ` / Belum diisi = ${belumDiisi}` : ''}
           </span>
         </div>
       </div>
@@ -360,7 +371,7 @@ export function BlokCetakManifest({
               <td colSpan={2} className="border border-gray-400 px-2 py-1 text-center">TOTAL PENUMPANG</td>
               <td className="border border-gray-400 px-2 py-1 text-center">{total}</td>
               <td colSpan={jumlahKolom - 3} className="border border-gray-400 px-2 py-1 text-center">
-                Dewasa {totalDewasa} + Balita {totalBalita}
+                Dewasa {totalDewasa} + Anak {totalAnak} + Bayi {totalBalita}
               </td>
             </tr>
           )}

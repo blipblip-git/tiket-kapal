@@ -18,6 +18,8 @@ import {
 } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
+import RingkasanPenumpang from '@/components/RingkasanPenumpang'
+import { hitungPenumpang, kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 import { ambilSemua } from '@/lib/ambilSemua'
 
@@ -74,6 +76,8 @@ function LaporanGabunganBulananContent() {
   const [error, setError] = useState('')
   const [lokasiList, setLokasiList] = useState<string[]>([])
   const [baris, setBaris] = useState<BarisGabungan[]>([])
+  /** Komposisi penumpang bulan itu: DEWASA (L/P), ANAK, BAYI. */
+  const [hitung, setHitung] = useState<HitungPenumpang>(kosongPenumpang())
 
   const bulanAktif = parseBulan(bulanParam) ? (bulanParam as string) : bulanSekarang()
   const infoBulan = parseBulan(bulanAktif)
@@ -120,7 +124,7 @@ function LaporanGabunganBulananContent() {
         ambilSemua<any>((dari, sampai) =>
           supabase
             .from('pesanan')
-            .select('id, is_balita, induk_id, kanal, petugas_jual, fee_agen, fee_platform, jadwal:jadwal_id(rute_asal, harga, tanggal, kapal_id, operator_id)')
+            .select('id, is_balita, is_anak, jenis_kelamin, induk_id, kanal, petugas_jual, fee_agen, fee_platform, jadwal:jadwal_id(rute_asal, harga, tanggal, kapal_id, operator_id)')
             .eq('status', 'paid')
             .gte('jadwal.tanggal', awal)
             .lte('jadwal.tanggal', akhir)
@@ -211,6 +215,16 @@ function LaporanGabunganBulananContent() {
 
       setLokasiList(Array.from(kumpulanLokasi).filter(Boolean).sort(urutkanLokasi))
       setBaris(tanggalList.map((t) => ({ tanggal: t, perLokasi: mapTanggal[t] || {} })))
+      // Komposisi penumpang bulan itu (DEWASA L/P, ANAK, BAYI).
+      setHitung(
+        hitungPenumpang(
+          (hasilPesanan.data || []).filter((item: any) => {
+            const jadwal = item.jadwal
+            if (!jadwal || !jadwal.tanggal) return false
+            return cocokOperator(jadwal, operatorId, petaOperatorKapal)
+          })
+        )
+      )
       setLoading(false)
     }
     fetchData()
@@ -314,6 +328,10 @@ function LaporanGabunganBulananContent() {
           </span>
         </div>
 
+        <div className="print-hidden mb-3">
+          <RingkasanPenumpang hitung={hitung} className="max-w-[340px]" />
+        </div>
+
         <div className="print-hidden bg-white rounded shadow border border-gray-200 overflow-hidden flex-1 flex flex-col min-h-0">
           <div className="overflow-auto flex-1">
             <table className="w-full border-collapse text-gray-900">
@@ -390,6 +408,7 @@ function LaporanGabunganBulananContent() {
                 </div>
                 {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
                 <SatuanRupiah />
+                <RingkasanPenumpang hitung={hitung} className="max-w-[360px] mb-2" />
                 <table className="tabel-bulanan w-full border-collapse border border-gray-400">
                   <thead>
                     <tr className="bg-gray-200 text-center text-gray-900">

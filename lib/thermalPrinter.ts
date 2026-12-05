@@ -128,8 +128,13 @@ export async function cetakTiketThermal(tiket: any) {
       textData += '\x1B\x61\x00' 
       textData += '--------------------------------\n'
       textData += `Nama / Kursi : ${namaBerkode(tiket.nama_penumpang, tiket)} / ${tiket.kursi}\n`
+      // ANAK (> 3 th): bayar penuh & punya kursi sendiri, jadi dicetak tegas
+      // supaya tidak dikira bayi yang dipangku.
+      if (tiket.is_anak) {
+        textData += 'Kategori     : ANAK (> 3 th)\n'
+      }
       if (tiket.nama_balita && tiket.nama_balita.length > 0) {
-        textData += `Nama Balita  : ${daftarBalitaBerkode(tiket.nama_balita)}\n`
+        textData += `Nama Bayi    : ${daftarBalitaBerkode(tiket.nama_balita)}\n`
       }
       const jamPotong = tiket.jam.substring(0, 5) 
       textData += `Tgl/Jam      : ${tiket.tanggal}/${jamPotong}\n` 
@@ -255,8 +260,12 @@ export async function cetakTiketThermal(tiket: any) {
     textData += '\x1B\x61\x00' 
     textData += '--------------------------------\n'
     textData += `Nama / Kursi : ${namaBerkode(tiket.nama_penumpang, tiket)} / ${tiket.kursi}\n`
+    // ANAK (> 3 th): bayar penuh & punya kursi sendiri.
+    if (tiket.is_anak) {
+      textData += 'Kategori     : ANAK (> 3 th)\n'
+    }
     if (tiket.nama_balita && tiket.nama_balita.length > 0) {
-      textData += `Nama Balita  : ${daftarBalitaBerkode(tiket.nama_balita)}\n`
+      textData += `Nama Bayi    : ${daftarBalitaBerkode(tiket.nama_balita)}\n`
     }
     const jamPotong = tiket.jam.substring(0, 5) 
     textData += `Tgl/Jam      : ${tiket.tanggal}/${jamPotong}\n` 

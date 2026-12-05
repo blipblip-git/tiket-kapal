@@ -28,6 +28,8 @@ type HasilPencarian = {
   jam: string
   harga: number
   is_balita: boolean
+  /** true = ANAK (> 3 th): bayar penuh 1 tiket & punya kursi sendiri. */
+  is_anak?: boolean
   /** 'cash_loket' | 'simulasi_online' dari tabel pembayaran (label Cash/Qris). */
   metode_bayar: string
   nama_balita?: string[]
@@ -95,7 +97,7 @@ function CetakUlangContent() {
     const { data, error } = await supabase
       .from('pesanan')
       .select(`
-        id, nama_penumpang, jenis_kelamin, kode_tiket, kanal, is_balita, petugas_jual,
+        id, nama_penumpang, jenis_kelamin, kode_tiket, kanal, is_balita, is_anak, petugas_jual,
         jadwal:jadwal_id (rute_asal, rute_tujuan, tanggal, jam_berangkat, harga, kapal:kapal_id(nama)),
         kursi:kursi_id (nomor_kursi)
       `)
@@ -193,6 +195,7 @@ function CetakUlangContent() {
           jam: item.jadwal?.jam_berangkat || '-',
           harga: item.jadwal?.harga || 0,
           is_balita: item.is_balita || false,
+          is_anak: Boolean(item.is_anak),
           metode_bayar: metodeMap.get(item.id) || (item.kanal === 'online' ? 'simulasi_online' : ''),
           teks_loket_layar: teksLoketLayar,
           teks_loket_print: teksLoketPrint
@@ -410,9 +413,15 @@ function CetakUlangContent() {
                       {namaBerkode(detailPilih.nama_penumpang, detailPilih)}
                     </span>
                   </div>
+                  {detailPilih.is_anak && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Kategori</span>
+                      <span className="font-bold text-gray-900 text-right">ANAK (&gt; 3 th)</span>
+                    </div>
+                  )}
                   {detailPilih.nama_balita && detailPilih.nama_balita.length > 0 && (
                     <div className="flex justify-between">
-                      <span className="text-gray-500">Nama Balita</span>
+                      <span className="text-gray-500">Nama Bayi</span>
                       <span className="font-medium text-gray-900 text-right">{daftarBalitaBerkode(detailPilih.nama_balita)}</span>
                     </div>
                   )}
@@ -432,7 +441,7 @@ function CetakUlangContent() {
                   <span className="font-bold text-gray-900 text-xs md:text-sm">Total Bayar</span>
                   <span className="flex items-baseline gap-1.5">
                     <span className="font-bold text-gray-900 text-sm md:text-lg">
-                      {detailPilih.is_balita ? 'GRATIS (Balita)' : `Rp ${detailPilih.harga.toLocaleString('id-ID')}`}
+                      {detailPilih.is_balita ? 'GRATIS (Bayi < 3 th, dipangku)' : `Rp ${detailPilih.harga.toLocaleString('id-ID')}`}
                     </span>
                     {!detailPilih.is_balita && labelMetodeBayar(detailPilih.metode_bayar) && (
                       <span className="font-bold text-gray-700 text-xs md:text-sm whitespace-nowrap">

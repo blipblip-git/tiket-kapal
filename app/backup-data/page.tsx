@@ -245,6 +245,8 @@ function buatBarisExcel(data: DataTenant, namaPerusahaan: string, kolomPerusahaa
       Kanal: p.kanal ?? '',
       Status: p.status ?? '',
       Balita: p.is_balita ? 'Ya' : 'Tidak',
+      // ANAK (> 3 th): bayar penuh 1 tiket & punya kursi sendiri.
+      Anak: p.is_anak ? 'Ya' : 'Tidak',
       'Induk (Tiket Orang Tua)': p.induk_id ?? '',
       'Jam Transaksi': p.jam_transaksi ?? '',
       'Waktu Bayar': p.waktu_bayar ?? '',

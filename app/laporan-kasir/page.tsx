@@ -11,6 +11,8 @@ import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 import TombolUnduhCsv from '@/components/TombolUnduhCsv'
 import { formatAngka } from '@/lib/periode'
+import RingkasanPenumpang from '@/components/RingkasanPenumpang'
+import { kosongPenumpang, tambahBaris, tambahPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 
 type RincianPenumpang = {
   id: string
@@ -32,6 +34,8 @@ type LaporanPerJam = {
   total_fee_online: number
   total_net: number
   rincian: RincianPenumpang[]
+  /** Komposisi DEWASA (L/P) / ANAK / BAYI untuk jam ini. */
+  hitung: HitungPenumpang
 }
 
 export default function LaporanKasirPage() {
@@ -125,7 +129,7 @@ export default function LaporanKasirPage() {
       // 2. Ambil pesanan yang jadwal_id-nya ada di daftar jadwal di atas.
       //    Snapshot fee ikut dibaca; kalau kolomnya belum ada (DB lama), ulangi
       //    tanpa kolom fee supaya laporan tetap tampil.
-      const kolomDasar = 'id, nama_penumpang, kode_tiket, jadwal_id, kursi_id, kanal, petugas_jual, is_balita'
+      const kolomDasar = 'id, nama_penumpang, kode_tiket, jadwal_id, kursi_id, kanal, petugas_jual, is_balita, is_anak, jenis_kelamin'
       // ID jadwal bisa ratusan → dipotong + di-paging (bukan hanya 1.000 baris).
       const ambilPesanan = (kolom: string) =>
         ambilSemuaIn<any>(jadwalIds, (sebagian, dari, sampai) =>
@@ -195,8 +199,6 @@ export default function LaporanKasirPage() {
       filteredData.forEach((item: any) => {
         const jadwal = jadwalMap.get(item.jadwal_id)
         if (!jadwal) return
-        // Balita gratis: tidak dihitung sebagai penumpang berbayar / pendapatan / fee.
-        if (item.is_balita) return
 
         const jam = jadwal.jam_berangkat.substring(0, 5)
 
@@ -211,11 +213,18 @@ export default function LaporanKasirPage() {
             total_fee_platform: 0,
             total_fee_online: 0,
             total_net: 0,
-            rincian: []
+            rincian: [],
+            hitung: kosongPenumpang()
           }
         }
 
         const group = groupedByJam[jam]
+        // Komposisi penumpang dari SEMUA baris (bayi ikut), lalu bayi dilewati
+        // untuk penumpang berbayar / pendapatan / fee.
+        tambahBaris(group.hitung, item)
+
+        // Balita gratis: tidak dihitung sebagai penumpang berbayar / pendapatan / fee.
+        if (item.is_balita) return
         const harga = jadwal.harga || 0
         group.total_terjual += 1
         group.total_pendapatan += harga
@@ -315,6 +324,9 @@ export default function LaporanKasirPage() {
 
   const dataTerpilih = laporan.find((l) => l.jam === jamTerpilih)
 
+  // Komposisi penumpang seluruh hari (DEWASA L/P, ANAK, BAYI).
+  const hitungTotal = laporan.reduce((acc, l) => tambahPenumpang(acc, l.hitung), kosongPenumpang())
+
   const potongKode = (kode: string) => {
     if (!kode) return '-'
     return kode.length > 6 ? `...${kode.slice(-6)}` : kode
@@ -391,6 +403,10 @@ export default function LaporanKasirPage() {
                       <span className="text-[9px] md:text-[11px] text-blue-100">Semua angka dalam Rp (Rupiah)</span>
                       <button onClick={() => handlePrint('rekap')} className="bg-white text-blue-700 px-3 py-1 rounded text-sm font-bold hover:bg-gray-100">🖨️ Cetak Rekap</button>
                     </div>
+                  </div>
+                  {/* Komposisi penumpang: DEWASA (L/P) / ANAK / BAYI. */}
+                  <div className="px-4 py-3 border-b bg-gray-50">
+                    <RingkasanPenumpang hitung={hitungTotal} className="max-w-[340px]" />
                   </div>
                   <table className="w-full text-sm">
                     <thead className="bg-gray-200 border-b text-center text-gray-900">
@@ -543,6 +559,7 @@ export default function LaporanKasirPage() {
           </div>
           {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
           <SatuanRupiah />
+          <RingkasanPenumpang hitung={hitungTotal} className="max-w-[360px] mb-2" />
           <table className="w-full text-sm border-collapse border border-gray-400">
             <thead>
               <tr className="bg-gray-200 text-center text-gray-900">

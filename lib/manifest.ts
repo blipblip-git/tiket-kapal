@@ -39,6 +39,11 @@ export function keBarisManifest(p: any): BarisManifest {
     kode_induk: null,
     nomor_hp: p.nomor_hp ? String(p.nomor_hp) : null,
     is_balita: Boolean(p.is_balita),
+    // RPC manifest versi lama belum mengirim is_anak; kode ANK- dipakai
+    // sebagai penanda cadangan supaya rekap ANAK/BAYI tetap benar.
+    is_anak: p.is_balita ? false : p.is_anak !== undefined && p.is_anak !== null
+      ? Boolean(p.is_anak)
+      : /^ANK-/i.test(String(p.kode_tiket || '')),
     induk_id: p.induk_id ? String(p.induk_id) : null,
     grup_transaksi_id: p.grup_transaksi_id ? String(p.grup_transaksi_id) : null,
     waktu_boarding: p.waktu_boarding || null,

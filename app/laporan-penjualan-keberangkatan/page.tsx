@@ -9,6 +9,8 @@ import { petaFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua } from '@/lib/ambilSemua'
 import SpinWarna from '@/components/SpinWarna'
 import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
+import RingkasanPenumpang from '@/components/RingkasanPenumpang'
+import { hitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { formatAngka } from '@/lib/periode'
 
 type LaporanDetail = {
@@ -19,6 +21,8 @@ type LaporanDetail = {
   metode: string
   harga: number
   is_balita: boolean
+  /** true = ANAK (> 3 th): bayar penuh & punya kursi sendiri. */
+  is_anak: boolean
   /** 'L' / 'P' dari form penjualan. Data lama & balita bisa kosong. */
   jenis_kelamin: string | null
 }
@@ -26,11 +30,13 @@ type LaporanDetail = {
 type LaporanJam = {
   jam: string
   nama_kapal: string
-  /** Dewasa + balita (total penumpang pada jam ini). */
+  /** Dewasa + anak + bayi (total penumpang pada jam ini). */
   total_penumpang: number
   total_dewasa: number
   total_dewasa_l: number
   total_dewasa_p: number
+  /** ANAK (> 3 th): bayar penuh, kursi sendiri. */
+  total_anak: number
   total_balita: number
   total_cash: number
   total_qris: number
@@ -84,7 +90,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
     // Snapshot fee ikut dibaca; kalau kolomnya belum ada (DB lama), ulangi
     // tanpa kolom fee supaya laporan tetap tampil.
     const kolomDasar = `
-        id, nama_penumpang, kode_tiket, is_balita, jenis_kelamin, created_at, petugas_jual,
+        id, nama_penumpang, kode_tiket, is_balita, is_anak, jenis_kelamin, created_at, petugas_jual,
         jadwal:jadwal_id (harga, rute_asal, rute_tujuan, jam_berangkat, tanggal, kapal_id, operator_id),
         kursi:kursi_id (nomor_kursi),
         pembayaran:pembayaran (metode)
@@ -171,6 +177,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
           total_dewasa: 0,
           total_dewasa_l: 0,
           total_dewasa_p: 0,
+          total_anak: 0,
           total_balita: 0,
           total_cash: 0,
           total_qris: 0,
@@ -190,16 +197,19 @@ export default function LaporanPenjualanKeberangkatanPage() {
         if (namaKapal) group.nama_kapal = namaKapal
       }
 
-      // Hitung DEWASA (L/P/T) dan BALITA persis seperti rekap Admin Utama,
+      // Hitung DEWASA (L/P/T), ANAK, dan BAYI persis seperti rekap Admin Utama,
       // supaya angka petugas bisa dijumlahkan menjadi angka admin.
+      const barisAnak = item.is_anak === true || (!item.is_balita && /^ANK-/i.test(String(item.kode_tiket || '')))
       if (item.is_balita) {
         group.total_balita += 1
+      } else if (barisAnak) {
+        group.total_anak += 1
       } else {
         group.total_dewasa += 1
         if (jenisKelamin === 'L') group.total_dewasa_l += 1
         else if (jenisKelamin === 'P') group.total_dewasa_p += 1
       }
-      group.total_penumpang = group.total_dewasa + group.total_balita
+      group.total_penumpang = group.total_dewasa + group.total_anak + group.total_balita
 
       if (!item.is_balita) {
         const pemilik = String(item.jadwal?.operator_id || operatorId || profile.id)
@@ -242,6 +252,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
         metode,
         harga: harga,
         is_balita: item.is_balita || false,
+        is_anak: barisAnak,
         jenis_kelamin: item.jenis_kelamin || null,
       })
     })
@@ -266,6 +277,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
       dewasa: acc.dewasa + curr.total_dewasa,
       dewasaL: acc.dewasaL + curr.total_dewasa_l,
       dewasaP: acc.dewasaP + curr.total_dewasa_p,
+      anak: acc.anak + curr.total_anak,
       balita: acc.balita + curr.total_balita,
       cash: acc.cash + curr.total_cash,
       qris: acc.qris + curr.total_qris,
@@ -275,7 +287,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
       online: acc.online + curr.total_fee_online,
       net: acc.net + curr.total_net,
     }),
-    { penumpang: 0, dewasa: 0, dewasaL: 0, dewasaP: 0, balita: 0, cash: 0, qris: 0, pendapatan: 0, agen: 0, platform: 0, online: 0, net: 0 }
+    { penumpang: 0, dewasa: 0, dewasaL: 0, dewasaP: 0, anak: 0, balita: 0, cash: 0, qris: 0, pendapatan: 0, agen: 0, platform: 0, online: 0, net: 0 }
   )
 
   const dataTerpilih = laporan.find((l) => l.jam === jamTerpilih)
@@ -295,10 +307,13 @@ export default function LaporanPenjualanKeberangkatanPage() {
   const tujuan = asal === 'Tarakan' ? 'Tanjung Selor' : 'Tarakan'
   const teksRute = `${asal} - ${tujuan}`
 
-  const jmlDewasa = dataTerpilih ? dataTerpilih.detail.filter(p => !p.is_balita).length : 0
-  const jmlDewasaL = dataTerpilih ? dataTerpilih.detail.filter(p => !p.is_balita && String(p.jenis_kelamin || '').toUpperCase() === 'L').length : 0
-  const jmlDewasaP = dataTerpilih ? dataTerpilih.detail.filter(p => !p.is_balita && String(p.jenis_kelamin || '').toUpperCase() === 'P').length : 0
-  const jmlBalita = dataTerpilih ? dataTerpilih.detail.filter(p => p.is_balita).length : 0
+  // Komposisi penumpang rincian (L/P/ANAK/BAYI) memakai satu aturan bersama.
+  const hitungRincian = hitungPenumpang(dataTerpilih ? dataTerpilih.detail : [])
+  const jmlDewasa = hitungRincian.dewasaL + hitungRincian.dewasaP + hitungRincian.dewasaLain
+  const jmlDewasaL = hitungRincian.dewasaL + hitungRincian.dewasaLain
+  const jmlDewasaP = hitungRincian.dewasaP
+  const jmlAnak = hitungRincian.anak
+  const jmlBalita = hitungRincian.bayi
 
   return (
     <div className="h-[100dvh] w-full bg-gray-100 flex flex-col overflow-hidden print:h-auto print:overflow-visible print:bg-white print:block">
@@ -381,7 +396,8 @@ export default function LaporanPenjualanKeberangkatanPage() {
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 w-6 md:w-auto" rowSpan={2}>No</th>
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap" rowSpan={2}>Jam / Kapal</th>
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300" colSpan={3}>Dewasa</th>
-                          <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300" rowSpan={2}>Balita</th>
+                          <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300" rowSpan={2}>Anak</th>
+                          <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300" rowSpan={2}>Bayi</th>
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap" colSpan={3}>Pendapatan</th>
                           {tampilkanFee && <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300" colSpan={3}>Potongan</th>}
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 w-12 md:w-auto" rowSpan={2}>Aksi</th>
@@ -413,6 +429,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
                             <td className="px-1 py-1 md:px-2 md:py-1 text-blue-600 font-bold border border-gray-300">{l.total_dewasa_l}</td>
                             <td className="px-1 py-1 md:px-2 md:py-1 text-blue-600 font-bold border border-gray-300">{l.total_dewasa_p}</td>
                             <td className="px-1 py-1 md:px-2 md:py-1 text-blue-600 font-bold border border-gray-300">{l.total_dewasa}</td>
+                            <td className="px-1 py-1 md:px-2 md:py-1 text-amber-600 font-bold border border-gray-300">{l.total_anak}</td>
                             <td className="px-1 py-1 md:px-2 md:py-1 text-emerald-600 font-bold border border-gray-300">{l.total_balita}</td>
                             <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300 whitespace-nowrap text-right">{formatAngka(l.total_cash)}</td>
                             <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300 whitespace-nowrap text-right">{formatAngka(l.total_qris)}</td>
@@ -436,6 +453,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
                           <td className="px-1 py-1 md:px-2 md:py-1 border border-blue-700">{grandTotal.dewasaL}</td>
                           <td className="px-1 py-1 md:px-2 md:py-1 border border-blue-700">{grandTotal.dewasaP}</td>
                           <td className="px-1 py-1 md:px-2 md:py-1 border border-blue-700">{grandTotal.dewasa}</td>
+                          <td className="px-1 py-1 md:px-2 md:py-1 border border-blue-700">{grandTotal.anak}</td>
                           <td className="px-1 py-1 md:px-2 md:py-1 border border-blue-700">{grandTotal.balita}</td>
                           <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 whitespace-nowrap text-right">{formatAngka(grandTotal.cash)}</td>
                           <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 whitespace-nowrap text-right">{formatAngka(grandTotal.qris)}</td>
@@ -471,9 +489,10 @@ export default function LaporanPenjualanKeberangkatanPage() {
                     <span aria-hidden="true" />
                     <span aria-hidden="true" />
                     <span className="flex flex-wrap gap-x-4 whitespace-nowrap">
-                      <span>DEWASA (L) = {jmlDewasaL} ORANG</span>
-                      <span>DEWASA (P) = {jmlDewasaP} ORANG</span>
-                      <span>BALITA = {jmlBalita} ORANG</span>
+                      <span>DEWASA (L) = {jmlDewasaL}</span>
+                      <span>DEWASA (P) = {jmlDewasaP}</span>
+                      <span>ANAK = {jmlAnak}</span>
+                      <span>BAYI = {jmlBalita}</span>
                     </span>
                   </div>
                 </div>
@@ -506,6 +525,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
                           <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 text-left border border-gray-300">
                             {d.nama_penumpang} / {d.kursi}
                             {d.is_balita && <span className="text-[8px] md:text-[10px] text-orange-600 ml-1">(Balita)</span>}
+                            {d.is_anak && <span className="text-[8px] md:text-[10px] text-amber-600 ml-1">(Anak)</span>}
                           </td>
                           <td className="px-1 py-1 md:px-4 md:py-2 text-gray-900 font-bold border border-gray-300">{d.is_balita ? '-' : (d.jenis_kelamin || '?')}</td>
                           <td className="px-1 py-1 md:px-4 md:py-2 text-gray-800 font-mono text-[8px] md:text-xs border border-gray-300 whitespace-nowrap">{kodeTiket(d.kode_tiket)}</td>
@@ -552,7 +572,8 @@ export default function LaporanPenjualanKeberangkatanPage() {
               <th className="border border-gray-400 px-1 py-2 whitespace-nowrap" rowSpan={2}>Jam</th>
               <th className="border border-gray-400 px-1 py-2" rowSpan={2}>Kapal</th>
               <th className="border border-gray-400 px-1 py-2" colSpan={3}>DEWASA</th>
-              <th className="border border-gray-400 px-1 py-2" rowSpan={2}>BALITA</th>
+              <th className="border border-gray-400 px-1 py-2" rowSpan={2}>ANAK</th>
+              <th className="border border-gray-400 px-1 py-2" rowSpan={2}>BAYI</th>
               <th className="border border-gray-400 px-1 py-2" colSpan={3}>PENJUALAN</th>
               {tampilkanFee && <th className="border border-gray-400 px-1 py-2" colSpan={3}>POTONGAN</th>}
             </tr>
@@ -581,6 +602,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
                 <td className="border border-gray-400 px-1 py-1 font-bold">{l.total_dewasa_l}</td>
                 <td className="border border-gray-400 px-1 py-1 font-bold">{l.total_dewasa_p}</td>
                 <td className="border border-gray-400 px-1 py-1 font-bold">{l.total_dewasa}</td>
+                <td className="border border-gray-400 px-1 py-1 font-bold">{l.total_anak}</td>
                 <td className="border border-gray-400 px-1 py-1 font-bold">{l.total_balita}</td>
                 <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(l.total_cash)}</td>
                 <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(l.total_qris)}</td>
@@ -599,6 +621,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
               <td className="border border-gray-400 px-1 py-1">{grandTotal.dewasaL}</td>
               <td className="border border-gray-400 px-1 py-1">{grandTotal.dewasaP}</td>
               <td className="border border-gray-400 px-1 py-1">{grandTotal.dewasa}</td>
+              <td className="border border-gray-400 px-1 py-1">{grandTotal.anak}</td>
               <td className="border border-gray-400 px-1 py-1">{grandTotal.balita}</td>
               <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(grandTotal.cash)}</td>
               <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(grandTotal.qris)}</td>
@@ -661,8 +684,8 @@ export default function LaporanPenjualanKeberangkatanPage() {
                 <tr>
                   <td className="align-top"></td>
                   <td className="align-top"></td>
-                  <td className="align-top whitespace-nowrap">
-                    DEWASA (L) = {jmlDewasaL} ORANG | DEWASA (P) = {jmlDewasaP} ORANG | BALITA = {jmlBalita} ORANG
+                  <td className="align-top">
+                    <RingkasanPenumpang hitung={hitungRincian} className="mt-1" />
                   </td>
                 </tr>
               </tbody>
@@ -692,6 +715,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
                     <td className="border border-gray-400 px-2 py-1 text-left font-bold">
                       {d.nama_penumpang} / {d.kursi}
                       {d.is_balita && <span className="text-xs text-orange-600 ml-1">(Balita)</span>}
+                      {d.is_anak && <span className="text-xs text-amber-600 ml-1">(Anak)</span>}
                     </td>
                     <td className="border border-gray-400 px-2 py-1 font-bold">{d.is_balita ? '-' : (d.jenis_kelamin || '?')}</td>
                     <td className="border border-gray-400 px-2 py-1 text-xs font-mono whitespace-nowrap">{kodeTiket(d.kode_tiket)}</td>

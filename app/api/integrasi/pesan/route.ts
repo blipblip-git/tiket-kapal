@@ -6,7 +6,8 @@
 // {
 //   "jadwal_id": "uuid",
 //   "kursi_ids": ["uuid", ...],
-//   "penumpang": [{ "nama": "...", "nik": "16 digit", "jenis_kelamin": "L|P (opsional)", "balita": ["nama"] }],
+//   "penumpang": [{ "nama": "...", "nik": "16 digit", "jenis_kelamin": "L|P (opsional)",
+//                   "kategori": "dewasa|anak (opsional)", "balita": ["nama"] }],
 //   "nomor_hp": "08...",
 //   "sudah_dibayar": true|false   // true kalau tenant sudah menerima uang
 // }
@@ -71,7 +72,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Nomor HP tidak valid.' }, { status: 400 })
   }
 
-  let dataPenumpang: { nama: string; nik: string; nikUtuh: string; jenis_kelamin: string | null; balita: string[] }[]
+  let dataPenumpang: {
+    nama: string
+    nik: string
+    nikUtuh: string
+    jenis_kelamin: string | null
+    is_anak: boolean
+    balita: string[]
+  }[]
   try {
     dataPenumpang = penumpang.map((p, i) => {
       const nama = String(p?.nama || '').trim()
@@ -80,6 +88,9 @@ export async function POST(request: Request) {
       const balita = Array.isArray(p?.balita)
         ? (p.balita as unknown[]).map((b) => String(b || '').trim()).filter(Boolean)
         : []
+      // 'kategori' opsional (kompatibel dengan klien lama): 'anak' = > 3 th,
+      // bayar penuh 1 tiket dan dapat kode tiket ANK- sendiri.
+      const isAnak = String(p?.kategori || '').trim().toLowerCase() === 'anak'
 
       if (nama.length < 2 || nama.length > 100) throw new Error(`Nama penumpang #${i + 1} tidak valid.`)
       if (nik.length !== 16) throw new Error(`NIK penumpang #${i + 1} harus 16 digit.`)
@@ -93,11 +104,24 @@ export async function POST(request: Request) {
         nik: maskNikLayar(nik),
         nikUtuh: nik,
         jenis_kelamin: jenisKelamin || null,
+        is_anak: isAnak,
         balita,
       }
     })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 400 })
+  }
+
+  // Bayi dipangku harus ada penumpang DEWASA yang memangku.
+  if (!dataPenumpang.some((p) => !p.is_anak)) {
+    return NextResponse.json(
+      {
+        error:
+          'Setiap transaksi wajib punya minimal 1 penumpang DEWASA. ' +
+          'Anak (> 3 th) harus 1 kursi sendiri.'
+      },
+      { status: 400 }
+    )
   }
 
   try {
@@ -161,10 +185,16 @@ export async function POST(request: Request) {
     // NIK utuh disimpan terpisah di tabel tertutup setelah pesanan tersimpan.
     const daftarNik: { pesanan_id: string; nik: string }[] = []
 
+    // Kolom is_anak baru ada setelah supabase/kategori-penumpang.sql dijalankan.
+    // Dicek sekali di awal supaya pesanan tetap bisa masuk di database lama
+    // (kode tiket ANK- tetap membedakan anak di etiket & laporan).
+    const { error: errKolomAnak } = await admin.from('pesanan').select('is_anak').limit(1)
+    const adaKolomAnak = !errKolomAnak
+
     dataPenumpang.forEach((p, idx) => {
       const kursiId = kursiIds[idx]
       const indukId = crypto.randomUUID()
-      const kode = kodeAcak('TKT')
+      const kode = kodeAcak(p.is_anak ? 'ANK' : 'TKT')
       idDewasa.push(indukId)
       if (p.nikUtuh) daftarNik.push({ pesanan_id: indukId, nik: p.nikUtuh })
 
@@ -184,9 +214,17 @@ export async function POST(request: Request) {
         waktu_pesan: sekarang.toISOString(),
         waktu_expired: waktuExpired,
         is_balita: false,
+        ...(adaKolomAnak ? { is_anak: p.is_anak } : {}),
         induk_id: null
       })
-      ringkas.push({ id: indukId, kode_tiket: kode, nama_penumpang: p.nama, is_balita: false })
+      ringkas.push({
+        id: indukId,
+        kode_tiket: kode,
+        nama_penumpang: p.nama,
+        kategori: p.is_anak ? 'anak' : 'dewasa',
+        is_balita: false,
+        is_anak: p.is_anak
+      })
       daftarKunci.push({
         nomor_kursi: nomorKursiDari.get(String(kursiId)) || '',
         pesanan_id: indukId
@@ -214,7 +252,14 @@ export async function POST(request: Request) {
           is_balita: true,
           induk_id: indukId
         })
-        ringkas.push({ id: idBalita, kode_tiket: kodeBalita, nama_penumpang: keJudul(namaBalita), is_balita: true })
+        ringkas.push({
+          id: idBalita,
+          kode_tiket: kodeBalita,
+          nama_penumpang: keJudul(namaBalita),
+          kategori: 'bayi',
+          is_balita: true,
+          is_anak: false
+        })
       })
     })
 
