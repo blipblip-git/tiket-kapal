@@ -442,7 +442,11 @@ function CetakUlangSuperadminContent() {
                 {sedangCari ? '...' : 'Cari'}
               </button>
             </form>
-            {pesan && <p className="text-xs mt-2 text-blue-600 font-medium">{pesan}</p>}
+            {pesan && (
+              <p className={`text-xs mt-2 font-medium ${pesan.startsWith('❌') ? 'text-red-600' : pesan.startsWith('✅') ? 'text-green-600' : 'text-blue-600'}`}>
+                {pesan}
+              </p>
+            )}
             <BukaDiChrome tampil={butuhChrome} kunciCari={keyword} />
           </div>
 

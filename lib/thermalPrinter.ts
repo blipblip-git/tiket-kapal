@@ -1,8 +1,71 @@
 import QRCode from 'qrcode'
 import { namaBerkode, daftarBalitaBerkode } from '@/lib/kodePenumpang'
 import { labelMetodeBayar } from '@/lib/metodeBayar'
+import { pesanGagalSerial } from '@/lib/pesanPrinterSerial'
 
 const LEBAR_BARIS_THERMAL = 32
+
+/**
+ * Bentuk minimal Web Serial yang dipakai di sini (tidak menambah dependensi
+ * `@types/w3c-web-serial` hanya untuk dua method).
+ */
+type PenulisSerial = {
+  write: (data: Uint8Array) => Promise<void>
+  releaseLock: () => void
+}
+
+type PortSerial = {
+  readable: unknown
+  writable: { getWriter: () => PenulisSerial } | null
+  open: (opsi: { baudRate: number }) => Promise<void>
+  close: () => Promise<void>
+}
+
+/**
+ * Port Web Serial yang sudah dipilih petugas di tab ini.
+ *
+ * Disimpan supaya: (1) petugas tidak disodori jendela pemilihan port setiap
+ * kali cetak — di jendela itu gampang salah pilih (mis. ttyS0/COM1 bawaan
+ * laptop) sehingga muncul "Failed to open serial port"; (2) setelah satu kali
+ * berhasil, cetakan berikutnya tinggal jalan.
+ */
+let portLaptop: PortSerial | null = null
+
+/**
+ * Buka port printer mode laptop.
+ * Kalau cetak sebelumnya gagal di tengah jalan, port bisa tertinggal terbuka
+ * dan `open()` menolak — jadi port ditutup dulu. Bila port simpanan ternyata
+ * bermasalah (kabel dicabut / port dipakai aplikasi lain), simpanan dibuang
+ * supaya percobaan berikutnya memilih port lagi.
+ */
+async function bukaPortLaptop(): Promise<PortSerial> {
+  const serial = (navigator as unknown as { serial?: { requestPort: () => Promise<PortSerial> } }).serial
+  if (!serial) throw new Error('Browser ini tidak punya Web Serial. Gunakan Chrome terbaru.')
+
+  let port = portLaptop
+
+  if (!port) {
+    port = await serial.requestPort()
+    portLaptop = port
+  }
+
+  if (port.readable || port.writable) {
+    try {
+      await port.close()
+    } catch {
+      // Biarkan: kalau memang belum bisa ditutup, open() di bawah yang melapor.
+    }
+  }
+
+  try {
+    await port.open({ baudRate: 9600 })
+  } catch (err) {
+    portLaptop = null
+    throw err
+  }
+
+  return port
+}
 
 function barisTeks(nilai: string): string {
   const isi = String(nilai || '-').trim() || '-'
@@ -243,11 +306,10 @@ export async function cetakTiketThermal(tiket: any) {
       }
     }
 
-    const port = await (navigator as any).serial.requestPort()
-    await port.open({ baudRate: 9600 })
-    
+    const port = await bukaPortLaptop()
+
     const encoder = new TextEncoder()
-    const writer = port.writable.getWriter()
+    let writer: PenulisSerial | null = null
 
     let textData = ''
     textData += '\x1B\x40' 
@@ -276,27 +338,39 @@ export async function cetakTiketThermal(tiket: any) {
     textData += '--------------------------------\n'
     textData += teksFooter
 
-    await writer.write(encoder.encode(textData))
-    await writer.write(encoder.encode('\x1B\x61\x01'))
+    try {
+      if (!port.writable) throw new Error('Port printer tidak bisa ditulisi (writable kosong).')
+      writer = port.writable.getWriter()
 
-    const imageBytes = new Uint8Array(rasterData.length)
-    for (let i = 0; i < rasterData.length; i++) {
-      imageBytes[i] = rasterData.charCodeAt(i)
+      await writer.write(encoder.encode(textData))
+      await writer.write(encoder.encode('\x1B\x61\x01'))
+
+      const imageBytes = new Uint8Array(rasterData.length)
+      for (let i = 0; i < rasterData.length; i++) {
+        imageBytes[i] = rasterData.charCodeAt(i)
+      }
+      await writer.write(imageBytes)
+
+      // === LAPTOP: FEED SEBELUM CUT 72 DOTS ===
+      // ESC J 72 (\x1B\x4A\x48) = 72 dot ~ 9 mm, hasil uji di printer fisik.
+      const endData = '\x1B\x4A\x48\x1D\x56\x00'
+      await writer.write(encoder.encode(endData))
+    } finally {
+      // Penulis (writer) & port WAJIB dilepas walau penulisan gagal di tengah
+      // jalan. Kalau tidak, port tertinggal terbuka dan cetak berikutnya
+      // ditolak ("Failed to open serial port") sampai tab ini ditutup.
+      try {
+        if (writer) writer.releaseLock()
+      } catch {}
+      try {
+        await port.close()
+      } catch {}
     }
-    await writer.write(imageBytes)
-    
-    // === LAPTOP: FEED SEBELUM CUT 72 DOTS ===
-    // \x1B\x4A\x48 = ESC J 72
-    const endData = '\x1B\x4A\x48\x1D\x56\x00' 
-    await writer.write(encoder.encode(endData))
 
-    writer.releaseLock()
-    await port.close()
-    
     return { success: true, message: '✅ Berhasil dikirim ke printer!' }
-    
+
   } catch (err: any) {
     console.error(err)
-    return { success: false, message: '❌ Gagal mencetak: ' + (err.message || 'Pastikan printer menyala dan port dipilih.') }
+    return { success: false, message: pesanGagalSerial(err) }
   }
 }
