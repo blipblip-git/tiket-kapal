@@ -323,7 +323,8 @@ function LoketJualAgenContent() {
     if (!penumpangList.some((p) => !p.is_anak)) {
       setError(
         'Setiap penjualan wajib ada minimal 1 penumpang DEWASA. ' +
-          'Anak (> 3 th) harus punya kursi sendiri — tambahkan 1 kursi lagi untuk dewasa.'
+          'Kalau penumpang ini sebenarnya dewasa, hapus centang "Anak". ' +
+          'Kalau memang anak (> 3 th), pilih 1 kursi lagi sebagai pendampingnya.'
       )
       return
     }
@@ -756,7 +757,7 @@ function LoketJualAgenContent() {
                       <div className="bg-orange-50 p-2.5 rounded-md border border-orange-200 mt-2 space-y-2">
                         <p className="text-[10px] md:text-xs font-bold text-orange-900">
                           Nama Bayi{' '}
-                          <span className="font-normal">(ikut tiket orang tua &mdash; tanpa kursi)</span>
+                          <span className="font-normal">(ikut tiket orang tua &mdash; dipangku)</span>
                         </p>
                         {p.balita.map((namaBalita, bIdx) => (
                           <div key={bIdx} className="flex items-center gap-2">

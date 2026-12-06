@@ -391,6 +391,11 @@ function KursiContent() {
             </p>
           </div>
 
+          <p className="text-[10px] md:text-[11px] leading-snug text-gray-500 mb-2 md:mb-4">
+            Pilih 1 kursi untuk setiap penumpang <b>dewasa</b>. Anak &gt; 3 th otomatis
+            mendapat kursi di sebelah kursi orang tuanya (tidak perlu dipilih di sini).
+          </p>
+
           <a
             href={dipilih.length > 0 ? `/form?jadwal=${jadwalId}&kursi=${dipilih.join(',')}` : '#'}
             className={`block text-center font-bold py-3 rounded-lg transition-colors ${

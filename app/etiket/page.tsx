@@ -243,9 +243,10 @@ function EtiketPublikContent() {
       const tiketLengkap: TiketLengkap[] = []
 
       for (const { induk, anak } of baris) {
-        // Anak (> 3 th) boleh naik tanpa nomor kursi kalau kursi yang dipilih
-        // lebih sedikit dari jumlah tiket — etiketnya tetap terbit.
-        let nomorKursi = 'Tanpa kursi'
+        // Nomor kursi penumpang. Anak (> 3 th) selalu punya kursi sendiri sejak
+        // sistem memilihkan kursi sebelah orang tuanya; '-' hanya untuk tiket
+        // lama yang tersimpan sebelum aturan itu berlaku / data kursi terhapus.
+        let nomorKursi = '-'
         if (induk.kursi_id) {
           const { data: k } = await supabase
             .from('kursi')

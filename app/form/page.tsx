@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, Suspense } from 'react'
+import { useEffect, useMemo, useState, Suspense } from 'react'
 import dynamic from 'next/dynamic'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
@@ -10,6 +10,8 @@ import SpinTombol from '@/components/SpinTombol'
 import { keJudul } from '@/lib/teks'
 import { bersihkanNik } from '@/lib/nik'
 import { SCAN_KTP_AKTIF } from '@/lib/fiturKtp'
+import { nomorKursiTerpakai } from '@/lib/segmen'
+import { pilihKursiAnak } from '@/lib/kursiAnak'
 
 // Panel Scan KTP dimuat BELAKANGAN (bukan ikut bundle awal): mesin OCR
 // (tesseract.js) dan kamera (react-webcam) berat, sedangkan pembeli yang
@@ -70,6 +72,12 @@ function FormContent() {
 
   const [jadwal, setJadwal] = useState<any>(null)
   const [kursiList, setKursiList] = useState<Kursi[]>([])
+  // Seluruh kursi jadwal + bentuk denah + nomor kursi yang sudah terpakai:
+  // dipakai untuk menampilkan KURSI OTOMATIS anak (sebelah kursi orang tuanya).
+  const [semuaKursi, setSemuaKursi] = useState<Kursi[]>([])
+  const [layoutKursi, setLayoutKursi] = useState('')
+  // null = tabel kursi_pakai belum aktif → status kursi dipakai apa adanya.
+  const [terpakaiNomor, setTerpakaiNomor] = useState<string[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [proses, setProses] = useState(false)
   const [error, setError] = useState('')
@@ -90,6 +98,12 @@ function FormContent() {
   //                     diketik, hanya pesannya yang muncul di dekat tombol.
   const [errorForm, setErrorForm] = useState('')
 
+  // Popup setelah tiket terbit, mis. "kursi sebelah orang tua sudah terisi,
+  // anak dapat kursi terdekat & silakan lapor petugas". `urlLanjut` disimpan
+  // supaya pembeli tetap diarahkan ke pembayaran setelah menutup popup.
+  const [peringatan, setPeringatan] = useState<string[]>([])
+  const [urlLanjut, setUrlLanjut] = useState('')
+
   const kursiIds = kursiIdStr ? kursiIdStr.split(',') : []
 
   useEffect(() => {
@@ -105,7 +119,7 @@ function FormContent() {
       try {
         const { data: jData, error: errJ } = await supabase
           .from('jadwal')
-          .select(`*, kapal:kapal_id (nama)`)
+          .select(`*, kapal:kapal_id (nama, layout_kursi)`)
           .eq('id', jadwalId)
           .single()
         
@@ -134,6 +148,36 @@ function FormContent() {
           .map((id) => petaKursi.get(String(id)))
           .filter(Boolean) as Kursi[]
         setKursiList(kursiUrut.length === kData.length ? kursiUrut : kData)
+
+        // === KURSI OTOMATIS ANAK (> 3 th) ===
+        // Anak bayar penuh, jadi wajib dapat kursi sendiri. Kursinya dipilih
+        // sistem: sebelah kursi orang tuanya (lib/kursiAnak.ts), jadi pembeli
+        // TIDAK perlu memilih kursi tambahan. Data di bawah hanya untuk
+        // MENAMPILKAN nomor kursi anak; server menghitung ulang saat menyimpan.
+        const kapalId = String((jData as any).kapal_id || '')
+        if (kapalId) {
+          const { data: semua } = await supabase
+            .from('kursi')
+            .select('id, nomor_kursi, status')
+            .eq('jadwal_id', String((jData as any).id))
+          setSemuaKursi((semua || []) as Kursi[])
+
+          const { data: kap } = await supabase
+            .from('kapal')
+            .select('layout_kursi')
+            .eq('id', kapalId)
+            .maybeSingle()
+          setLayoutKursi(String((kap as any)?.layout_kursi || ''))
+
+          const segmenInfo = await nomorKursiTerpakai(supabase, {
+            kapal_id: kapalId,
+            tanggal: String((jData as any).tanggal || ''),
+            jam_berangkat: String((jData as any).jam_berangkat || ''),
+            rute_asal: String((jData as any).rute_asal || ''),
+            rute_tujuan: String((jData as any).rute_tujuan || ''),
+          })
+          setTerpakaiNomor(segmenInfo.aktif ? Array.from(segmenInfo.nomor) : null)
+        }
       } catch (err: any) {
         setError(err.message)
       } finally {
@@ -313,9 +357,10 @@ function FormContent() {
 
     // Jumlah etiket = penumpang DEWASA + ANAK (> 3 th). Bayi (< 3 th) gratis
     // dan menempel di etiket orang tuanya, jadi tidak menambah etiket.
-    // Anak boleh melebihi jumlah kursi (etiketnya terbit tanpa nomor kursi),
-    // tetapi kursi yang dipilih TIDAK boleh lebih banyak dari jumlah etiket —
-    // kalau tidak, ada kursi yang dibayar tanpa penumpang.
+    // Kursi yang dipilih di halaman sebelumnya dipakai penumpang DEWASA; anak
+    // (> 3 th) otomatis mendapat kursi di sebelah kursi orang tuanya, jadi
+    // kursi tidak boleh lebih banyak dari jumlah etiket — kalau tidak, ada
+    // kursi yang dibayar tanpa penumpang.
     const jumlahTiket = penumpangList.reduce((n, p) => n + 1 + p.anak.length, 0)
     if (jumlahTiket < kursiList.length) {
       setErrorForm(
@@ -335,10 +380,9 @@ function FormContent() {
     setErrorForm('')
 
     try {
-      // Urutan penumpang: DEWASA dulu (masing-masing memakai 1 kursi), baru
-      // ANAK. Server menempelkan kursi sesuai urutan ini, jadi kursi yang
-      // dipilih selalu dipakai orang dewasa lebih dulu. Anak yang melebihi
-      // jumlah kursi tetap mendapat etiket ANK- (tanpa nomor kursi).
+      // Urutan penumpang: DEWASA dulu (masing-masing memakai 1 kursi pilihan
+      // pembeli), baru ANAK. `induk` = indeks blok orang tuanya di array ini;
+      // server memakainya untuk menempelkan kursi sebelah orang tuanya.
       const penumpangDewasa = penumpangList.map((p) => ({
         nama: p.nama,
         nik: p.nik,
@@ -346,8 +390,9 @@ function FormContent() {
         kategori: 'dewasa',
         balita: p.balita
       }))
-      const penumpangAnak = penumpangList.reduce<{ nama: string; kategori: string }[]>(
-        (daftar, p) => daftar.concat(p.anak.map((nama) => ({ nama, kategori: 'anak' }))),
+      const penumpangAnak = penumpangList.reduce<{ nama: string; kategori: string; induk: number }[]>(
+        (daftar, p, idx) =>
+          daftar.concat(p.anak.map((nama) => ({ nama, kategori: 'anak', induk: idx }))),
         []
       )
 
@@ -369,7 +414,21 @@ function FormContent() {
       if (!response.ok) throw new Error(hasil.error || 'Gagal memproses pesanan.')
       if (!hasil.ids || hasil.ids.length === 0) throw new Error('Gagal insert pesanan (data kosong)')
 
-      router.push(`/pembayaran?pesanan=${hasil.ids.join(',')}`)
+      const urlPembayaran = `/pembayaran?pesanan=${hasil.ids.join(',')}`
+
+      // Kursi anak dipilih SISTEM. Kalau kursi sebelah orang tuanya ternyata
+      // sudah terisi orang lain (direbut pembeli lain tepat sebelum disimpan),
+      // server memberi kursi terdekat dan mengirim pesan di sini. Tiket tetap
+      // terbit; pembeli diberi tahu supaya bisa lapor petugas menukar kursi.
+      const pesanPeringatan: string[] = Array.isArray(hasil.peringatan) ? hasil.peringatan : []
+      if (pesanPeringatan.length > 0) {
+        setPeringatan(pesanPeringatan)
+        setUrlLanjut(urlPembayaran)
+        setProses(false)
+        return
+      }
+
+      router.push(urlPembayaran)
 
     } catch (err: any) {
       console.error('Error saat insert:', err)
@@ -377,6 +436,74 @@ function FormContent() {
       setProses(false)
     }
   }
+
+  /**
+   * Kursi otomatis untuk SETIAP anak, dihitung dengan aturan yang sama seperti
+   * server (lib/kursiAnak.ts): sebelah kiri/kanan kursi orang tuanya; kalau
+   * kedua kursi sebelah sudah terisi, dipakai kursi terdekat yang masih kosong.
+   * Kunci peta: `${indeksBlokDewasa}-${indeksAnak}`.
+   */
+  const kursiAnakOtomatis = useMemo(() => {
+    const peta = new Map<
+      string,
+      { nomor: string; bergeser: boolean; nomorSebelah: string; nomorInduk: string }
+    >()
+    if (semuaKursi.length === 0 || penumpangList.length === 0) return peta
+
+    // Kursi yang tidak boleh dipakai anak: terisi orang lain + kursi dewasa
+    // yang sedang dipilih di halaman ini.
+    const terpakai = new Set<string>()
+    for (const k of semuaKursi) {
+      const dipakai = terpakaiNomor
+        ? terpakaiNomor.includes(String(k.nomor_kursi))
+        : String(k.status || '') !== 'kosong'
+      if (dipakai) terpakai.add(String(k.id))
+    }
+    penumpangList.forEach((_, idx) => {
+      const k = kursiList[idx]
+      if (k) terpakai.add(String(k.id))
+    })
+
+    // Kursi pilihan tambahan (kalau pembeli memilih kursi lebih banyak dari
+    // jumlah blok dewasa) dipakai lebih dulu untuk anak — sama seperti server
+    // di /api/publik/pesan (kursiAnakDiminta).
+    const ekstra = kursiList.slice(penumpangList.length)
+    let urutanAnak = 0
+
+    penumpangList.forEach((p, idx) => {
+      p.anak.forEach((_, aIdx) => {
+        const diminta = ekstra[urutanAnak]
+        urutanAnak++
+
+        if (diminta && !terpakai.has(String(diminta.id))) {
+          terpakai.add(String(diminta.id))
+          peta.set(`${idx}-${aIdx}`, {
+            nomor: String(diminta.nomor_kursi),
+            bergeser: false,
+            nomorSebelah: '',
+            nomorInduk: String(kursiList[idx]?.nomor_kursi || ''),
+          })
+          return
+        }
+
+        const hasil = pilihKursiAnak({
+          semuaKursi,
+          kursiIndukId: kursiList[idx]?.id || kursiList[0]?.id || null,
+          terpakai,
+          layout: layoutKursi,
+        })
+        if (hasil.kursi) terpakai.add(String(hasil.kursi.id))
+        peta.set(`${idx}-${aIdx}`, {
+          nomor: hasil.kursi ? String(hasil.kursi.nomor_kursi) : '',
+          bergeser: hasil.sebelahTerisi,
+          nomorSebelah: String(hasil.kursiSebelah?.nomor_kursi || ''),
+          nomorInduk: hasil.nomorInduk,
+        })
+      })
+    })
+
+    return peta
+  }, [semuaKursi, penumpangList, kursiList, layoutKursi, terpakaiNomor])
 
   if (loading) return <LayarMemuat teks="Menyiapkan form penumpang..." />
 
@@ -400,19 +527,6 @@ function FormContent() {
   const jumlahBalita = penumpangList.reduce((n, p) => n + p.balita.length, 0)
   const jumlahTiket = jumlahDewasa + jumlahAnak
 
-  /**
-   * Kursi untuk anak ke-`aIdx` milik blok dewasa ke-`idx`.
-   * Server menempelkan kursi berurutan: semua DEWASA dulu, baru ANAK, jadi
-   * anak pertama mendapat kursi setelah kursi dewasa terakhir.
-   * `undefined` = kursi yang dipilih sudah habis -> anak naik tanpa nomor kursi.
-   */
-  const kursiAnakKe = (idx: number, aIdx: number) => {
-    const anakSebelum = penumpangList
-      .slice(0, idx)
-      .reduce((n, x) => n + x.anak.length, 0)
-    return kursiList[jumlahDewasa + anakSebelum + aIdx]
-  }
-
   return (
     <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8 flex flex-col items-center">
       <div className="max-w-md w-full space-y-6 bg-white p-8 rounded-xl shadow-md">
@@ -425,13 +539,8 @@ function FormContent() {
           <p className="mt-1 text-[11px] text-gray-500">
             {jumlahDewasa} dewasa{jumlahAnak > 0 ? ` + ${jumlahAnak} anak` : ''} &middot;{' '}
             {kursiList.length} kursi dipilih
+            {jumlahAnak > 0 ? ' + kursi anak otomatis' : ''}
           </p>
-          {jumlahTiket > kursiList.length && (
-            <p className="mt-1 text-[11px] leading-snug text-orange-700">
-              Kursi yang dipilih {kursiList.length}, tiket {jumlahTiket}.{' '}
-              {jumlahTiket - kursiList.length} anak ikut tanpa nomor kursi (etiket tetap terbit).
-            </p>
-          )}
         </div>
 
         <form className="space-y-6" onSubmit={handleSubmit}>
@@ -568,7 +677,7 @@ function FormContent() {
                             Anak
                           </span>
                           <span className="text-[10px] text-gray-600 leading-tight">
-                            &gt; 3 th, tiket sendiri
+                            &gt; 3 th, bayar penuh
                           </span>
                           {p.anak.length > 0 && (
                             <span className="text-[10px] text-aqua-tua leading-tight">
@@ -579,9 +688,9 @@ function FormContent() {
                       </button>
                     </div>
                     <p className="mt-1 text-[10px] leading-snug text-gray-500">
-                      Centang <b>Anak</b> kalau ikut membawa anak &gt; 3 th: namanya diisi di kotak aqua,
-                      anak dapat <b>e-tiket sendiri</b> (kode ANK-, bayar penuh). Bayi &lt; 3 th gratis
-                      dipangku, ikut di e-tiket penumpang ini.
+                      Centang <b>Anak</b> kalau ikut membawa anak &gt; 3 th: isi namanya di kotak aqua.
+                      Anak &gt; 3 th bayar penuh dan otomatis mendapat kursi di sebelah kursi Anda.
+                      Bayi &lt; 3 th gratis, dipangku bersama penumpang ini.
                     </p>
                   </div>
                 </div>
@@ -623,30 +732,39 @@ function FormContent() {
                 {p.anak.length > 0 && (
                   <div className="bg-aqua-muda border border-aqua rounded-md p-3 mt-2 space-y-2">
                     <p className="text-[11px] font-bold leading-snug text-aqua-tua">
-                      Nama Anak (&gt; 3 th) &mdash; masing-masing dapat e-tiket sendiri
+                      Nama Anak (&gt; 3 th) &mdash; kursi otomatis di sebelah kursi Anda
                     </p>
                     {p.anak.map((namaAnak, aIdx) => {
-                      const kursiAnak = kursiAnakKe(idx, aIdx)
+                      const kursiAnak = kursiAnakOtomatis.get(`${idx}-${aIdx}`)
                       return (
-                        <div key={aIdx} className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            className="block w-full px-3 py-2 border border-aqua rounded-md shadow-sm text-gray-900 focus:ring-aqua-tua focus:border-aqua-tua text-sm"
-                            id={`anak-${idx}-${aIdx}`}
-                            value={namaAnak}
-                            onChange={(e) => updateAnak(idx, aIdx, e.target.value)}
-                            placeholder={p.anak.length > 1 ? `Nama Anak ${aIdx + 1}` : 'Nama Anak'}
-                          />
-                          <span className="text-[10px] font-medium text-aqua-tua whitespace-nowrap flex-shrink-0">
-                            {kursiAnak ? `Kursi ${kursiAnak.nomor_kursi}` : 'Tanpa kursi'}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => hapusAnak(idx, aIdx)}
-                            className="text-xs font-bold text-red-600 border border-red-200 bg-white hover:bg-red-50 px-2 py-2 rounded-md flex-shrink-0"
-                          >
-                            Hapus
-                          </button>
+                        <div key={aIdx} className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              className="block w-full px-3 py-2 border border-aqua rounded-md shadow-sm text-gray-900 focus:ring-aqua-tua focus:border-aqua-tua text-sm"
+                              id={`anak-${idx}-${aIdx}`}
+                              value={namaAnak}
+                              onChange={(e) => updateAnak(idx, aIdx, e.target.value)}
+                              placeholder={p.anak.length > 1 ? `Nama Anak ${aIdx + 1}` : 'Nama Anak'}
+                            />
+                            <span className="text-[10px] font-bold text-aqua-tua whitespace-nowrap flex-shrink-0">
+                              {kursiAnak?.nomor ? `Kursi ${kursiAnak.nomor}` : 'Kursi penuh'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => hapusAnak(idx, aIdx)}
+                              className="text-xs font-bold text-red-600 border border-red-200 bg-white hover:bg-red-50 px-2 py-2 rounded-md flex-shrink-0"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                          {kursiAnak?.bergeser && (
+                            <p className="text-[10px] leading-snug text-orange-800 bg-orange-50 border border-orange-200 rounded px-2 py-1">
+                              Kursi No.{kursiAnak.nomorSebelah} (sebelah Kursi No.
+                              {kursiAnak.nomorInduk}) sudah terisi. Anak ini dapat Kursi No.
+                              {kursiAnak.nomor}. Silakan lapor petugas untuk menukar kursi.
+                            </p>
+                          )}
                         </div>
                       )
                     })}
@@ -757,6 +875,40 @@ function FormContent() {
           </a>
         </div>
       </div>
+
+      {/* Popup kursi anak: kursi sebelah orang tua sudah terisi orang lain.
+          Tiket tetap terbit dengan kursi terdekat; pembeli diarahkan lapor
+          petugas untuk menukar kursi, lalu lanjut ke pembayaran. */}
+      {peringatan.length > 0 && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white rounded-xl shadow-lg p-4 w-full max-w-sm space-y-3">
+            <p className="text-sm font-bold text-amber-700 text-center">Perhatian Kursi Anak</p>
+            {peringatan.map((pesan, i) => (
+              <p key={i} className="text-[12px] text-gray-900 leading-snug">
+                {pesan}
+              </p>
+            ))}
+            <p className="text-[11px] text-gray-600 leading-snug">
+              Pesanan tetap dilanjutkan. Perlihatkan e-tiket ini ke petugas/pramugara untuk menukar
+              kursi bila perlu.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setPeringatan([])
+                if (urlLanjut) router.push(urlLanjut)
+              }}
+              className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-md text-sm font-bold"
+            >
+              Lanjut ke Pembayaran
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

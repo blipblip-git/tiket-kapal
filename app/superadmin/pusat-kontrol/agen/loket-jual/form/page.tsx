@@ -414,7 +414,7 @@ function FormAgenSuperadminContent() {
                   <div className="bg-orange-50 p-3 rounded-md border border-orange-200 mt-2 space-y-2">
                     <p className="text-xs font-bold text-orange-900">
                       Nama Bayi{' '}
-                      <span className="font-normal">(ikut tiket orang tua &mdash; tanpa kursi)</span>
+                      <span className="font-normal">(ikut tiket orang tua &mdash; dipangku)</span>
                     </p>
                     {p.balita.map((namaBalita, bIdx) => (
                       <div key={bIdx} className="flex items-center gap-2">
