@@ -173,7 +173,8 @@ function FormPetugasSuperadminContent() {
     if (!penumpangList.some((p) => !p.is_anak)) {
       setError(
         'Setiap penjualan wajib ada minimal 1 penumpang DEWASA. ' +
-          'Anak (> 3 th) harus punya kursi sendiri — tambahkan 1 kursi lagi untuk dewasa.'
+          'Kalau penumpang di kursi ini sebenarnya dewasa, hapus centang "Anak". ' +
+          'Kalau memang anak (> 3 th), kembali ke denah kursi dan pilih 1 kursi lagi untuk pendampingnya.'
       )
       return
     }

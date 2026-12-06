@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, Suspense } from 'react'
+import { useEffect, useState, useMemo, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, catatAudit } from '@/lib/supabase'
 import { snapshotFee } from '@/lib/fee'
@@ -14,6 +14,7 @@ import { SCAN_KTP_AKTIF } from '@/lib/fiturKtp'
 import { keJudul } from '@/lib/teks'
 import { bersihkanNik, nikTersamar, pesanNikTidakValid, pesanNomorHpWajib } from '@/lib/nik'
 import { simpanNikUtuh } from '@/lib/nikSimpan'
+import { pilihKursiAnak } from '@/lib/kursiAnak'
 
 type ProfilePetugas = {
   id: string
@@ -315,6 +316,69 @@ function LoketJualContent() {
     setPenumpangList(baru)
   }
 
+  /**
+   * Kursi yang TIDAK boleh dipakai saat sistem memilihkan kursi otomatis:
+   * kursi yang sudah terisi/hold + kursi yang sudah masuk keranjang transaksi ini.
+   */
+  const kursiTidakTersedia = useMemo(() => {
+    const terpakai = new Set<string>()
+    for (const k of kursiList) {
+      if (k.status !== 'kosong') terpakai.add(k.id)
+    }
+    for (const id of kursiDipilih) terpakai.add(id)
+    return terpakai
+  }, [kursiList, kursiDipilih])
+
+  /**
+   * Tambah 1 kursi + 1 blok penumpang TANPA kembali ke denah kursi.
+   *
+   * Dipakai untuk anak > 3 th: dia bayar penuh, jadi wajib punya kursi sendiri.
+   * Kursinya dipilih sistem dengan aturan yang sama seperti form pembeli
+   * (`lib/kursiAnak.pilihKursiAnak`): sebelah kiri/kanan kursi acuan, kalau
+   * sudah terisi pakai kursi terdekat yang masih kosong.
+   *
+   * Blok baru diselipkan TEPAT SETELAH blok yang tombolnya ditekan supaya
+   * urutan kursi & urutan penumpang tetap sinkron (`kursiDipilih[idx]`).
+   */
+  function tambahKursiOtomatis(isAnak: boolean, setelahIdx: number) {
+    if (kursiDipilih.length === 0 || penumpangList.length === 0) return
+
+    const acuanIdx = Math.min(Math.max(setelahIdx, 0), kursiDipilih.length - 1)
+    const hasil = pilihKursiAnak({
+      semuaKursi: kursiList,
+      kursiIndukId: kursiDipilih[acuanIdx],
+      terpakai: kursiTidakTersedia,
+      layout: jadwal?.layout_kursi || null,
+    })
+
+    if (!hasil.kursi) {
+      setError('Tidak ada kursi kosong lagi di jadwal ini — hubungi admin.')
+      return
+    }
+
+    const kursiBaru = [...kursiDipilih]
+    kursiBaru.splice(acuanIdx + 1, 0, hasil.kursi.id)
+    const blokBaru = [...penumpangList]
+    blokBaru.splice(acuanIdx + 1, 0, {
+      nama: '',
+      nik: '',
+      jenis_kelamin: '',
+      is_anak: isAnak,
+      balita: [],
+    })
+
+    setKursiDipilih(kursiBaru)
+    setPenumpangList(blokBaru)
+    setError('')
+  }
+
+  /** Buang 1 blok penumpang beserta kursinya (mis. salah tekan tambah kursi). */
+  function hapusKursiBlok(idx: number) {
+    if (kursiDipilih.length <= 1) return
+    setKursiDipilih(kursiDipilih.filter((_, i) => i !== idx))
+    setPenumpangList(penumpangList.filter((_, i) => i !== idx))
+  }
+
   function generateKodeTiket(idx: number, isBalita: boolean, isAnak = false) {
     // BALITA- = bayi dipangku (gratis), ANK- = anak > 3 th (bayar penuh).
     const prefix = isBalita ? 'BALITA-' : isAnak ? 'ANK-' : 'TKT-'
@@ -369,8 +433,8 @@ function LoketJualContent() {
     if (!penumpangList.some((p) => !p.is_anak)) {
       setError(
         'Setiap penjualan wajib ada minimal 1 penumpang DEWASA. ' +
-          'Kalau penumpang ini sebenarnya dewasa, hapus centang "Anak". ' +
-          'Kalau memang anak (> 3 th), pilih 1 kursi lagi sebagai pendampingnya.'
+          'Kalau penumpang di kursi ini sebenarnya dewasa, hapus centang "Anak". ' +
+          'Kalau memang anak (> 3 th), tekan tombol "+ Tambah Kursi Dewasa" untuk menambah kursi pendampingnya.'
       )
       return
     }
@@ -735,21 +799,60 @@ function LoketJualContent() {
                 <p className="text-xs md:text-sm text-blue-900"><b>{kursiDipilih.length}</b> kursi • Total <b>Rp {totalHarga.toLocaleString('id-ID')}</b></p>
               </div>
 
+              {/* Penjaga: semua kursi ditandai ANAK. Tanpa 1 dewasa penjualan
+                  tidak bisa diproses (bayi dipangku mengikuti tiket dewasa).
+                  Tombol di panel ini menambah kursi dewasa otomatis supaya
+                  petugas tidak perlu kembali ke denah kursi. */}
+              {penumpangList.length > 0 && !penumpangList.some((p) => !p.is_anak) && (
+                <div className="bg-red-50 border border-red-300 p-2.5 rounded-lg">
+                  <p className="text-[11px] md:text-xs font-bold text-red-700">Semua kursi ditandai ANAK</p>
+                  <p className="mt-0.5 text-[10px] md:text-xs leading-snug text-red-700">
+                    Penjualan wajib ada minimal 1 penumpang DEWASA. Hapus centang <b>Anak</b> di salah satu kursi,
+                    atau tekan tombol di bawah untuk menambah kursi dewasa.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => tambahKursiOtomatis(false, 0)}
+                    className="mt-1.5 w-full rounded bg-red-600 text-white text-[11px] md:text-xs font-bold px-2 py-1.5 hover:bg-red-700"
+                  >
+                    + Tambah Kursi Dewasa (otomatis di sebelah)
+                  </button>
+                </div>
+              )}
+
               {penumpangList.map((p, idx) => {
                 const kursi = kursiList.find((k) => k.id === kursiDipilih[idx])
                 return (
                   <div key={idx} className="bg-white p-3 md:p-4 rounded-lg shadow-sm border border-gray-200">
                     <div className="flex justify-between items-center mb-2">
-                      <p className="text-xs md:text-sm font-bold text-gray-900">Penumpang #{idx + 1} — Kursi {kursi?.nomor_kursi || '?'}</p>
-                      {SCAN_KTP_AKTIF && showScannerIndex !== idx && (
-                        <button
-                          type="button"
-                          onClick={() => setShowScannerIndex(idx)}
-                          className="text-[10px] md:text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded hover:bg-blue-200 font-medium"
-                        >
-                          📸 Scan KTP
-                        </button>
-                      )}
+                      <p className="text-xs md:text-sm font-bold text-gray-900">
+                        Penumpang #{idx + 1} — Kursi {kursi?.nomor_kursi || '?'}
+                        {p.is_anak && (
+                          <span className="ml-1 align-middle text-[9px] md:text-[10px] font-bold bg-aqua-muda text-aqua-tua border border-aqua rounded px-1.5 py-0.5">
+                            ANAK &gt; 3 th
+                          </span>
+                        )}
+                      </p>
+                      <div className="flex items-center gap-1.5">
+                        {SCAN_KTP_AKTIF && showScannerIndex !== idx && (
+                          <button
+                            type="button"
+                            onClick={() => setShowScannerIndex(idx)}
+                            className="text-[10px] md:text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded hover:bg-blue-200 font-medium"
+                          >
+                            📸 Scan KTP
+                          </button>
+                        )}
+                        {kursiDipilih.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => hapusKursiBlok(idx)}
+                            className="text-[10px] md:text-xs text-red-600 border border-red-200 bg-white hover:bg-red-50 px-2 py-0.5 rounded font-medium"
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {/* Scan KTP (foto kartu -> nama & NIK terisi). Sama seperti
@@ -771,7 +874,9 @@ function LoketJualContent() {
 
                     <div className="grid grid-cols-1 gap-3">
                       <div>
-                        <label className="block mb-1 text-[10px] md:text-xs font-medium text-gray-700">Nama Lengkap</label>
+                        <label className="block mb-1 text-[10px] md:text-xs font-medium text-gray-700">
+                          {p.is_anak ? 'Nama Anak (> 3 th)' : 'Nama Lengkap'}
+                        </label>
                         <input type="text" value={p.nama} onChange={(e) => updatePenumpang(idx, 'nama', e.target.value)} className="w-full border border-gray-300 rounded px-3 py-1.5 md:py-2 text-xs md:text-sm text-gray-900" required />
                       </div>
                       <div>
@@ -820,8 +925,26 @@ function LoketJualContent() {
                           </button>
                         </div>
                         <p className="mt-1 text-[10px] leading-snug text-gray-500">
-                          Centang <b>Anak</b> kalau kursi ini untuk anak &gt; 3 th (bayar penuh, tiket sendiri).
+                          Centang <b>Anak</b> kalau penumpang di kursi ini anak &gt; 3 th (bayar penuh, tiket sendiri).
+                          Anak &gt; 3 th wajib punya kursi sendiri — pakai tombol di bawah, sistem yang memilihkan
+                          kursi paling dekat (sebelah kursi ini).
                         </p>
+                        <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => tambahKursiOtomatis(true, idx)}
+                            className="w-full rounded border border-aqua bg-aqua-muda text-aqua-tua text-[10px] md:text-xs font-bold px-2 py-1.5 hover:brightness-95"
+                          >
+                            + Tambah Anak (&gt; 3 th) — 1 kursi sendiri
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => tambahKursiOtomatis(false, idx)}
+                            className="w-full rounded border border-gray-300 bg-white text-gray-700 text-[10px] md:text-xs font-bold px-2 py-1.5 hover:bg-gray-50"
+                          >
+                            + Tambah Kursi Dewasa
+                          </button>
+                        </div>
                       </div>
                     </div>
 
