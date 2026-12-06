@@ -75,8 +75,14 @@ export async function POST(request: Request) {
   if (!/^[0-9a-f-]{36}$/i.test(jadwalId)) {
     return NextResponse.json({ error: 'Jadwal tidak valid.' }, { status: 400 })
   }
-  if (kursiIds.length === 0 || kursiIds.length !== penumpang.length) {
-    return NextResponse.json({ error: 'Jumlah kursi dan penumpang tidak cocok.' }, { status: 400 })
+  if (kursiIds.length === 0 || penumpang.length === 0 || penumpang.length < kursiIds.length) {
+    return NextResponse.json(
+      {
+        error:
+          'Jumlah kursi dan penumpang tidak cocok: kursi tidak boleh lebih banyak dari penumpang.'
+      },
+      { status: 400 }
+    )
   }
   if (penumpang.length > MAKS_PENUMPANG) {
     return NextResponse.json({ error: `Maksimal ${MAKS_PENUMPANG} penumpang per transaksi.` }, { status: 400 })
@@ -109,15 +115,26 @@ export async function POST(request: Request) {
       const isAnak = String(p?.kategori || '').trim().toLowerCase() === 'anak'
 
       if (nama.length < 2 || nama.length > 100) throw new Error(`Nama penumpang #${i + 1} tidak valid.`)
-      if (nik.length !== 16) throw new Error(`NIK penumpang #${i + 1} harus 16 digit.`)
-      if (jenisKelamin !== 'L' && jenisKelamin !== 'P') {
-        throw new Error(`Jenis kelamin penumpang #${i + 1} wajib dipilih (L/P).`)
+      if (isAnak) {
+        // ANAK (> 3 th) diisi dari form orang tuanya: cukup NAMA. NIK dan
+        // jenis kelamin boleh kosong (anak kecil belum tentu punya KTP), jadi
+        // tidak boleh menahan pembelian tiket anak.
+        if (nik && nik.length !== 16) throw new Error(`NIK anak #${i + 1} harus 16 digit.`)
+        if (jenisKelamin && jenisKelamin !== 'L' && jenisKelamin !== 'P') {
+          throw new Error(`Jenis kelamin anak #${i + 1} harus L atau P.`)
+        }
+      } else {
+        if (nik.length !== 16) throw new Error(`NIK penumpang #${i + 1} harus 16 digit.`)
+        if (jenisKelamin !== 'L' && jenisKelamin !== 'P') {
+          throw new Error(`Jenis kelamin penumpang #${i + 1} wajib dipilih (L/P).`)
+        }
       }
       if (balita.length > 4) throw new Error(`Balita penumpang #${i + 1} terlalu banyak.`)
 
       return {
         nama: keJudul(nama),
-        nik: maskNikLayar(nik),
+        // NIK kosong (anak) disimpan null supaya layar menampilkan "-".
+        nik: nik.length === 16 ? maskNikLayar(nik) : '',
         nikUtuh: nik,
         jenis_kelamin: jenisKelamin,
         is_anak: isAnak,
@@ -137,13 +154,38 @@ export async function POST(request: Request) {
       {
         error: adaBayi
           ? 'Bayi (< 3 th) harus dipangku minimal 1 penumpang DEWASA. ' +
-            'Anak (> 3 th) harus 1 kursi sendiri — tambah 1 kursi lagi untuk anak.'
+            'Isi nama & NIK orang tuanya di form penumpang dewasa.'
           : 'Setiap transaksi wajib punya minimal 1 penumpang DEWASA. ' +
-            'Anak (> 3 th) harus 1 kursi sendiri — tambah 1 kursi lagi untuk anak.'
+            'Nama anak (> 3 th) diisi pada form orang tuanya, bukan sebagai transaksi terpisah.'
       },
       { status: 400 }
     )
   }
+
+  // Pasangkan kursi ke penumpang: SEMUA DEWASA lebih dulu (tiap dewasa wajib
+  // dapat kursi), baru ANAK. Anak yang jumlahnya melebihi kursi yang dipilih
+  // tetap dibuatkan etiket (kursi_id null), karena di form orang tuanya anak
+  // memang dicatat sebagai tiket tersendiri.
+  const jumlahDewasa = dataPenumpang.filter((p) => !p.is_anak).length
+  if (jumlahDewasa > kursiIds.length) {
+    return NextResponse.json(
+      {
+        error:
+          `Kursi kurang: ${jumlahDewasa} penumpang dewasa butuh ${jumlahDewasa} kursi, ` +
+          `sedangkan kursi yang dipilih ${kursiIds.length}.`
+      },
+      { status: 400 }
+    )
+  }
+  const urutanKursi = [
+    ...dataPenumpang.map((p, i) => (p.is_anak ? -1 : i)).filter((i) => i >= 0),
+    ...dataPenumpang.map((p, i) => (p.is_anak ? i : -1)).filter((i) => i >= 0),
+  ]
+  const kursiPerPenumpang = new Map<number, string>()
+  urutanKursi.forEach((idxPenumpang, urutan) => {
+    const id = kursiIds[urutan]
+    if (id) kursiPerPenumpang.set(idxPenumpang, id)
+  })
 
   try {
     // Batas pesanan pending per nomor HP (anti penguncian kursi).
@@ -249,7 +291,8 @@ export async function POST(request: Request) {
     const daftarNik: { pesanan_id: string; nik: string }[] = []
 
     dataPenumpang.forEach((p, idx) => {
-      const kursiId = kursiIds[idx]
+      // null = tidak dapat kursi (anak yang melebihi kursi yang dipilih).
+      const kursiId = kursiPerPenumpang.get(idx) || null
       const indukId = crypto.randomUUID()
 
       if (p.nikUtuh) daftarNik.push({ pesanan_id: indukId, nik: p.nikUtuh })
@@ -259,8 +302,8 @@ export async function POST(request: Request) {
         jadwal_id: jadwalId,
         kursi_id: kursiId,
         nama_penumpang: p.nama,
-        nik: p.nik,
-        jenis_kelamin: p.jenis_kelamin,
+        nik: p.nik || null,
+        jenis_kelamin: p.jenis_kelamin || null,
         nomor_hp: nomorHp,
         kanal: 'online',
         status: 'pending',
@@ -274,10 +317,14 @@ export async function POST(request: Request) {
         ...(adaKolomFee ? { fee_agen: 0, fee_platform: feePlatform } : {})
       })
 
-      daftarKunci.push({
-        nomor_kursi: nomorKursiDari.get(String(kursiId)) || '',
-        pesanan_id: indukId,
-      })
+      // Kursi hanya dikunci kalau penumpang ini memang mendapat kursi.
+      const nomorKursi = kursiId ? nomorKursiDari.get(String(kursiId)) || '' : ''
+      if (kursiId && nomorKursi) {
+        daftarKunci.push({
+          nomor_kursi: nomorKursi,
+          pesanan_id: indukId,
+        })
+      }
 
       p.balita.forEach((namaBalita, bIdx) => {
         rows.push({
@@ -295,6 +342,10 @@ export async function POST(request: Request) {
           waktu_pesan: sekarang.toISOString(),
           waktu_expired: waktuExpired,
           is_balita: true,
+          // is_anak WAJIB ikut dikirim: kolomnya NOT NULL, dan insert batch
+          // PostgREST memakai gabungan kolom semua baris — baris yang tidak
+          // menyebut kolom ini akan diisi NULL lalu ditolak constraint.
+          ...(adaKolomAnak ? { is_anak: false } : {}),
           induk_id: indukId,
           ...(adaKolomFee ? { fee_agen: 0, fee_platform: feePlatform } : {})
         })

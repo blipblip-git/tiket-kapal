@@ -231,8 +231,10 @@ function PembayaranContent() {
   if (error && !detail) return <p className="p-6 text-center text-red-600 font-bold mt-10">Error: {error}</p>
   if (pesananList.length === 0 || !detail) return <p className="p-6 text-center text-gray-900 mt-10">Data pesanan tidak lengkap.</p>
 
-  const jumlahDewasa = pesananList.filter(p => !p.is_balita).length
-  const totalHarga = detail.harga * jumlahDewasa
+  // Orang yang DIBAYAR = dewasa + anak (> 3 th). Bayi (< 3 th) gratis dan
+  // menempel di tiket orang tuanya, jadi tidak dihitung di sini.
+  const jumlahTiket = pesananList.filter(p => !p.is_balita).length
+  const totalHarga = detail.harga * jumlahTiket
   // Teks instruksi mengikuti kanal yang dipilih (semua masih simulasi).
   const kanal = labelKanal(metodePilih?.tipe || '')
 
@@ -274,6 +276,9 @@ function PembayaranContent() {
                   <span className="text-gray-900 truncate pr-2">
                     {idx + 1}. {p.nama_penumpang}
                     {p.is_balita && <span className="text-[9px] text-orange-600 ml-1">(Balita)</span>}
+                    {!p.is_balita && p.is_anak && (
+                      <span className="text-[9px] text-aqua-tua ml-1">(Anak)</span>
+                    )}
                   </span>
                   <span className="text-[10px] md:text-xs text-gray-500 whitespace-nowrap">{p.kode_tiket}</span>
                 </div>
@@ -289,7 +294,7 @@ function PembayaranContent() {
                 Harga Sebelum Biaya Pelayanan
               </span>
               <span className="font-bold text-blue-600 text-[13px] md:text-base whitespace-nowrap tabular-nums">
-                Rp {(totalHarga + biayaAdmin * jumlahDewasa).toLocaleString('id-ID')}
+                Rp {(totalHarga + biayaAdmin * jumlahTiket).toLocaleString('id-ID')}
               </span>
             </div>
             <p className="text-[10px] md:text-xs text-gray-500 mt-1 text-right">
@@ -406,7 +411,7 @@ function PembayaranContent() {
               >
                 {sedangBayar
                   ? <SpinTombol teks="Memproses..." />
-                  : `✓ Saya Sudah Bayar${metodePilih ? ' ' + rp(metodePilih.total) : ` (${jumlahDewasa} tiket)`}`}
+                  : `✓ Saya Sudah Bayar${metodePilih ? ' ' + rp(metodePilih.total) : ` (${jumlahTiket} tiket)`}`}
               </button>
 
               <button

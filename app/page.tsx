@@ -543,9 +543,12 @@ function BerandaContent() {
             />
           </div>
 
+          {/* Warna tombol Cari Jadwal disamakan dengan tombol
+              "Cek Transaksi / Tiket Anda" (hot pink, Pantone 214 C) supaya dua
+              ajakan utama di beranda memakai warna yang sama. */}
           <button
             type="submit"
-            className="w-full bg-aqua text-white py-[clamp(8px,1.5vh,12px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-aqua-tua shadow-md transition-colors"
+            className="w-full bg-hotpink text-white py-[clamp(8px,1.5vh,12px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-hotpink-gelap shadow-md transition-colors"
           >
             Cari Jadwal
           </button>

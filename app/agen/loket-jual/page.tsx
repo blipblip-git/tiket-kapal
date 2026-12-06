@@ -425,6 +425,7 @@ function LoketJualAgenContent() {
             jam_transaksi: jamTransaksi,
             petugas_jual: identitasPenjual,
             is_balita: true,
+            is_anak: false,
             induk_id: indukId,
           })
         })

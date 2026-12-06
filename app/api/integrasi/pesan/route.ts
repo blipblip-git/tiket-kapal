@@ -250,6 +250,9 @@ export async function POST(request: Request) {
           waktu_pesan: sekarang.toISOString(),
           waktu_expired: waktuExpired,
           is_balita: true,
+          // is_anak NOT NULL: insert batch mengambil gabungan kolom semua baris,
+          // jadi baris balita harus menyebut is_anak: false secara eksplisit.
+          ...(adaKolomAnak ? { is_anak: false } : {}),
           induk_id: indukId
         })
         ringkas.push({

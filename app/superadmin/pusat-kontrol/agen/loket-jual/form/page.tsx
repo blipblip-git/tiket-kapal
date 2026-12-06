@@ -256,6 +256,7 @@ function FormAgenSuperadminContent() {
             waktu_pesan: waktuSekarang,
             waktu_expired: waktuExpired,
             is_balita: true,
+            is_anak: false,
             induk_id: indukId,
             petugas_jual: identitasPenjual,
           })

@@ -79,7 +79,10 @@ language sql stable security definer set search_path = public as $$
       )
     )
     and (p.status = 'paid' or p.waktu_pesan > now() - interval '15 minutes')
-  order by coalesce(p.induk_id, p.id), p.is_balita
+  -- Urutan cetak: tiket DEWASA (beserta bayi yang menempel) lebih dulu, baru
+  -- tiket ANAK (> 3 th, kode ANK-) supaya e-tiket anak tercetak SETELAH
+  -- tiket orang tuanya.
+  order by p.is_anak, coalesce(p.induk_id, p.id), p.is_balita
   limit 50
 $$;
 
@@ -131,6 +134,21 @@ language sql stable security definer set search_path = public as $$
           select 1
           from public.pesanan d
           where d.id = p.induk_id
+            and right(coalesce(d.nik, ''), 4) = right(regexp_replace(coalesce(p_nik4, ''), '\D', '', 'g'), 4)
+        )
+      )
+      -- ANAK (> 3 th) dicetak sebagai tiket SENDIRI dengan NIK kosong (anak
+      -- kecil belum tentu punya KTP), jadi verifikasi NIK dilakukan lewat
+      -- orang tuanya: satu grup transaksi yang sama.
+      or (
+        p.is_anak = true
+        and p.grup_transaksi_id is not null
+        and exists (
+          select 1
+          from public.pesanan d
+          where d.grup_transaksi_id = p.grup_transaksi_id
+            and d.is_balita = false
+            and d.is_anak = false
             and right(coalesce(d.nik, ''), 4) = right(regexp_replace(coalesce(p_nik4, ''), '\D', '', 'g'), 4)
         )
       )

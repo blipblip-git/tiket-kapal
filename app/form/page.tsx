@@ -34,13 +34,22 @@ type Kursi = {
   status: string
 }
 
+/**
+ * Satu blok form = satu penumpang DEWASA (pemegang kursi).
+ *
+ * Bayi & anak diisi DI DALAM blok orang tuanya, tetapi hasilnya berbeda:
+ *  - `balita` (bayi < 3 th): gratis, dipangku, TANPA etiket sendiri
+ *    (boarding pass-nya menempel di etiket orang tuanya).
+ *  - `anak` (> 3 th): bayar penuh, dapat ETIKET SENDIRI berkode ANK-
+ *    walau namanya diketik di form orang tuanya.
+ * Jadi jumlah etiket = 1 (ortu + bayi) + jumlah anak.
+ */
 type Penumpang = {
   nama: string
   nik: string
   jenis_kelamin: string
-  /** true = kursi ini untuk ANAK > 3 th (bayar penuh 1 tiket, tiket sendiri). */
-  is_anak: boolean
   balita: string[]
+  anak: string[]
 }
 
 
@@ -111,10 +120,20 @@ function FormContent() {
         if (kData.length !== kursiIds.length) throw new Error('Beberapa kursi tidak valid.')
 
         setJadwal(jData)
-        setPenumpangList(
-          kData.map(() => ({ nama: '', nik: '', jenis_kelamin: '', is_anak: false, balita: [] as string[] }))
-        )
-        setKursiList(kData)
+        // Satu blok form = satu penumpang DEWASA. Bayi & anak diisi di dalam
+        // blok orang tuanya, jadi bentuk awal cukup 1 blok (bukan sebanyak
+        // kursi); penumpang dewasa berikutnya ditambah lewat tombol
+        // "+ Tambah Penumpang Dewasa" (maksimal sebanyak kursi yang dipilih).
+        setPenumpangList([{ nama: '', nik: '', jenis_kelamin: '', balita: [], anak: [] }])
+        // Urutkan kursi sesuai urutan pilih di halaman /kursi (hasil
+        // `.in('id', ...)` tidak dijamin urut). Kursi ke-1 -> dewasa ke-1,
+        // kursi berikutnya dipakai anak, jadi urutan ini juga yang dipakai
+        // server saat menempelkan kursi ke penumpang.
+        const petaKursi = new Map((kData as Kursi[]).map((k) => [String(k.id), k]))
+        const kursiUrut = kursiIds
+          .map((id) => petaKursi.get(String(id)))
+          .filter(Boolean) as Kursi[]
+        setKursiList(kursiUrut.length === kData.length ? kursiUrut : kData)
       } catch (err: any) {
         setError(err.message)
       } finally {
@@ -186,6 +205,55 @@ function FormContent() {
     setPenumpangList(baru)
   }
 
+  /**
+   * ANAK (> 3 th): bayar penuh dan MENDAPAT ETIKET SENDIRI (kode ANK-), walau
+   * namanya diketik di form orang tuanya. Kotak aqua ini khusus untuk nama
+   * anak supaya kolom "Nama Lengkap" di atas tetap milik penumpang dewasa.
+   */
+  const toggleAnak = (idx: number) => {
+    const baru = [...penumpangList]
+    baru[idx] = {
+      ...baru[idx],
+      anak: baru[idx].anak.length > 0 ? [] : ['']
+    }
+    setPenumpangList(baru)
+  }
+
+  const tambahAnak = (idx: number) => {
+    const baru = [...penumpangList]
+    baru[idx] = { ...baru[idx], anak: [...baru[idx].anak, ''] }
+    setPenumpangList(baru)
+  }
+
+  const updateAnak = (idx: number, anakIdx: number, value: string) => {
+    const baru = [...penumpangList]
+    const listBaru = [...baru[idx].anak]
+    listBaru[anakIdx] = keJudul(value)
+    baru[idx] = { ...baru[idx], anak: listBaru }
+    setPenumpangList(baru)
+  }
+
+  const hapusAnak = (idx: number, anakIdx: number) => {
+    const baru = [...penumpangList]
+    baru[idx] = { ...baru[idx], anak: baru[idx].anak.filter((_, i) => i !== anakIdx) }
+    setPenumpangList(baru)
+  }
+
+  /** Tambah blok penumpang DEWASA — maksimal sebanyak kursi yang dipilih. */
+  const tambahPenumpang = () => {
+    if (penumpangList.length >= kursiList.length) return
+    setPenumpangList([
+      ...penumpangList,
+      { nama: '', nik: '', jenis_kelamin: '', balita: [], anak: [] }
+    ])
+  }
+
+  /** Buang blok penumpang dewasa (minimal 1 blok harus tetap ada). */
+  const hapusPenumpang = (idx: number) => {
+    if (penumpangList.length <= 1) return
+    setPenumpangList(penumpangList.filter((_, i) => i !== idx))
+  }
+
   // Arahkan pengguna ke kolom yang bermasalah tanpa membuang isian lainnya.
   const fokusKolom = (id: string) => {
     if (typeof document === 'undefined') return
@@ -233,17 +301,27 @@ function FormContent() {
         fokusKolom(`balita-${i}-${balitaKosong}`)
         return
       }
+      // Nama anak (> 3 th) wajib: namanya yang dicetak di etiket ANK- milik anak.
+      const anakKosong = penumpangList[i].anak.findIndex((n) => !n.trim())
+      if (anakKosong !== -1) {
+        const labelAnak = penumpangList[i].anak.length > 1 ? ` ${anakKosong + 1}` : ''
+        setErrorForm(`Nama anak${labelAnak} untuk penumpang #${i + 1} wajib diisi.`)
+        fokusKolom(`anak-${i}-${anakKosong}`)
+        return
+      }
     }
 
-    // Bayi (< 3 th) dipangku & gratis, jadi transaksi WAJIB punya minimal 1
-    // penumpang DEWASA yang memangku. Anak (> 3 th) selalu punya kursi sendiri,
-    // sehingga transaksi berisi anak saja tidak sah.
-    if (!penumpangList.some((p) => !p.is_anak)) {
+    // Jumlah etiket = penumpang DEWASA + ANAK (> 3 th). Bayi (< 3 th) gratis
+    // dan menempel di etiket orang tuanya, jadi tidak menambah etiket.
+    // Anak boleh melebihi jumlah kursi (etiketnya terbit tanpa nomor kursi),
+    // tetapi kursi yang dipilih TIDAK boleh lebih banyak dari jumlah etiket —
+    // kalau tidak, ada kursi yang dibayar tanpa penumpang.
+    const jumlahTiket = penumpangList.reduce((n, p) => n + 1 + p.anak.length, 0)
+    if (jumlahTiket < kursiList.length) {
       setErrorForm(
-        'Setiap pembelian wajib ada minimal 1 penumpang DEWASA. ' +
-          'Anak (> 3 th) harus punya kursi sendiri — tambahkan 1 kursi lagi di halaman pilih kursi untuk dewasa.'
+        `Anda memilih ${kursiList.length} kursi, tetapi baru ada ${jumlahTiket} penumpang (dewasa + anak). ` +
+          `Tambahkan penumpang dewasa/anak, atau kembali pilih kursi sesuai jumlah penumpang.`
       )
-      fokusKolom('anak-0')
       return
     }
 
@@ -257,18 +335,27 @@ function FormContent() {
     setErrorForm('')
 
     try {
+      // Urutan penumpang: DEWASA dulu (masing-masing memakai 1 kursi), baru
+      // ANAK. Server menempelkan kursi sesuai urutan ini, jadi kursi yang
+      // dipilih selalu dipakai orang dewasa lebih dulu. Anak yang melebihi
+      // jumlah kursi tetap mendapat etiket ANK- (tanpa nomor kursi).
+      const penumpangDewasa = penumpangList.map((p) => ({
+        nama: p.nama,
+        nik: p.nik,
+        jenis_kelamin: p.jenis_kelamin,
+        kategori: 'dewasa',
+        balita: p.balita
+      }))
+      const penumpangAnak = penumpangList.reduce<{ nama: string; kategori: string }[]>(
+        (daftar, p) => daftar.concat(p.anak.map((nama) => ({ nama, kategori: 'anak' }))),
+        []
+      )
+
       const payload = {
         jadwal_id: jadwalId,
         kursi_ids: kursiList.map((k) => k.id),
         nomor_hp: noHp,
-        penumpang: penumpangList.map((p) => ({
-          nama: p.nama,
-          nik: p.nik,
-          jenis_kelamin: p.jenis_kelamin,
-          // 'anak' (> 3 th) = bayar penuh, dapat kode tiket ANK- sendiri.
-          kategori: p.is_anak ? 'anak' : 'dewasa',
-          balita: p.balita
-        }))
+        penumpang: [...penumpangDewasa, ...penumpangAnak]
       }
 
       // Pesanan dibuat oleh SERVER. Browser tidak lagi punya izin menulis ke
@@ -306,33 +393,77 @@ function FormContent() {
     )
   }
 
+  // Jumlah etiket = penumpang DEWASA + ANAK (> 3 th). Bayi (< 3 th) gratis dan
+  // menempel di etiket orang tuanya, jadi tidak menambah etiket.
+  const jumlahDewasa = penumpangList.length
+  const jumlahAnak = penumpangList.reduce((n, p) => n + p.anak.length, 0)
+  const jumlahBalita = penumpangList.reduce((n, p) => n + p.balita.length, 0)
+  const jumlahTiket = jumlahDewasa + jumlahAnak
+
+  /**
+   * Kursi untuk anak ke-`aIdx` milik blok dewasa ke-`idx`.
+   * Server menempelkan kursi berurutan: semua DEWASA dulu, baru ANAK, jadi
+   * anak pertama mendapat kursi setelah kursi dewasa terakhir.
+   * `undefined` = kursi yang dipilih sudah habis -> anak naik tanpa nomor kursi.
+   */
+  const kursiAnakKe = (idx: number, aIdx: number) => {
+    const anakSebelum = penumpangList
+      .slice(0, idx)
+      .reduce((n, x) => n + x.anak.length, 0)
+    return kursiList[jumlahDewasa + anakSebelum + aIdx]
+  }
+
   return (
     <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8 flex flex-col items-center">
       <div className="max-w-md w-full space-y-6 bg-white p-8 rounded-xl shadow-md">
         <div className="text-center">
           <h2 className="text-2xl font-bold text-gray-900">Data Penumpang</h2>
           <p className="mt-1 text-sm text-gray-600">
-            {jadwal?.rute_asal} &rarr; {jadwal?.rute_tujuan} | Total {kursiList.length} tiket
+            {jadwal?.rute_asal} &rarr; {jadwal?.rute_tujuan} | Total {jumlahTiket} tiket
+            {jumlahBalita > 0 ? ` + ${jumlahBalita} bayi` : ''}
           </p>
+          <p className="mt-1 text-[11px] text-gray-500">
+            {jumlahDewasa} dewasa{jumlahAnak > 0 ? ` + ${jumlahAnak} anak` : ''} &middot;{' '}
+            {kursiList.length} kursi dipilih
+          </p>
+          {jumlahTiket > kursiList.length && (
+            <p className="mt-1 text-[11px] leading-snug text-orange-700">
+              Kursi yang dipilih {kursiList.length}, tiket {jumlahTiket}.{' '}
+              {jumlahTiket - kursiList.length} anak ikut tanpa nomor kursi (etiket tetap terbit).
+            </p>
+          )}
         </div>
 
         <form className="space-y-6" onSubmit={handleSubmit}>
           {penumpangList.map((p, idx) => (
             <div key={idx} className="border-t pt-4 first:border-0 first:pt-0">
-              <div className="flex justify-between items-center mb-2">
+              <div className="flex justify-between items-center mb-2 gap-2">
                 <p className="font-bold text-gray-900">
-                  Penumpang #{idx + 1} 
-                  {kursiList[idx] && <span className="text-sm font-normal text-gray-500 ml-2">(Kursi {kursiList[idx].nomor_kursi})</span>}
+                  Penumpang #{idx + 1}
+                  <span className="text-sm font-normal text-gray-500 ml-2">
+                    (Dewasa{kursiList[idx] ? ` &middot; Kursi ${kursiList[idx].nomor_kursi}` : ''})
+                  </span>
                 </p>
-                {SCAN_KTP_AKTIF && showScannerIndex !== idx && (
-                  <button
-                    type="button"
-                    onClick={() => setShowScannerIndex(idx)}
-                    className="text-[10px] sm:text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded hover:bg-blue-200 font-bold"
-                  >
-                    📸 Scan KTP
-                  </button>
-                )}
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  {penumpangList.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => hapusPenumpang(idx)}
+                      className="text-[10px] sm:text-xs font-bold text-red-600 border border-red-200 bg-white hover:bg-red-50 px-2 py-1 rounded"
+                    >
+                      Hapus
+                    </button>
+                  )}
+                  {SCAN_KTP_AKTIF && showScannerIndex !== idx && (
+                    <button
+                      type="button"
+                      onClick={() => setShowScannerIndex(idx)}
+                      className="text-[10px] sm:text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded hover:bg-blue-200 font-bold"
+                    >
+                      📸 Scan KTP
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Scan KTP: foto kartu -> Nama & NIK terisi otomatis.
@@ -409,42 +540,48 @@ function FormContent() {
                         </div>
                       </button>
 
-                      {/* ANAK (> 3 th): BAYAR PENUH 1 tiket. Penanda ini
-                          membuat kursi ini dicetak sebagai tiket anak dengan
-                          kode ANK- sendiri. */}
+                      {/* ANAK (> 3 th): BAYAR PENUH dan punya ETIKET SENDIRI
+                          (kode ANK-). Nama anaknya diisi di kotak aqua di
+                          bawah — kolom "Nama Lengkap" di atas tetap milik
+                          penumpang dewasa. */}
                       <button
                         type="button"
-                        id={`anak-${idx}`}
-                        onClick={() => updatePenumpang(idx, 'is_anak', !p.is_anak)}
-                        aria-pressed={p.is_anak}
+                        onClick={() => toggleAnak(idx)}
+                        aria-pressed={p.anak.length > 0}
                         className={`flex items-start gap-2 w-full text-left p-2 rounded-md border transition-colors ${
-                          p.is_anak ? 'bg-aqua-muda border-aqua' : 'bg-white border-gray-300 hover:bg-gray-50'
+                          p.anak.length > 0 ? 'bg-aqua-muda border-aqua' : 'bg-white border-gray-300 hover:bg-gray-50'
                         }`}
                       >
                         <div
                           className={`w-4 h-4 mt-0.5 rounded border flex items-center justify-center flex-shrink-0 ${
-                            p.is_anak ? 'bg-aqua-tua border-aqua-tua' : 'bg-white border-gray-300'
+                            p.anak.length > 0 ? 'bg-aqua-tua border-aqua-tua' : 'bg-white border-gray-300'
                           }`}
                         >
-                          {p.is_anak && (
+                          {p.anak.length > 0 && (
                             <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                             </svg>
                           )}
                         </div>
                         <div className="flex flex-col">
-                          <span className={`text-xs font-bold leading-tight ${p.is_anak ? 'text-aqua-tua' : 'text-gray-800'}`}>
+                          <span className={`text-xs font-bold leading-tight ${p.anak.length > 0 ? 'text-aqua-tua' : 'text-gray-800'}`}>
                             Anak
                           </span>
                           <span className="text-[10px] text-gray-600 leading-tight">
-                            &gt; 3 th, 1 tiket
+                            &gt; 3 th, tiket sendiri
                           </span>
+                          {p.anak.length > 0 && (
+                            <span className="text-[10px] text-aqua-tua leading-tight">
+                              {p.anak.length} anak
+                            </span>
+                          )}
                         </div>
                       </button>
                     </div>
                     <p className="mt-1 text-[10px] leading-snug text-gray-500">
-                      Centang <b>Anak</b> kalau kursi ini untuk anak &gt; 3 th (bayar penuh, tiket sendiri).
-                      Bayi &lt; 3 th gratis dipangku, ikut di e-tiket penumpang ini.
+                      Centang <b>Anak</b> kalau ikut membawa anak &gt; 3 th: namanya diisi di kotak aqua,
+                      anak dapat <b>e-tiket sendiri</b> (kode ANK-, bayar penuh). Bayi &lt; 3 th gratis
+                      dipangku, ikut di e-tiket penumpang ini.
                     </p>
                   </div>
                 </div>
@@ -476,6 +613,49 @@ function FormContent() {
                       className="text-xs font-bold text-orange-700 hover:underline"
                     >
                       + Tambah Bayi
+                    </button>
+                  </div>
+                )}
+
+                {/* Kotak ANAK (> 3 th): kolom khusus nama anak. Tiap nama di
+                    sini dicetak sebagai ETIKET SENDIRI (kode ANK-) setelah
+                    pembayaran, seolah tiketnya terpisah dari orang tuanya. */}
+                {p.anak.length > 0 && (
+                  <div className="bg-aqua-muda border border-aqua rounded-md p-3 mt-2 space-y-2">
+                    <p className="text-[11px] font-bold leading-snug text-aqua-tua">
+                      Nama Anak (&gt; 3 th) &mdash; masing-masing dapat e-tiket sendiri
+                    </p>
+                    {p.anak.map((namaAnak, aIdx) => {
+                      const kursiAnak = kursiAnakKe(idx, aIdx)
+                      return (
+                        <div key={aIdx} className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            className="block w-full px-3 py-2 border border-aqua rounded-md shadow-sm text-gray-900 focus:ring-aqua-tua focus:border-aqua-tua text-sm"
+                            id={`anak-${idx}-${aIdx}`}
+                            value={namaAnak}
+                            onChange={(e) => updateAnak(idx, aIdx, e.target.value)}
+                            placeholder={p.anak.length > 1 ? `Nama Anak ${aIdx + 1}` : 'Nama Anak'}
+                          />
+                          <span className="text-[10px] font-medium text-aqua-tua whitespace-nowrap flex-shrink-0">
+                            {kursiAnak ? `Kursi ${kursiAnak.nomor_kursi}` : 'Tanpa kursi'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => hapusAnak(idx, aIdx)}
+                            className="text-xs font-bold text-red-600 border border-red-200 bg-white hover:bg-red-50 px-2 py-2 rounded-md flex-shrink-0"
+                          >
+                            Hapus
+                          </button>
+                        </div>
+                      )
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => tambahAnak(idx)}
+                      className="text-xs font-bold text-aqua-tua hover:underline"
+                    >
+                      + Tambah Anak
                     </button>
                   </div>
                 )}
@@ -527,6 +707,18 @@ function FormContent() {
               </div>
             </div>
           ))}
+
+          {/* Penumpang dewasa berikutnya (mis. 2 kursi untuk 2 orang dewasa).
+              Jumlah blok tidak bisa melebihi kursi yang dipilih. */}
+          {jumlahDewasa < kursiList.length && (
+            <button
+              type="button"
+              onClick={tambahPenumpang}
+              className="w-full border border-dashed border-aqua text-aqua-tua bg-white hover:bg-aqua-muda rounded-md py-2 text-xs sm:text-sm font-bold transition-colors"
+            >
+              + Tambah Penumpang Dewasa ({kursiList.length - jumlahDewasa} kursi belum terisi)
+            </button>
+          )}
 
           <div className="border-t pt-4">
             <label className="block text-sm font-medium text-gray-700">Nomor HP (Aktif)</label>

@@ -18,6 +18,8 @@ type Tiket = {
   grup_transaksi_id: string
   jadwal_id: string
   is_balita: boolean
+  /** true = ANAK (> 3 th): bayar penuh, punya etiket ANK- sendiri. */
+  is_anak?: boolean
   induk_id: string | null
   jadwal?: {
     rute_asal: string
@@ -135,7 +137,13 @@ function CekTiketContent() {
   }
 
   const handleLihatEtiket = (utama: Tiket, balita: Tiket[]) => {
-    const ids = [utama.id, ...balita.map((b) => b.id)].join(',')
+    // Satu grup transaksi = orang tua + bayi + SEMUA anak (> 3 th, kode ANK-).
+    // Etiket anak tidak boleh tertinggal saat pembeli membuka tiket dari kartu
+    // orang tuanya, jadi seluruh baris segrup ikut dikirim ke /etiket.
+    const sekelompok = utama.grup_transaksi_id
+      ? hasil.filter((t) => t.grup_transaksi_id === utama.grup_transaksi_id)
+      : []
+    const ids = [...new Set([utama, ...balita, ...sekelompok].map((t) => t.id))].join(',')
     router.push(`/etiket?pesanan=${ids}`)
   }
 
@@ -208,11 +216,23 @@ function CekTiketContent() {
           {kartu.map(({ utama, balita }) => {
             const semuaLunas = utama.status === 'paid' && balita.every((b) => b.status === 'paid')
             const jumlahOrang = 1 + balita.length
+            // Anak (> 3 th) tidak menempel di kartu orang tuanya (etiketnya
+            // sendiri, kode ANK-), tetapi tetap dihitung supaya pembeli tahu
+            // tiket anaknya ikut terbuka di tombol Lihat E-Tiket.
+            const jumlahAnak = utama.grup_transaksi_id
+              ? hasil.filter(
+                  (t) =>
+                    t.grup_transaksi_id === utama.grup_transaksi_id && t.is_anak && !t.is_balita
+                ).length
+              : 0
             return (
               <div key={utama.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
                 <div className="flex justify-between items-center mb-1">
                   <span className="font-bold text-gray-900">
                     {namaBerkode(utama.nama_penumpang, utama)}
+                    {utama.is_anak && !utama.is_balita && (
+                      <span className="text-[10px] font-bold text-aqua-tua ml-1">(Anak &gt; 3 th)</span>
+                    )}
                   </span>
                   <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${
                     semuaLunas ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
@@ -226,6 +246,13 @@ function CekTiketContent() {
                   <div className="text-[11px] text-orange-700 bg-orange-50 border border-orange-100 rounded px-2 py-1 mb-2">
                     <p className="font-semibold">Balita: {daftarBalitaBerkode(balita.map((b) => b.nama_penumpang))}</p>
                     <p className="text-[10px] text-orange-600">{jumlahOrang} orang (1 dewasa + {balita.length} balita)</p>
+                  </div>
+                )}
+
+                {jumlahAnak > 0 && (
+                  <div className="text-[11px] text-aqua-tua bg-aqua-muda border border-aqua-garis rounded px-2 py-1 mb-2">
+                    <p className="font-semibold">{jumlahAnak} anak (&gt; 3 th): e-tiket ANK- sendiri</p>
+                    <p className="text-[10px]">Tiket anak ikut terbuka di tombol Lihat E-Tiket.</p>
                   </div>
                 )}
 
