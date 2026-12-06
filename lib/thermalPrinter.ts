@@ -184,17 +184,15 @@ export type ModeCetakThermal = 'otomatis' | 'bluetooth' | 'serial'
 export async function cetakTiketThermal(tiket: TiketCetak, opsi: { mode?: ModeCetakThermal } = {}) {
   const adaBluetooth = typeof navigator !== 'undefined' && 'bluetooth' in navigator
   const adaSerial = typeof navigator !== 'undefined' && 'serial' in navigator
-  const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
 
   const mode = opsi.mode || 'otomatis'
-  const jalur: 'bluetooth' | 'serial' =
-    mode === 'bluetooth'
-      ? 'bluetooth'
-      : mode === 'serial'
-        ? 'serial'
-        : isMobile || !adaSerial
-          ? 'bluetooth'
-          : 'serial'
+  let jalur: 'bluetooth' | 'serial' = mode === 'serial' ? 'serial' : 'bluetooth'
+  if (mode === 'otomatis') {
+    // Perilaku lama: HP -> Bluetooth, laptop -> Serial. Hanya dipakai pemanggil
+    // yang tidak menyebut mode; halaman cetak selalu mengirim mode eksplisit.
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+    jalur = isMobile || !adaSerial ? 'bluetooth' : 'serial'
+  }
 
   if (jalur === 'bluetooth') {
     if (!adaBluetooth) {
