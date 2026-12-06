@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, Suspense } from 'react'
+import { useEffect, useState, useMemo, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import SpinTombol from '@/components/SpinTombol'
@@ -9,6 +9,8 @@ import PeringatanModal from '@/components/PeringatanModal'
 import { keJudul } from '@/lib/teks'
 import { bersihkanNik, nikTersamar, pesanNikTidakValid, pesanNomorHpWajib } from '@/lib/nik'
 import { simpanNikUtuh } from '@/lib/nikSimpan'
+import { pilihKursiAnak } from '@/lib/kursiAnak'
+import { nomorKursiTerpakai } from '@/lib/segmen'
 
 type Kursi = {
   id: string
@@ -16,6 +18,11 @@ type Kursi = {
   status: string
 }
 
+/**
+ * Satu blok form = satu penumpang DEWASA (satu kursi yang dipilih di denah).
+ * Bayi (`balita`) gratis dipangku, anak (`anak`) > 3 th bayar penuh dan dapat
+ * kursi sendiri di sebelah kursi orang tuanya (lib/kursiAnak.pilihKursiAnak).
+ */
 type Penumpang = {
   nama: string
   /**
@@ -23,10 +30,10 @@ type Penumpang = {
    * Kalau diisi harus 16 digit; yang disimpan ke database versi tersamar.
    */
   nik: string
-  /** 'L' | 'P' - wajib, dipakai cetak tiket & kolom manifest. */
+  /** 'L' | 'P' - wajib untuk penumpang DEWASA, dipakai cetak tiket & manifest. */
   jenis_kelamin: string
-  /** true = kursi ini untuk ANAK > 3 th (bayar penuh 1 tiket, kode ANK-). */
-  is_anak: boolean
+  /** Nama anak > 3 th (bayar penuh, kursi otomatis sebelah kursi ini). */
+  anak: string[]
   balita: string[]
 }
 
@@ -40,6 +47,8 @@ function FormAgenSuperadminContent() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [jadwal, setJadwal] = useState<any>(null)
   const [kursiList, setKursiList] = useState<Kursi[]>([])
+  /** Seluruh kursi jadwal (bukan hanya yang dipilih) — untuk kursi anak. */
+  const [semuaKursi, setSemuaKursi] = useState<Kursi[]>([])
   const [loading, setLoading] = useState(true)
   const [proses, setProses] = useState(false)
   const [error, setError] = useState('')
@@ -72,7 +81,7 @@ function FormAgenSuperadminContent() {
       try {
         const { data: jData, error: errJ } = await supabase
           .from('jadwal')
-          .select(`*, kapal:kapal_id (nama)`)
+          .select(`*, kapal:kapal_id (nama, layout_kursi)`)
           .eq('id', jadwalId)
           .maybeSingle()
         
@@ -87,9 +96,43 @@ function FormAgenSuperadminContent() {
 
         setJadwal(jData)
         setPenumpangList(
-          kData.map(() => ({ nama: '', nik: '', jenis_kelamin: '', is_anak: false, balita: [] as string[] }))
+          kData.map(() => ({ nama: '', nik: '', jenis_kelamin: '', anak: [] as string[], balita: [] as string[] }))
         )
-        setKursiList(kData)
+        // Urutkan kursi sesuai urutan pilih (?kursi=id1,id2,...) supaya blok
+        // penumpang selalu cocok dengan kursinya.
+        const petaKursi = new Map((kData as Kursi[]).map((k) => [String(k.id), k]))
+        const kursiUrut = kursiIds.map((id) => petaKursi.get(String(id))).filter(Boolean) as Kursi[]
+        setKursiList(kursiUrut.length === kData.length ? kursiUrut : (kData as Kursi[]))
+
+        // Semua kursi jadwal + status per potongan jalan (segmen). Dipakai
+        // untuk memilih kursi anak otomatis di sebelah kursi orang tuanya.
+        const { data: semua } = await supabase
+          .from('kursi')
+          .select('id, nomor_kursi, status')
+          .eq('jadwal_id', jadwalId)
+
+        let terpakai: Set<string> | null = null
+        const kapalId = String((jData as any).kapal_id || '')
+        if (kapalId) {
+          const hasil = await nomorKursiTerpakai(supabase, {
+            kapal_id: kapalId,
+            tanggal: String((jData as any).tanggal || ''),
+            jam_berangkat: String((jData as any).jam_berangkat || ''),
+            rute_asal: String((jData as any).rute_asal || ''),
+            rute_tujuan: String((jData as any).rute_tujuan || ''),
+          })
+          if (hasil.aktif) terpakai = hasil.nomor
+        }
+
+        const semuaBersih = ((semua || []) as Kursi[]).map((k) => {
+          if (terpakai) {
+            const dipakai = terpakai.has(String(k.nomor_kursi)) || k.status === 'terisi'
+            return { ...k, status: dipakai ? 'terisi' : 'kosong' }
+          }
+          if (k.status === 'hold') return { ...k, status: 'kosong' }
+          return k
+        })
+        setSemuaKursi(semuaBersih.length > 0 ? semuaBersih : ((kData || []) as Kursi[]))
       } catch (err: any) {
         setError(err.message)
       } finally {
@@ -99,6 +142,66 @@ function FormAgenSuperadminContent() {
 
     init()
   }, [jadwalId, kursiIdStr, router])
+
+  /** Kursi dewasa (yang dipilih di denah), urut sesuai blok penumpang. */
+  const kursiDipilih = useMemo(() => kursiList.map((k) => String(k.id)), [kursiList])
+
+  /** Kursi yang tidak boleh dipakai kursi anak: terisi orang lain + kursi dewasa. */
+  const kursiTidakTersedia = useMemo(() => {
+    const terpakai = new Set<string>()
+    for (const k of semuaKursi) {
+      if (k.status !== 'kosong') terpakai.add(String(k.id))
+    }
+    for (const id of kursiDipilih) terpakai.add(id)
+    return terpakai
+  }, [semuaKursi, kursiDipilih])
+
+  /**
+   * Kursi otomatis tiap anak (`${indeksBlok}-${indeksAnak}`), aturan sama
+   * dengan form pembeli & loket: sebelah kursi orang tuanya; kalau terisi
+   * dipakai kursi terdekat yang masih kosong.
+   */
+  const kursiAnakOtomatis = useMemo(() => {
+    const peta = new Map<
+      string,
+      { id: string; nomor: string; bergeser: boolean; nomorSebelah: string; nomorInduk: string }
+    >()
+    if (semuaKursi.length === 0 || kursiDipilih.length === 0) return peta
+
+    const terpakai = new Set<string>(kursiTidakTersedia)
+    const terpakaiOrangLain = new Set<string>()
+    for (const k of semuaKursi) {
+      if (k.status !== 'kosong') terpakaiOrangLain.add(String(k.id))
+    }
+
+    penumpangList.forEach((p, idx) => {
+      const kursiIndukId = kursiDipilih[idx]
+      if (!kursiIndukId) return
+      p.anak.forEach((_, aIdx) => {
+        const hasil = pilihKursiAnak({
+          semuaKursi,
+          kursiIndukId,
+          terpakai,
+          layout: String((jadwal as any)?.kapal?.layout_kursi || ''),
+        })
+        if (hasil.kursi) terpakai.add(String(hasil.kursi.id))
+        peta.set(`${idx}-${aIdx}`, {
+          id: hasil.kursi ? String(hasil.kursi.id) : '',
+          nomor: hasil.kursi ? String(hasil.kursi.nomor_kursi) : '',
+          bergeser: Boolean(hasil.kursiSebelah && terpakaiOrangLain.has(String(hasil.kursiSebelah.id))),
+          nomorSebelah: String(hasil.kursiSebelah?.nomor_kursi || ''),
+          nomorInduk: hasil.nomorInduk,
+        })
+      })
+    })
+
+    return peta
+  }, [semuaKursi, kursiDipilih, penumpangList, kursiTidakTersedia, jadwal])
+
+  /** Jumlah anak > 3 th (masing-masing dapat 1 kursi + 1 tiket). */
+  const jumlahAnak = penumpangList.reduce((n, p) => n + p.anak.length, 0)
+  /** Total tiket = penumpang dewasa + anak (bayi gratis, tanpa kursi). */
+  const totalTiket = penumpangList.length + jumlahAnak
 
   const updatePenumpang = (idx: number, field: keyof Penumpang, value: any) => {
     // Nama penumpang dirapikan saat diketik: \"WAWAN\" -> \"Wawan\".
@@ -137,6 +240,33 @@ function FormAgenSuperadminContent() {
     setPenumpangList(baru)
   }
 
+  /** ANAK (> 3 th): namanya diisi di kotak aqua, kursinya dipilih sistem. */
+  const toggleAnak = (idx: number) => {
+    const baru = [...penumpangList]
+    baru[idx] = { ...baru[idx], anak: baru[idx].anak.length > 0 ? [] : [''] }
+    setPenumpangList(baru)
+  }
+
+  const tambahAnak = (idx: number) => {
+    const baru = [...penumpangList]
+    baru[idx] = { ...baru[idx], anak: [...baru[idx].anak, ''] }
+    setPenumpangList(baru)
+  }
+
+  const updateAnak = (idx: number, anakIdx: number, value: string) => {
+    const baru = [...penumpangList]
+    const listBaru = [...baru[idx].anak]
+    listBaru[anakIdx] = keJudul(value)
+    baru[idx] = { ...baru[idx], anak: listBaru }
+    setPenumpangList(baru)
+  }
+
+  const hapusAnak = (idx: number, anakIdx: number) => {
+    const baru = [...penumpangList]
+    baru[idx] = { ...baru[idx], anak: baru[idx].anak.filter((_, i) => i !== anakIdx) }
+    setPenumpangList(baru)
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!profile) return
@@ -167,16 +297,23 @@ function FormAgenSuperadminContent() {
         setError(`Nama bayi${labelBalita} untuk penumpang #${i + 1} wajib diisi.`)
         return
       }
-    }
-
-    // Bayi (< 3 th) dipangku & gratis: transaksi wajib punya minimal 1 DEWASA.
-    if (!penumpangList.some((p) => !p.is_anak)) {
-      setError(
-        'Setiap penjualan wajib ada minimal 1 penumpang DEWASA. ' +
-          'Kalau penumpang di kursi ini sebenarnya dewasa, hapus centang "Anak". ' +
-          'Kalau memang anak (> 3 th), kembali ke denah kursi dan pilih 1 kursi lagi untuk pendampingnya.'
-      )
-      return
+      // Nama anak (> 3 th) wajib: namanya yang dicetak di tiket ANK- milik anak.
+      const anakKosong = penumpangList[i].anak.findIndex((n) => !n.trim())
+      if (anakKosong !== -1) {
+        const labelAnak = penumpangList[i].anak.length > 1 ? ` ${anakKosong + 1}` : ''
+        setError(`Nama anak${labelAnak} untuk penumpang #${i + 1} wajib diisi.`)
+        return
+      }
+      // Kursi anak dipilih sistem: kalau tidak dapat kursi, kapal sudah penuh.
+      for (let aIdx = 0; aIdx < penumpangList[i].anak.length; aIdx++) {
+        if (!kursiAnakOtomatis.get(`${i}-${aIdx}`)?.id) {
+          setError(
+            'Tidak ada kursi kosong lagi untuk anak di jadwal ini. ' +
+              'Kurangi jumlah anak atau pilih jadwal/kapal lain.'
+          )
+          return
+        }
+      }
     }
 
     // Nomor HP WAJIB untuk semua penjualan offline (petugas & agen):
@@ -226,13 +363,12 @@ function FormAgenSuperadminContent() {
           nomor_hp: noHp,
           kanal: 'agen',
           status: 'pending',
-          // ANAK (> 3 th) dapat kode ANK- supaya di manifest/e-tiket jelas.
-          kode_tiket: (p.is_anak ? 'ANK-' : 'TKT-') + Math.random().toString(36).substring(2, 8).toUpperCase(),
+          kode_tiket: 'TKT-' + Math.random().toString(36).substring(2, 8).toUpperCase(),
           grup_transaksi_id: grupTransaksiId,
           waktu_pesan: waktuSekarang,
           waktu_expired: waktuExpired,
           is_balita: false,
-          is_anak: p.is_anak,
+          is_anak: false,
           induk_id: null,
           petugas_jual: identitasPenjual,
         })
@@ -258,6 +394,39 @@ function FormAgenSuperadminContent() {
             waktu_expired: waktuExpired,
             is_balita: true,
             is_anak: false,
+            induk_id: indukId,
+            petugas_jual: identitasPenjual,
+          })
+        })
+
+        // ANAK (> 3 th): bayar penuh, tiket sendiri (ANK-), kursi dipilih
+        // sistem di sebelah kursi orang tuanya. NIK & jenis kelamin tidak
+        // diminta — data ortu sudah ada di baris di atasnya.
+        p.anak.forEach((namaAnak, aIdx) => {
+          const namaRapiAnak = keJudul(namaAnak.trim())
+          if (!namaRapiAnak) return
+
+          const kursiAnak = kursiAnakOtomatis.get(`${idx}-${aIdx}`)
+          if (!kursiAnak?.id) {
+            throw new Error(`Kursi untuk anak ${namaRapiAnak} tidak tersedia — kapal sudah penuh.`)
+          }
+
+          pesananPayload.push({
+            id: crypto.randomUUID(),
+            jadwal_id: jadwalId,
+            kursi_id: kursiAnak.id,
+            nama_penumpang: namaRapiAnak,
+            jenis_kelamin: null,
+            nik: null,
+            nomor_hp: noHp,
+            kanal: 'agen',
+            status: 'pending',
+            kode_tiket: 'ANK-' + Math.random().toString(36).substring(2, 8).toUpperCase() + '-A' + aIdx,
+            grup_transaksi_id: grupTransaksiId,
+            waktu_pesan: waktuSekarang,
+            waktu_expired: waktuExpired,
+            is_balita: false,
+            is_anak: true,
             induk_id: indukId,
             petugas_jual: identitasPenjual,
           })
@@ -309,7 +478,7 @@ function FormAgenSuperadminContent() {
         <div className="text-center">
           <h2 className="text-2xl font-bold text-gray-900">Data Penumpang</h2>
           <p className="mt-1 text-sm text-gray-600">
-            {jadwal?.rute_asal} &rarr; {jadwal?.rute_tujuan} | Total {kursiList.length} tiket
+            {jadwal?.rute_asal} &rarr; {jadwal?.rute_tujuan} | Total {totalTiket} tiket
           </p>
         </div>
 
@@ -326,7 +495,7 @@ function FormAgenSuperadminContent() {
               <div className="space-y-3">
                 <div className="grid grid-cols-1 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-700">Nama Lengkap</label>
+                    <label className="block text-xs font-medium text-gray-700">Nama Lengkap (dewasa)</label>
                     <input
                       type="text"
                       required
@@ -335,6 +504,37 @@ function FormAgenSuperadminContent() {
                       onChange={(e) => updatePenumpang(idx, 'nama', e.target.value)}
                       placeholder="Sesuai KTP"
                     />
+                  </div>
+
+                  {/* Jenis kelamin HANYA untuk penumpang DEWASA, tepat di bawah
+                      nama — anak & bayi tidak perlu diisi ulang. */}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700">
+                      Jenis Kelamin <span className="text-red-600">*</span>
+                    </label>
+                    <div className="mt-1 grid grid-cols-2 gap-2">
+                      {[
+                        { nilai: 'L', label: 'Laki-laki' },
+                        { nilai: 'P', label: 'Perempuan' },
+                      ].map((opsi) => {
+                        const aktif = p.jenis_kelamin === opsi.nilai
+                        return (
+                          <button
+                            key={opsi.nilai}
+                            type="button"
+                            aria-pressed={aktif}
+                            onClick={() => updatePenumpang(idx, 'jenis_kelamin', opsi.nilai)}
+                            className={`px-3 py-2 rounded-md border text-sm font-bold transition-colors ${
+                              aktif
+                                ? 'bg-blue-600 border-blue-600 text-white'
+                                : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+                            }`}
+                          >
+                            {opsi.label}
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
 
                   <div>
@@ -373,38 +573,37 @@ function FormAgenSuperadminContent() {
                         </div>
                       </button>
 
-                      {/* ANAK (> 3 th): bayar penuh 1 tiket, kode ANK- sendiri. */}
+                      {/* ANAK (> 3 th): bayar penuh, tiket & kursi sendiri. */}
                       <button
                         type="button"
-                        onClick={() => updatePenumpang(idx, 'is_anak', !p.is_anak)}
-                        aria-pressed={p.is_anak}
+                        onClick={() => toggleAnak(idx)}
+                        aria-pressed={p.anak.length > 0}
                         className={`flex items-start gap-2 w-full text-left p-2 rounded-md border transition-colors ${
-                          p.is_anak ? 'bg-aqua-muda border-aqua' : 'bg-white border-gray-300 hover:bg-gray-50'
+                          p.anak.length > 0 ? 'bg-aqua-muda border-aqua' : 'bg-white border-gray-300 hover:bg-gray-50'
                         }`}
                       >
                         <div
                           className={`w-4 h-4 mt-0.5 rounded border flex items-center justify-center flex-shrink-0 ${
-                            p.is_anak ? 'bg-aqua-tua border-aqua-tua' : 'bg-white border-gray-300'
+                            p.anak.length > 0 ? 'bg-aqua-tua border-aqua-tua' : 'bg-white border-gray-300'
                           }`}
                         >
-                          {p.is_anak && (
+                          {p.anak.length > 0 && (
                             <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                             </svg>
                           )}
                         </div>
                         <div className="flex flex-col">
-                          <span className={`text-xs font-bold leading-tight ${p.is_anak ? 'text-aqua-tua' : 'text-gray-800'}`}>
+                          <span className={`text-xs font-bold leading-tight ${p.anak.length > 0 ? 'text-aqua-tua' : 'text-gray-800'}`}>
                             Anak
                           </span>
-                          <span className="text-[10px] text-gray-600 leading-tight">&gt; 3 th, 1 tiket</span>
+                          <span className="text-[10px] text-gray-600 leading-tight">&gt; 3 th, bayar penuh</span>
+                          {p.anak.length > 0 && (
+                            <span className="text-[10px] text-aqua-tua leading-tight">{p.anak.length} anak</span>
+                          )}
                         </div>
                       </button>
                     </div>
-                    <p className="mt-1 text-[10px] leading-snug text-gray-500">
-                      Centang <b>Anak</b> kalau kursi ini untuk anak &gt; 3 th (bayar penuh, tiket sendiri).
-                      Bayi &lt; 3 th gratis dipangku, ikut di e-tiket penumpang ini.
-                    </p>
                   </div>
                 </div>
 
@@ -445,6 +644,58 @@ function FormAgenSuperadminContent() {
                   </div>
                 )}
 
+                {/* Kotak ANAK (> 3 th): modelnya sama dengan kotak bayi, hanya
+                    beda warna & penamaan. Tiap nama dapat kursi otomatis di
+                    sebelah kursi orang tuanya + tiket sendiri (kode ANK-). */}
+                {p.anak.length > 0 && (
+                  <div className="bg-aqua-muda border border-aqua rounded-md p-3 mt-2 space-y-2">
+                    <p className="text-xs font-bold text-aqua-tua">
+                      Nama Anak (&gt; 3 th){' '}
+                      <span className="font-normal">(kursi otomatis di sebelah kursi ini)</span>
+                    </p>
+                    {p.anak.map((namaAnak, aIdx) => {
+                      const kursiAnak = kursiAnakOtomatis.get(`${idx}-${aIdx}`)
+                      return (
+                        <div key={aIdx} className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              className="block w-full px-3 py-2 border border-aqua rounded-md shadow-sm text-gray-900 focus:ring-aqua-tua focus:border-aqua-tua text-sm"
+                              value={namaAnak}
+                              onChange={(e) => updateAnak(idx, aIdx, e.target.value)}
+                              placeholder={p.anak.length > 1 ? `Nama Anak ${aIdx + 1}` : 'Nama Anak'}
+                            />
+                            <span className="text-[10px] font-bold text-aqua-tua whitespace-nowrap flex-shrink-0">
+                              {kursiAnak?.nomor ? `Kursi ${kursiAnak.nomor}` : 'Kursi penuh'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => hapusAnak(idx, aIdx)}
+                              className="text-xs font-bold text-red-600 border border-red-200 bg-white hover:bg-red-50 px-2 py-2 rounded-md flex-shrink-0"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                          {kursiAnak?.bergeser && (
+                            <p className="text-[10px] leading-snug text-orange-800 bg-orange-50 border border-orange-200 rounded px-2 py-1">
+                              Kursi No.{kursiAnak.nomorSebelah} (sebelah Kursi No.
+                              {kursiAnak.nomorInduk}) sudah terisi. Anak ini dapat Kursi No.
+                              {kursiAnak.nomor} — silakan lapor petugas untuk menukar kursi.
+                            </p>
+                          )}
+                        </div>
+                      )
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => tambahAnak(idx)}
+                      className="text-xs font-bold text-aqua-tua hover:underline"
+                    >
+                      + Tambah Anak
+                    </button>
+                  </div>
+                )}
+
                 {/* NIK opsional: sistem Syahbandar belum aktif. Kalau diisi
                     harus 16 digit; tersimpan tersamar (****1234). */}
                 <div className="mt-3">
@@ -463,35 +714,6 @@ function FormAgenSuperadminContent() {
                   <p className="mt-1 text-[11px] text-gray-500">
                     Belum wajib (Syahbandar belum aktif). Kalau diisi harus 16 digit.
                   </p>
-                </div>
-
-                <div className="mt-3">
-                  <label className="block text-xs font-medium text-gray-700">
-                    Jenis Kelamin <span className="text-red-600">*</span>
-                  </label>
-                  <div className="mt-1 grid grid-cols-2 gap-2">
-                    {[
-                      { nilai: 'L', label: 'Laki-laki' },
-                      { nilai: 'P', label: 'Perempuan' },
-                    ].map((opsi) => {
-                      const aktif = p.jenis_kelamin === opsi.nilai
-                      return (
-                        <button
-                          key={opsi.nilai}
-                          type="button"
-                          aria-pressed={aktif}
-                          onClick={() => updatePenumpang(idx, 'jenis_kelamin', opsi.nilai)}
-                          className={`px-3 py-2 rounded-md border text-sm font-bold transition-colors ${
-                            aktif
-                              ? 'bg-blue-600 border-blue-600 text-white'
-                              : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
-                          }`}
-                        >
-                          {opsi.label}
-                        </button>
-                      )
-                    })}
-                  </div>
                 </div>
               </div>
             </div>

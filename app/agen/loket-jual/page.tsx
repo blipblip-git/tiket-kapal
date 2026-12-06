@@ -40,6 +40,17 @@ type JadwalInfo = {
   kapasitas: number
 }
 
+/**
+ * Satu blok form = satu penumpang DEWASA (satu kursi yang dipilih di denah).
+ *
+ * Bayi & anak diisi DI DALAM blok orang tuanya, tetapi hasilnya berbeda:
+ *  - `balita` (bayi < 3 th): gratis, dipangku, TANPA kursi, ikut tiket ortu
+ *  - `anak` (> 3 th): bayar penuh, dapat kursi SENDIRI yang dipilih sistem di
+ *    sebelah kursi orang tuanya (lib/kursiAnak.pilihKursiAnak)
+ *
+ * Jadi jumlah tiket = 1 per blok (dewasa) + jumlah anak. Bayi tidak menambah
+ * tiket. Karena blok selalu dewasa, transaksi mustahil "tanpa orang tua".
+ */
 type Penumpang = {
   nama: string
   /**
@@ -47,10 +58,10 @@ type Penumpang = {
    * Kalau diisi harus 16 digit; yang disimpan ke database versi tersamar.
    */
   nik: string
-  /** 'L' | 'P' - wajib, dipakai cetak tiket & kolom manifest. */
+  /** 'L' | 'P' - wajib untuk penumpang DEWASA, dipakai cetak tiket & manifest. */
   jenis_kelamin: string
-  /** true = kursi ini untuk ANAK > 3 th (bayar penuh 1 tiket, kode ANK-). */
-  is_anak: boolean
+  /** Nama anak > 3 th (bayar penuh, kursi otomatis sebelah kursi ini). */
+  anak: string[]
   balita: string[]
 }
 
@@ -203,7 +214,7 @@ function LoketJualAgenContent() {
       return
     }
     setPenumpangList(
-      kursiDipilih.map(() => ({ nama: '', nik: '', jenis_kelamin: '', is_anak: false, balita: [] as string[] }))
+      kursiDipilih.map(() => ({ nama: '', nik: '', jenis_kelamin: '', anak: [] as string[], balita: [] as string[] }))
     )
     setStep('form')
   }
@@ -253,6 +264,37 @@ function LoketJualAgenContent() {
   }
 
   /**
+   * ANAK (> 3 th): centang di blok orang tua, namanya diisi di kotak aqua.
+   * Anak TIDAK menjadi blok penumpang baru — kursinya dipilih sistem di
+   * sebelah kursi orang tuanya, jadi agen tidak perlu kembali ke denah.
+   */
+  const toggleAnak = (idx: number) => {
+    const baru = [...penumpangList]
+    baru[idx] = { ...baru[idx], anak: baru[idx].anak.length > 0 ? [] : [''] }
+    setPenumpangList(baru)
+  }
+
+  const tambahAnak = (idx: number) => {
+    const baru = [...penumpangList]
+    baru[idx] = { ...baru[idx], anak: [...baru[idx].anak, ''] }
+    setPenumpangList(baru)
+  }
+
+  const updateAnak = (idx: number, anakIdx: number, value: string) => {
+    const baru = [...penumpangList]
+    const listBaru = [...baru[idx].anak]
+    listBaru[anakIdx] = keJudul(value)
+    baru[idx] = { ...baru[idx], anak: listBaru }
+    setPenumpangList(baru)
+  }
+
+  const hapusAnak = (idx: number, anakIdx: number) => {
+    const baru = [...penumpangList]
+    baru[idx] = { ...baru[idx], anak: baru[idx].anak.filter((_, i) => i !== anakIdx) }
+    setPenumpangList(baru)
+  }
+
+  /**
    * Kursi yang TIDAK boleh dipakai saat sistem memilihkan kursi otomatis:
    * kursi yang sudah terisi/hold + kursi yang sudah masuk keranjang transaksi ini.
    */
@@ -266,47 +308,62 @@ function LoketJualAgenContent() {
   }, [kursiList, kursiDipilih])
 
   /**
-   * Tambah 1 kursi + 1 blok penumpang TANPA kembali ke denah kursi.
+   * Kursi otomatis untuk SETIAP anak, dihitung dengan aturan yang sama seperti
+   * form pembeli & server (`lib/kursiAnak.pilihKursiAnak`): sebelah kiri/kanan
+   * kursi orang tuanya; kalau kedua kursi sebelah sudah terisi, dipakai kursi
+   * terdekat yang masih kosong.
    *
-   * Dipakai untuk anak > 3 th: dia bayar penuh, jadi wajib punya kursi sendiri.
-   * Kursinya dipilih sistem dengan aturan yang sama seperti form pembeli
-   * (`lib/kursiAnak.pilihKursiAnak`): sebelah kiri/kanan kursi acuan, kalau
-   * sudah terisi pakai kursi terdekat yang masih kosong.
-   *
-   * Blok baru diselipkan TEPAT SETELAH blok yang tombolnya ditekan supaya
-   * urutan kursi & urutan penumpang tetap sinkron (`kursiDipilih[idx]`).
+   * Kunci peta: `${indeksBlokDewasa}-${indeksAnak}`. Nilai `id` kosong berarti
+   * kapal sudah penuh → transaksi ditahan (bukan dijual tanpa kursi).
    */
-  function tambahKursiOtomatis(isAnak: boolean, setelahIdx: number) {
-    if (kursiDipilih.length === 0 || penumpangList.length === 0) return
+  const kursiAnakOtomatis = useMemo(() => {
+    const peta = new Map<
+      string,
+      { id: string; nomor: string; bergeser: boolean; nomorSebelah: string; nomorInduk: string }
+    >()
+    if (kursiList.length === 0 || kursiDipilih.length === 0) return peta
 
-    const acuanIdx = Math.min(Math.max(setelahIdx, 0), kursiDipilih.length - 1)
-    const hasil = pilihKursiAnak({
-      semuaKursi: kursiList,
-      kursiIndukId: kursiDipilih[acuanIdx],
-      terpakai: kursiTidakTersedia,
-      layout: jadwal?.layout_kursi || null,
-    })
-
-    if (!hasil.kursi) {
-      setError('Tidak ada kursi kosong lagi di jadwal ini — hubungi admin.')
-      return
+    // Kursi terisi orang lain + kursi dewasa transaksi ini tidak boleh dipakai.
+    const terpakai = new Set<string>(kursiTidakTersedia)
+    // Hanya kursi yang benar-benar terisi ORANG LAIN yang memicu info
+    // "kursi sebelah sudah terisi". Kursi dewasa/anak lain di transaksi yang
+    // sama bukan alasan menakuti agen.
+    const terpakaiOrangLain = new Set<string>()
+    for (const k of kursiList) {
+      if (k.status !== 'kosong') terpakaiOrangLain.add(String(k.id))
     }
 
-    const kursiBaru = [...kursiDipilih]
-    kursiBaru.splice(acuanIdx + 1, 0, hasil.kursi.id)
-    const blokBaru = [...penumpangList]
-    blokBaru.splice(acuanIdx + 1, 0, {
-      nama: '',
-      nik: '',
-      jenis_kelamin: '',
-      is_anak: isAnak,
-      balita: [],
+    penumpangList.forEach((p, idx) => {
+      const kursiIndukId = kursiDipilih[idx]
+      if (!kursiIndukId) return
+      p.anak.forEach((_, aIdx) => {
+        const hasil = pilihKursiAnak({
+          semuaKursi: kursiList,
+          kursiIndukId,
+          terpakai,
+          layout: jadwal?.layout_kursi || null,
+        })
+        // Kursi yang sudah diberikan ke anak sebelumnya ikut dikunci supaya
+        // dua anak tidak mungkin mendapat kursi yang sama.
+        if (hasil.kursi) terpakai.add(String(hasil.kursi.id))
+        peta.set(`${idx}-${aIdx}`, {
+          id: hasil.kursi ? String(hasil.kursi.id) : '',
+          nomor: hasil.kursi ? String(hasil.kursi.nomor_kursi) : '',
+          bergeser: Boolean(hasil.kursiSebelah && terpakaiOrangLain.has(String(hasil.kursiSebelah.id))),
+          nomorSebelah: String(hasil.kursiSebelah?.nomor_kursi || ''),
+          nomorInduk: hasil.nomorInduk,
+        })
+      })
     })
 
-    setKursiDipilih(kursiBaru)
-    setPenumpangList(blokBaru)
-    setError('')
-  }
+    return peta
+  }, [kursiList, kursiDipilih, penumpangList, kursiTidakTersedia, jadwal?.layout_kursi])
+
+  /** Jumlah anak > 3 th di seluruh blok (masing-masing dapat 1 kursi + 1 tiket). */
+  const jumlahAnak = penumpangList.reduce((n, p) => n + p.anak.length, 0)
+
+  /** Total kursi terpakai transaksi: kursi dewasa (dipilih) + kursi anak otomatis. */
+  const totalKursi = kursiDipilih.length + jumlahAnak
 
   /** Buang 1 blok penumpang beserta kursinya (mis. salah tekan tambah kursi). */
   function hapusKursiBlok(idx: number) {
@@ -381,16 +438,23 @@ function LoketJualAgenContent() {
         setError(`Nama bayi${labelBalita} untuk penumpang ${i + 1} wajib diisi.`)
         return
       }
-    }
-
-    // Bayi (< 3 th) dipangku & gratis: transaksi wajib punya minimal 1 DEWASA.
-    if (!penumpangList.some((p) => !p.is_anak)) {
-      setError(
-        'Setiap penjualan wajib ada minimal 1 penumpang DEWASA. ' +
-          'Kalau penumpang di kursi ini sebenarnya dewasa, hapus centang "Anak". ' +
-          'Kalau memang anak (> 3 th), tekan tombol "+ Tambah Kursi Dewasa" untuk menambah kursi pendampingnya.'
-      )
-      return
+      // Nama anak (> 3 th) wajib: namanya yang dicetak di tiket ANK- milik anak.
+      const anakKosong = penumpangList[i].anak.findIndex((n) => !n.trim())
+      if (anakKosong !== -1) {
+        const labelAnak = penumpangList[i].anak.length > 1 ? ` ${anakKosong + 1}` : ''
+        setError(`Nama anak${labelAnak} untuk penumpang ${i + 1} wajib diisi.`)
+        return
+      }
+      // Kursi anak dipilih sistem: kalau tidak dapat kursi, kapal sudah penuh.
+      for (let aIdx = 0; aIdx < penumpangList[i].anak.length; aIdx++) {
+        if (!kursiAnakOtomatis.get(`${i}-${aIdx}`)?.id) {
+          setError(
+            'Tidak ada kursi kosong lagi untuk anak di jadwal ini. ' +
+              'Kurangi jumlah anak atau pilih jadwal/kapal lain.'
+          )
+          return
+        }
+      }
     }
 
     // Nomor HP WAJIB untuk semua penjualan offline (agen & petugas):
@@ -437,6 +501,9 @@ function LoketJualAgenContent() {
       // NIK utuh (16 digit) ditulis ke tabel tertutup pesanan_nik setelah baris
       // pesanan tersimpan. Kolom pesanan.nik tetap versi TERSAMAR.
       const nikList: { id: string; nik: string }[] = []
+      // Kursi dewasa + kursi anak otomatis; semuanya di-set 'terisi' setelah
+      // pesanan tersimpan.
+      const kursiTerisiIds: string[] = [...kursiDipilih]
 
       penumpangList.forEach((p, idx) => {
         const indukId = generateUuid()
@@ -456,7 +523,7 @@ function LoketJualAgenContent() {
           nomor_hp: noHp,
           kanal: 'agen', 
           status: 'paid',
-          kode_tiket: generateKodeTiket(idx, false, p.is_anak),
+          kode_tiket: generateKodeTiket(idx, false),
           waktu_bayar: waktuKonfirmasi,
           petugas_konfirmasi: identitasPenjual,
           waktu_konfirmasi: waktuKonfirmasi,
@@ -464,7 +531,7 @@ function LoketJualAgenContent() {
           jam_transaksi: jamTransaksi,
           petugas_jual: identitasPenjual,
           is_balita: false,
-          is_anak: p.is_anak,
+          is_anak: false,
           induk_id: null,
           ...feeSnapshot,
         })
@@ -492,6 +559,46 @@ function LoketJualAgenContent() {
             is_balita: true,
             is_anak: false,
             induk_id: indukId,
+          })
+        })
+
+        // ANAK (> 3 th): bayar penuh, tiket sendiri (ANK-), dan kursi yang
+        // dipilih sistem di sebelah kursi orang tuanya. NIK & jenis kelamin
+        // tidak diminta — data ortu sudah ada di baris di atasnya.
+        p.anak.forEach((namaAnak, aIdx) => {
+          const namaRapiAnak = keJudul(namaAnak.trim())
+          if (!namaRapiAnak) return
+
+          const kursiAnak = kursiAnakOtomatis.get(`${idx}-${aIdx}`)
+          if (!kursiAnak?.id) {
+            throw new Error(`Kursi untuk anak ${namaRapiAnak} tidak tersedia — kapal sudah penuh.`)
+          }
+
+          const anakId = generateUuid()
+          kursiTerisiIds.push(kursiAnak.id)
+          kunciList.push({ nomor_kursi: String(kursiAnak.nomor), pesanan_id: anakId })
+
+          pesananData.push({
+            id: anakId,
+            jadwal_id: jadwal.id,
+            kursi_id: kursiAnak.id,
+            nama_penumpang: namaRapiAnak,
+            jenis_kelamin: null,
+            nik: null,
+            nomor_hp: noHp,
+            kanal: 'agen',
+            status: 'paid',
+            kode_tiket: 'ANK-' + Date.now() + '-A' + idx + '-A' + aIdx,
+            waktu_bayar: waktuKonfirmasi,
+            petugas_konfirmasi: identitasPenjual,
+            waktu_konfirmasi: waktuKonfirmasi,
+            grup_transaksi_id: grupId,
+            jam_transaksi: jamTransaksi,
+            petugas_jual: identitasPenjual,
+            is_balita: false,
+            is_anak: true,
+            induk_id: indukId,
+            ...feeSnapshot,
           })
         })
       })
@@ -531,7 +638,7 @@ function LoketJualAgenContent() {
       await supabase
         .from('kursi')
         .update({ status: 'terisi' })
-        .in('id', kursiDipilih)
+        .in('id', kursiTerisiIds)
 
       // NIK utuh disimpan setelah pesanan ada (tabel tertutup, RPC security definer).
       await simpanNikUtuh(nikList)
@@ -554,7 +661,7 @@ function LoketJualAgenContent() {
         grup_transaksi_id: grupId,
         jam_transaksi: jamTransaksi,
         jumlah_tiket: insertedDewasa.length,
-        total_bayar: jadwal.harga * kursiDipilih.length,
+        total_bayar: jadwal.harga * totalKursi,
         rute: `${jadwal.rute_asal} → ${jadwal.rute_tujuan}`,
         jam_berangkat: jadwal.jam_berangkat,
         nomor_hp: noHp,
@@ -648,7 +755,7 @@ function LoketJualAgenContent() {
   if (error && !jadwal) return <p className="p-6 text-center text-red-600 mt-10">Error: {error}</p>
   if (!jadwal) return <p className="p-6 text-center text-gray-900 mt-10">Data tidak lengkap</p>
 
-  const totalHarga = kursiDipilih.length * jadwal.harga
+  const totalHarga = totalKursi * jadwal.harga
   const jamPotong = jadwal.jam_berangkat.substring(0, 5)
 
   return (
@@ -729,29 +836,16 @@ function LoketJualAgenContent() {
             <div className="max-w-md mx-auto space-y-2 md:space-y-3 pb-4">
               
               <div className="bg-blue-50 border border-blue-200 p-2 rounded-lg text-center flex-shrink-0">
-                <p className="text-xs md:text-sm text-blue-900"><b>{kursiDipilih.length}</b> kursi • Total <b>Rp {totalHarga.toLocaleString('id-ID')}</b></p>
+                <p className="text-xs md:text-sm text-blue-900"><b>{totalKursi}</b> kursi • Total <b>Rp {totalHarga.toLocaleString('id-ID')}</b></p>
               </div>
 
-              {/* Penjaga: semua kursi ditandai ANAK. Tanpa 1 dewasa penjualan
-                  tidak bisa diproses (bayi dipangku mengikuti tiket dewasa).
-                  Tombol di panel ini menambah kursi dewasa otomatis supaya
-                  agen tidak perlu kembali ke denah kursi. */}
-              {penumpangList.length > 0 && !penumpangList.some((p) => !p.is_anak) && (
-                <div className="bg-red-50 border border-red-300 p-2 rounded-lg flex-shrink-0">
-                  <p className="text-[10px] md:text-xs font-bold text-red-700">Semua kursi ditandai ANAK</p>
-                  <p className="mt-0.5 text-[9px] md:text-xs leading-snug text-red-700">
-                    Penjualan wajib ada minimal 1 penumpang DEWASA. Hapus centang <b>Anak</b> di salah satu kursi,
-                    atau tekan tombol di bawah untuk menambah kursi dewasa.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => tambahKursiOtomatis(false, 0)}
-                    className="mt-1 w-full rounded bg-red-600 text-white text-[10px] md:text-xs font-bold px-2 py-1 md:py-1.5 hover:bg-red-700"
-                  >
-                    + Tambah Kursi Dewasa (otomatis di sebelah)
-                  </button>
-                </div>
-              )}
+              {/* Satu blok = satu penumpang DEWASA. Bayi & anak diisi DI DALAM
+                  blok orang tuanya (kotak oranye/aqua), jadi agen tidak perlu
+                  memilih kursi tambahan di denah. */}
+              <p className="text-[9px] md:text-xs leading-snug text-gray-600 bg-white border border-gray-200 rounded-lg px-2 py-1.5 flex-shrink-0">
+                Isi nama penumpang <b>DEWASA</b> di tiap kursi. Bayi (&lt; 3 th) dan anak (&gt; 3 th)
+                diisi di dalam blok orang tuanya — kursi anak dipilih sistem di sebelahnya.
+              </p>
 
               {penumpangList.map((p, idx) => {
                 const kursi = kursiList.find((k) => k.id === kursiDipilih[idx])
@@ -760,11 +854,6 @@ function LoketJualAgenContent() {
                     <div className="flex justify-between items-center mb-1">
                       <p className="text-[11px] md:text-sm font-bold text-gray-900">
                         Penumpang #{idx + 1} — Kursi {kursi?.nomor_kursi || '?'}
-                        {p.is_anak && (
-                          <span className="ml-1 align-middle text-[8px] md:text-[10px] font-bold bg-aqua-muda text-aqua-tua border border-aqua rounded px-1 py-0.5">
-                            ANAK &gt; 3 th
-                          </span>
-                        )}
                       </p>
                       <div className="flex items-center gap-1">
                         {SCAN_KTP_AKTIF && showScannerIndex !== idx && (
@@ -799,9 +888,40 @@ function LoketJualAgenContent() {
                     <div className="grid grid-cols-1 gap-2">
                       <div>
                         <label className="block mb-0.5 text-[9px] md:text-[10px] font-medium text-gray-600">
-                          {p.is_anak ? 'Nama Anak (> 3 th)' : 'Nama Lengkap'}
+                          Nama Lengkap <span className="font-normal text-gray-500">(dewasa, sesuai KTP)</span>
                         </label>
                         <input type="text" value={p.nama} onChange={(e) => updatePenumpang(idx, 'nama', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1 md:py-1.5 text-xs text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Sesuai KTP" required />
+                      </div>
+                      {/* Jenis kelamin HANYA untuk penumpang DEWASA dan ditaruh
+                          tepat di bawah nama, supaya identitas ortu tidak dobel
+                          dengan data anak/bayi. */}
+                      <div>
+                        <label className="block mb-0.5 text-[9px] md:text-[10px] font-medium text-gray-600">
+                          Jenis Kelamin <span className="text-red-600">*</span>
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {[
+                            { nilai: 'L', label: 'Laki-laki' },
+                            { nilai: 'P', label: 'Perempuan' },
+                          ].map((opsi) => {
+                            const aktif = p.jenis_kelamin === opsi.nilai
+                            return (
+                              <button
+                                key={opsi.nilai}
+                                type="button"
+                                aria-pressed={aktif}
+                                onClick={() => updatePenumpang(idx, 'jenis_kelamin', opsi.nilai)}
+                                className={`px-2 py-1 rounded border text-[10px] md:text-xs font-bold transition-colors ${
+                                  aktif
+                                    ? 'bg-blue-600 border-blue-600 text-white'
+                                    : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+                                }`}
+                              >
+                                {opsi.label}
+                              </button>
+                            )
+                          })}
+                        </div>
                       </div>
                       <div>
                         <label className="block mb-0.5 text-[9px] md:text-[10px] font-medium text-gray-600">Apakah bawa anak / balita ?</label>
@@ -828,44 +948,27 @@ function LoketJualAgenContent() {
                               )}
                             </div>
                           </button>
-                          {/* ANAK (> 3 th): bayar penuh 1 tiket, kode ANK- sendiri. */}
+                          {/* ANAK (> 3 th): bayar penuh, tiket & kursi sendiri. */}
                           <button
                             type="button"
-                            onClick={() => updatePenumpang(idx, 'is_anak', !p.is_anak)}
-                            aria-pressed={p.is_anak}
-                            className={`flex items-start gap-2 w-full text-left p-1.5 rounded border transition-colors ${p.is_anak ? 'bg-aqua-muda border-aqua' : 'bg-white border-gray-300 hover:bg-gray-50'}`}
+                            onClick={() => toggleAnak(idx)}
+                            aria-pressed={p.anak.length > 0}
+                            className={`flex items-start gap-2 w-full text-left p-1.5 rounded border transition-colors ${p.anak.length > 0 ? 'bg-aqua-muda border-aqua' : 'bg-white border-gray-300 hover:bg-gray-50'}`}
                           >
-                            <div className={`w-4 h-4 mt-0.5 rounded border flex items-center justify-center flex-shrink-0 ${p.is_anak ? 'bg-aqua-tua border-aqua-tua' : 'bg-white border-gray-300'}`}>
-                              {p.is_anak && (
+                            <div className={`w-4 h-4 mt-0.5 rounded border flex items-center justify-center flex-shrink-0 ${p.anak.length > 0 ? 'bg-aqua-tua border-aqua-tua' : 'bg-white border-gray-300'}`}>
+                              {p.anak.length > 0 && (
                                 <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                                 </svg>
                               )}
                             </div>
                             <div className="flex flex-col">
-                              <span className={`text-xs font-bold leading-tight ${p.is_anak ? 'text-aqua-tua' : 'text-gray-800'}`}>Anak</span>
-                              <span className="text-[10px] text-gray-600 leading-tight">&gt; 3 th, 1 tiket</span>
+                              <span className={`text-xs font-bold leading-tight ${p.anak.length > 0 ? 'text-aqua-tua' : 'text-gray-800'}`}>Anak</span>
+                              <span className="text-[10px] text-gray-600 leading-tight">&gt; 3 th, bayar penuh</span>
+                              {p.anak.length > 0 && (
+                                <span className="text-[10px] text-aqua-tua leading-tight">{p.anak.length} anak</span>
+                              )}
                             </div>
-                          </button>
-                        </div>
-                        <p className="mt-0.5 text-[9px] leading-snug text-gray-500">
-                          Centang <b>Anak</b> kalau penumpang di kursi ini anak &gt; 3 th. Anak &gt; 3 th wajib
-                          punya kursi sendiri — pakai tombol di bawah, sistem yang memilihkan kursi sebelahnya.
-                        </p>
-                        <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 gap-1">
-                          <button
-                            type="button"
-                            onClick={() => tambahKursiOtomatis(true, idx)}
-                            className="w-full rounded border border-aqua bg-aqua-muda text-aqua-tua text-[9px] md:text-[11px] font-bold px-1.5 py-1 hover:brightness-95"
-                          >
-                            + Tambah Anak (&gt; 3 th) — 1 kursi sendiri
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => tambahKursiOtomatis(false, idx)}
-                            className="w-full rounded border border-gray-300 bg-white text-gray-700 text-[9px] md:text-[11px] font-bold px-1.5 py-1 hover:bg-gray-50"
-                          >
-                            + Tambah Kursi Dewasa
                           </button>
                         </div>
                       </div>
@@ -909,6 +1012,59 @@ function LoketJualAgenContent() {
                       </div>
                     )}
 
+                    {/* Kotak ANAK (> 3 th): modelnya sama dengan kotak bayi,
+                        hanya beda warna & penamaan. Tiap nama di sini dapat
+                        kursi otomatis di sebelah kursi orang tuanya + tiket
+                        sendiri (kode ANK-). */}
+                    {p.anak.length > 0 && (
+                      <div className="bg-aqua-muda p-2.5 rounded-md border border-aqua mt-2 space-y-2">
+                        <p className="text-[10px] md:text-xs font-bold text-aqua-tua">
+                          Nama Anak (&gt; 3 th){' '}
+                          <span className="font-normal">(kursi otomatis di sebelah kursi ini)</span>
+                        </p>
+                        {p.anak.map((namaAnak, aIdx) => {
+                          const kursiAnak = kursiAnakOtomatis.get(`${idx}-${aIdx}`)
+                          return (
+                            <div key={aIdx} className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="text"
+                                  className="block w-full px-3 py-2 border border-aqua rounded-md shadow-sm text-gray-900 focus:ring-aqua-tua focus:border-aqua-tua text-sm"
+                                  value={namaAnak}
+                                  onChange={(e) => updateAnak(idx, aIdx, e.target.value)}
+                                  placeholder={p.anak.length > 1 ? `Nama Anak ${aIdx + 1}` : 'Nama Anak'}
+                                />
+                                <span className="text-[10px] font-bold text-aqua-tua whitespace-nowrap flex-shrink-0">
+                                  {kursiAnak?.nomor ? `Kursi ${kursiAnak.nomor}` : 'Kursi penuh'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => hapusAnak(idx, aIdx)}
+                                  className="text-xs font-bold text-red-600 border border-red-200 bg-white hover:bg-red-50 px-2 py-2 rounded-md flex-shrink-0"
+                                >
+                                  Hapus
+                                </button>
+                              </div>
+                              {kursiAnak?.bergeser && (
+                                <p className="text-[10px] leading-snug text-orange-800 bg-orange-50 border border-orange-200 rounded px-2 py-1">
+                                  Kursi No.{kursiAnak.nomorSebelah} (sebelah Kursi No.
+                                  {kursiAnak.nomorInduk}) sudah terisi. Anak ini dapat Kursi No.
+                                  {kursiAnak.nomor} — silakan lapor petugas untuk menukar kursi.
+                                </p>
+                              )}
+                            </div>
+                          )
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => tambahAnak(idx)}
+                          className="text-xs font-bold text-aqua-tua hover:underline"
+                        >
+                          + Tambah Anak
+                        </button>
+                      </div>
+                    )}
+
                     {/* NIK opsional: sistem Syahbandar belum aktif. Kalau
                         diisi harus 16 digit; tersimpan tersamar (****1234). */}
                     <div className="mt-2">
@@ -927,35 +1083,6 @@ function LoketJualAgenContent() {
                       <p className="mt-0.5 text-[9px] text-gray-500">
                         Belum wajib (Syahbandar belum aktif). Kalau diisi harus 16 digit.
                       </p>
-                    </div>
-
-                    <div className="mt-2">
-                      <label className="block mb-0.5 text-[9px] md:text-[10px] font-medium text-gray-600">
-                        Jenis Kelamin <span className="text-red-600">*</span>
-                      </label>
-                      <div className="grid grid-cols-2 gap-2">
-                        {[
-                          { nilai: 'L', label: 'Laki-laki' },
-                          { nilai: 'P', label: 'Perempuan' },
-                        ].map((opsi) => {
-                          const aktif = p.jenis_kelamin === opsi.nilai
-                          return (
-                            <button
-                              key={opsi.nilai}
-                              type="button"
-                              aria-pressed={aktif}
-                              onClick={() => updatePenumpang(idx, 'jenis_kelamin', opsi.nilai)}
-                              className={`px-2 py-1.5 rounded border text-[11px] md:text-xs font-bold transition-colors ${
-                                aktif
-                                  ? 'bg-blue-600 border-blue-600 text-white'
-                                  : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
-                              }`}
-                            >
-                              {opsi.label}
-                            </button>
-                          )
-                        })}
-                      </div>
                     </div>
 
                   </div>
@@ -1013,7 +1140,7 @@ function LoketJualAgenContent() {
               </div>
 
               <button type="submit" disabled={loadingSubmit} className="w-full bg-green-600 text-white py-2 md:py-2.5 rounded-lg hover:bg-green-700 disabled:bg-gray-400 font-bold text-xs md:text-sm shadow-sm transition-colors">
-                {loadingSubmit ? <SpinTombol teks="Memproses..." /> : `✓ Bayar & Terbitkan ${kursiDipilih.length} Tiket`}
+                {loadingSubmit ? <SpinTombol teks="Memproses..." /> : `✓ Bayar & Terbitkan ${totalKursi} Tiket`}
               </button>
 
               <button type="button" onClick={kembaliKeKursi} disabled={loadingSubmit} className="w-full text-gray-600 py-1 text-[10px] md:text-xs hover:underline font-medium">
