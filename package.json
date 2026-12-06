@@ -12,6 +12,7 @@
     "bersih:kursi": "node scripts/bersih-kursi.mjs",
     "lint": "eslint",
     "uji:header": "node scripts/uji-header.mjs",
+    "uji:kursi-anak": "node scripts/uji-kursi-anak.mjs",
     "uji:ocr-ktp": "node scripts/uji-ocr-ktp.mjs",
     "uji:nik": "node scripts/uji-nik.mjs",
     "secret:scan": "gitleaks git . --redact --no-banner",
