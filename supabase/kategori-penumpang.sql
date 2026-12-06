@@ -77,6 +77,21 @@ language sql stable security definer set search_path = public as $$
             and p2.grup_transaksi_id is not null
         )
       )
+      -- Tiket ANAK (> 3 th) TIDAK memakai induk_id (anak punya kursi sendiri),
+      -- jadi tautan lama yang hanya memuat id ORANG TUA (mis. e-tiket yang
+      -- pernah di-bookmark) dulu tidak menampilkan tiket ANK- anaknya.
+      -- Sekarang tiket anak satu grup ikut dikembalikan supaya e-tiket lengkap
+      -- dan sisa tagihan anak tidak pernah tertinggal.
+      or (
+        p.is_anak
+        and p.grup_transaksi_id is not null
+        and p.grup_transaksi_id in (
+          select p3.grup_transaksi_id
+          from public.pesanan p3
+          where p3.id = any(coalesce(p_ids, array[]::uuid[]))
+            and p3.grup_transaksi_id is not null
+        )
+      )
     )
     and (p.status = 'paid' or p.waktu_pesan > now() - interval '15 minutes')
   -- Urutan cetak: tiket DEWASA (beserta bayi yang menempel) lebih dulu, baru
