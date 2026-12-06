@@ -527,7 +527,11 @@ export default function LaporanPenjualanKeberangkatanPage() {
                             {d.is_balita && <span className="text-[8px] md:text-[10px] text-orange-600 ml-1">(Balita)</span>}
                             {d.is_anak && <span className="text-[8px] md:text-[10px] text-amber-600 ml-1">(Anak)</span>}
                           </td>
-                          <td className="px-1 py-1 md:px-4 md:py-2 text-gray-900 font-bold border border-gray-300">{d.is_balita ? '-' : (d.jenis_kelamin || '?')}</td>
+                          {/* Balita & anak > 3 th tidak punya isian jenis kelamin
+                              (ikut orang tua / tanpa NIK) -> kolom JK dikosongkan
+                              pakai '-', bukan '?' yang terlihat seperti data
+                              rusak. Permintaan pemilik, 6 Des 2026. */}
+                          <td className="px-1 py-1 md:px-4 md:py-2 text-gray-900 font-bold border border-gray-300">{d.is_balita || d.is_anak ? '-' : (d.jenis_kelamin || '?')}</td>
                           <td className="px-1 py-1 md:px-4 md:py-2 text-gray-800 font-mono text-[8px] md:text-xs border border-gray-300 whitespace-nowrap">{kodeTiket(d.kode_tiket)}</td>
                           <td className="px-1 py-1 md:px-4 md:py-2 text-gray-900 border border-gray-300 text-right">{isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
                           <td className="px-1 py-1 md:px-4 md:py-2 text-gray-900 border border-gray-300 text-right">{!isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
@@ -650,11 +654,13 @@ export default function LaporanPenjualanKeberangkatanPage() {
           <div className="text-center mb-6">
             <JudulCetak>Rincian Laporan Penjualan {teksRute}</JudulCetak>
             
-            {/* Lebar tabel dibuat mengikuti isi (tanpa tableLayout fixed /
-                width 300px) supaya baris ringkasan
-                "Dewasa x Orang (L a / P b) | Balita y Orang" tidak terpotong
-                jadi dua baris saat dicetak. */}
-            <table className="text-sm text-left mt-4" style={{ borderCollapse: 'collapse' }}>
+            {/* Identitas laporan (kiri) berdampingan dengan KOTAK REKAP
+                PENUMPANG di sisi KANAN (rata kanan), sesuai koreksi pemilik
+                6 Des 2026. Baris "TOTAL PENUMPANG : n ORANG" yang dulu ada di
+                daftar identitas DIHAPUS karena angka yang sama sudah tercetak
+                di dalam kotak rekap (dulu muncul dua kali). */}
+            <div className="mt-4 flex items-start justify-between gap-6 text-left text-sm">
+              <table className="text-sm text-left" style={{ borderCollapse: 'collapse' }}>
               <tbody>
                 <tr>
                   <td className="align-top whitespace-nowrap pr-4">Petugas</td>
@@ -676,20 +682,10 @@ export default function LaporanPenjualanKeberangkatanPage() {
                   <td className="align-top pr-2">:</td>
                   <td className="align-top whitespace-nowrap">{jamTerpilih}</td>
                 </tr>
-                <tr>
-                  <td className="align-top whitespace-nowrap pr-4">TOTAL PENUMPANG</td>
-                  <td className="align-top pr-2">:</td>
-                  <td className="align-top whitespace-nowrap">{dataTerpilih.detail.length} ORANG</td>
-                </tr>
-                <tr>
-                  <td className="align-top"></td>
-                  <td className="align-top"></td>
-                  <td className="align-top">
-                    <RingkasanPenumpang hitung={hitungRincian} className="mt-1" />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+              <RingkasanPenumpang hitung={hitungRincian} className="shrink-0" />
+            </div>
 
           </div>
           {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
@@ -717,7 +713,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
                       {d.is_balita && <span className="text-xs text-orange-600 ml-1">(Balita)</span>}
                       {d.is_anak && <span className="text-xs text-amber-600 ml-1">(Anak)</span>}
                     </td>
-                    <td className="border border-gray-400 px-2 py-1 font-bold">{d.is_balita ? '-' : (d.jenis_kelamin || '?')}</td>
+                    <td className="border border-gray-400 px-2 py-1 font-bold">{d.is_balita || d.is_anak ? '-' : (d.jenis_kelamin || '?')}</td>
                     <td className="border border-gray-400 px-2 py-1 text-xs font-mono whitespace-nowrap">{kodeTiket(d.kode_tiket)}</td>
                     <td className="border border-gray-400 px-2 py-1 text-right">{isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
                     <td className="border border-gray-400 px-2 py-1 text-right">{!isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>

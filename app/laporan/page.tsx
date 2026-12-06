@@ -957,6 +957,7 @@ function LaporanContent() {
                                 {p.nama} / {p.kursi}
                                 {p.jenis_kelamin ? <span className="text-[9px] md:text-[11px] text-gray-500 ml-1">({p.jenis_kelamin})</span> : null}
                                 {p.is_balita && <span className="text-[9px] md:text-[11px] text-orange-600 ml-1">(Balita)</span>}
+                                {p.is_anak && <span className="text-[9px] md:text-[11px] text-amber-600 ml-1">(Anak)</span>}
                               </td>
                               <td className="border p-1 text-[10px] md:text-sm whitespace-nowrap">{potongKode(p.kode_tiket)}</td>
                               <td className="border p-1 text-[10px] md:text-sm font-bold text-right whitespace-nowrap">{isCash && p.harga > 0 ? formatAngka(p.harga) : '-'}</td>
@@ -1310,10 +1311,13 @@ function LaporanContent() {
             <div className="mb-6">
               <JudulCetak>Rincian Laporan Penjualan - {selectedPetugas}</JudulCetak>
               
-              {/* Lebar tabel mengikuti isi (tanpa tableLayout fixed) supaya
-                  ringkasan "Dewasa x Orang | Balita y Orang" tidak terpotong
-                  jadi dua baris saat dicetak. */}
-              <table className="text-sm text-left mt-4" style={{ borderCollapse: 'collapse' }}>
+              {/* Identitas laporan (kiri) berdampingan dengan KOTAK REKAP
+                  PENUMPANG di sisi KANAN (rata kanan), sesuai koreksi pemilik
+                  6 Des 2026. Baris "TOTAL PENUMPANG : n ORANG" yang dulu ada di
+                  daftar identitas DIHAPUS karena angka yang sama sudah tercetak
+                  di dalam kotak rekap (dulu muncul dua kali). */}
+              <div className="mt-4 flex items-start justify-between gap-6 text-left text-sm">
+                <table className="text-sm text-left" style={{ borderCollapse: 'collapse' }}>
                 <tbody>
                   <tr>
                     <td className="align-top whitespace-nowrap pr-4">Petugas</td>
@@ -1330,20 +1334,10 @@ function LaporanContent() {
                     <td className="align-top pr-2">:</td>
                     <td className="align-top whitespace-nowrap">{selectedJam}</td>
                   </tr>
-                  <tr>
-                    <td className="align-top whitespace-nowrap pr-4">TOTAL PENUMPANG</td>
-                    <td className="align-top pr-2">:</td>
-                    <td className="align-top whitespace-nowrap">{dataRincianAktif.length} ORANG</td>
-                  </tr>
-                  <tr>
-                    <td className="align-top"></td>
-                    <td className="align-top"></td>
-                    <td className="align-top">
-                      <RingkasanPenumpang hitung={hitungRincianAktif} className="mt-1" />
-                    </td>
-                  </tr>
                 </tbody>
               </table>
+              <RingkasanPenumpang hitung={hitungRincianAktif} className="shrink-0" />
+              </div>
 
             </div>
             {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
@@ -1371,6 +1365,7 @@ function LaporanContent() {
                       <td className="border border-gray-400 px-1 py-1 text-left font-bold">
                         {d.nama} / {d.kursi}
                         {d.is_balita && <span className="text-xs text-orange-600 ml-1">(Balita)</span>}
+                        {d.is_anak && <span className="text-xs text-amber-600 ml-1">(Anak)</span>}
                       </td>
                       <td className="border border-gray-400 px-1 py-1 text-xs whitespace-nowrap">{potongKode(d.kode_tiket)}</td>
                       <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
@@ -1431,6 +1426,7 @@ function LaporanContent() {
                   <td className="border border-gray-400 px-2 py-1 font-bold text-center">
                     {p.nama} / {p.kursi}
                     {p.is_balita && <span className="text-xs text-orange-600 ml-1">(Balita)</span>}
+                    {p.is_anak && <span className="text-xs text-amber-600 ml-1">(Anak)</span>}
                   </td>
                   <td className="border border-gray-400 px-2 py-1 text-xs">{potongKode(p.kode_tiket)}</td>
                   <td className="border border-gray-400 px-2 py-1">

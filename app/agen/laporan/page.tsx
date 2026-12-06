@@ -442,10 +442,13 @@ export default function LaporanAgenPage() {
           <div className="text-center mb-6">
             <JudulCetak>Rincian Laporan Penjualan {teksRute}</JudulCetak>
             
-            {/* Lebar tabel mengikuti isi (tanpa tableLayout fixed) supaya
-                ringkasan "Dewasa x Orang | Balita y Orang" tidak terpotong
-                jadi dua baris saat dicetak. */}
-            <table className="text-sm text-left mt-4" style={{ borderCollapse: 'collapse' }}>
+            {/* Identitas laporan (kiri) berdampingan dengan KOTAK REKAP
+                PENUMPANG di sisi KANAN (rata kanan), sesuai koreksi pemilik
+                6 Des 2026. Baris "TOTAL PENUMPANG : n ORANG" yang dulu ada di
+                daftar identitas DIHAPUS karena angka yang sama sudah tercetak
+                di dalam kotak rekap (dulu muncul dua kali). */}
+            <div className="mt-4 flex items-start justify-between gap-6 text-left text-sm">
+              <table className="text-sm text-left" style={{ borderCollapse: 'collapse' }}>
               <tbody>
                 <tr>
                   <td className="align-top whitespace-nowrap pr-4">Petugas</td>
@@ -467,20 +470,10 @@ export default function LaporanAgenPage() {
                   <td className="align-top pr-2">:</td>
                   <td className="align-top whitespace-nowrap">{jamTerpilih}</td>
                 </tr>
-                <tr>
-                  <td className="align-top whitespace-nowrap pr-4">TOTAL PENUMPANG</td>
-                  <td className="align-top pr-2">:</td>
-                  <td className="align-top whitespace-nowrap">{dataTerpilih.detail.length} ORANG</td>
-                </tr>
-                <tr>
-                  <td className="align-top"></td>
-                  <td className="align-top"></td>
-                  <td className="align-top">
-                    <RingkasanPenumpang hitung={hitungRincian} className="mt-1" />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+              <RingkasanPenumpang hitung={hitungRincian} className="shrink-0" />
+            </div>
 
           </div>
           {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
