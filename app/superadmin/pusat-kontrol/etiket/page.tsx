@@ -395,29 +395,33 @@ function EtiketSuperadminContent() {
     }
   }
 
-  async function handleCetakThermal(t: TiketLengkap) {
+  async function handleCetakThermal(t: TiketLengkap, mode: 'bluetooth' | 'serial' = 'bluetooth') {
     // Browser HP ini tidak punya Web Bluetooth (mis. Huawei Browser), jadi
     // printer Bluetooth tidak mungkin muncul. Tawarkan buka di Chrome.
-    if (hpTanpaBluetooth()) {
+    // Jalur kabel USB tidak butuh Bluetooth, jadi tidak ikut dihalangi.
+    if (mode === 'bluetooth' && hpTanpaBluetooth()) {
       setButuhChrome(true)
-      setPesanShare('Cetak thermal butuh Chrome. Ketuk tombol hijau di bawah.')
+      setPesanShare('Cetak Bluetooth butuh Chrome. Ketuk tombol hijau di bawah, atau cetak lewat kabel USB.')
       return
     }
 
-    setPesanShare('Menghubungkan ke printer...')
+    setPesanShare(mode === 'bluetooth' ? 'Menghubungkan ke printer Bluetooth...' : 'Menyiapkan port USB printer...')
 
-    const result = await cetakTiketThermal({
-      ...t.pesanan,
-      jadwal: `${detail?.rute_asal} - ${detail?.rute_tujuan}`,
-      kapal: detail?.nama_kapal || '-',
-      jam: detail?.jam_berangkat || '00:00',
-      tanggal: detail?.tanggal || '-',
-      harga: t.pesanan.is_balita ? 0 : (detail?.harga || 0),
-      is_anak: Boolean(t.pesanan.is_anak),
-      kursi: t.nomor_kursi,
-      nama_balita: t.nama_balita,
-      teks_loket: t.pesanan.teks_loket_print 
-    })
+    const result = await cetakTiketThermal(
+      {
+        ...t.pesanan,
+        jadwal: `${detail?.rute_asal} - ${detail?.rute_tujuan}`,
+        kapal: detail?.nama_kapal || '-',
+        jam: detail?.jam_berangkat || '00:00',
+        tanggal: detail?.tanggal || '-',
+        harga: t.pesanan.is_balita ? 0 : (detail?.harga || 0),
+        is_anak: Boolean(t.pesanan.is_anak),
+        kursi: t.nomor_kursi,
+        nama_balita: t.nama_balita,
+        teks_loket: t.pesanan.teks_loket_print 
+      },
+      { mode }
+    )
     setPesanShare(result.message)
   }
 
@@ -620,12 +624,20 @@ function EtiketSuperadminContent() {
         <div className="max-w-md mx-auto p-3 md:p-4 space-y-2">
           
           {!isOnline && (
-            <button
-              onClick={() => handleCetakThermal(t)}
-              className="w-full bg-orange-500 text-white py-2 md:py-2.5 rounded-md hover:bg-orange-600 text-[11px] md:text-sm font-bold shadow-sm transition-colors"
-            >
-              Cetak Thermal
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => handleCetakThermal(t, 'bluetooth')}
+                className="w-full bg-orange-500 text-white py-2 md:py-2.5 rounded-md hover:bg-orange-600 text-[11px] md:text-sm font-bold shadow-sm transition-colors"
+              >
+                📶 Cetak Bluetooth
+              </button>
+              <button
+                onClick={() => handleCetakThermal(t, 'serial')}
+                className="w-full bg-gray-700 text-white py-2 md:py-2.5 rounded-md hover:bg-gray-800 text-[11px] md:text-sm font-bold shadow-sm transition-colors"
+              >
+                🔌 Cetak USB
+              </button>
+            </div>
           )}
 
           {tiketList.length > 1 && (
