@@ -8,6 +8,7 @@ import QRCode from 'qrcode'
 import { toPng } from 'html-to-image'
 import { cetakTiketThermal } from '@/lib/thermalPrinter'
 import { namaBerkode, daftarBalitaBerkode } from '@/lib/kodePenumpang'
+import { gabungTiketKeluarga, grupTransaksi, urutkanTiketKeluarga, bayiMenempel } from '@/lib/cetakUlang'
 import { labelMetodeBayar } from '@/lib/metodeBayar'
 import { hpTanpaBluetooth } from '@/lib/bukaChrome'
 import BukaDiChrome from '@/components/BukaDiChrome'
@@ -33,6 +34,12 @@ type HasilPencarian = {
   /** 'cash_loket' | 'simulasi_online' dari tabel pembayaran (label Cash/Qris). */
   metode_bayar: string
   nama_balita?: string[]
+  /**
+   * Nama BAYI (< 3 th) yang namanya ikut tercetak di tiket ini — dipakai di
+   * daftar hasil pencarian supaya jelas bahwa "anak yang dicari" tersimpan
+   * sebagai bayi (tidak punya tiket sendiri).
+   */
+  bayi_menempel?: string[]
   teks_loket_layar: string
   teks_loket_print: string
 }
@@ -85,27 +92,35 @@ function CetakUlangSuperadminContent() {
     // tidak pecah (bukan bagian dari kode tiket).
     const kunciAman = keyword.trim().replace(/[,()%*]/g, ' ').trim() || keyword.trim()
 
-    // Query dasar (join ke jadwal)
-    let query = supabase
-      .from('pesanan')
-      .select(`
+    // Kolom yang dipakai layar + cetakan. `grup_transaksi_id` & `induk_id`
+    // ikut diambil supaya satu keluarga bisa dicetak bersama (lihat langkah 3).
+    const KOLOM_TIKET = `
         id, nama_penumpang, jenis_kelamin, kode_tiket, kanal, is_balita, is_anak, petugas_jual,
+        grup_transaksi_id, induk_id,
         jadwal:jadwal_id (rute_asal, rute_tujuan, tanggal, jam_berangkat, harga, operator_id, kapal:kapal_id(nama)),
         kursi:kursi_id (nomor_kursi)
-      `)
-      .or(`nama_penumpang.ilike.%${kunciAman}%,kode_tiket.ilike.%${kunciAman}%`)
-      .eq('status', 'paid')
-      .is('induk_id', null) // balita yang menempel di tiket dewasa tidak dicetak ulang sendiri
+      `
+    const filterNamaKode = `nama_penumpang.ilike.%${kunciAman}%,kode_tiket.ilike.%${kunciAman}%`
 
-    // FILTER OPERATOR: Kalau bukan Superadmin murni, atau ada operatorId di URL, filter!
-    if (operatorId) {
-      query = query.eq('jadwal.operator_id', operatorId)
-    } else if (profile && profile.role !== 'superadmin' && profile.operator_id) {
-      // Kalau Petugas/Agen asli yang login, kunci pakai operator_id profil
-      query = query.eq('jadwal.operator_id', profile.operator_id)
+    // FILTER OPERATOR dipakai untuk semua query di bawah: kalau bukan
+    // Superadmin murni, atau ada operatorId di URL, hasil dibatasi operator itu.
+    const filterOperator = (q: any) => {
+      if (operatorId) return q.eq('jadwal.operator_id', operatorId)
+      if (profile && profile.role !== 'superadmin' && profile.operator_id) {
+        return q.eq('jadwal.operator_id', profile.operator_id)
+      }
+      return q
     }
 
-    const { data, error } = await query
+    // 1) Tiket dewasa/utama (induk_id null = bukan baris yang menempel).
+    const { data: dataDewasa, error } = await filterOperator(
+      supabase
+        .from('pesanan')
+        .select(KOLOM_TIKET)
+        .or(filterNamaKode)
+        .eq('status', 'paid')
+        .is('induk_id', null)
+    )
 
     if (error) {
       setPesan('Gagal mencari: ' + error.message)
@@ -113,7 +128,99 @@ function CetakUlangSuperadminContent() {
       return
     }
 
-    if (data && data.length > 0) {
+    // 2) TIKET ANAK (> 3 th). Anak punya tiket & kursi sendiri (kode ANK-),
+    //    tetapi barisnya TETAP menyimpan induk_id ke tiket orang tuanya. Dulu
+    //    filter `induk_id null` di atas ikut membuang baris ini, jadi tiket
+    //    anak tidak pernah muncul saat dicetak ulang (laporan pemilik
+    //    6 Des 2026). Sekarang tiket anak dicari terpisah.
+    const { data: dataAnak } = await filterOperator(
+      supabase
+        .from('pesanan')
+        .select(KOLOM_TIKET)
+        .or(filterNamaKode)
+        .eq('status', 'paid')
+        .eq('is_anak', true)
+    )
+
+    // 2b) BAYI (< 3 th) yang namanya/kodenya diketik: bayi tidak punya tiket
+    //     sendiri (namanya di tiket orang tuanya), jadi hasilnya adalah tiket
+    //     ORANG TUANYA. Menolong juga data lama yang menyimpan anak sebagai
+    //     baris BAYI sebelum anak > 3 th dipisah.
+    const { data: dataBayi } = await filterOperator(
+      supabase
+        .from('pesanan')
+        .select('id, induk_id, grup_transaksi_id')
+        .or(filterNamaKode)
+        .eq('status', 'paid')
+        .eq('is_balita', true)
+    )
+
+    const indukBayi = Array.from(
+      new Set(
+        (dataBayi || [])
+          .map((b: any) => (b.induk_id ? String(b.induk_id) : ''))
+          .filter((id: string) => id.length > 0)
+      )
+    )
+    const grupBayi = Array.from(
+      new Set(
+        (dataBayi || [])
+          .map((b: any) => (b.grup_transaksi_id ? String(b.grup_transaksi_id) : ''))
+          .filter((g: string) => g.length > 0)
+      )
+    )
+
+    const tiketOrangTua: any[] = []
+    if (indukBayi.length > 0) {
+      const { data: ortu } = await filterOperator(
+        supabase
+          .from('pesanan')
+          .select(KOLOM_TIKET)
+          .in('id', indukBayi)
+          .eq('status', 'paid')
+      )
+      tiketOrangTua.push(...(ortu || []))
+    }
+    if (grupBayi.length > 0) {
+      const { data: ortuGrup } = await filterOperator(
+        supabase
+          .from('pesanan')
+          .select(KOLOM_TIKET)
+          .in('grup_transaksi_id', grupBayi)
+          .eq('status', 'paid')
+          .or('is_balita.is.null,is_balita.eq.false')
+      )
+      tiketOrangTua.push(...(ortuGrup || []))
+    }
+
+    const dataAwal: any[] = gabungTiketKeluarga(
+      [...(dataDewasa || []), ...(dataAnak || [])],
+      tiketOrangTua
+    )
+    const grupIds = grupTransaksi(dataAwal)
+
+    // 3) Satu keluarga tampil bersama: mencari nama orang tua juga memunculkan
+    //    tiket anaknya, dan sebaliknya. BAYI tetap tanpa tiket sendiri, tapi
+    //    namanya ditampilkan sebagai "Bayi menempel" di tiket orang tuanya.
+    let semuaBaris: any[] = dataAwal
+    let gabungan: any[] = dataAwal
+    if (grupIds.length > 0) {
+      const { data: saudara } = await filterOperator(
+        supabase
+          .from('pesanan')
+          .select(KOLOM_TIKET)
+          .in('grup_transaksi_id', grupIds)
+          .eq('status', 'paid')
+      )
+      semuaBaris = [...dataAwal, ...(saudara || [])]
+      // `gabungTiketKeluarga` membuang baris BAYI dari daftar cetak.
+      gabungan = gabungTiketKeluarga(dataAwal, saudara || [])
+    }
+
+    const petaBayi = bayiMenempel(dataAwal, semuaBaris)
+    const data: any[] = urutkanTiketKeluarga(dataAwal, gabungan)
+
+    if (data.length > 0) {
       // Ambil semua master_kota & profiles untuk lookup
       const { data: kotaData } = await supabase.from('master_kota').select('nama_kota, singkatan')
       const kotaMap = new Map(kotaData?.map((k) => [k.nama_kota, k.singkatan]) || [])
@@ -194,6 +301,7 @@ function CetakUlangSuperadminContent() {
           is_balita: item.is_balita || false,
           is_anak: Boolean(item.is_anak),
           metode_bayar: metodeMap.get(item.id) || (item.kanal === 'online' ? 'simulasi_online' : ''),
+          bayi_menempel: petaBayi.get(String(item.id)) || [],
           teks_loket_layar: teksLoketLayar,
           teks_loket_print: teksLoketPrint
         }
@@ -211,12 +319,14 @@ function CetakUlangSuperadminContent() {
     const qr = await QRCode.toDataURL(tiket.kode_tiket, { width: 300, margin: 2 })
     setQrUrl(qr)
 
-    // Balita yang menempel di tiket dewasa (induk_id)
-    if (!tiket.is_balita) {
+    // BAYI (< 3 th) yang menempel di tiket dewasa (induk_id). ANAK (> 3 th)
+    // tidak ikut di sini karena sudah punya tiket sendiri (ANK-).
+    if (!tiket.is_balita && !tiket.is_anak) {
       const { data: balitaData } = await supabase
         .from('pesanan')
         .select('nama_penumpang')
         .eq('induk_id', tiket.id)
+        .eq('is_balita', true)
       const namaBalita = (balitaData || []).map((b: any) => b.nama_penumpang)
       if (namaBalita.length > 0) {
         setDetailPilih({ ...tiket, nama_balita: namaBalita })
@@ -344,9 +454,17 @@ function CetakUlangSuperadminContent() {
                     <div className="min-w-0">
                       <p className="font-bold text-sm text-gray-900 truncate">
                         {namaBerkode(h.nama_penumpang, h)}
+                        {h.is_anak && (
+                          <span className="ml-1 text-[9px] font-bold text-amber-600">(Anak)</span>
+                        )}
                       </p>
                       <p className="text-[10px] text-gray-600 font-mono truncate">{h.kode_tiket}</p>
                       <p className="text-[10px] text-gray-600 truncate">{h.jadwal}</p>
+                      {h.bayi_menempel && h.bayi_menempel.length > 0 && (
+                        <p className="text-[10px] text-orange-700 truncate">
+                          Bayi menempel: {daftarBalitaBerkode(h.bayi_menempel)}
+                        </p>
+                      )}
                     </div>
                     <button onClick={() => handlePilih(h)} className="flex-shrink-0 text-xs bg-blue-50 text-blue-700 font-bold px-3 py-1.5 rounded hover:bg-blue-100 transition">
                       Lihat

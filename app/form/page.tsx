@@ -759,11 +759,23 @@ function FormContent() {
                             </button>
                           </div>
                           {kursiAnak?.bergeser && (
-                            <p className="text-[10px] leading-snug text-orange-800 bg-orange-50 border border-orange-200 rounded px-2 py-1">
-                              Kursi No.{kursiAnak.nomorSebelah} (sebelah Kursi No.
-                              {kursiAnak.nomorInduk}) sudah terisi. Anak ini dapat Kursi No.
-                              {kursiAnak.nomor}. Silakan lapor petugas untuk menukar kursi.
-                            </p>
+                            /* Kursi anak TIDAK di kiri/kanan atau sebaris
+                               dengan kursi orang tuanya. Kotak ini berkedip
+                               nyala-redup (`.peringatan-kedip`) dengan awalan
+                               "Perhatian..!!" supaya orang tua benar-benar
+                               membacanya — permintaan pemilik, 6 Des 2026. */
+                            <div className="peringatan-kedip rounded-md border-2 px-2 py-1.5">
+                              <p className="text-[11px] font-extrabold tracking-wide text-red-700">
+                                Perhatian..!!!
+                              </p>
+                              <p className="text-[10px] leading-snug font-semibold text-orange-900">
+                                Kursi anak ini TIDAK di kiri/kanan atau sebaris dengan
+                                kursi Anda (No.{kursiAnak.nomorInduk}) — Kursi No.
+                                {kursiAnak.nomorSebelah} sudah terisi orang lain, jadi anak
+                                ini mendapat Kursi No.{kursiAnak.nomor}. Silakan lapor
+                                petugas untuk menukar kursi.
+                              </p>
+                            </div>
                           )}
                         </div>
                       )
@@ -886,7 +898,11 @@ function FormContent() {
           aria-modal="true"
         >
           <div className="bg-white rounded-xl shadow-lg p-4 w-full max-w-sm space-y-3">
-            <p className="text-sm font-bold text-amber-700 text-center">Perhatian Kursi Anak</p>
+            {/* Judul popup ikut berkedip: ini satu-satunya notifikasi bahwa
+                kursi anak tidak di sebelah orang tuanya. */}
+            <p className="peringatan-kedip rounded-md border-2 px-2 py-1.5 text-center text-sm font-extrabold text-red-700">
+              Perhatian..!!! Kursi Anak Tidak di Sebelah Anda
+            </p>
             {peringatan.map((pesan, i) => (
               <p key={i} className="text-[12px] text-gray-900 leading-snug">
                 {pesan}
