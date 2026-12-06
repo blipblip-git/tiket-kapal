@@ -17,8 +17,7 @@
     "uji:nik": "node scripts/uji-nik.mjs",
     "secret:scan": "gitleaks git . --redact --no-banner",
     "secret:scan:staged": "gitleaks git . --staged --redact --no-banner",
-    "uji:cetak-ulang": "node scripts/uji-cetak-ulang.mjs",
-    "uji:pesan-printer": "node scripts/uji-pesan-printer.mjs"
+    "uji:cetak-ulang": "node scripts/uji-cetak-ulang.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.3",

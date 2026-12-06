@@ -350,34 +350,30 @@ function CetakUlangContent() {
     }
   }
 
-  async function handlePrintThermal(mode: 'bluetooth' | 'serial') {
+  async function handlePrintThermal() {
     if (!detailPilih) return
 
     // Browser HP ini tidak punya Web Bluetooth (mis. Huawei Browser), jadi
     // printer Bluetooth tidak mungkin muncul. Tawarkan buka di Chrome.
-    // Jalur kabel USB tidak butuh Bluetooth, jadi tidak ikut dihalangi.
-    if (mode === 'bluetooth' && hpTanpaBluetooth()) {
+    if (hpTanpaBluetooth()) {
       setButuhChrome(true)
-      setPesan('Cetak Bluetooth butuh Chrome. Ketuk tombol hijau di bawah, atau cetak lewat kabel USB.')
+      setPesan('Cetak thermal butuh Chrome. Ketuk tombol hijau di bawah.')
       return
     }
 
-    setPesan(mode === 'bluetooth' ? 'Menghubungkan ke printer Bluetooth...' : 'Menyiapkan port USB printer...')
-    const result = await cetakTiketThermal(
-      {
-        ...detailPilih,
-        jadwal: detailPilih.jadwal,
-        jadwal_singkat: detailPilih.jadwal_singkat,
-        kapal: detailPilih.kapal,
-        jam: detailPilih.jam,
-        tanggal: detailPilih.tanggal,
-        harga: detailPilih.is_balita ? 0 : detailPilih.harga,
-        kursi: detailPilih.kursi,
-        nama_balita: detailPilih.nama_balita || [],
-        teks_loket: detailPilih.teks_loket_print,
-      },
-      { mode }
-    )
+    setPesan('Menghubungkan ke printer...')
+    const result = await cetakTiketThermal({
+      ...detailPilih,
+      jadwal: detailPilih.jadwal,
+      jadwal_singkat: detailPilih.jadwal_singkat,
+      kapal: detailPilih.kapal,
+      jam: detailPilih.jam,
+      tanggal: detailPilih.tanggal,
+      harga: detailPilih.is_balita ? 0 : detailPilih.harga,
+      kursi: detailPilih.kursi,
+      nama_balita: detailPilih.nama_balita || [],
+      teks_loket: detailPilih.teks_loket_print,
+    })
     setPesan(result.message)
   }
 
@@ -446,11 +442,7 @@ function CetakUlangContent() {
                 {sedangCari ? '...' : 'Cari'}
               </button>
             </form>
-            {pesan && (
-              <p className={`text-xs mt-2 font-medium ${pesan.startsWith('❌') ? 'text-red-600' : pesan.startsWith('✅') ? 'text-green-600' : 'text-blue-600'}`}>
-                {pesan}
-              </p>
-            )}
+            {pesan && <p className="text-xs mt-2 text-blue-600 font-medium">{pesan}</p>}
             <BukaDiChrome tampil={butuhChrome} kunciCari={keyword} />
           </div>
 
@@ -491,28 +483,18 @@ function CetakUlangContent() {
                 </button>
                 
                 {isAgenAtauKeberangkatan ? (
-                  <div className="flex items-center gap-1">
-                    <button onClick={() => handlePrintThermal('bluetooth')} className="bg-blue-600 text-white px-3 py-1.5 rounded-md font-bold text-xs hover:bg-blue-700 shadow-sm flex items-center gap-1">
-                      🖨️ Bluetooth
-                    </button>
-                    <button onClick={() => handlePrintThermal('serial')} className="bg-gray-700 text-white px-3 py-1.5 rounded-md font-bold text-xs hover:bg-gray-800 shadow-sm flex items-center gap-1">
-                      🔌 USB
-                    </button>
-                  </div>
+                  <button onClick={handlePrintThermal} className="bg-blue-600 text-white px-3 py-1.5 rounded-md font-bold text-xs hover:bg-blue-700 shadow-sm flex items-center gap-1">
+                    🖨️ Cetak Thermal
+                  </button>
                 ) : (
                   detailPilih.kanal === 'online' ? (
                     <button onClick={handleSimpan} className="bg-green-600 text-white px-3 py-1.5 rounded-md font-bold text-xs hover:bg-green-700 shadow-sm">
                       📥 Simpan Tiket
                     </button>
                   ) : (
-                    <div className="flex items-center gap-1">
-                      <button onClick={() => handlePrintThermal('bluetooth')} className="bg-blue-600 text-white px-3 py-1.5 rounded-md font-bold text-xs hover:bg-blue-700 shadow-sm flex items-center gap-1">
-                        🖨️ Bluetooth
-                      </button>
-                      <button onClick={() => handlePrintThermal('serial')} className="bg-gray-700 text-white px-3 py-1.5 rounded-md font-bold text-xs hover:bg-gray-800 shadow-sm flex items-center gap-1">
-                        🔌 USB
-                      </button>
-                    </div>
+                    <button onClick={handlePrintThermal} className="bg-blue-600 text-white px-3 py-1.5 rounded-md font-bold text-xs hover:bg-blue-700 shadow-sm flex items-center gap-1">
+                      🖨️ Cetak Thermal
+                    </button>
                   )
                 )}
               </div>
