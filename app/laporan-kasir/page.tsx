@@ -12,6 +12,7 @@ import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 import TombolUnduhCsv from '@/components/TombolUnduhCsv'
 import { formatAngka } from '@/lib/periode'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
+import { dariHitung, KepalaGrupPenumpang, KepalaSubPenumpang, SelPenumpang } from '@/components/KolomPenumpang'
 import { kosongPenumpang, tambahBaris, tambahPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 
 type RincianPenumpang = {
@@ -308,6 +309,11 @@ export default function LaporanKasirPage() {
   const roleBersih = String(profile.role || '').trim().toLowerCase()
   const tampilkanFee = roleBersih === 'admin_utama' || roleBersih === 'superadmin'
 
+  // NET yang DICETAK: petugas/loket tidak boleh melihat FEE PLTFRM, jadi
+  // potongan platform tidak dikurangkan dari angka yang mereka lihat
+  // (permintaan pemilik, 7 Des 2026).
+  const netBaris = (net: number, feePlatform: number) => (tampilkanFee ? net : net + feePlatform)
+
   const grandTotal = laporan.reduce(
     (acc, curr) => ({
       penumpang: acc.penumpang + curr.total_terjual,
@@ -412,12 +418,13 @@ export default function LaporanKasirPage() {
                     <thead className="bg-gray-200 border-b text-center text-gray-900">
                       <tr>
                         <th className="px-4 py-3 border" rowSpan={2}>Jam</th>
-                        <th className="px-4 py-3 border" rowSpan={2}>Total Penumpang</th>
+                        <KepalaGrupPenumpang kelas="px-4 py-3 border whitespace-nowrap" />
                         <th className="px-4 py-3 border" colSpan={3}>Penjualan</th>
                         {tampilkanFee && <th className="px-4 py-3 border" colSpan={3}>Potongan</th>}
                         <th className="px-4 py-3 border" rowSpan={2}>Aksi</th>
                       </tr>
                       <tr>
+                        <KepalaSubPenumpang kelas="px-4 py-3 border whitespace-nowrap" />
                         <th className="px-4 py-3 border">Cash</th>
                         <th className="px-4 py-3 border">Qris</th>
                         <th className="px-4 py-3 border">Total</th>
@@ -434,7 +441,7 @@ export default function LaporanKasirPage() {
                       {laporan.map((l) => (
                         <tr key={l.jam} className="border-b last:border-0 hover:bg-gray-50 text-center">
                           <td className="px-4 py-3 font-bold text-gray-900">{l.jam}</td>
-                          <td className="px-4 py-3 text-blue-600 font-bold">{l.total_terjual}</td>
+                          <SelPenumpang angka={dariHitung(l.hitung)} kelas="px-4 py-3" />
                           <td className="px-4 py-3 text-right text-gray-900">{formatAngka(l.total_cash)}</td>
                           <td className="px-4 py-3 text-right text-gray-900">{formatAngka(l.total_qris)}</td>
                           <td className="px-4 py-3 text-right font-bold text-gray-900">{formatAngka(l.total_pendapatan)}</td>
@@ -442,7 +449,7 @@ export default function LaporanKasirPage() {
                             <>
                               <td className="px-4 py-3 text-right text-gray-700">{formatAngka(l.total_fee_agen)}</td>
                               <td className="px-4 py-3 text-right text-gray-700">{formatAngka(l.total_fee_platform)}</td>
-                              <td className="px-4 py-3 text-right font-bold text-green-700">{formatAngka(l.total_net)}</td>
+                              <td className="px-4 py-3 text-right font-bold text-green-700">{formatAngka(netBaris(l.total_net, l.total_fee_platform))}</td>
                             </>
                           )}
                           <td className="px-4 py-3 text-center">
@@ -454,7 +461,14 @@ export default function LaporanKasirPage() {
                     <tfoot className="bg-blue-600 text-white font-bold text-center">
                       <tr>
                         <td className="px-4 py-3 border">TOTAL</td>
-                        <td className="px-4 py-3 border">{grandTotal.penumpang}</td>
+                        <SelPenumpang
+                          angka={dariHitung(hitungTotal)}
+                          kelas="px-4 py-3 border"
+                          kelasDewasa=""
+                          kelasAnak=""
+                          kelasBayi=""
+                          kelasTotal=""
+                        />
                         <td className="px-4 py-3 border text-right">{formatAngka(grandTotal.cash)}</td>
                         <td className="px-4 py-3 border text-right">{formatAngka(grandTotal.qris)}</td>
                         <td className="px-4 py-3 border text-right">{formatAngka(grandTotal.pendapatan)}</td>
@@ -462,7 +476,7 @@ export default function LaporanKasirPage() {
                           <>
                             <td className="px-4 py-3 border text-right">{formatAngka(grandTotal.agen)}</td>
                             <td className="px-4 py-3 border text-right">{formatAngka(grandTotal.platform)}</td>
-                            <td className="px-4 py-3 border text-right">{formatAngka(grandTotal.net)}</td>
+                            <td className="px-4 py-3 border text-right">{formatAngka(netBaris(grandTotal.net, grandTotal.platform))}</td>
                           </>
                         )}
                         <td className="px-4 py-3 border"></td>
@@ -549,26 +563,31 @@ export default function LaporanKasirPage() {
         </div>
 
         <div className="hidden print-rekap-only">
-          <div className="text-center mb-6">
+          <div className="mb-4">
             <JudulCetak>Rekapan Laporan Penjualan {teksRute}</JudulCetak>
-            <div className="text-sm text-left mt-4 grid grid-cols-[100px_10px_1fr] gap-y-1">
-              <span>Petugas</span><span>:</span><span>{profile.nama}</span>
-              <span>Tanggal</span><span>:</span><span>{formatTanggal(tanggal)}</span>
-              <span>Rute</span><span>:</span><span>{teksRute}</span>
+            {/* Kotak TOTAL PENUMPANG di sisi KANAN kepala; catatan satuan uang
+                menempel tepat di atas tabel (koreksi pemilik, 7 Des 2026). */}
+            <div className="mt-4 flex items-start justify-between gap-6 text-left">
+              <div className="text-sm grid grid-cols-[100px_10px_1fr] gap-y-1">
+                <span>Petugas</span><span>:</span><span>{profile.nama}</span>
+                <span>Tanggal</span><span>:</span><span>{formatTanggal(tanggal)}</span>
+                <span>Rute</span><span>:</span><span>{teksRute}</span>
+              </div>
+              <RingkasanPenumpang hitung={hitungTotal} className="shrink-0" />
             </div>
           </div>
           {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
           <SatuanRupiah />
-          <RingkasanPenumpang hitung={hitungTotal} className="max-w-[360px] mb-2" />
           <table className="w-full text-sm border-collapse border border-gray-400">
             <thead>
               <tr className="bg-gray-200 text-center text-gray-900">
                 <th className="border border-gray-400 px-2 py-2" rowSpan={2}>Jam</th>
-                <th className="border border-gray-400 px-2 py-2" rowSpan={2}>Total Penumpang</th>
+                <KepalaGrupPenumpang kelas="border border-gray-400 px-2 py-2 whitespace-nowrap" />
                 <th className="border border-gray-400 px-2 py-2" colSpan={3}>Penjualan</th>
                 {tampilkanFee && <th className="border border-gray-400 px-2 py-2" colSpan={3}>Potongan</th>}
               </tr>
               <tr className="bg-gray-200 text-center text-gray-900">
+                <KepalaSubPenumpang kelas="border border-gray-400 px-2 py-1 whitespace-nowrap" />
                 <th className="border border-gray-400 px-2 py-1">Cash</th>
                 <th className="border border-gray-400 px-2 py-1">Qris</th>
                 <th className="border border-gray-400 px-2 py-1">Total</th>
@@ -585,7 +604,7 @@ export default function LaporanKasirPage() {
               {laporan.map((l) => (
                 <tr key={l.jam} className="text-center text-gray-900">
                   <td className="border border-gray-400 px-2 py-1 font-bold">{l.jam}</td>
-                  <td className="border border-gray-400 px-2 py-1">{l.total_terjual}</td>
+                  <SelPenumpang angka={dariHitung(l.hitung)} kelas="border border-gray-400 px-2 py-1" />
                   <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(l.total_cash)}</td>
                   <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(l.total_qris)}</td>
                   <td className="border border-gray-400 px-2 py-1 text-right font-bold">{formatAngka(l.total_pendapatan)}</td>
@@ -593,13 +612,21 @@ export default function LaporanKasirPage() {
                     <>
                       <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(l.total_fee_agen)}</td>
                       <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(l.total_fee_platform)}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-right font-bold">{formatAngka(l.total_net)}</td>
+                      <td className="border border-gray-400 px-2 py-1 text-right font-bold">{formatAngka(netBaris(l.total_net, l.total_fee_platform))}</td>
                     </>
                   )}
                 </tr>
               ))}
               <tr className="font-bold bg-gray-300 text-center text-gray-900">
-                <td className="border border-gray-400 px-2 py-1" colSpan={2}>TOTAL</td>
+                <td className="border border-gray-400 px-2 py-1">TOTAL</td>
+                <SelPenumpang
+                  angka={dariHitung(hitungTotal)}
+                  kelas="border border-gray-400 px-2 py-1"
+                  kelasDewasa=""
+                  kelasAnak=""
+                  kelasBayi=""
+                  kelasTotal=""
+                />
                 <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(grandTotal.cash)}</td>
                 <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(grandTotal.qris)}</td>
                 <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(grandTotal.pendapatan)}</td>
@@ -607,7 +634,7 @@ export default function LaporanKasirPage() {
                   <>
                     <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(grandTotal.agen)}</td>
                     <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(grandTotal.platform)}</td>
-                    <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(grandTotal.net)}</td>
+                    <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(netBaris(grandTotal.net, grandTotal.platform))}</td>
                   </>
                 )}
               </tr>

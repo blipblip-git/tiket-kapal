@@ -11,9 +11,20 @@
 //
 // Grup TOTAL (jumlah agen yang menjual + tiket) hanya dipakai tampilan
 // "Semua Daerah"; rincian per agen tidak perlu kolom itu.
+//
+// Komposisi penumpang memakai format terbaru pemilik (7 Des 2026):
+//   DEWASA (L | P | T) lalu ANAK (> 3Th | < 3Th | T)
+// lihat components/KolomPenumpang.tsx.
 import { angkaTarif } from '@/lib/fee'
-import type { KelompokUang } from '@/lib/laporanFee'
+import { netTampil, type KelompokUang } from '@/lib/laporanFee'
 import { formatAngka, formatTanggalPendek } from '@/lib/periode'
+import type { HitungPenumpang } from '@/lib/ringkasanPenumpang'
+import {
+  dariHitung,
+  KepalaGrupPenumpang,
+  KepalaSubPenumpang,
+  SelPenumpang
+} from '@/components/KolomPenumpang'
 
 export type BarisPerTanggalFee = {
   /** Tanggal YYYY-MM-DD. */
@@ -29,6 +40,8 @@ export type BarisPerTanggalFee = {
   feePlatform: number
   /** NET = penjualan − fee agen − fee pltfrm. */
   net: number
+  /** Komposisi penumpang tanggal ini (DEWASA L/P/T + ANAK > 3Th/< 3Th/T). */
+  penumpang: HitungPenumpang
 }
 
 type Props = {
@@ -92,6 +105,7 @@ export default function TabelPerTanggalFee({
           <thead>
             <tr className="bg-gray-100 text-gray-700 border-b border-gray-300">
               <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-300">TANGGAL</th>
+              <KepalaGrupPenumpang kelas="px-2 py-1 text-center border-r border-b border-gray-300" />
               {tampilTotal && (
                 <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">TOTAL</th>
               )}
@@ -105,6 +119,7 @@ export default function TabelPerTanggalFee({
               {adaAksi && <th rowSpan={2} className="px-2 py-1.5 text-center print-hidden">AKSI</th>}
             </tr>
             <tr className="bg-gray-50 text-gray-700 border-b-2 border-gray-300">
+              <KepalaSubPenumpang kelas="px-2 py-1 text-center border-r border-gray-200 whitespace-nowrap" />
               {tampilTotal && (
                 <>
                   <th className="px-2 py-1 text-right border-r border-gray-200">AGEN</th>
@@ -135,6 +150,7 @@ export default function TabelPerTanggalFee({
                 <td className="px-2 py-1.5 text-center font-medium text-gray-900 whitespace-nowrap">
                   {formatTanggalPendek(b.tanggal)}
                 </td>
+                <SelPenumpang angka={dariHitung(b.penumpang)} kelas="px-2 py-1.5 text-center" />
                 {tampilTotal && (
                   <>
                     <td className="px-2 py-1.5 text-right text-gray-700">{b.agen}</td>
@@ -155,7 +171,7 @@ export default function TabelPerTanggalFee({
                     {formatAngka(b.feePlatform)}
                   </td>
                 )}
-                <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(b.net)}</td>
+                <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(netTampil(b, tampilkanFeePlatform))}</td>
                 {adaAksi && (
                   <td className="px-2 py-1.5 text-center print-hidden">
                     <button
@@ -170,6 +186,7 @@ export default function TabelPerTanggalFee({
             ))}
             <tr className="border-t-2 border-gray-300 bg-gray-50">
               <td className="px-2 py-1.5 text-left font-bold text-gray-900">{labelTotal}</td>
+              <SelPenumpang angka={dariHitung(total.penumpang)} kelas="px-2 py-1.5 text-center" />
               {tampilTotal && (
                 <>
                   <td className="px-2 py-1.5 text-right text-[9px] md:text-xs font-bold text-gray-600">
@@ -192,7 +209,7 @@ export default function TabelPerTanggalFee({
                   {formatAngka(total.feePlatform)}
                 </td>
               )}
-              <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(total.net)}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(netTampil(total, tampilkanFeePlatform))}</td>
               {adaAksi && <td className="print-hidden" />}
             </tr>
           </tbody>

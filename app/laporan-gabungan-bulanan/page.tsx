@@ -402,13 +402,15 @@ function LaporanGabunganBulananContent() {
             return (
               <section key={`bulanan-${idxHalaman}`} className="lembar lembar-bulanan">
                 <JudulCetak kelas="mb-4">LAPORAN GABUNGAN BULANAN</JudulCetak>
-                <div className="mb-3 text-sm grid grid-cols-[90px_10px_1fr] gap-y-1 text-gray-900">
-                  <span>Periode</span><span>:</span><span>{labelBulan(bulanAktif)}</span>
-                  <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>
+                <div className="mb-3 flex items-start justify-between gap-6">
+                  <div className="text-sm grid grid-cols-[90px_10px_1fr] gap-y-1 text-gray-900">
+                    <span>Periode</span><span>:</span><span>{labelBulan(bulanAktif)}</span>
+                    <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>
+                  </div>
+                  <RingkasanPenumpang hitung={hitung} className="shrink-0" />
                 </div>
                 {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
                 <SatuanRupiah />
-                <RingkasanPenumpang hitung={hitung} className="max-w-[360px] mb-2" />
                 <table className="tabel-bulanan w-full border-collapse border border-gray-400">
                   <thead>
                     <tr className="bg-gray-200 text-center text-gray-900">

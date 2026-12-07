@@ -243,7 +243,8 @@ function LaporanFeeDaerahContent() {
               qris: hasil.qris,
               fee: totalFee,
               feePlatform: totalFeePlatform,
-              net: totalBersih
+              net: totalBersih,
+              penumpang: hasil.penumpang
             }}
             feeMin={hasil.feeMin}
             feeMax={hasil.feeMax}

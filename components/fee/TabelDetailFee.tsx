@@ -6,10 +6,21 @@
 // lebih dari satu metode) dan SUBTOTAL AGEN di akhir tabel.
 //
 // Dipakai Laporan Fee Harian (kolom JAM) & Bulanan (kolom TGL).
+//
+// Komposisi penumpang (format terbaru pemilik, 7 Des 2026) ditulis setelah
+// kolom KAPAL: DEWASA (L | P | T) lalu ANAK (> 3Th | < 3Th | T), satu baris
+// dengan data keberangkatan itu (ikut ditulis sekali walau ada sub-baris
+// CASH/QRIS). Lihat components/KolomPenumpang.tsx.
 import { Fragment } from 'react'
-import type { BarisFee, BlokFee, KelompokUang } from '@/lib/laporanFee'
+import { netTampil, type BarisFee, type BlokFee, type KelompokUang } from '@/lib/laporanFee'
 import { labelTarif } from '@/lib/fee'
 import { formatAngka, formatTanggalPendek } from '@/lib/periode'
+import {
+  dariHitung,
+  KepalaGrupPenumpang,
+  KepalaSubPenumpang,
+  SelPenumpang
+} from '@/components/KolomPenumpang'
 
 type Props = {
   blok: BlokFee
@@ -53,7 +64,7 @@ export default function TabelDetailFee({ blok, mode, onRinci, tampilkanFeePlatfo
         <span className="text-[10px] md:text-xs font-bold text-red-700">
           Fee agen {formatAngka(blok.total)}
           {tampilkanFeePlatform && <> &bull; Fee pltfrm {formatAngka(blok.feePlatform)}</>}
-          {' '}&bull; NET {formatAngka(blok.net)}
+          {' '}&bull; NET {formatAngka(netTampil(blok, tampilkanFeePlatform))}
         </span>
         <span className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rp (Rupiah)</span>
       </div>
@@ -61,21 +72,25 @@ export default function TabelDetailFee({ blok, mode, onRinci, tampilkanFeePlatfo
       <div className="overflow-x-auto">
         <table className="w-full text-[10px] md:text-sm border-collapse">
           <thead>
-            <tr className="bg-gray-100 text-gray-700 border-b-2 border-gray-300">
-              <th className="px-2 py-1.5 text-center w-8 border-r border-gray-200">NO</th>
-              <th className="px-2 py-1.5 text-center border-r border-gray-200">{mode === 'harian' ? 'JAM' : 'TGL'}</th>
-              <th className="px-2 py-1.5 text-center border-r border-gray-300">KAPAL</th>
-              <th className="px-2 py-1.5 text-center border-r border-gray-200">METODE</th>
-              <th className="px-2 py-1.5 text-right border-r border-gray-200">TIKET</th>
-              <th className="px-2 py-1.5 text-right border-r border-gray-200">SALES</th>
-              <th className="px-2 py-1.5 text-right border-r border-gray-200 whitespace-nowrap">
+            <tr className="bg-gray-100 text-gray-700 border-b border-gray-300">
+              <th className="px-2 py-1.5 text-center w-8 border-r border-gray-200" rowSpan={2}>NO</th>
+              <th className="px-2 py-1.5 text-center border-r border-gray-200" rowSpan={2}>{mode === 'harian' ? 'JAM' : 'TGL'}</th>
+              <th className="px-2 py-1.5 text-center border-r border-gray-300" rowSpan={2}>KAPAL</th>
+              <KepalaGrupPenumpang kelas="px-2 py-1 text-center border-r border-b border-gray-300 whitespace-nowrap" />
+              <th className="px-2 py-1.5 text-center border-r border-gray-200" rowSpan={2}>METODE</th>
+              <th className="px-2 py-1.5 text-right border-r border-gray-200" rowSpan={2}>TIKET</th>
+              <th className="px-2 py-1.5 text-right border-r border-gray-200" rowSpan={2}>SALES</th>
+              <th className="px-2 py-1.5 text-right border-r border-gray-200 whitespace-nowrap" rowSpan={2}>
                 {labelTarif('FEE AGEN', blok.feeMin, blok.feeMax)}
               </th>
               {tampilkanFeePlatform && (
-                <th className="px-2 py-1.5 text-right border-r border-gray-200 whitespace-nowrap">FEE PLTFRM</th>
+                <th className="px-2 py-1.5 text-right border-r border-gray-200 whitespace-nowrap" rowSpan={2}>FEE PLTFRM</th>
               )}
-              <th className="px-2 py-1.5 text-right">NET SALES</th>
-              {adaAksi && <th className="px-2 py-1.5 text-center print-hidden">AKSI</th>}
+              <th className="px-2 py-1.5 text-right" rowSpan={2}>NET SALES</th>
+              {adaAksi && <th className="px-2 py-1.5 text-center print-hidden" rowSpan={2}>AKSI</th>}
+            </tr>
+            <tr className="bg-gray-50 text-gray-700 border-b-2 border-gray-300">
+              <KepalaSubPenumpang kelas="px-2 py-1 text-center border-r border-gray-200 whitespace-nowrap" />
             </tr>
           </thead>
           <tbody>
@@ -106,6 +121,13 @@ export default function TabelDetailFee({ blok, mode, onRinci, tampilkanFeePlatfo
                           {teksKapal}
                         </td>
                       )}
+                      {i === 0 && (
+                        <SelPenumpang
+                          angka={dariHitung(baris.penumpang)}
+                          rowSpan={sub.length}
+                          kelas="px-2 py-1.5 text-center align-top"
+                        />
+                      )}
                       <td className="px-2 py-1.5 text-left text-gray-600 uppercase">{s.label}</td>
                       <td className="px-2 py-1.5 text-right font-medium text-gray-900">{s.uang.tiket}</td>
                       <td className="px-2 py-1.5 text-right text-gray-900">{formatAngka(s.uang.penjualan)}</td>
@@ -113,7 +135,9 @@ export default function TabelDetailFee({ blok, mode, onRinci, tampilkanFeePlatfo
                       {tampilkanFeePlatform && (
                         <td className="px-2 py-1.5 text-right text-gray-700">{formatAngka(s.uang.feePlatform)}</td>
                       )}
-                      <td className="px-2 py-1.5 text-right font-bold text-gray-900">{formatAngka(s.uang.bersih)}</td>
+                      <td className="px-2 py-1.5 text-right font-bold text-gray-900">
+                        {formatAngka(netTampil({ net: s.uang.bersih, feePlatform: s.uang.feePlatform }, tampilkanFeePlatform))}
+                      </td>
                       {adaAksi && i === 0 && (
                         <td rowSpan={sub.length} className="px-2 py-1.5 text-center align-top print-hidden">
                           {bisaRinci && onRinci && (
@@ -130,14 +154,14 @@ export default function TabelDetailFee({ blok, mode, onRinci, tampilkanFeePlatfo
                   ))}
                   {sub.length > 1 && (
                     <tr className="bg-gray-50 border-t border-gray-300">
-                      <td colSpan={4} className="px-2 py-1 text-left font-bold text-gray-900">Subtotal</td>
+                      <td colSpan={10} className="px-2 py-1 text-left font-bold text-gray-900">Subtotal</td>
                       <td className="px-2 py-1 text-right font-bold text-gray-900">{baris.tiket}</td>
                       <td className="px-2 py-1 text-right font-bold text-gray-900">{formatAngka(baris.penjualan)}</td>
                       <td className="px-2 py-1 text-right font-bold text-red-700">{formatAngka(baris.total)}</td>
                       {tampilkanFeePlatform && (
                         <td className="px-2 py-1 text-right font-bold text-red-700">{formatAngka(baris.feePlatform)}</td>
                       )}
-                      <td className="px-2 py-1 text-right font-bold text-gray-900">{formatAngka(baris.net)}</td>
+                      <td className="px-2 py-1 text-right font-bold text-gray-900">{formatAngka(netTampil(baris, tampilkanFeePlatform))}</td>
                       {adaAksi && <td className="print-hidden" />}
                     </tr>
                   )}
@@ -145,7 +169,7 @@ export default function TabelDetailFee({ blok, mode, onRinci, tampilkanFeePlatfo
               )
             })}
             <tr className="border-t-2 border-red-100 bg-red-50/50">
-              <td colSpan={4} className="px-2 py-1.5 text-left font-bold text-gray-900 uppercase">
+              <td colSpan={10} className="px-2 py-1.5 text-left font-bold text-gray-900 uppercase">
                 Subtotal Agen
               </td>
               <td className="px-2 py-1.5 text-right font-bold text-gray-900">{blok.tiket}</td>
@@ -154,7 +178,7 @@ export default function TabelDetailFee({ blok, mode, onRinci, tampilkanFeePlatfo
               {tampilkanFeePlatform && (
                 <td className="px-2 py-1.5 text-right font-bold text-red-700">{formatAngka(blok.feePlatform)}</td>
               )}
-              <td className="px-2 py-1.5 text-right font-bold text-gray-900">{formatAngka(blok.net)}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900">{formatAngka(netTampil(blok, tampilkanFeePlatform))}</td>
               {adaAksi && <td className="print-hidden" />}
             </tr>
           </tbody>

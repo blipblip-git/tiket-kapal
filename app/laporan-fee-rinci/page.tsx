@@ -6,10 +6,12 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
-import { muatRincianFee, type PenjualFee, type RincianFee } from '@/lib/laporanFee'
+import { muatRincianFee, netTampil, type PenjualFee, type RincianFee } from '@/lib/laporanFee'
 import { kodeUntukLokasi, petaKodeKota, feeProfil, labelTarif, labelKelompok } from '@/lib/fee'
 import { formatAngka, formatTanggalPendek } from '@/lib/periode'
+import { kosongPenumpang } from '@/lib/ringkasanPenumpang'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import RingkasanPenumpang from '@/components/RingkasanPenumpang'
 
 function LaporanFeeRinciContent() {
   const router = useRouter()
@@ -24,6 +26,9 @@ function LaporanFeeRinciContent() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [penjual, setPenjual] = useState<PenjualFee | null>(null)
   const [baris, setBaris] = useState<RincianFee[]>([])
+  // Komposisi penumpang keberangkatan ini (bayi gratis ikut) untuk kotak
+  // TOTAL PENUMPANG di cetakan.
+  const [penumpang, setPenumpang] = useState(kosongPenumpang)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -88,6 +93,7 @@ function LaporanFeeRinciContent() {
         setBaris([])
       } else {
         setBaris(hasil.baris)
+        setPenumpang(hasil.penumpang)
       }
       setLoading(false)
     }
@@ -120,7 +126,9 @@ function LaporanFeeRinciContent() {
   // Fee platform tidak punya kolom per tiket yang berbeda-beda; nilainya sama
   // untuk semua baris (tarif penyewa), jadi dijumlah apa adanya.
   const totalFeePlatform = baris.reduce((sum, b) => sum + b.feePlatform, 0)
-  const totalNet = baris.reduce((sum, b) => sum + b.net, 0)
+  // NET yang dicetak: kalau FEE PLTFRM disembunyikan (agen/petugas), potongan
+  // platform TIDAK dikurangkan lagi -> 315.000 − 5.000 = 310.000.
+  const totalNet = baris.reduce((sum, b) => sum + netTampil(b, tampilkanFeePlatform), 0)
   const feeMin = baris.length > 0 ? Math.min(...baris.map((b) => b.fee)) : penjual.fee
   const feeMax = baris.length > 0 ? Math.max(...baris.map((b) => b.fee)) : penjual.fee
   const adaTanpaMetode = baris.some((b) => b.kelompok === 'lain')
@@ -164,11 +172,18 @@ function LaporanFeeRinciContent() {
         </div>
 
         {/* Identitas khusus cetak (kartu layar di atas print-hidden). Satuan uang
-            tidak diulang di sini karena kepala tabel di bawah sudah mencetaknya. */}
+            tidak diulang di sini karena kepala tabel di bawah sudah mencetaknya.
+            Kotak TOTAL PENUMPANG ditaruh di KANAN kepala (susunan sama dengan
+            Rincian Laporan Penjualan petugas / Admin Utama). */}
         <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
-          <p className="text-sm font-bold text-gray-900">Rincian Penjualan Agen</p>
-          <p className="text-[11px] text-gray-700">{penjual.nama} - {penjual.lokasi || '-'} / {penjual.kode}</p>
-          <p className="text-[11px] text-gray-700">{jamParam || '-'} &bull; {kapalParam || '-'} &bull; {formatTanggalPendek(tanggalParam)}</p>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-bold text-gray-900">Rincian Penjualan Agen</p>
+              <p className="text-[11px] text-gray-700">{penjual.nama} - {penjual.lokasi || '-'} / {penjual.kode}</p>
+              <p className="text-[11px] text-gray-700">{jamParam || '-'} &bull; {kapalParam || '-'} &bull; {formatTanggalPendek(tanggalParam)}</p>
+            </div>
+            <RingkasanPenumpang hitung={penumpang} className="shrink-0" />
+          </div>
         </div>
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
@@ -223,7 +238,7 @@ function LaporanFeeRinciContent() {
                       <td className="px-2 py-1.5 text-right text-gray-700 whitespace-nowrap">{formatAngka(item.feePlatform)}</td>
                     )}
                     <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">
-                      {formatAngka(item.net)}
+                      {formatAngka(netTampil(item, tampilkanFeePlatform))}
                       {item.kelompok === 'lain' && <span className="text-red-600">*</span>}
                     </td>
                   </tr>

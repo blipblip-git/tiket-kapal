@@ -667,12 +667,14 @@ function LaporanGabunganContent() {
               return (
                 <section key={`ringkasan-${idxHalaman}`} className="lembar lembar-ringkasan">
                   <JudulCetak kelas="mb-4">LAPORAN RINGKASAN PER DAERAH</JudulCetak>
-                  <div className="mb-3 text-sm grid grid-cols-[110px_10px_1fr] gap-y-1 text-gray-900">
+                  <div className="mb-3 flex items-start justify-between gap-6">
+                    <div className="text-sm grid grid-cols-[110px_10px_1fr] gap-y-1 text-gray-900">
                     <span>Tanggal</span><span>:</span><span>{labelTanggal(tanggal)}</span>
                     <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>
+                    </div>
+                    <RingkasanPenumpang hitung={hitung} className="shrink-0" />
                   </div>
                   <SatuanRupiah />
-                  <RingkasanPenumpang hitung={hitung} className="max-w-[360px] mb-2" />
                   <table className="tabel-ringkasan w-full border-collapse border border-gray-400">
                     <thead>
                       <tr className="bg-gray-200 text-center text-gray-900">

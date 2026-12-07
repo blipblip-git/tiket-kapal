@@ -7,7 +7,13 @@ import { ambilSemua } from '@/lib/ambilSemua'
 import SpinWarna from '@/components/SpinWarna'
 import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
-import { hitungPenumpang } from '@/lib/ringkasanPenumpang'
+import {
+  KepalaGrupPenumpang,
+  KepalaSubPenumpang,
+  SelPenumpang,
+  type AngkaPenumpang
+} from '@/components/KolomPenumpang'
+import { hitungPenumpang, kategoriBaris } from '@/lib/ringkasanPenumpang'
 import { formatAngka } from '@/lib/periode'
 
 type LaporanDetail = {
@@ -26,7 +32,15 @@ type LaporanDetail = {
 
 type LaporanJam = {
   jam: string
+  /** TOTAL PENUMPANG = DEWASA (L+P) + ANAK + BAYI (bayi gratis ikut). */
   total_penumpang: number
+  total_dewasa: number
+  total_dewasa_l: number
+  total_dewasa_p: number
+  /** ANAK (> 3 th): bayar penuh, kursi sendiri. */
+  total_anak: number
+  /** BAYI (< 3 th): gratis, dipangku (kolom "< 3Th"). */
+  total_balita: number
   total_cash: number
   total_qris: number
   total_pendapatan: number
@@ -117,6 +131,11 @@ export default function LaporanAgenPage() {
         grouped[jamStr] = {
           jam: jamStr,
           total_penumpang: 0,
+          total_dewasa: 0,
+          total_dewasa_l: 0,
+          total_dewasa_p: 0,
+          total_anak: 0,
+          total_balita: 0,
           total_cash: 0,
           total_qris: 0,
           total_pendapatan: 0,
@@ -124,9 +143,21 @@ export default function LaporanAgenPage() {
         }
       }
 
-      if (!item.is_balita) {
-        grouped[jamStr].total_penumpang += 1
+      // Komposisi penumpang: SEMUA penumpang dihitung (bayi gratis ikut) supaya
+      // kolom DEWASA/ANAK sama dengan laporan admin & petugas.
+      const kategori = kategoriBaris(item)
+      const jk = String(item.jenis_kelamin || '').trim().toUpperCase()
+      if (kategori === 'bayi') {
+        grouped[jamStr].total_balita += 1
+      } else if (kategori === 'anak') {
+        grouped[jamStr].total_anak += 1
+      } else {
+        grouped[jamStr].total_dewasa += 1
+        if (jk === 'L') grouped[jamStr].total_dewasa_l += 1
+        else if (jk === 'P') grouped[jamStr].total_dewasa_p += 1
       }
+      grouped[jamStr].total_penumpang =
+        grouped[jamStr].total_dewasa + grouped[jamStr].total_anak + grouped[jamStr].total_balita
       
       grouped[jamStr].total_pendapatan += harga
       
@@ -162,12 +193,41 @@ export default function LaporanAgenPage() {
   const grandTotal = laporan.reduce(
     (acc, curr) => ({
       penumpang: acc.penumpang + curr.total_penumpang,
+      dewasa: acc.dewasa + curr.total_dewasa,
+      dewasaL: acc.dewasaL + curr.total_dewasa_l,
+      dewasaP: acc.dewasaP + curr.total_dewasa_p,
+      anak: acc.anak + curr.total_anak,
+      balita: acc.balita + curr.total_balita,
       cash: acc.cash + curr.total_cash,
       qris: acc.qris + curr.total_qris,
       pendapatan: acc.pendapatan + curr.total_pendapatan,
     }),
-    { penumpang: 0, cash: 0, qris: 0, pendapatan: 0 }
+    { penumpang: 0, dewasa: 0, dewasaL: 0, dewasaP: 0, anak: 0, balita: 0, cash: 0, qris: 0, pendapatan: 0 }
   )
+
+  // Angka 6 kolom komposisi penumpang (DEWASA L/P/T lalu ANAK > 3Th/< 3Th/T).
+  const angkaJam = (l: LaporanJam): AngkaPenumpang => ({
+    dewasaL: l.total_dewasa_l,
+    dewasaP: l.total_dewasa_p,
+    dewasaT: l.total_dewasa,
+    anak: l.total_anak,
+    bayi: l.total_balita
+  })
+  const angkaTotal: AngkaPenumpang = {
+    dewasaL: grandTotal.dewasaL,
+    dewasaP: grandTotal.dewasaP,
+    dewasaT: grandTotal.dewasa,
+    anak: grandTotal.anak,
+    bayi: grandTotal.balita
+  }
+  // Komposisi seluruh hari untuk kotak TOTAL PENUMPANG di cetakan rekap.
+  const hitungTotalAgen = {
+    dewasaL: grandTotal.dewasaL,
+    dewasaP: grandTotal.dewasaP,
+    dewasaLain: Math.max(grandTotal.dewasa - grandTotal.dewasaL - grandTotal.dewasaP, 0),
+    anak: grandTotal.anak,
+    bayi: grandTotal.balita
+  }
 
   const dataTerpilih = laporan.find((l) => l.jam === jamTerpilih)
 
@@ -273,11 +333,12 @@ export default function LaporanAgenPage() {
                       <thead className="bg-gray-200 border-b text-center text-gray-900">
                         <tr>
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 w-10 md:w-auto" rowSpan={2}>Jam</th>
-                          <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300" colSpan={4}>Total</th>
+                          <KepalaGrupPenumpang kelas="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap" />
+                          <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300" colSpan={3}>Penjualan</th>
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 w-12 md:w-auto" rowSpan={2}>Aksi</th>
                         </tr>
                         <tr>
-                          <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Penumpang</th>
+                          <KepalaSubPenumpang kelas="px-1 py-1 md:px-2 md:py-1 border border-gray-300 whitespace-nowrap" />
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Cash</th>
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Qris</th>
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Penjualan</th>
@@ -287,7 +348,13 @@ export default function LaporanAgenPage() {
                         {laporan.map((l) => (
                           <tr key={l.jam} className="border-b last:border-0 hover:bg-gray-50 text-center">
                             <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 border border-gray-300">{l.jam}</td>
-                            <td className="px-1 py-1 md:px-4 md:py-2 text-blue-600 font-bold border border-gray-300">{l.total_penumpang}</td>
+                            <SelPenumpang
+                              angka={angkaJam(l)}
+                              kelas="px-1 py-1 md:px-2 md:py-1 border border-gray-300"
+                              kelasDewasa="text-blue-600 font-bold"
+                              kelasAnak="text-amber-600 font-bold"
+                              kelasBayi="text-emerald-600 font-bold"
+                            />
                             <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300 text-right">{formatAngka(l.total_cash)}</td>
                             <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300 text-right">{formatAngka(l.total_qris)}</td>
                             <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 border border-gray-300 text-right">{formatAngka(l.total_pendapatan)}</td>
@@ -300,7 +367,14 @@ export default function LaporanAgenPage() {
                       <tfoot className="bg-blue-600 text-white font-bold text-center">
                         <tr>
                           <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">TOTAL</td>
-                          <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700">{grandTotal.penumpang}</td>
+                          <SelPenumpang
+                            angka={angkaTotal}
+                            kelas="px-1 py-1 md:px-2 md:py-1 border border-blue-700"
+                            kelasDewasa=""
+                            kelasAnak=""
+                            kelasBayi=""
+                            kelasTotal=""
+                          />
                           <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 text-right">{formatAngka(grandTotal.cash)}</td>
                           <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 text-right">{formatAngka(grandTotal.qris)}</td>
                           <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 text-right">{formatAngka(grandTotal.pendapatan)}</td>
@@ -392,12 +466,17 @@ export default function LaporanAgenPage() {
       
       {/* PRINT REKAP */}
       <div className="hidden print-rekap-only">
-        <div className="text-center mb-6">
+        <div className="mb-4">
           <JudulCetak>Rekapan Laporan Penjualan {teksRute}</JudulCetak>
-          <div className="text-sm text-left mt-4 grid grid-cols-[100px_10px_1fr] gap-y-1">
-            <span>Petugas</span><span>:</span><span>{profile?.nama}</span>
-            <span>Tanggal</span><span>:</span><span>{formatTanggal(tanggal)}</span>
-            <span>Rute</span><span>:</span><span>{teksRute}</span>
+          {/* Kotak TOTAL PENUMPANG di sisi KANAN kepala; catatan satuan uang
+              menempel tepat di atas tabel (susunan sama dengan laporan admin). */}
+          <div className="mt-4 flex items-start justify-between gap-6 text-left">
+            <div className="text-sm grid grid-cols-[100px_10px_1fr] gap-y-1">
+              <span>Petugas</span><span>:</span><span>{profile?.nama}</span>
+              <span>Tanggal</span><span>:</span><span>{formatTanggal(tanggal)}</span>
+              <span>Rute</span><span>:</span><span>{teksRute}</span>
+            </div>
+            <RingkasanPenumpang hitung={hitungTotalAgen} className="shrink-0" />
           </div>
         </div>
         {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
@@ -406,10 +485,11 @@ export default function LaporanAgenPage() {
           <thead>
             <tr className="bg-gray-200 text-center text-gray-900">
               <th className="border border-gray-400 px-2 py-2 w-12" rowSpan={2}>Jam</th>
-              <th className="border border-gray-400 px-2 py-2" colSpan={4}>Total</th>
+              <KepalaGrupPenumpang kelas="border border-gray-400 px-2 py-2 whitespace-nowrap" />
+              <th className="border border-gray-400 px-2 py-2" colSpan={3}>Penjualan</th>
             </tr>
             <tr className="bg-gray-200 text-center text-gray-900">
-              <th className="border border-gray-400 px-2 py-1">Penumpang</th>
+              <KepalaSubPenumpang kelas="border border-gray-400 px-2 py-1 whitespace-nowrap" />
               <th className="border border-gray-400 px-2 py-1">Cash</th>
               <th className="border border-gray-400 px-2 py-1">Qris</th>
               <th className="border border-gray-400 px-2 py-1">Penjualan</th>
@@ -419,7 +499,7 @@ export default function LaporanAgenPage() {
             {laporan.map((l) => (
               <tr key={l.jam} className="text-center text-gray-900">
                 <td className="border border-gray-400 px-2 py-1 font-bold">{l.jam}</td>
-                <td className="border border-gray-400 px-2 py-1">{l.total_penumpang}</td>
+                <SelPenumpang angka={angkaJam(l)} kelas="border border-gray-400 px-2 py-1" />
                 <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(l.total_cash)}</td>
                 <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(l.total_qris)}</td>
                 <td className="border border-gray-400 px-2 py-1 text-right font-bold">{formatAngka(l.total_pendapatan)}</td>
@@ -427,7 +507,14 @@ export default function LaporanAgenPage() {
             ))}
             <tr className="font-bold bg-gray-300 text-center text-gray-900">
               <td className="border border-gray-400 px-2 py-1">TOTAL</td>
-              <td className="border border-gray-400 px-2 py-1">{grandTotal.penumpang}</td>
+              <SelPenumpang
+                angka={angkaTotal}
+                kelas="border border-gray-400 px-2 py-1"
+                kelasDewasa=""
+                kelasAnak=""
+                kelasBayi=""
+                kelasTotal=""
+              />
               <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(grandTotal.cash)}</td>
               <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(grandTotal.qris)}</td>
               <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(grandTotal.pendapatan)}</td>

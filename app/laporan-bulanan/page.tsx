@@ -453,14 +453,20 @@ function LaporanBulananContent() {
             return (
               <section key={`bulanan-${idxHalaman}`} className="lembar lembar-bulanan">
                 <JudulCetak kelas="mb-6">LAPORAN REKAPAN BULANAN {judulDaerah.toUpperCase()}</JudulCetak>
-                <div className="mb-4 text-sm grid grid-cols-[110px_10px_1fr] gap-y-1 text-gray-900 kepala-bulanan">
-                  <span>Daerah</span><span>:</span><span>{judulDaerah}</span>
-                  <span>Periode</span><span>:</span><span>{labelBulan(bulanAktif)}</span>
-                  <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>
+                {/* Identitas (kiri) + KOTAK TOTAL PENUMPANG (kanan). Catatan
+                    satuan uang diletakkan paling bawah, tepat di atas tabel,
+                    supaya menempel di sudut kanan atas tabel (koreksi pemilik,
+                    7 Des 2026). */}
+                <div className="mb-3 flex items-start justify-between gap-6">
+                  <div className="text-sm grid grid-cols-[110px_10px_1fr] gap-y-1 text-gray-900 kepala-bulanan">
+                    <span>Daerah</span><span>:</span><span>{judulDaerah}</span>
+                    <span>Periode</span><span>:</span><span>{labelBulan(bulanAktif)}</span>
+                    <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>
+                  </div>
+                  <RingkasanPenumpang hitung={hitung} className="shrink-0" />
                 </div>
                 {/* Catatan satuan uang: elemen terakhir sebelum tabel (lihat JudulCetak). */}
                 <SatuanRupiah />
-                <RingkasanPenumpang hitung={hitung} className="max-w-[360px] mb-2" />
                 <table className="tabel-bulanan w-full text-sm border-collapse border border-gray-400">
                   <thead>
                     <tr className="bg-gray-200 text-center text-gray-900">

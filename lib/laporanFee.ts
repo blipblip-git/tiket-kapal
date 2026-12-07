@@ -18,6 +18,29 @@ import {
 } from './fee'
 import { daftarTanggalBulan, parseBulan } from './periode'
 import { petaFeePenyewa, type FeePenyewaProfil } from './feePenyewa'
+import {
+  kosongPenumpang,
+  tambahBaris,
+  tambahPenumpang,
+  type HitungPenumpang
+} from './ringkasanPenumpang'
+
+/**
+ * NET yang DICETAK pada laporan.
+ *
+ * `net` di semua tipe di bawah adalah NET pemilik: SALES − FEE AGEN −
+ * FEE PLTFRM − FEE ONLINE. Laporan yang dibuka AGEN / PETUGAS tidak boleh
+ * menampilkan FEE PLTFRM, jadi potongan itu juga TIDAK boleh mengurangi angka
+ * NET yang mereka lihat — kalau tetap dikurangkan, NET terlihat lebih kecil
+ * dari harga − fee agen (pemilik: 315.000 − 5.000 harus 310.000, bukan
+ * 307.000). Permintaan pemilik, 7 Des 2026.
+ */
+export function netTampil(
+  nilai: { net: number; feePlatform: number },
+  tampilkanFeePlatform: boolean
+): number {
+  return tampilkanFeePlatform ? nilai.net : nilai.net + nilai.feePlatform
+}
 
 export type PenjualFee = {
   id: string
@@ -104,6 +127,11 @@ export type BarisFee = {
   cash: KelompokUang
   qris: KelompokUang
   lain: KelompokUang
+  /**
+   * Komposisi penumpang keberangkatan ini (DEWASA L/P/T + ANAK > 3Th/< 3Th/T).
+   * Bayi gratis IKUT dihitung karena tabel laporan menampilkannya.
+   */
+  penumpang: HitungPenumpang
 }
 
 export type BlokFee = {
@@ -126,6 +154,8 @@ export type BlokFee = {
   /** Fee per tiket terendah & tertinggi yang benar-benar dipakai (snapshot). */
   feeMin: number
   feeMax: number
+  /** Komposisi penumpang seluruh baris agen ini. */
+  penumpang: HitungPenumpang
 }
 
 export type HasilLaporanFee = {
@@ -154,6 +184,8 @@ export type HasilLaporanFee = {
   feeOnline: { total: number; min: number; max: number }
   /** Tiket yang penjualnya tidak dikenali (mis. akun agen sudah dihapus). */
   tiketTanpaPenjual: number
+  /** Komposisi penumpang seluruh laporan (semua agen). */
+  penumpang: HitungPenumpang
   error?: string
 }
 
@@ -276,6 +308,10 @@ export async function muatLokasiAgen(profile: Profile): Promise<string[]> {
 // ==================== LAPORAN FEE AGEN ====================
 type BarisPesananFee = {
   is_balita: boolean
+  /** true = ANAK (> 3 th): bayar penuh & punya kursi sendiri. */
+  is_anak?: boolean | null
+  /** 'L' / 'P' dari form penjualan (kosong untuk data lama & bayi). */
+  jenis_kelamin?: string | null
   petugas_jual: string | null
   kanal: string | null
   fee_agen?: number | null
@@ -316,7 +352,8 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
     feeMax: 0,
     feePlatform: { total: 0, min: 0, max: 0 },
     feeOnline: { total: 0, min: 0, max: 0 },
-    tiketTanpaPenjual: 0
+    tiketTanpaPenjual: 0,
+    penumpang: kosongPenumpang()
   }
 
   const penjualList = await muatPenjualFee({ profile, lokasi, sayaSendiri })
@@ -334,7 +371,7 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
   // jadi laporan tidak menyeret seluruh riwayat pesanan (batas 1000 baris
   // PostgREST bisa memotong data tanpa error).
   const kolom = [
-    'id, is_balita, kanal, petugas_jual',
+    'id, is_balita, is_anak, jenis_kelamin, kanal, petugas_jual',
     pakaiSnapshot ? 'fee_agen, fee_platform' : '',
     'jadwal:jadwal_id!inner (tanggal, jam_berangkat, rute_asal, operator_id, kapal_id, harga, kapal:kapal_id(nama))',
     'pembayaran:pembayaran (metode)'
@@ -377,7 +414,8 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
       qris: kelompokUangKosong(),
       lain: kelompokUangKosong(),
       feeMin: 0,
-      feeMax: 0
+      feeMax: 0,
+      penumpang: kosongPenumpang()
     })
   })
 
@@ -387,7 +425,6 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
   const infoOnline = { total: 0, min: 0, max: 0 }
 
   ;((data || []) as unknown as BarisPesananFee[]).forEach((pesanan) => {
-    if (pesanan.is_balita) return // balita gratis: tidak kena fee
     const jadwal = pesanan.jadwal
     if (!jadwal || !jadwal.tanggal) return
     const pemilik = pemilikJadwal(jadwal, petaOperatorKapal)
@@ -446,11 +483,19 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
         net: 0,
         cash: kelompokUangKosong(),
         qris: kelompokUangKosong(),
-        lain: kelompokUangKosong()
+        lain: kelompokUangKosong(),
+        penumpang: kosongPenumpang()
       }
       blok.baris.push(baris)
     }
     if (kapal && !baris.kapalList.includes(kapal)) baris.kapalList.push(kapal)
+
+    // Komposisi penumpang dihitung untuk SEMUA tiket (bayi gratis ikut),
+    // supaya kolom DEWASA/ANAK sama dengan laporan admin/petugas.
+    tambahBaris(baris.penumpang, pesanan)
+
+    // Balita gratis: tidak kena fee, jadi tidak menambah angka uang.
+    if (pesanan.is_balita) return
 
     const kelompokBaris = kelompok === 'cash' ? baris.cash : kelompok === 'qris' ? baris.qris : baris.lain
     const kelompokBlok = kelompok === 'cash' ? blok.cash : kelompok === 'qris' ? blok.qris : blok.lain
@@ -478,11 +523,21 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
     }
   })
 
+  // Baris yang hanya berisi bayi gratis (tiket 0) tidak ditampilkan: tabel fee
+  // menghitung uang, bukan orang. Kalau tidak dibuang, muncul baris dengan
+  // TIKET 0 dan NET 0 yang terlihat seperti data rusak.
+  petaBlok.forEach((b) => {
+    b.baris = b.baris.filter((x) => x.tiket > 0)
+  })
+
   const blok = Array.from(petaBlok.values())
     .filter((b) => b.baris.length > 0)
     .sort((a, b) => a.penjual.nama.localeCompare(b.penjual.nama))
 
   blok.forEach((b) => {
+    // Total penumpang agen = jumlah baris yang tampil, supaya subtotal di
+    // kepala blok selalu sama dengan jumlah kolom DEWASA/ANAK di tabelnya.
+    b.penumpang = b.baris.reduce((acc, x) => tambahPenumpang(acc, x.penumpang), kosongPenumpang())
     b.baris.sort((x, y) =>
       mode === 'harian'
         ? x.jam.localeCompare(y.jam) || x.kapal.localeCompare(y.kapal)
@@ -535,7 +590,8 @@ export async function muatLaporanFee(opts: OpsiLaporanFee): Promise<HasilLaporan
     feeMax: total.feeMax,
     feePlatform: infoPlatform,
     feeOnline: infoOnline,
-    tiketTanpaPenjual
+    tiketTanpaPenjual,
+    penumpang: blok.reduce((acc, b) => tambahPenumpang(acc, b.penumpang), kosongPenumpang())
   }
 }
 
@@ -564,6 +620,8 @@ export type BarisDaerahFee = {
   lain: KelompokUang
   feeMin: number
   feeMax: number
+  /** Komposisi penumpang daerah ini. */
+  penumpang: HitungPenumpang
 }
 
 /**
@@ -588,6 +646,8 @@ export type BarisTanggalFee = {
   feeOnline: number
   /** NET = penjualan − fee − feePlatform − feeOnline. */
   net: number
+  /** Komposisi penumpang tanggal ini (DEWASA L/P/T + ANAK > 3Th/< 3Th/T). */
+  penumpang: HitungPenumpang
 }
 
 export type HasilDaerahFee = {
@@ -609,6 +669,8 @@ export type HasilDaerahFee = {
   feePlatformTarif: { total: number; min: number; max: number }
   feeOnlineTarif: { total: number; min: number; max: number }
   tiketTanpaPenjual: number
+  /** Komposisi penumpang seluruh daerah (untuk kotak TOTAL PENUMPANG). */
+  penumpang: HitungPenumpang
   error?: string
 }
 
@@ -643,7 +705,8 @@ export async function muatLaporanFeeDaerah(opts: {
     feeMax: 0,
     feePlatformTarif: { total: 0, min: 0, max: 0 },
     feeOnlineTarif: { total: 0, min: 0, max: 0 },
-    tiketTanpaPenjual: 0
+    tiketTanpaPenjual: 0,
+    penumpang: kosongPenumpang()
   }
 
   const lokasiList = await muatLokasiAgen(profile)
@@ -670,7 +733,8 @@ export async function muatLaporanFeeDaerah(opts: {
     feeMax: 0,
     platform: { total: 0, min: 0, max: 0 },
     online: { total: 0, min: 0, max: 0 },
-    tanpaPenjual: 0
+    tanpaPenjual: 0,
+    penumpang: kosongPenumpang()
   }
 
   const baris: BarisDaerahFee[] = []
@@ -690,10 +754,12 @@ export async function muatLaporanFeeDaerah(opts: {
       qris: hasil.qris,
       lain: hasil.lain,
       feeMin: hasil.feeMin,
-      feeMax: hasil.feeMax
+      feeMax: hasil.feeMax,
+      penumpang: hasil.penumpang
     })
 
     total.agen += hasil.blok.length
+    total.penumpang = tambahPenumpang(total.penumpang, hasil.penumpang)
     total.tiket += hasil.totalTiket
     total.penjualan += hasil.totalPenjualan
     total.feeAgen += hasil.totalFee
@@ -744,12 +810,14 @@ export async function muatLaporanFeeDaerah(opts: {
             feePlatform: 0,
             feeOnline: 0,
             net: 0,
+            penumpang: kosongPenumpang(),
             penjual: new Set<string>()
           }
           petaTanggal.set(x.tanggal, rekap)
         }
         rekap.penjual.add(b.penjual.id)
         rekap.tiket += x.tiket
+        rekap.penumpang = tambahPenumpang(rekap.penumpang, x.penumpang)
         gabungKelompok(rekap.cash, x.cash)
         gabungKelompok(rekap.qris, x.qris)
         gabungKelompok(rekap.lain, x.lain)
@@ -772,7 +840,8 @@ export async function muatLaporanFeeDaerah(opts: {
       fee: r.fee,
       feePlatform: r.feePlatform,
       feeOnline: r.feeOnline,
-      net: r.net
+      net: r.net,
+      penumpang: r.penumpang
     }))
     .sort((a, b) => a.tanggal.localeCompare(b.tanggal))
 
@@ -794,6 +863,7 @@ export async function muatLaporanFeeDaerah(opts: {
     feePlatformTarif: total.platform,
     feeOnlineTarif: total.online,
     tiketTanpaPenjual: total.tanpaPenjual,
+    penumpang: total.penumpang,
     error: galat
   }
 }
@@ -825,7 +895,7 @@ export async function muatRincianFee(opts: {
   tanggal: string
   jam?: string
   kapal?: string
-}): Promise<{ baris: RincianFee[]; error?: string }> {
+}): Promise<{ baris: RincianFee[]; penumpang: HitungPenumpang; error?: string }> {
   const { penjual, tanggal, jam, kapal } = opts
   const identitas = identitasProfil(penjual)
   const pakaiSnapshot = await feePesananAda()
@@ -836,7 +906,7 @@ export async function muatRincianFee(opts: {
     .from('pesanan')
     .select(
       `
-      id, nama_penumpang, kode_tiket, is_balita, petugas_jual, created_at,
+      id, nama_penumpang, kode_tiket, is_balita, is_anak, jenis_kelamin, petugas_jual, created_at,
       ${pakaiSnapshot ? 'fee_agen, fee_platform,' : ''}
       jadwal:jadwal_id!inner (tanggal, jam_berangkat, kapal_id, operator_id, harga, kapal:kapal_id(nama)),
       kursi:kursi_id (nomor_kursi),
@@ -848,16 +918,23 @@ export async function muatRincianFee(opts: {
     .eq('jadwal.tanggal', tanggal)
     .order('created_at', { ascending: true })
 
-  if (error) return { baris: [], error: 'Gagal memuat rincian: ' + error.message }
+  if (error)
+    return { baris: [], penumpang: kosongPenumpang(), error: 'Gagal memuat rincian: ' + error.message }
 
   const baris: RincianFee[] = []
+  // Komposisi penumpang dihitung dari SEMUA tiket yang cocok (bayi gratis ikut)
+  // untuk kotak TOTAL PENUMPANG di cetakan; tabelnya sendiri hanya tiket
+  // berbayar karena kolom uangnya tidak berlaku untuk bayi.
+  const penumpang = kosongPenumpang()
   ;(data || []).forEach((item: any) => {
-    if (item.is_balita) return
     if (!cocokPenjual(item.petugas_jual, identitas)) return
     const jamPesanan = String(item.jadwal?.jam_berangkat || '').slice(0, 5)
     const namaKapal = String(item.jadwal?.kapal?.nama || 'Kapal').trim()
     if (jam && jamPesanan !== jam) return
     if (kapal && namaKapal.toLowerCase() !== kapal.toLowerCase()) return
+
+    tambahBaris(penumpang, item)
+    if (item.is_balita) return
 
     // Kosong = tidak ada baris pembayaran. Jangan dianggap CASH, karena uangnya
     // tidak diketahui masuk tunai atau tidak.
@@ -890,7 +967,7 @@ export async function muatRincianFee(opts: {
     })
   })
 
-  return { baris }
+  return { baris, penumpang }
 }
 
 

@@ -27,7 +27,9 @@ import {
 } from '@/lib/laporanFee'
 import { kodeDaerah } from '@/lib/fee'
 import { NAMA_BULAN, bulanSekarang, formatTanggalPendek, labelBulan, parseBulan } from '@/lib/periode'
+import { kosongPenumpang, tambahPenumpang } from '@/lib/ringkasanPenumpang'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import RingkasanPenumpang from '@/components/RingkasanPenumpang'
 import TabelDetailFee from '@/components/fee/TabelDetailFee'
 import TabelPerTanggalFee, { type BarisPerTanggalFee } from '@/components/fee/TabelPerTanggalFee'
 
@@ -57,11 +59,13 @@ function rekapPerTanggal(daftar: BarisFee[], agenPerBaris = 0): BarisPerTanggalF
         qris: kelompokUangKosong(),
         fee: 0,
         feePlatform: 0,
-        net: 0
+        net: 0,
+        penumpang: kosongPenumpang()
       }
       peta.set(x.tanggal, baris)
     }
     baris.tiket += x.tiket
+    baris.penumpang = tambahPenumpang(baris.penumpang, x.penumpang)
     gabungKelompok(baris.cash, x.cash)
     gabungKelompok(baris.qris, x.qris)
     baris.fee += x.total
@@ -187,12 +191,23 @@ function LaporanFeeContent() {
       <div className="max-w-5xl w-full mx-auto">
         {/* Identitas laporan khusus cetak (header layar disembunyikan saat print).
             Satuan uang TIDAK ditulis di sini: kepala tabel di bawah sudah
-            mencetaknya, jadi kalau diulang hasil PDF-nya dobel. */}
+            mencetaknya, jadi kalau diulang hasil PDF-nya dobel.
+            Kotak TOTAL PENUMPANG ditaruh di KANAN kepala (sama seperti laporan
+            Admin Utama) supaya langsung terlihat sebelum tabel (permintaan
+            pemilik, 7 Des 2026). */}
         <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
-          <p className="text-sm font-bold text-gray-900">
-            Laporan Fee {mode === 'harian' ? 'Harian' : 'Bulanan'} — {judulDaerah}
-          </p>
-          <p className="text-[11px] text-gray-700">{judulPeriode}</p>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-bold text-gray-900">
+                Laporan Fee {mode === 'harian' ? 'Harian' : 'Bulanan'} — {judulDaerah}
+              </p>
+              <p className="text-[11px] text-gray-700">{judulPeriode}</p>
+            </div>
+            <RingkasanPenumpang
+              hitung={hasil?.penumpang || kosongPenumpang()}
+              className="shrink-0"
+            />
+          </div>
         </div>
         <div className="flex justify-between items-start gap-2 mb-3 bg-white p-3 rounded shadow-sm border border-gray-200 print-hidden">
           <div>
@@ -323,7 +338,8 @@ function LaporanFeeContent() {
                 qris: blok.qris,
                 fee: blok.total,
                 feePlatform: blok.feePlatform,
-                net: blok.net
+                net: blok.net,
+                penumpang: blok.penumpang
               }}
               feeMin={blok.feeMin}
               feeMax={blok.feeMax}
