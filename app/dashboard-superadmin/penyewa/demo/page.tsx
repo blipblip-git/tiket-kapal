@@ -77,6 +77,14 @@ export default function DaftarPenyewaDemoPage() {
   const [hapusLoading, setHapusLoading] = useState(false)
   const [hapusGagal, setHapusGagal] = useState('')
 
+  // HAPUS SEMUA DATA DEMO sekaligus (jalan pintas; tombol Hapus per penyewa
+  // tetap ada). Wajib mengetik "HAPUS SEMUA DEMO".
+  const KONFIRMASI_SEMUA = 'HAPUS SEMUA DEMO'
+  const [semuaTerbuka, setSemuaTerbuka] = useState(false)
+  const [semuaKetik, setSemuaKetik] = useState('')
+  const [semuaLoading, setSemuaLoading] = useState(false)
+  const [semuaGagal, setSemuaGagal] = useState('')
+
   async function muatPenyewa(tokenSesi: string) {
     const response = await fetch('/api/superadmin/demo/penyewa', {
       headers: { Authorization: `Bearer ${tokenSesi}` },
@@ -256,6 +264,62 @@ export default function DaftarPenyewaDemoPage() {
     }
   }
 
+  function bukaHapusSemua() {
+    setPesanSukses('')
+    setPesanGagal('')
+    setSemuaGagal('')
+    setSemuaKetik('')
+    setSemuaTerbuka(true)
+  }
+
+  async function handleHapusSemua(e: React.FormEvent) {
+    e.preventDefault()
+    if (semuaLoading) return
+    if (semuaKetik.trim().toUpperCase() !== KONFIRMASI_SEMUA) return
+
+    setSemuaLoading(true)
+    setSemuaGagal('')
+
+    try {
+      const response = await fetch('/api/superadmin/demo/hapus-semua', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ konfirmasi: semuaKetik.trim() })
+      })
+      const hasil = await response.json()
+      if (!response.ok) throw new Error(hasil.error || 'Gagal menghapus semua data demo.')
+
+      const daftarGagal = Array.isArray(hasil.gagal) ? hasil.gagal as { nama: string; error: string }[] : []
+
+      setJudulSukses(daftarGagal.length === 0 ? 'Data demo dibersihkan' : 'Sebagian data demo gagal dihapus')
+      setPesanSukses(
+        hasil.pesan ||
+        `Semua data demo dibersihkan: ${hasil.penyewa_terhapus ?? 0} penyewa demo dan ${hasil.auth_terhapus ?? 0} akun login dihapus.`
+      )
+      await muatPenyewa(token)
+
+      if (daftarGagal.length > 0) {
+        // Masih ada yang gagal: modal tetap terbuka supaya Superadmin bisa
+        // mengulang (data yang gagal belum tersentuh).
+        setSemuaGagal(
+          'Belum terhapus:\n' +
+          daftarGagal.map((g) => `- ${g.nama}: ${g.error}`).join('\n')
+        )
+        return
+      }
+
+      setSemuaTerbuka(false)
+      setSemuaKetik('')
+    } catch (err: unknown) {
+      setSemuaGagal(err instanceof Error ? err.message : 'Gagal menghapus semua data demo.')
+    } finally {
+      setSemuaLoading(false)
+    }
+  }
+
   if (loading) {
     return <MemuatPenuh gelap teks="Memuat penyewa demo..." />
   }
@@ -286,6 +350,15 @@ export default function DaftarPenyewaDemoPage() {
             >
               Fee Demo
             </button>
+            {penyewaList.length > 0 && (
+              <button
+                onClick={bukaHapusSemua}
+                className="bg-red-800 hover:bg-red-700 text-white px-4 py-2 rounded text-sm font-bold border border-red-600"
+                title="Hapus seluruh penyewa demo + datanya sekaligus"
+              >
+                🗑 Hapus Semua Data Demo
+              </button>
+            )}
             <button
               onClick={() => router.push('/dashboard-superadmin/penyewa')}
               className="bg-gray-700 text-white px-4 py-2 rounded hover:bg-gray-600 text-sm font-medium"
@@ -754,6 +827,76 @@ export default function DaftarPenyewaDemoPage() {
                   className="rounded bg-red-700 px-4 py-2 text-sm font-bold text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-600"
                 >
                   {hapusLoading ? <SpinTombol teks="Menghapus..." /> : 'Hapus Permanen'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {semuaTerbuka && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-md overflow-hidden rounded-xl border border-red-700 bg-gray-800 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-gray-700 p-4">
+              <h3 className="text-lg font-bold text-red-400">Hapus Semua Data Demo</h3>
+              <button
+                onClick={() => setSemuaTerbuka(false)}
+                className="text-xl leading-none text-gray-400 hover:text-white"
+                aria-label="Tutup"
+              >
+                &times;
+              </button>
+            </div>
+
+            <form onSubmit={handleHapusSemua} className="space-y-4 p-4">
+              <p className="text-sm text-gray-300">
+                Semua <span className="font-bold text-white">{penyewaList.length}</span> penyewa demo
+                (pemilik + stafnya) dihapus sekaligus. Data milik masing-masing penyewa di database demo ikut
+                dihapus lewat fungsi yang sama dengan tombol Hapus per penyewa.
+              </p>
+
+              <ul className="space-y-1 rounded border border-red-900 bg-red-950/40 p-3 text-xs text-red-300">
+                <li>&bull; Akun login demo semua pemilik + stafnya dihapus permanen.</li>
+                <li>&bull; Kapal, jadwal, kursi, tiket, pesanan, pembayaran, refund, tagihan, closing kapal, transfer pemilik ikut terhapus.</li>
+                <li>&bull; Pengaturan platform demo (fee, saklar tampilan), master kota pusat, dan metode bayar tetap utuh.</li>
+                <li>&bull; Database demo tidak menyimpan catatan penghapusan.</li>
+                <li className="font-bold">Tindakan ini TIDAK bisa dibatalkan.</li>
+              </ul>
+
+              <label className="block">
+                <span className="text-xs font-bold text-gray-400">
+                  Ketik <span className="text-white">{KONFIRMASI_SEMUA}</span> untuk konfirmasi
+                </span>
+                <input
+                  type="text"
+                  value={semuaKetik}
+                  onChange={(e) => setSemuaKetik(e.target.value)}
+                  autoFocus
+                  placeholder={KONFIRMASI_SEMUA}
+                  className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
+                />
+              </label>
+
+              {semuaGagal && (
+                <p className="max-h-40 overflow-auto whitespace-pre-wrap rounded border border-red-800 bg-red-950 p-2 text-xs text-red-300">
+                  {semuaGagal}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSemuaTerbuka(false)}
+                  className="rounded px-4 py-2 text-sm font-medium text-gray-300 hover:bg-gray-700"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={semuaLoading || semuaKetik.trim().toUpperCase() !== KONFIRMASI_SEMUA}
+                  className="rounded bg-red-700 px-4 py-2 text-sm font-bold text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-600"
+                >
+                  {semuaLoading ? <SpinTombol teks="Menghapus..." /> : 'Hapus Semua'}
                 </button>
               </div>
             </form>

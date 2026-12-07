@@ -45,16 +45,17 @@ export default function SaklarToggle({
           type="button"
           role="switch"
           aria-checked={aktif}
+          aria-busy={sibuk}
           aria-label={judul}
           disabled={sibuk}
           onClick={() => onUbah(!aktif)}
-          className={`relative flex-shrink-0 w-[104px] h-9 rounded-full border transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
-            aktif ? 'bg-emerald-600 border-emerald-500' : 'bg-red-700 border-red-600'
-          }`}
+          className={`relative flex-shrink-0 w-[104px] h-9 rounded-full border transition-colors duration-150 ${
+            sibuk ? 'cursor-wait opacity-90' : ''
+          } ${aktif ? 'bg-emerald-600 border-emerald-500' : 'bg-red-700 border-red-600'}`}
         >
           <span
-            className={`absolute top-1 h-7 w-7 rounded-full bg-white shadow transition-all ${
-              aktif ? 'left-[72px]' : 'left-1'
+            className={`absolute top-1 left-1 h-7 w-7 rounded-full bg-white shadow transition-transform duration-150 ease-out ${
+              aktif ? 'translate-x-[68px]' : 'translate-x-0'
             }`}
           />
           <span
@@ -62,8 +63,17 @@ export default function SaklarToggle({
               aktif ? 'left-3' : 'right-3'
             }`}
           >
-            {sibuk ? '...' : aktif ? labelAktif : labelMati}
+            {aktif ? labelAktif : labelMati}
           </span>
+          {/* Penanda kecil saat menyimpan: tombol sudah bergeser duluan
+              (optimistic), jadi label tidak perlu diganti "..." seperti dulu
+              yang membuat saklar terlihat macet. */}
+          {sibuk && (
+            <span className="absolute -right-1 -top-1 flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />
+            </span>
+          )}
         </button>
       </div>
 

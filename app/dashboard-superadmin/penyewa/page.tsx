@@ -50,11 +50,12 @@ export default function DataPenyewaMenuPage() {
 
           <button
             onClick={() => router.push('/dashboard-superadmin/penyewa/demo')}
-            className="bg-amber-950 border border-amber-800 p-8 rounded-xl hover:bg-amber-900 transition text-left flex flex-col items-start h-48 justify-center shadow-lg group"
+            className="bg-amber-950 border border-amber-800 p-8 rounded-xl hover:bg-amber-900 transition text-left flex flex-col items-start min-h-[12rem] justify-center shadow-lg group"
           >
             <div className="text-5xl mb-4 group-hover:scale-110 transition">🧪</div>
             <h2 className="text-xl font-bold text-white mb-2">Daftar Penyewa Demo</h2>
             <p className="text-sm text-amber-200">Penyewa di environment demo. Dibaca dari database demo, bukan dari data real. Demo tidak punya Superadmin.</p>
+            <p className="text-xs text-amber-300/80 mt-2">Bisa dibersihkan sekaligus di dalam: tombol 🗑 Hapus Semua Data Demo.</p>
           </button>
 
         </div>

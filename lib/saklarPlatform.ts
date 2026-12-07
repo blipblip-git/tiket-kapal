@@ -56,6 +56,9 @@ const KOLOM_SAKLAR = 'fee_platform_tampil, fee_platform_sejak, online_aktif, onl
 // non-React yang butuh nilai saklar tanpa menunggu render.
 let cache: SaklarPlatform | null = null
 let sedangMemuat: Promise<SaklarPlatform> | null = null
+// ID baris `pengaturan_platform` yang terakhir dibaca. Disimpan supaya simpan
+// saklar cukup satu perjalanan ke database (tanpa query "cari id" dulu).
+let idBaris: string | null = null
 const pendengar = new Set<(nilai: SaklarPlatform) => void>()
 
 function sebarkan(nilai: SaklarPlatform) {
@@ -101,12 +104,16 @@ export async function muatSaklarPlatform(paksa = false): Promise<SaklarPlatform>
   const janji = (async (): Promise<SaklarPlatform> => {
     const { data, error } = await supabase
       .from('pengaturan_platform')
-      .select(KOLOM_SAKLAR)
+      .select(`id, ${KOLOM_SAKLAR}`)
       .order('updated_at', { ascending: false })
       .limit(1)
       .maybeSingle()
 
-    if (!error) return bacaBaris(data as Record<string, unknown> | null)
+    if (!error) {
+      const baris = data as Record<string, unknown> | null
+      if (baris && typeof baris.id === 'string') idBaris = baris.id
+      return bacaBaris(baris)
+    }
 
     // Kolom saklar belum ada di DB ini: anggap semua menyala (jangan
     // mengubah perilaku apa pun sebelum SQL migrasi dijalankan).
@@ -125,9 +132,25 @@ export async function muatSaklarPlatform(paksa = false): Promise<SaklarPlatform>
 
 
 /**
+ * Pasang nilai saklar di layar SEKARANG (optimistic UI), tanpa menunggu
+ * database. Dipakai tombol saklar supaya geseran langsung terasa.
+ */
+export function terapkanSaklarLokal(ubah: Partial<SaklarPlatform>): SaklarPlatform {
+  const baru: SaklarPlatform = { ...saklarTersimpan(), ...ubah }
+  sebarkan(baru)
+  return baru
+}
+
+/**
  * Simpan saklar (khusus Superadmin — RLS pengaturan_platform mengizinkan).
  * Kolom `*_sejak` otomatis diisi waktu sekarang setiap kali saklar diubah,
  * sehingga "berlaku sejak" selalu jujur terhadap jam server.
+ *
+ * PENTING (permintaan pemilik, 8 Des 2026 — "toggle-nya lambat/melawan"):
+ * nilai baru dipasang di layar LEBIH DULU lalu dikirim ke database. Versi lama
+ * menunggu tiga perjalanan database berurutan (cari id -> update -> baca ulang)
+ * sebelum tombol bergeser, jadi terasa macet. Kalau penyimpanan gagal, tampilan
+ * dikembalikan ke nilai sebelumnya.
  */
 export async function simpanSaklarPlatform(
   ubah: Partial<Pick<SaklarPlatform, 'feeTampil' | 'onlineAktif'>>,
@@ -135,34 +158,54 @@ export async function simpanSaklarPlatform(
 ): Promise<{ error?: string }> {
   const sekarang = new Date().toISOString()
   const isi: Record<string, unknown> = {}
+  const tampilSekarang: Partial<SaklarPlatform> = {}
 
   if (typeof ubah.feeTampil === 'boolean') {
     isi.fee_platform_tampil = ubah.feeTampil
     isi.fee_platform_sejak = sekarang
+    tampilSekarang.feeTampil = ubah.feeTampil
+    tampilSekarang.feeSejak = sekarang
   }
   if (typeof ubah.onlineAktif === 'boolean') {
     isi.online_aktif = ubah.onlineAktif
     isi.online_sejak = sekarang
+    tampilSekarang.onlineAktif = ubah.onlineAktif
+    tampilSekarang.onlineSejak = sekarang
   }
   if (Object.keys(isi).length === 0) return {}
 
   isi.updated_at = sekarang
   if (oleh) isi.updated_by = oleh
 
-  const { data: lama, error: errBaca } = await supabase
-    .from('pengaturan_platform')
-    .select('id')
-    .order('updated_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
+  const sebelum = saklarTersimpan()
+  sebarkan({ ...sebelum, ...tampilSekarang }) // geser tombol dulu (instan)
 
-  if (errBaca) return { error: 'Gagal membaca pengaturan platform: ' + errBaca.message }
+  // 1) Cari baris. Dilewati kalau id-nya sudah diingat dari pembacaan awal.
+  if (!idBaris) {
+    const { data: lama, error: errBaca } = await supabase
+      .from('pengaturan_platform')
+      .select('id')
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
 
-  const { error } = lama?.id
-    ? await supabase.from('pengaturan_platform').update(isi).eq('id', (lama as any).id)
+    if (errBaca) {
+      sebarkan(sebelum) // batalkan tampilan optimistis
+      return { error: 'Gagal membaca pengaturan platform: ' + errBaca.message }
+    }
+    if (lama && typeof (lama as { id?: unknown }).id === 'string') {
+      idBaris = (lama as { id: string }).id
+    }
+  }
+
+  // 2) Simpan.
+  const barisTersimpan = idBaris
+    ? await supabase.from('pengaturan_platform').update(isi).eq('id', idBaris)
     : await supabase.from('pengaturan_platform').insert([isi])
+  const error = barisTersimpan.error
 
   if (error) {
+    sebarkan(sebelum) // gagal simpan -> kembalikan tombol ke posisi semula
     // Kolom saklar belum ada -> beri pesan yang jelas, bukan error mentah.
     if (
       /column .*(fee_platform_tampil|online_aktif|fee_platform_sejak|online_sejak).* does not exist/i.test(
@@ -177,7 +220,13 @@ export async function simpanSaklarPlatform(
     return { error: 'Gagal menyimpan saklar: ' + error.message }
   }
 
-  await muatSaklarPlatform(true)
+  // 3) Baris baru hasil insert belum punya id di memori: baca ulang supaya
+  //    penyimpanan berikutnya cukup update (bukan insert lagi). Untuk update
+  //    biasa tidak perlu query tambahan, jadi tombol tetap terasa instan.
+  if (!idBaris) {
+    await muatSaklarPlatform(true)
+  }
+
   return {}
 }
 
