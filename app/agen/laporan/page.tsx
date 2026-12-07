@@ -15,6 +15,7 @@ import {
 } from '@/components/KolomPenumpang'
 import { hitungPenumpang, kategoriBaris } from '@/lib/ringkasanPenumpang'
 import { formatAngka } from '@/lib/periode'
+import { cocokPenjual, identitasProfil } from '@/lib/laporanFee'
 
 type LaporanDetail = {
   id: string
@@ -82,17 +83,34 @@ export default function LaporanAgenPage() {
     if (!profile) return
     setLoading(true)
 
+    // ===== PENYARINGAN PENJUAL (V-AGENLAPOR1) =====
+    // `pesanan.petugas_jual` TIDAK diisi email: form jual agen menulis
+    // `profile.nomor_hp || profile.email` (lihat app/agen/loket-jual/page.tsx),
+    // dan form petugas menulis `nomor_hp || email || nama`. Dulu halaman ini
+    // memakai `.eq('petugas_jual', profile.email)` sehingga akun agen yang punya
+    // nomor HP (praktis SEMUA agen) selalu mendapat 0 baris → tampil "Tidak ada
+    // penjualan di tanggal ini" padahal Laporan Fee Harian menampilkan tiketnya.
+    // Sekarang dipakai aturan identitas yang sama dengan Laporan Fee
+    // (nama / email / nomor HP + variasi 62/0 lewat lib/laporanFee.ts).
+    const identitas = identitasProfil(profile)
+    const lokasi = String(profile.lokasi || '').trim()
+
     const { data, error } = await ambilSemua<any>((dari, sampai) =>
       supabase
         .from('pesanan')
         .select(`
           id, nama_penumpang, kode_tiket, is_balita, is_anak, jenis_kelamin, petugas_jual, created_at,
-          jadwal:jadwal_id (harga, rute_asal, rute_tujuan, jam_berangkat, tanggal),
+          jadwal:jadwal_id!inner (harga, rute_asal, rute_tujuan, jam_berangkat, tanggal),
           kursi:kursi_id (nomor_kursi),
           pembayaran:pembayaran (metode)
         `)
         .eq('status', 'paid')
-        .eq('petugas_jual', profile.email)
+        .eq('kanal', 'agen') // sama dengan Laporan Fee: penjualan lewat menu agen
+        .eq('jadwal.tanggal', tanggal)
+        // Rute TIDAK disaring di SQL: lokasi agen dibandingkan di sisi klien
+        // (tanpa beda huruf besar/kecil & spasi). `.eq('jadwal.rute_asal')` di
+        // server membuat laporan kosong kalau tulisan lokasi agen dan
+        // `jadwal.rute_asal` sedikit berbeda.
         .order('created_at', { ascending: true })
         .order('id') // tie-break: paging tidak melewatkan baris berjam sama
         .range(dari, sampai)
@@ -105,9 +123,12 @@ export default function LaporanAgenPage() {
     }
 
     const filteredData = data.filter((item: any) => {
-      const cocokTanggal = item.jadwal?.tanggal === tanggal
-      const cocokLokasi = item.jadwal?.rute_asal === profile.lokasi
-      return cocokTanggal && cocokLokasi
+      if (!item.jadwal) return false
+      if (String(item.jadwal.tanggal || '').slice(0, 10) !== tanggal) return false
+      if (lokasi && String(item.jadwal.rute_asal || '').trim().toLowerCase() !== lokasi.toLowerCase()) {
+        return false
+      }
+      return cocokPenjual(item.petugas_jual, identitas)
     })
 
     const grouped: Record<string, LaporanJam> = {}

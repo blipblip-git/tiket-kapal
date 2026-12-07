@@ -212,7 +212,17 @@ function tambahVariasiHp(hasil: string[], nomor: string) {
   if (digit.length > 9) hasil.push(digit.slice(-9))
 }
 
-function identitasProfil(p: {
+/**
+ * Semua bentuk identitas satu profil: nama, email, dan nomor HP beserta
+ * variasinya (0811…, 62811…, 811…, 9 digit terakhir).
+ *
+ * DIEKSPOR karena dipakai juga oleh `/agen/laporan` (Laporan Penjualan agen).
+ * Kolom `pesanan.petugas_jual` TIDAK SELALU berisi email: form jual agen menulis
+ * `profile.nomor_hp || profile.email`, sedangkan form petugas menulis
+ * `profile.nomor_hp || profile.email || profile.nama`. Jadi laporan yang hanya
+ * menyaring email akan kosong untuk semua agen yang punya nomor HP.
+ */
+export function identitasProfil(p: {
   nama?: string | null
   email?: string | null
   nomor_hp?: string | null
@@ -239,7 +249,11 @@ function identitasPesanan(mentah: string | null): string[] {
   return hasil
 }
 
-function cocokPenjual(petugasJual: string | null, identitas: Set<string>): boolean {
+/**
+ * Saring baris pesanan dengan identitas penjual (nama / email / nomor HP).
+ * Diekspor supaya `/agen/laporan` memakai aturan yang SAMA dengan Laporan Fee.
+ */
+export function cocokPenjual(petugasJual: string | null, identitas: Set<string>): boolean {
   return identitasPesanan(petugasJual).some((x) => identitas.has(x))
 }
 
