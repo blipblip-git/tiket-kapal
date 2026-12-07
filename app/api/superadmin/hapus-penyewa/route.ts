@@ -7,8 +7,15 @@ import { uuidValid, wajibSuperadmin } from '@/lib/serverAuth'
  *
  * Semua data milik penyewa dihapus bersih lewat satu fungsi SQL atomik
  * (public.hapus_penyewa_total): kapal, jadwal, kursi, pesanan, pembayaran,
- * refund, template jadwal, master rute, pengaturan sistem, audit log, seluruh
+ * refund, NIK penumpang, template jadwal, master rute & kota miliknya,
+ * pengaturan sistem, audit log, kunci kursi (kursi_pakai), tagihan +
+ * rinciannya, closing kapal, transfer ke pemilik, kunci API penyewa, seluruh
  * staf/agen, lalu akun penyewa itu sendiri. auth.users juga dihapus di sini.
+ *
+ * Yang TIDAK dihapus (memang harus tetap ada): akun Superadmin,
+ * pengaturan_platform (tarif fee + saklar), pengaturan_teks, master_kota
+ * pusat, metode_bayar, dan tabel penyewa_dihapus (catatan penyewa yang
+ * dihapus) — jadi sistem tetap utuh untuk penyewa berikutnya.
  *
  * Sebelum menghapus, sistem menyimpan catatan 4 field saja
  * (nama pemilik, nama perusahaan, email, no HP) di tabel penyewa_dihapus.

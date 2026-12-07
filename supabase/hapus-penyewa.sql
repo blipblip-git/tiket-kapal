@@ -5,6 +5,10 @@
 -- Dipakai oleh: app/api/superadmin/hapus-penyewa/route.ts
 -- Status: SUDAH dijalankan di project REAL (tiket-kapal-kaltara) dan DEMO
 --         (lintasair-demo) pada 27 Nov 2026.
+--         V-HAPUSTOTAL2 (8 Des 2026): versi lengkap (kunci kursi, tagihan,
+--         closing kapal, transfer pemilik, API klien, master kota penyewa)
+--         sudah dijalankan ke REAL bhbxupwrkyuymzozgvvv & DEMO
+--         wymrqolithdsreganqpr. Aman dijalankan ulang kapan saja.
 -- ============================================================
 
 -- 1) Catatan identitas penyewa yang dihapus.
@@ -27,9 +31,19 @@ revoke all on public.penyewa_dihapus from public, anon, authenticated;
 grant select, insert, update, delete on public.penyewa_dihapus to service_role;
 
 -- 2) Fungsi purge: hapus SEMUA data milik 1 penyewa secara atomik.
---    Urutan: refund -> pembayaran -> pesanan -> kursi -> jadwal ->
---    template_jadwal -> kapal -> master_rute -> pengaturan_sistem ->
---    audit_log -> staf -> akun penyewa.
+--    V-HAPUSTOTAL2 (8 Des 2026): dulu fungsi ini HANYA menghapus kapal, jadwal,
+--    kursi, pesanan, pembayaran, refund, template, master rute, pengaturan,
+--    audit log, dan profil. Tabel turunan yang TIDAK punya FK cascade jadi
+--    tertinggal sebagai sampah: kursi_pakai (kunci kursi), tagihan/tagihan_split,
+--    closing_kapal, transfer_pemilik(_item), api_klien (kunci API penyewa masih
+--    hidup!), dan master_kota milik penyewa. Sekarang semuanya ikut dihapus.
+--    Setiap tabel opsional dijaga `to_regclass` supaya fungsi tetap jalan di
+--    database yang belum punya tabel tersebut.
+--    Urutan: kunci kursi -> tagihan -> refund/pembayaran/pesanan/kursi/jadwal ->
+--    transfer/closing -> template/kapal -> master_rute/master_kota/api_klien ->
+--    pengaturan_sistem -> audit_log -> staf -> akun penyewa.
+--    Catatan: pesanan_nik, pembayaran, refund ikut terhapus otomatis (FK CASCADE),
+--    rekening_penerima ikut terhapus saat profil pemilik dihapus (FK CASCADE).
 create or replace function public.hapus_penyewa_total(
   p_id uuid,
   p_nama_pemilik text,
@@ -45,6 +59,16 @@ declare
   v_jadwal uuid[];
   v_pesanan uuid[];
   v_kapal uuid[];
+  v_staf uuid[];
+  v_kunci text[];
+  v_tagihan uuid[];
+  v_transfer uuid[];
+  v_n_kursi_pakai int := 0;
+  v_n_tagihan int := 0;
+  v_n_closing int := 0;
+  v_n_transfer int := 0;
+  v_n_api int := 0;
+  v_n_kota int := 0;
 begin
   -- catat identitas (4 field saja)
   insert into public.penyewa_dihapus (nama_pemilik, nama_perusahaan, email, nomor_hp)
@@ -60,14 +84,98 @@ begin
   select coalesce(array_agg(id), '{}'::uuid[]) into v_pesanan
   from public.pesanan where jadwal_id = any(v_jadwal);
 
+  select coalesce(array_agg(id), '{}'::uuid[]) into v_staf
+  from public.profiles where operator_id = p_id;
+
+  -- kunci keberangkatan = kapal_id|tanggal|jam (lihat supabase/kursi-segmen.sql)
+  select coalesce(array_agg(kapal_id::text || '|' || to_char(tanggal, 'YYYY-MM-DD')
+                || '|' || left(jam_berangkat::text, 5)), '{}'::text[])
+    into v_kunci
+  from public.jadwal where id = any(v_jadwal);
+
+  -- (a) KUNCI KURSI. kursi_pakai tidak punya FK sama sekali, jadi dulu tertinggal
+  --     dan bisa "mengunci" kursi kapal yang sama di jadwal baru.
+  if to_regclass('public.kursi_pakai') is not null then
+    delete from public.kursi_pakai kp
+    where kp.pesanan_id = any(v_pesanan)
+       or kp.keberangkatan_key = any(v_kunci)
+       or exists (
+            select 1 from public.kapal k
+            where k.id = any(v_kapal)
+              and kp.keberangkatan_key like k.id::text || '|%'
+          );
+    get diagnostics v_n_kursi_pakai = row_count;
+  end if;
+
+  -- (b) TAGIHAN pembayaran online (anak-cucu dulu).
+  if to_regclass('public.tagihan') is not null then
+    select coalesce(array_agg(id), '{}'::uuid[]) into v_tagihan
+    from public.tagihan
+    where operator_id = p_id
+       or jadwal_id = any(v_jadwal)
+       or kapal_id = any(v_kapal);
+
+    if to_regclass('public.tagihan_split') is not null then
+      delete from public.tagihan_split
+      where tagihan_id = any(v_tagihan)
+         or penerima_id = p_id
+         or penerima_id = any(v_staf);
+    end if;
+
+    delete from public.tagihan where id = any(v_tagihan);
+    get diagnostics v_n_tagihan = row_count;
+  end if;
+
+  -- (c) PENJUALAN. pesanan_nik & pembayaran ikut CASCADE dari pesanan.
   delete from public.refund where pesanan_id = any(v_pesanan) or jadwal_id = any(v_jadwal);
   delete from public.pembayaran where pesanan_id = any(v_pesanan);
   delete from public.pesanan where jadwal_id = any(v_jadwal);
   delete from public.kursi where jadwal_id = any(v_jadwal);
   delete from public.jadwal where id = any(v_jadwal);
+
+  -- (d) SETORAN KE PEMILIK & CLOSING KAPAL (rincian dulu, baru induknya).
+  if to_regclass('public.transfer_pemilik') is not null then
+    select coalesce(array_agg(id), '{}'::uuid[]) into v_transfer
+    from public.transfer_pemilik where operator_id = p_id;
+
+    if to_regclass('public.transfer_pemilik_item') is not null then
+      delete from public.transfer_pemilik_item
+      where transfer_id = any(v_transfer)
+         or kapal_id = any(v_kapal)
+         or closing_kapal_id in (
+              select id from public.closing_kapal
+              where operator_id = p_id or kapal_id = any(v_kapal)
+            );
+    end if;
+
+    delete from public.transfer_pemilik where id = any(v_transfer);
+    get diagnostics v_n_transfer = row_count;
+  end if;
+
+  if to_regclass('public.closing_kapal') is not null then
+    delete from public.closing_kapal
+    where operator_id = p_id or kapal_id = any(v_kapal);
+    get diagnostics v_n_closing = row_count;
+  end if;
+
+  -- (e) ARMADA & DAERAH MILIK PENYEWA.
   delete from public.template_jadwal where operator_id = p_id or kapal_id = any(v_kapal);
   delete from public.kapal where id = any(v_kapal);
   delete from public.master_rute where operator_id = p_id;
+
+  -- master_kota: hanya kota tambahan milik penyewa; daftar pusat (operator_id null) aman.
+  if to_regclass('public.master_kota') is not null then
+    delete from public.master_kota where operator_id = p_id;
+    get diagnostics v_n_kota = row_count;
+  end if;
+
+  -- (f) KUNCI API PENYEWA — wajib mati, kalau tidak kunci lama tetap bisa dipakai.
+  if to_regclass('public.api_klien') is not null then
+    delete from public.api_klien where operator_id = p_id;
+    get diagnostics v_n_api = row_count;
+  end if;
+
+  -- (g) SISTEM, LOG, DAN AKUN.
   delete from public.pengaturan_sistem where operator_id = p_id;
   delete from public.audit_log where operator_id = p_id;
   delete from public.profiles where operator_id = p_id and id <> p_id;
@@ -76,7 +184,13 @@ begin
   return jsonb_build_object(
     'kapal', coalesce(array_length(v_kapal, 1), 0),
     'jadwal', coalesce(array_length(v_jadwal, 1), 0),
-    'pesanan', coalesce(array_length(v_pesanan, 1), 0)
+    'pesanan', coalesce(array_length(v_pesanan, 1), 0),
+    'kursi_pakai', v_n_kursi_pakai,
+    'tagihan', v_n_tagihan,
+    'closing_kapal', v_n_closing,
+    'transfer_pemilik', v_n_transfer,
+    'api_klien', v_n_api,
+    'master_kota', v_n_kota
   );
 end;
 $$;
