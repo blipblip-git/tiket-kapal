@@ -85,15 +85,14 @@ export async function POST(request: Request) {
       })
     }
 
-    const idPenyewa = new Set(penyewa.map((p) => p.id))
-    const idStaf = profil
-      .filter((p) => p.operator_id && idPenyewa.has(p.operator_id))
-      .map((p) => p.id)
-
-
     // --- 2) Hapus data tiap penyewa lewat fungsi SQL yang sama -------------
     const gagal: { nama: string; error: string }[] = []
     const emailTerhapus: string[] = []
+    // Penyewa yang data-datanya SUDAH benar-benar terhapus. Hanya penyewa ini
+    // (dan stafnya) yang akun loginnya boleh dihapus; kalau penghapusan data
+    // gagal, akun login dibiarkan supaya pemiliknya tidak terkunci dari data
+    // yang masih ada.
+    const idBerhasil: string[] = []
     let penyewaTerhapus = 0
 
     for (const p of penyewa) {
@@ -122,6 +121,7 @@ export async function POST(request: Request) {
       }
 
       penyewaTerhapus += 1
+      idBerhasil.push(p.id)
       if (p.email) emailTerhapus.push(String(p.email).trim().toLowerCase())
     }
 
@@ -140,7 +140,11 @@ export async function POST(request: Request) {
     // Akun yatim = ada di auth.users tapi baris profilnya sudah tidak ada
     // (sisa percobaan hapus lama). Semuanya dibersihkan supaya demo benar-benar
     // kosong dan tidak ada login yang bisa masuk tanpa profil.
-    const kandidatAuth = new Set<string>([...idPenyewa, ...idStaf])
+    const idBerhasilSet = new Set(idBerhasil)
+    const idStafBerhasil = profil
+      .filter((p) => p.operator_id && idBerhasilSet.has(p.operator_id))
+      .map((p) => p.id)
+    const kandidatAuth = new Set<string>([...idBerhasil, ...idStafBerhasil])
 
     const { data: sisaProfil, error: errorSisa } = await demo
       .from('profiles')
