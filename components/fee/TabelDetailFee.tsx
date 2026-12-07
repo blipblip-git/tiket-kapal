@@ -17,6 +17,13 @@ type Props = {
   mode: 'harian' | 'bulanan'
   /** Kalau diisi, muncul kolom AKSI + tombol RINCI per keberangkatan. */
   onRinci?: (baris: BarisFee) => void
+  /**
+   * Tampilkan kolom FEE PLTFRM (default true).
+   * Laporan yang dibuka AGEN / PETUGAS memakai false: fee platform adalah
+   * pendapatan pemilik (rahasia), jadi yang boleh tampil hanya FEE AGEN
+   * (permintaan pemilik, 7 Des 2026).
+   */
+  tampilkanFeePlatform?: boolean
 }
 
 type SubBaris = { label: string; uang: KelompokUang }
@@ -32,7 +39,7 @@ function pecahMetode(baris: BarisFee): SubBaris[] {
   return sub
 }
 
-export default function TabelDetailFee({ blok, mode, onRinci }: Props) {
+export default function TabelDetailFee({ blok, mode, onRinci, tampilkanFeePlatform = true }: Props) {
   const adaAksi = Boolean(onRinci)
   const adaLain = blok.lain.tiket > 0
 
@@ -44,8 +51,9 @@ export default function TabelDetailFee({ blok, mode, onRinci }: Props) {
         </p>
         <span className="text-[10px] md:text-xs font-bold text-gray-900">{blok.tiket} tiket</span>
         <span className="text-[10px] md:text-xs font-bold text-red-700">
-          Fee agen {formatAngka(blok.total)} &bull; Fee pltfrm {formatAngka(blok.feePlatform)} &bull; NET{' '}
-          {formatAngka(blok.net)}
+          Fee agen {formatAngka(blok.total)}
+          {tampilkanFeePlatform && <> &bull; Fee pltfrm {formatAngka(blok.feePlatform)}</>}
+          {' '}&bull; NET {formatAngka(blok.net)}
         </span>
         <span className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rp (Rupiah)</span>
       </div>
@@ -63,7 +71,9 @@ export default function TabelDetailFee({ blok, mode, onRinci }: Props) {
               <th className="px-2 py-1.5 text-right border-r border-gray-200 whitespace-nowrap">
                 {labelTarif('FEE AGEN', blok.feeMin, blok.feeMax)}
               </th>
-              <th className="px-2 py-1.5 text-right border-r border-gray-200 whitespace-nowrap">FEE PLTFRM</th>
+              {tampilkanFeePlatform && (
+                <th className="px-2 py-1.5 text-right border-r border-gray-200 whitespace-nowrap">FEE PLTFRM</th>
+              )}
               <th className="px-2 py-1.5 text-right">NET SALES</th>
               {adaAksi && <th className="px-2 py-1.5 text-center print-hidden">AKSI</th>}
             </tr>
@@ -100,7 +110,9 @@ export default function TabelDetailFee({ blok, mode, onRinci }: Props) {
                       <td className="px-2 py-1.5 text-right font-medium text-gray-900">{s.uang.tiket}</td>
                       <td className="px-2 py-1.5 text-right text-gray-900">{formatAngka(s.uang.penjualan)}</td>
                       <td className="px-2 py-1.5 text-right text-gray-700">{formatAngka(s.uang.fee)}</td>
-                      <td className="px-2 py-1.5 text-right text-gray-700">{formatAngka(s.uang.feePlatform)}</td>
+                      {tampilkanFeePlatform && (
+                        <td className="px-2 py-1.5 text-right text-gray-700">{formatAngka(s.uang.feePlatform)}</td>
+                      )}
                       <td className="px-2 py-1.5 text-right font-bold text-gray-900">{formatAngka(s.uang.bersih)}</td>
                       {adaAksi && i === 0 && (
                         <td rowSpan={sub.length} className="px-2 py-1.5 text-center align-top print-hidden">
@@ -122,7 +134,9 @@ export default function TabelDetailFee({ blok, mode, onRinci }: Props) {
                       <td className="px-2 py-1 text-right font-bold text-gray-900">{baris.tiket}</td>
                       <td className="px-2 py-1 text-right font-bold text-gray-900">{formatAngka(baris.penjualan)}</td>
                       <td className="px-2 py-1 text-right font-bold text-red-700">{formatAngka(baris.total)}</td>
-                      <td className="px-2 py-1 text-right font-bold text-red-700">{formatAngka(baris.feePlatform)}</td>
+                      {tampilkanFeePlatform && (
+                        <td className="px-2 py-1 text-right font-bold text-red-700">{formatAngka(baris.feePlatform)}</td>
+                      )}
                       <td className="px-2 py-1 text-right font-bold text-gray-900">{formatAngka(baris.net)}</td>
                       {adaAksi && <td className="print-hidden" />}
                     </tr>
@@ -137,7 +151,9 @@ export default function TabelDetailFee({ blok, mode, onRinci }: Props) {
               <td className="px-2 py-1.5 text-right font-bold text-gray-900">{blok.tiket}</td>
               <td className="px-2 py-1.5 text-right font-bold text-gray-900">{formatAngka(blok.penjualan)}</td>
               <td className="px-2 py-1.5 text-right font-bold text-red-700">{formatAngka(blok.total)}</td>
-              <td className="px-2 py-1.5 text-right font-bold text-red-700">{formatAngka(blok.feePlatform)}</td>
+              {tampilkanFeePlatform && (
+                <td className="px-2 py-1.5 text-right font-bold text-red-700">{formatAngka(blok.feePlatform)}</td>
+              )}
               <td className="px-2 py-1.5 text-right font-bold text-gray-900">{formatAngka(blok.net)}</td>
               {adaAksi && <td className="print-hidden" />}
             </tr>

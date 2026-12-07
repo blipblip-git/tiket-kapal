@@ -49,6 +49,13 @@ type Props = {
   feePlatformMax?: number
   /** Label baris total, default "TOTAL". */
   labelTotal?: string
+  /**
+   * Tampilkan kolom PLTFRM di grup POTONGAN FEE (default true).
+   * Laporan yang dibuka AGEN / PETUGAS memakai false: fee platform adalah
+   * pendapatan pemilik (rahasia) — yang boleh tampil hanya fee agen
+   * (permintaan pemilik, 7 Des 2026).
+   */
+  tampilkanFeePlatform?: boolean
   /** Kalau diisi, muncul kolom AKSI + tombol RINCI per tanggal (tidak tercetak). */
   onRinci?: (tanggal: string) => void
   /** Isi kolom AGEN pada baris total (mis. "7 agen"); hanya dipakai bila tampilTotal. */
@@ -67,7 +74,8 @@ export default function TabelPerTanggalFee({
   feePlatformMax = 0,
   labelTotal = 'TOTAL',
   onRinci,
-  catatanTotal
+  catatanTotal,
+  tampilkanFeePlatform = true
 }: Props) {
   const adaAksi = Boolean(onRinci)
 
@@ -89,7 +97,7 @@ export default function TabelPerTanggalFee({
               )}
               <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">CASH</th>
               <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">QRIS</th>
-              <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">POTONGAN FEE</th>
+              <th colSpan={tampilkanFeePlatform ? 2 : 1} className="px-2 py-1 text-center border-r border-b border-gray-300">POTONGAN FEE</th>
               <th rowSpan={2} className="px-2 py-1.5 text-right leading-tight border-r border-gray-300">
                 <span className="block">NET</span>
                 <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">SALES</span>
@@ -111,12 +119,14 @@ export default function TabelPerTanggalFee({
                 <span className="block">AGEN</span>
                 <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">{angkaTarif(feeMin, feeMax)}</span>
               </th>
-              <th className="px-2 py-1 text-right border-r border-gray-300 leading-tight whitespace-nowrap">
-                <span className="block">PLTFRM</span>
-                <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">
-                  {angkaTarif(feePlatformMin, feePlatformMax)}
-                </span>
-              </th>
+              {tampilkanFeePlatform && (
+                <th className="px-2 py-1 text-right border-r border-gray-300 leading-tight whitespace-nowrap">
+                  <span className="block">PLTFRM</span>
+                  <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">
+                    {angkaTarif(feePlatformMin, feePlatformMax)}
+                  </span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -140,9 +150,11 @@ export default function TabelPerTanggalFee({
                   {b.qris.tiket > 0 ? formatAngka(b.qris.penjualan) : '-'}
                 </td>
                 <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(b.fee)}</td>
-                <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">
-                  {formatAngka(b.feePlatform)}
-                </td>
+                {tampilkanFeePlatform && (
+                  <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">
+                    {formatAngka(b.feePlatform)}
+                  </td>
+                )}
                 <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(b.net)}</td>
                 {adaAksi && (
                   <td className="px-2 py-1.5 text-center print-hidden">
@@ -175,9 +187,11 @@ export default function TabelPerTanggalFee({
                 {formatAngka(total.qris.penjualan)}
               </td>
               <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(total.fee)}</td>
-              <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">
-                {formatAngka(total.feePlatform)}
-              </td>
+              {tampilkanFeePlatform && (
+                <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">
+                  {formatAngka(total.feePlatform)}
+                </td>
+              )}
               <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(total.net)}</td>
               {adaAksi && <td className="print-hidden" />}
             </tr>

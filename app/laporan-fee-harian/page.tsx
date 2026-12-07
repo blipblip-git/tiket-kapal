@@ -159,6 +159,11 @@ function LaporanFeeContent() {
   if (error) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
   if (!profile) return null
 
+  // FEE PLTFRM = pendapatan pemilik (rahasia). Hanya Admin Utama/Superadmin
+  // yang boleh melihatnya; laporan agen (termasuk saat admin membuka ?saya=1)
+  // cukup menampilkan FEE AGEN sesuai penjualannya.
+  const tampilkanFeePlatform = profile.role === 'admin_utama' || profile.role === 'superadmin'
+
   const judulDaerah = sayaSendiri
     ? `${profile.nama || '-'} - ${profile.lokasi || '-'} / ${kodeDaerah(String(profile.lokasi || ''))}`
     : lokasiParam
@@ -287,6 +292,7 @@ function LaporanFeeContent() {
               key={blok.penjual.id}
               blok={blok}
               mode="harian"
+              tampilkanFeePlatform={tampilkanFeePlatform}
               onRinci={(baris) =>
                 router.push(
                   `/laporan-fee-rinci?${sayaSendiri ? 'saya=1&' : `lokasi=${encodeURIComponent(lokasiParam)}&`}` +
@@ -323,6 +329,7 @@ function LaporanFeeContent() {
               feeMax={blok.feeMax}
               feePlatformMin={hasil?.feePlatform.min || 0}
               feePlatformMax={hasil?.feePlatform.max || 0}
+              tampilkanFeePlatform={tampilkanFeePlatform}
               labelTotal="SUBTOTAL AGEN"
               onRinci={(tanggal) =>
                 router.push(

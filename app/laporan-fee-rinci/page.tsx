@@ -103,6 +103,12 @@ function LaporanFeeRinciContent() {
   if (error) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
   if (!penjual) return null
 
+  // FEE PLTFRM = pendapatan pemilik (rahasia). Laporan ini dibuka oleh agen
+  // (tombol RINCI di Laporan Fee) maupun petugas/admin daerah, jadi kolomnya
+  // hanya boleh tampil untuk Admin Utama / Superadmin. Agen & petugas cukup
+  // melihat FEE AGEN sesuai penjualannya (permintaan pemilik, 7 Des 2026).
+  const tampilkanFeePlatform = profile?.role === 'admin_utama' || profile?.role === 'superadmin'
+
   // Pisahkan uang CASH (tunai) & QRIS (non-tunai) per tiket.
   // Setiap tiket hanya mengisi salah satu kolom; tiket tanpa metode bayar
   // tetap dihitung di NET SALES tapi diberi tanda "*".
@@ -123,10 +129,20 @@ function LaporanFeeRinciContent() {
     <div className="print-container min-h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white">
       <style dangerouslySetInnerHTML={{ __html: `
         @media print {
-          @page { size: A4 portrait; margin: 12mm; }
+          /* PORTRAIT DIPAKSA. Ukuran ditulis sebagai lebar x tinggi eksplisit
+             (210mm x 297mm), bukan hanya nama "A4": Chrome memakai orientasi
+             terakhir dari dialog cetak kalau ukuran halaman tidak tegas, dan di
+             perangkat pemilik orientasi terakhir itu landscape — akibatnya
+             simpan PDF rincian keluar landscape (keluhan pada gambar ke-3).
+             Permintaan pemilik 7 Des 2026: rincian agen/petugas selalu portrait. */
+          @page { size: 210mm 297mm; margin: 12mm; }
           body { background: white; margin: 0; }
           .print-hidden { display: none !important; }
           tr { page-break-inside: avoid; }
+          /* Lembar layar memakai max-w-3xl (768px = 203mm) yang lebih lebar dari
+             area cetak portrait (186mm). Tanpa ini kolom NET SALES terpotong. */
+          .print-container > div { max-width: none !important; width: 100% !important; }
+          table { width: 100% !important; }
         }
       `}} />
 
@@ -174,7 +190,9 @@ function LaporanFeeRinciContent() {
                   <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-300">KODE TIKET</th>
                   <th colSpan={2} className="px-2 py-1 text-center border-r border-gray-300">PEMBAYARAN</th>
                   <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-200">FEE AGEN</th>
-                  <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-200">FEE PLTFRM</th>
+                  {tampilkanFeePlatform && (
+                    <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-200">FEE PLTFRM</th>
+                  )}
                   <th rowSpan={2} className="px-2 py-1.5 text-center">NET SALES</th>
                 </tr>
                 <tr className="bg-gray-50 text-gray-700 border-b-2 border-gray-300">
@@ -185,7 +203,7 @@ function LaporanFeeRinciContent() {
               <tbody>
                 {baris.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="px-2 py-6 text-center text-gray-500">Tidak ada penjualan pada jam ini.</td>
+                    <td colSpan={tampilkanFeePlatform ? 9 : 8} className="px-2 py-6 text-center text-gray-500">Tidak ada penjualan pada jam ini.</td>
                   </tr>
                 )}
                 {baris.map((item, idx) => (
@@ -201,7 +219,9 @@ function LaporanFeeRinciContent() {
                       {item.kelompok === 'qris' ? formatAngka(item.harga) : '-'}
                     </td>
                     <td className="px-2 py-1.5 text-right text-gray-700 whitespace-nowrap">{formatAngka(item.fee)}</td>
-                    <td className="px-2 py-1.5 text-right text-gray-700 whitespace-nowrap">{formatAngka(item.feePlatform)}</td>
+                    {tampilkanFeePlatform && (
+                      <td className="px-2 py-1.5 text-right text-gray-700 whitespace-nowrap">{formatAngka(item.feePlatform)}</td>
+                    )}
                     <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">
                       {formatAngka(item.net)}
                       {item.kelompok === 'lain' && <span className="text-red-600">*</span>}
@@ -215,7 +235,9 @@ function LaporanFeeRinciContent() {
                   <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(totalCash)}</td>
                   <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(totalQris)}</td>
                   <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(totalFee)}</td>
-                  <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(totalFeePlatform)}</td>
+                  {tampilkanFeePlatform && (
+                    <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(totalFeePlatform)}</td>
+                  )}
                   <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(totalNet)}</td>
                 </tr>
               </tbody>
