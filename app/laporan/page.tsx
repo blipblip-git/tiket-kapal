@@ -8,6 +8,7 @@ import { adalahKolektor } from '@/lib/kolektor'
 import { feePesananAda } from '@/lib/fee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { petaPenjualProfil, hitungBiayaBaris, netTampil } from '@/lib/laporanFee'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
 // formatAngka = angka tanpa "Rp" (satuan Rp ditulis sekali di pojok kanan atas).
 import { formatAngka } from '@/lib/periode'
@@ -86,6 +87,12 @@ function LaporanContent() {
   const view = searchParams.get('view')
   const lokasiParam = searchParams.get('lokasi')
   const tanggalParam = searchParams.get('tanggal')
+
+  // Saklar pemilik (Pusat Kontrol Website): saat dimatikan, kolom FEE PLTFRM
+  // disembunyikan walau yang membuka Superadmin/Admin Utama (mode presentasi).
+  // Dipanggil paling atas supaya urutan hook tetap sama di semua render
+  // (di bawah ada early-return loading/error).
+  const { feeTampil: saklarFeeTampil } = useSaklarPlatform()
 
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
@@ -657,7 +664,13 @@ function LaporanContent() {
   // Admin Utama / Superadmin; selain itu disembunyikan lewat kelas
   // .tanpa-fee-platform (lihat <style> di bawah) — agen/petugas cukup melihat
   // FEE AGEN sesuai penjualannya (permintaan pemilik, 7 Des 2026).
-  const bolehLihatFeePlatform = profile.role === 'admin_utama' || profile.role === 'superadmin'
+  //
+  // Ditambah SAKLAR PEMILIK (Pusat Kontrol Website): walau yang membuka Admin
+  // Utama, fee platform tetap disembunyikan saat saklar dimatikan (mode
+  // presentasi). NET ikut dihitung ulang lewat netTampil supaya penjumlahan di
+  // kertas tetap benar.
+  const bolehLihatFeePlatform =
+    (profile.role === 'admin_utama' || profile.role === 'superadmin') && saklarFeeTampil
 
   // KANAL RINCIAN yang sedang dibuka. Satu grup rincian selalu satu kanal,
   // karena nama penjualnya sudah dipisah saat data dikelompokkan (penjualan

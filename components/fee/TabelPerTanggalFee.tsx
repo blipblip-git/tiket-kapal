@@ -18,6 +18,7 @@
 import { angkaTarif } from '@/lib/fee'
 import { netTampil, type KelompokUang } from '@/lib/laporanFee'
 import { formatAngka, formatTanggalPendek } from '@/lib/periode'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import type { HitungPenumpang } from '@/lib/ringkasanPenumpang'
 import {
   dariHitung,
@@ -88,8 +89,12 @@ export default function TabelPerTanggalFee({
   labelTotal = 'TOTAL',
   onRinci,
   catatanTotal,
-  tampilkanFeePlatform = true
+  // izinRole = izin dari halaman pembungkus (Superadmin/Admin Utama). Hasil
+  // akhirnya dipotong lagi oleh SAKLAR PEMILIK di Pusat Kontrol Website.
+  tampilkanFeePlatform: izinRole = true
 }: Props) {
+  const { feeTampil: saklarFeeTampil } = useSaklarPlatform()
+  const tampilkanFeePlatform = izinRole && saklarFeeTampil
   const adaAksi = Boolean(onRinci)
 
   return (

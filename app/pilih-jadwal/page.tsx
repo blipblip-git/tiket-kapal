@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { fetchPublik } from '@/lib/publikFetch'
+import OnlineDitutup from '@/components/OnlineDitutup'
 import {
   beroperasiPada,
   gabungHariOperasi,
@@ -317,6 +318,9 @@ function PilihJadwalContent() {
 export default function PilihJadwalPage() {
   return (
     <Suspense fallback={<MemuatPenuh />}>
+      {/* Tirai penjualan online: tampil saat saklar "Koneksi Penjualan
+          Online" dimatikan di Pusat Kendali Lintasair. */}
+      <OnlineDitutup />
       <PilihJadwalContent />
     </Suspense>
   )

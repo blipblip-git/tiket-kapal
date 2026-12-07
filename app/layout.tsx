@@ -5,6 +5,7 @@ import SessionGuard from "@/components/SessionGuard";
 import PwaInstall from "@/components/PwaInstall";
 import DemoBadge from "@/components/DemoBadge";
 import PenandaAkun from "@/components/PenandaAkun";
+import PenjagaSaklarPlatform from "@/components/PenjagaSaklarPlatform";
 import { Suspense } from "react";
 
 const geistSans = Geist({
@@ -113,6 +114,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Penanda DEMO: hanya tampil di deployment demo (env DEMO_MODE), di
             semua halaman, dan hilang saat dicetak. */}
         <DemoBadge />
+        {/* Saklar tampilan pemilik (fee platform & koneksi penjualan online).
+            Tidak menampilkan apa pun; hanya mengatur kelas di <body>. */}
+        <PenjagaSaklarPlatform />
         <Suspense fallback={null}>
           <SessionGuard />
         </Suspense>

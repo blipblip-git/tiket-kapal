@@ -3,7 +3,10 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { supabase, type Profile } from '@/lib/supabase'
+import { labelSejak, simpanSaklarPlatform } from '@/lib/saklarPlatform'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import SaklarToggle from '@/components/SaklarToggle'
 
 // Pusat Kontrol = "mother file" untuk SEMUA kamar penyewa (khusus Superadmin).
 // Semua kartu di sini hanya mengubah tulisan/tampilan atau data global.
@@ -69,6 +72,20 @@ export default function PusatKontrolPage() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [error, setError] = useState('')
 
+  // Saklar tampilan Fee Platform (mode presentasi). Nilainya tersimpan di
+  // database, jadi berlaku untuk semua perangkat & semua domain sekaligus.
+  const { feeTampil, feeSejak, muat: saklarMuat } = useSaklarPlatform()
+  const [sibukSaklar, setSibukSaklar] = useState(false)
+  const [pesanSaklar, setPesanSaklar] = useState('')
+
+  async function ubahFeePlatform(nilai: boolean) {
+    setSibukSaklar(true)
+    setPesanSaklar('')
+    const hasil = await simpanSaklarPlatform({ feeTampil: nilai }, profile?.nama)
+    if (hasil.error) setPesanSaklar(hasil.error)
+    setSibukSaklar(false)
+  }
+
   useEffect(() => {
     async function cekSesi() {
       const { data: { user } } = await supabase.auth.getUser()
@@ -111,6 +128,34 @@ export default function PusatKontrolPage() {
           <button onClick={() => router.push('/dashboard-superadmin')} className="bg-gray-700 text-white px-4 py-2 rounded hover:bg-gray-600 text-sm font-medium">
             &larr; Kembali
           </button>
+        </div>
+
+        {/* SAKLAR TAMPILAN FEE PLATFORM
+            Dimatikan = kolom & laporan fee platform (fee offline/online milik
+            platform) hilang dari SEMUA laporan, layar maupun cetak/PDF.
+            Fee Agen tidak terpengaruh. Berlaku sejak saat diubah, tidak
+            mengubah data penjualan yang sudah tercatat. */}
+        <div className="mb-6">
+          <SaklarToggle
+            judul="Tampilkan Fee Platform di Semua Laporan"
+            ket="Matikan saat presentasi supaya fee milik platform tidak terlihat. Kolom FEE AGEN tetap tampil."
+            status={labelSejak(
+              feeSejak,
+              feeTampil,
+              'Fee platform ditampilkan',
+              'Fee platform disembunyikan'
+            )}
+            aktif={feeTampil}
+            sibuk={sibukSaklar || !saklarMuat}
+            labelAktif="TAMPIL"
+            labelMati="SEMBUNYI"
+            onUbah={ubahFeePlatform}
+          />
+          {pesanSaklar && (
+            <p className="mt-2 px-4 py-2 rounded-lg text-xs bg-red-900/50 text-red-300 border border-red-800">
+              {pesanSaklar}
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

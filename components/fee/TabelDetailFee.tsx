@@ -15,6 +15,7 @@ import { Fragment } from 'react'
 import { netTampil, type BarisFee, type BlokFee, type KelompokUang } from '@/lib/laporanFee'
 import { labelTarif } from '@/lib/fee'
 import { formatAngka, formatTanggalPendek } from '@/lib/periode'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import {
   dariHitung,
   KepalaGrupPenumpang,
@@ -50,7 +51,17 @@ function pecahMetode(baris: BarisFee): SubBaris[] {
   return sub
 }
 
-export default function TabelDetailFee({ blok, mode, onRinci, tampilkanFeePlatform = true }: Props) {
+export default function TabelDetailFee({
+  blok,
+  mode,
+  onRinci,
+  // izinRole = izin dari halaman pembungkus (Superadmin/Admin Utama). Hasil
+  // akhirnya dipotong lagi oleh SAKLAR PEMILIK di Pusat Kontrol Website, supaya
+  // mode presentasi langsung menyembunyikan fee platform di semua laporan.
+  tampilkanFeePlatform: izinRole = true
+}: Props) {
+  const { feeTampil: saklarFeeTampil } = useSaklarPlatform()
+  const tampilkanFeePlatform = izinRole && saklarFeeTampil
   const adaAksi = Boolean(onRinci)
   const adaLain = blok.lain.tiket > 0
 

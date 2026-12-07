@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { fetchPublik } from '@/lib/publikFetch'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
+import OnlineDitutup from '@/components/OnlineDitutup'
 import { keJudul } from '@/lib/teks'
 import { bersihkanNik } from '@/lib/nik'
 import { SCAN_KTP_AKTIF } from '@/lib/fiturKtp'
@@ -932,6 +933,9 @@ function FormContent() {
 export default function FormPage() {
   return (
     <Suspense fallback={<LayarMemuat teks="Menyiapkan form penumpang..." />}>
+      {/* Tirai penjualan online: tampil saat saklar "Koneksi Penjualan
+          Online" dimatikan di Pusat Kendali Lintasair. */}
+      <OnlineDitutup />
       <FormContent />
     </Suspense>
   )

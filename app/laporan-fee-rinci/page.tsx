@@ -9,6 +9,7 @@ import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/su
 import { muatRincianFee, netTampil, type PenjualFee, type RincianFee } from '@/lib/laporanFee'
 import { kodeUntukLokasi, petaKodeKota, feeProfil, labelTarif, labelKelompok } from '@/lib/fee'
 import { formatAngka, formatTanggalPendek } from '@/lib/periode'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import { kosongPenumpang, kategoriBaris } from '@/lib/ringkasanPenumpang'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
@@ -29,6 +30,12 @@ function LaporanFeeRinciContent() {
   const jamParam = searchParams.get('jam') || ''
   const kapalParam = searchParams.get('kapal') || ''
   const sayaParam = searchParams.get('saya') === '1'
+
+  // Saklar pemilik (Pusat Kontrol Website): saat dimatikan, kolom FEE PLTFRM
+  // disembunyikan walau yang membuka Superadmin/Admin Utama (mode presentasi).
+  // Dipanggil paling atas supaya urutan hook tetap sama di semua render
+  // (di bawah ada early-return loading/error).
+  const { feeTampil: saklarFeeTampil } = useSaklarPlatform()
 
   const [profile, setProfile] = useState<Profile | null>(null)
   const [penjual, setPenjual] = useState<PenjualFee | null>(null)
@@ -120,7 +127,9 @@ function LaporanFeeRinciContent() {
   // (tombol RINCI di Laporan Fee) maupun petugas/admin daerah, jadi kolomnya
   // hanya boleh tampil untuk Admin Utama / Superadmin. Agen & petugas cukup
   // melihat FEE AGEN sesuai penjualannya (permintaan pemilik, 7 Des 2026).
-  const tampilkanFeePlatform = profile?.role === 'admin_utama' || profile?.role === 'superadmin'
+  // Ditambah SAKLAR PEMILIK (Pusat Kontrol Website) untuk mode presentasi.
+  const tampilkanFeePlatform =
+    (profile.role === 'admin_utama' || profile.role === 'superadmin') && saklarFeeTampil
 
   // Pisahkan uang CASH (tunai) & QRIS (non-tunai) per tiket.
   // Setiap tiket hanya mengisi salah satu kolom; tiket tanpa metode bayar

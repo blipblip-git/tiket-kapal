@@ -14,6 +14,7 @@ import { muatLaporanFeePlatform, type HasilLaporanPlatform } from '@/lib/laporan
 import { bulanSekarang, formatAngka, formatTanggalPendek, labelBulan } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak from '@/components/JudulCetak'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 
 function tanggalHariIni(): string {
   const now = new Date()
@@ -33,6 +34,11 @@ function LaporanFeePlatformContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [hasil, setHasil] = useState<HasilLaporanPlatform | null>(null)
+
+  // Saklar pemilik: dimatikan = seluruh laporan ini disembunyikan.
+  // Dipanggil paling atas supaya urutan hook tetap sama di semua render
+  // (di bawah ada early-return error/loading).
+  const { feeTampil: saklarFeeTampil } = useSaklarPlatform()
 
   useEffect(() => {
     async function init() {
@@ -86,6 +92,27 @@ function LaporanFeePlatformContent() {
   if (error) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
   if (loading && !hasil) return <MemuatPenuh />
   if (!profile) return null
+
+  // SAKLAR PEMILIK (Pusat Kontrol Website): saat "Fee Platform" dimatikan
+  // (mode presentasi), laporan fee platform tidak ditampilkan sama sekali —
+  // bukan cuma kolomnya yang disembunyikan — supaya angka milik platform tidak
+  // ikut terbaca dari tautan langsung.
+  if (!saklarFeeTampil) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white rounded-xl shadow-sm border border-gray-200 p-6 text-center">
+          <div className="text-4xl mb-3">🔒</div>
+          <h1 className="text-base font-bold text-gray-900 mb-2">
+            Laporan Fee Platform Sedang Disembunyikan
+          </h1>
+          <p className="text-sm text-gray-600 leading-relaxed">
+            Saklar <b>Fee Platform</b> sedang dimatikan dari Pusat Kontrol Website. Nyalakan
+            kembali saklar tersebut kalau laporan ini memang perlu dibuka.
+          </p>
+        </div>
+      </div>
+    )
+  }
 
   const judulKanal = kanal === 'online' ? 'Online' : 'Offline'
   const periodeLabel = mode === 'harian' ? formatTanggalPendek(tanggalAktif) : labelBulan(bulanAktif)

@@ -177,3 +177,21 @@ body {
     border-color: #ea580c;
   }
 }
+
+/* 6. SAKLAR TAMPILAN FEE PLATFORM (mode presentasi milik pemilik)
+   Kelas `tanpa-fee-platform` dipasang di <body> oleh
+   components/PenjagaSaklarPlatform.tsx saat saklar `fee_platform_tampil`
+   dimatikan (lihat lib/saklarPlatform.ts). Selama kelas itu ada, SEMUA kolom
+   fee milik platform disembunyikan — di layar maupun saat dicetak/PDF:
+
+   - .kolom-pltfrm          : sel yang ditandai manual (mis. app/laporan)
+   - .kolom-pltfrm-otomatis : sel yang ditandai otomatis oleh
+                              lib/sembunyiKolomFee.ts di laporan lain
+
+   Kolom FEE AGEN tidak ikut disembunyikan: itu fee penjual (agen), bagian
+   dari penawaran penjualan offline, bukan pendapatan platform. */
+.tanpa-fee-platform .kolom-pltfrm,
+.tanpa-fee-platform .kolom-pltfrm-otomatis {
+  display: none !important;
+}
+

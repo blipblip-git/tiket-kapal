@@ -18,6 +18,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import {
   gabungKelompok,
   kelompokUangKosong,
@@ -83,6 +84,12 @@ function LaporanFeeContent() {
   const bulanParam = searchParams.get('bulan') || ''
   const modeParam = searchParams.get('mode') === 'bulanan' ? 'bulanan' : 'harian'
   const sayaParam = searchParams.get('saya') === '1'
+
+  // Saklar pemilik (Pusat Kontrol Website): saat dimatikan, kolom FEE PLTFRM
+  // disembunyikan walau yang membuka Superadmin/Admin Utama (mode presentasi).
+  // Dipanggil paling atas supaya urutan hook tetap sama di semua render
+  // (di bawah ada early-return loading/error).
+  const { feeTampil: saklarFeeTampil } = useSaklarPlatform()
 
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
@@ -165,8 +172,10 @@ function LaporanFeeContent() {
 
   // FEE PLTFRM = pendapatan pemilik (rahasia). Hanya Admin Utama/Superadmin
   // yang boleh melihatnya; laporan agen (termasuk saat admin membuka ?saya=1)
-  // cukup menampilkan FEE AGEN sesuai penjualannya.
-  const tampilkanFeePlatform = profile.role === 'admin_utama' || profile.role === 'superadmin'
+  // cukup menampilkan FEE AGEN sesuai penjualannya. Ditambah SAKLAR PEMILIK
+  // (Pusat Kontrol Website) untuk mode presentasi.
+  const tampilkanFeePlatform =
+    (profile.role === 'admin_utama' || profile.role === 'superadmin') && saklarFeeTampil
 
   const judulDaerah = sayaSendiri
     ? `${profile.nama || '-'} - ${profile.lokasi || '-'} / ${kodeDaerah(String(profile.lokasi || ''))}`

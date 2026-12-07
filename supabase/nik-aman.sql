@@ -40,9 +40,11 @@ revoke all on table public.pesanan_nik from anon, authenticated;
 
 -- ============================================================
 -- 2. Fungsi penyamar NIK
---    layar  : 1234XXXXXXXX9012  (4 depan & 4 belakang -> semua tampilan layar)
---    cetak  : 1234XXXX9012XXXX  (manifest Syahbandar: kelompok ke-2 & ke-4)
---    publik : XXXXXXXXXXXX9012  (hanya 4 terakhir, untuk e-tiket pembeli)
+--    layar  : 1234XXXX5678XXXX  (4 digit awal & 4 digit tengah -> semua tampilan)
+--    cetak  : 1234XXXX5678XXXX  (manifest Syahbandar: format yang sama)
+--    publik : XXXXXXXXXXXX5678  (hanya 4 terakhir, untuk e-tiket pembeli)
+--    CATATAN: format 4-4-4-4 ini permintaan pemilik (8 Des 2026), menggantikan
+--    format lama 1234XXXXXXXX5678. Data tersimpan lama tetap dibaca apa adanya.
 -- ============================================================
 create or replace function public.mask_nik(p_nik text, p_mode text default 'layar')
 returns text
@@ -62,7 +64,15 @@ begin
 
   -- Sudah tersamar sebelumnya (mengandung * atau X): JANGAN menambah informasi.
   if v ~ '[*Xx]' then
-    -- Sudah model layar (1234XXXXXXXX9012): boleh dipakai apa adanya.
+    -- Format sekarang (1234XXXX5678XXXX): boleh dipakai apa adanya.
+    if v ~ '^[0-9]{4}[*Xx]{4}[0-9]{4}[*Xx]{4}$' then
+      if m = 'publik' then
+        return repeat('X', 12) || right(d, 4);
+      end if;
+      return v;
+    end if;
+    -- Format lama layar (1234XXXXXXXX5678): dibiarkan apa adanya supaya data
+    -- tersimpan lama tidak berubah saat ditampilkan.
     if v ~ '^[0-9]{4}[*Xx]{8}[0-9]{4}$' then
       if m = 'publik' then
         return repeat('X', 12) || right(d, 4);
@@ -79,7 +89,8 @@ begin
     elsif m = 'publik' then
       return repeat('X', 12) || right(d, 4);
     else
-      return substr(d, 1, 4) || repeat('X', 8) || substr(d, 13, 4);
+      -- layar: 1234XXXX5678XXXX (sama dengan cetak sejak 8 Des 2026)
+      return substr(d, 1, 4) || 'XXXX' || substr(d, 9, 4) || 'XXXX';
     end if;
   end if;
 
@@ -89,7 +100,7 @@ end;
 $$;
 
 comment on function public.mask_nik(text, text) is
-  'Menyamarkan NIK: layar 1234XXXXXXXX9012, cetak 1234XXXX9012XXXX, publik XXXXXXXXXXXX9012. Nilai yang sudah tersamar tidak ditambah informasinya.';
+  'Menyamarkan NIK: layar & cetak 1234XXXX5678XXXX, publik XXXXXXXXXXXX5678. Nilai yang sudah tersamar (termasuk format lama 1234XXXXXXXX5678) tidak ditambah informasinya.';
 
 -- ============================================================
 -- 3. Satu-satunya jalan menulis NIK utuh

@@ -14,6 +14,7 @@ import { sudahBerangkat } from '@/lib/hariIni'
 import { varianNomorHp } from '@/lib/nomorHp'
 import { keJudul } from '@/lib/teks'
 import { maskNikLayar } from '@/lib/nik'
+import { muatSaklarPlatform } from '@/lib/saklarPlatform'
 
 const BATAS = 20
 const JENDELA = 10 * 60 * 1000
@@ -55,6 +56,22 @@ const kodeAcak = (awalan: string) => {
 export async function POST(request: Request) {
   const tolakAsal = asalDiizinkan(request)
   if (tolakAsal) return tolakAsal
+
+  // SAKLAR ONLINE (Pusat Kendali Lintasair). Pemilik boleh memutus penjualan
+  // online kapan saja; server adalah penjaga utama, jadi pesanan baru ditolak
+  // walau halaman pembeli dilewati (tautan langsung / panggilan API).
+  // `true` = selalu baca ulang database, bukan cache, supaya perubahan saklar
+  // langsung terasa tanpa menunggu proses server didaur ulang.
+  const saklar = await muatSaklarPlatform(true)
+  if (!saklar.onlineAktif) {
+    return NextResponse.json(
+      {
+        error:
+          'Penjualan tiket online sedang ditutup sementara. Silakan beli tiket di loket pelabuhan atau agen resmi terdekat.',
+      },
+      { status: 403 }
+    )
+  }
 
   const admin = buatClientAdmin()
   if (!admin) return pesanServiceKeyKosong()
