@@ -4,6 +4,7 @@ import "./globals.css";
 import SessionGuard from "@/components/SessionGuard";
 import PwaInstall from "@/components/PwaInstall";
 import DemoBadge from "@/components/DemoBadge";
+import PenandaAkun from "@/components/PenandaAkun";
 import { Suspense } from "react";
 
 const geistSans = Geist({
@@ -114,6 +115,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <DemoBadge />
         <Suspense fallback={null}>
           <SessionGuard />
+        </Suspense>
+        {/* Identitas akun yang sedang login (ADMINUTAMA / AGEN / PETUGAS) di
+            PALING ATAS setiap halaman staf, ikut tercetak saat 🖨️ Cetak. */}
+        <Suspense fallback={null}>
+          <PenandaAkun />
         </Suspense>
         {children}
         {/* Tombol "Pasang Aplikasi" (muncul hanya kalau browser mendukung). */}

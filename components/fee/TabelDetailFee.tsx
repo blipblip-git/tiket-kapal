@@ -169,9 +169,19 @@ export default function TabelDetailFee({ blok, mode, onRinci, tampilkanFeePlatfo
               )
             })}
             <tr className="border-t-2 border-red-100 bg-red-50/50">
-              <td colSpan={10} className="px-2 py-1.5 text-left font-bold text-gray-900 uppercase">
+              {/* SUBTOTAL AGEN sekarang memuat JUMLAH PENUMPANG di kolom
+                  DEWASA/ANAK (dulu kolomnya dibiarkan kosong sehingga subtotal
+                  agen tidak memperlihatkan berapa orang yang dijual —
+                  permintaan pemilik, 7 Des 2026). Kolom METODE tetap satu sel
+                  kosong supaya posisi kolom uang tidak bergeser. */}
+              <td colSpan={3} className="px-2 py-1.5 text-left font-bold text-gray-900 uppercase">
                 Subtotal Agen
               </td>
+              <SelPenumpang
+                angka={dariHitung(blok.penumpang)}
+                kelas="px-2 py-1.5 text-center font-bold"
+              />
+              <td className="px-2 py-1.5" />
               <td className="px-2 py-1.5 text-right font-bold text-gray-900">{blok.tiket}</td>
               <td className="px-2 py-1.5 text-right font-bold text-gray-900">{formatAngka(blok.penjualan)}</td>
               <td className="px-2 py-1.5 text-right font-bold text-red-700">{formatAngka(blok.total)}</td>

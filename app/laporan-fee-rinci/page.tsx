@@ -9,9 +9,16 @@ import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/su
 import { muatRincianFee, netTampil, type PenjualFee, type RincianFee } from '@/lib/laporanFee'
 import { kodeUntukLokasi, petaKodeKota, feeProfil, labelTarif, labelKelompok } from '@/lib/fee'
 import { formatAngka, formatTanggalPendek } from '@/lib/periode'
-import { kosongPenumpang } from '@/lib/ringkasanPenumpang'
+import { kosongPenumpang, kategoriBaris } from '@/lib/ringkasanPenumpang'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
+import {
+  dariHitung,
+  KepalaGrupPenumpang,
+  KepalaSubPenumpang,
+  SelPenumpang,
+  type AngkaPenumpang
+} from '@/components/KolomPenumpang'
 
 function LaporanFeeRinciContent() {
   const router = useRouter()
@@ -133,6 +140,25 @@ function LaporanFeeRinciContent() {
   const feeMax = baris.length > 0 ? Math.max(...baris.map((b) => b.fee)) : penjual.fee
   const adaTanpaMetode = baris.some((b) => b.kelompok === 'lain')
 
+  // Komposisi penumpang PER TIKET (permintaan pemilik, 7 Des 2026): kolom
+  // DEWASA (L | P | T) lalu ANAK (> 3Th | < 3Th | T). Satu baris = satu tiket
+  // berbayar, jadi anak < 3 th selalu 0 (bayi gratis tidak punya baris uang).
+  // Memakai kategoriBaris supaya aturan ANK-/L/P sama dengan laporan lain.
+  const angkaBaris = (b: RincianFee): AngkaPenumpang => {
+    const kategori = kategoriBaris({
+      jenis_kelamin: b.jenis_kelamin,
+      is_anak: b.is_anak,
+      kode_tiket: b.kode_tiket
+    })
+    if (kategori === 'anak') {
+      return { dewasaL: 0, dewasaP: 0, dewasaT: 0, anak: 1, bayi: 0 }
+    }
+    const jk = String(b.jenis_kelamin || '').trim().toUpperCase()
+    return { dewasaL: jk === 'P' ? 0 : 1, dewasaP: jk === 'P' ? 1 : 0, dewasaT: 1, anak: 0, bayi: 0 }
+  }
+  // Baris TOTAL memakai penghitung resmi (termasuk bayi gratis kalau ada).
+  const angkaTotal = dariHitung(penumpang)
+
   return (
     <div className="print-container min-h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white">
       <style dangerouslySetInnerHTML={{ __html: `
@@ -203,6 +229,9 @@ function LaporanFeeRinciContent() {
                   <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-200">NAMA</th>
                   <th rowSpan={2} className="px-2 py-1.5 text-center w-12 border-r border-gray-200">KRS</th>
                   <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-300">KODE TIKET</th>
+                  {/* Komposisi penumpang per tiket (format terbaru pemilik):
+                      DEWASA (L | P | T) lalu ANAK (> 3Th | < 3Th | T). */}
+                  <KepalaGrupPenumpang kelas="px-2 py-1 text-center border-r border-b border-gray-300 whitespace-nowrap" />
                   <th colSpan={2} className="px-2 py-1 text-center border-r border-gray-300">PEMBAYARAN</th>
                   <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-200">FEE AGEN</th>
                   {tampilkanFeePlatform && (
@@ -211,6 +240,7 @@ function LaporanFeeRinciContent() {
                   <th rowSpan={2} className="px-2 py-1.5 text-center">NET SALES</th>
                 </tr>
                 <tr className="bg-gray-50 text-gray-700 border-b-2 border-gray-300">
+                  <KepalaSubPenumpang kelas="px-2 py-1 text-center border-r border-gray-200 whitespace-nowrap" />
                   <th className="px-2 py-1 text-center border-r border-gray-200">CASH</th>
                   <th className="px-2 py-1 text-center">QRIS</th>
                 </tr>
@@ -218,7 +248,7 @@ function LaporanFeeRinciContent() {
               <tbody>
                 {baris.length === 0 && (
                   <tr>
-                    <td colSpan={tampilkanFeePlatform ? 9 : 8} className="px-2 py-6 text-center text-gray-500">Tidak ada penjualan pada jam ini.</td>
+                    <td colSpan={tampilkanFeePlatform ? 15 : 14} className="px-2 py-6 text-center text-gray-500">Tidak ada penjualan pada jam ini.</td>
                   </tr>
                 )}
                 {baris.map((item, idx) => (
@@ -227,6 +257,7 @@ function LaporanFeeRinciContent() {
                     <td className="px-2 py-1.5 text-left text-gray-900">{item.nama_penumpang}</td>
                     <td className="px-2 py-1.5 text-center text-gray-900">{item.kursi}</td>
                     <td className="px-2 py-1.5 text-left text-gray-600 font-mono text-[9px] md:text-xs">{item.kode_tiket}</td>
+                    <SelPenumpang angka={angkaBaris(item)} kelas="px-2 py-1.5 text-center" />
                     <td className="px-2 py-1.5 text-right text-gray-900">
                       {item.kelompok === 'cash' ? formatAngka(item.harga) : '-'}
                     </td>
@@ -247,6 +278,7 @@ function LaporanFeeRinciContent() {
                   <td colSpan={2} className="px-2 py-1.5 text-left font-bold text-gray-900">Total</td>
                   <td className="px-2 py-1.5 text-center font-bold text-gray-900">{totalTiket}</td>
                   <td className="px-2 py-1.5 text-left text-[9px] md:text-xs text-gray-600">{labelKelompok('cash')} + {labelKelompok('qris')}</td>
+                  <SelPenumpang angka={angkaTotal} kelas="px-2 py-1.5 text-center font-bold" />
                   <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(totalCash)}</td>
                   <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(totalQris)}</td>
                   <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(totalFee)}</td>

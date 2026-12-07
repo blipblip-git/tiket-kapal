@@ -19,6 +19,7 @@ import {
 import { daftarTanggalBulan, parseBulan } from './periode'
 import { petaFeePenyewa, type FeePenyewaProfil } from './feePenyewa'
 import {
+  kategoriBaris,
   kosongPenumpang,
   tambahBaris,
   tambahPenumpang,
@@ -888,6 +889,10 @@ export type RincianFee = {
   feeOnline: number
   /** NET = harga − fee − feePlatform − feeOnline. */
   net: number
+  /** 'L' / 'P' dari form penjualan (kosong untuk data lama). */
+  jenis_kelamin: string | null
+  /** true = ANAK (> 3 th): bayar penuh, kursi sendiri (kode ANK-). */
+  is_anak: boolean
 }
 
 export async function muatRincianFee(opts: {
@@ -952,6 +957,11 @@ export async function muatRincianFee(opts: {
     const feePlatform = snapshotPlatform > 0 ? snapshotPlatform : tarifPenyewa?.offline || 0
     const fee = snapshot > 0 ? Math.round(snapshot) : penjual.fee
 
+    // Kategori penumpang per tiket (untuk kolom DEWASA/ANAK di rincian).
+    // Bayi tidak pernah sampai di sini (baris balita dilewati di atas), jadi
+    // cukup dewasa (L/P) atau anak > 3 th.
+    const isAnak = kategoriBaris(item) === 'anak'
+
     baris.push({
       id: item.id,
       nama_penumpang: item.nama_penumpang,
@@ -963,7 +973,9 @@ export async function muatRincianFee(opts: {
       fee,
       feePlatform,
       feeOnline: 0,
-      net: harga - fee - feePlatform
+      net: harga - fee - feePlatform,
+      jenis_kelamin: item.jenis_kelamin || null,
+      is_anak: isAnak
     })
   })
 

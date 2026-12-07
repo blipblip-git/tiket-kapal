@@ -9,8 +9,21 @@
 //
 // Dipakai app/laporan-fee-daerah (rekap semua daerah). Opsional: kolom AKSI
 // berisi tombol RINCI per baris (tidak ikut tercetak).
+//
+// Komposisi penumpang (format terbaru pemilik, 7 Des 2026) ditulis SESUDAH
+// kolom AGEN / FEE per tiket: DEWASA (L | P | T) lalu ANAK (> 3Th | < 3Th | T).
+// Dulu rekap fee daerah sama sekali tidak punya kolom penumpang, sehingga
+// jumlah orang per daerah tidak pernah terlihat di laporan fee
+// (lihat components/KolomPenumpang.tsx).
 import { angkaTarif } from '@/lib/fee'
 import { formatAngka } from '@/lib/periode'
+import { kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
+import {
+  dariHitung,
+  KepalaGrupPenumpang,
+  KepalaSubPenumpang,
+  SelPenumpang
+} from '@/components/KolomPenumpang'
 
 /** Satu baris rekap (agen atau daerah). */
 export type BarisRekapFee = {
@@ -33,6 +46,8 @@ export type BarisRekapFee = {
   feeOnline: number
   /** NET = penjualan − fee − feePlatform − feeOnline. */
   bersih: number
+  /** Komposisi penumpang baris ini (dipakai bila tampilPenumpang). */
+  penumpang?: HitungPenumpang
 }
 
 type Total = {
@@ -44,6 +59,8 @@ type Total = {
   feePlatform: number
   feeOnline: number
   bersih: number
+  /** Komposisi penumpang seluruh baris (dipakai bila tampilPenumpang). */
+  penumpang?: HitungPenumpang
 }
 
 type Props = {
@@ -64,6 +81,11 @@ type Props = {
   feeOnlineMax?: number
   /** true = tampilkan kolom FEE ONLINE (laporan lintas kanal). */
   tampilOnline?: boolean
+  /**
+   * true = tampilkan 6 kolom komposisi penumpang (DEWASA L/P/T + ANAK
+   * > 3Th/< 3Th/T) sesudah kolom AGEN. Dipakai Rekap Fee Semua Daerah.
+   */
+  tampilPenumpang?: boolean
   baris: BarisRekapFee[]
   total: Total
   /** Label baris total di bawah tabel, mis. "TOTAL SEMUA AGEN". */
@@ -88,6 +110,7 @@ export default function TabelRekapFee({
   feeOnlineMin = 0,
   feeOnlineMax = 0,
   tampilOnline = false,
+  tampilPenumpang = false,
   baris,
   total,
   labelTotal,
@@ -111,6 +134,9 @@ export default function TabelRekapFee({
               <th rowSpan={2} className="px-2 py-1.5 text-center w-8 border-r border-gray-200">NO</th>
               <th rowSpan={2} className="px-2 py-1.5 text-center border-r border-gray-200">{labelBaris}</th>
               <th rowSpan={2} className="px-2 py-1.5 text-right border-r border-gray-300">{labelKolom3}</th>
+              {tampilPenumpang && (
+                <KepalaGrupPenumpang kelas="px-2 py-1 text-center border-r border-b border-gray-300 whitespace-nowrap" />
+              )}
               <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">CASH</th>
               <th colSpan={2} className="px-2 py-1 text-center border-r border-b border-gray-300">QRIS</th>
               <th colSpan={kolomFee} className="px-2 py-1 text-center border-r border-b border-gray-300">POTONGAN FEE</th>
@@ -121,6 +147,9 @@ export default function TabelRekapFee({
               {adaAksi && <th rowSpan={2} className="px-2 py-1.5 text-center print-hidden">AKSI</th>}
             </tr>
             <tr className="bg-gray-50 text-gray-700 border-b-2 border-gray-300">
+              {tampilPenumpang && (
+                <KepalaSubPenumpang kelas="px-2 py-1 text-center border-r border-gray-200 whitespace-nowrap" />
+              )}
               <th className="px-2 py-1 text-right border-r border-gray-200">TIKET</th>
               <th className="px-2 py-1 text-right border-r border-gray-300">SALES</th>
               <th className="px-2 py-1 text-right border-r border-gray-200">TIKET</th>
@@ -154,6 +183,12 @@ export default function TabelRekapFee({
                   {b.kode ? <span className="text-[9px] md:text-[11px] text-gray-500"> / {b.kode}</span> : null}
                 </td>
                 <td className="px-2 py-1.5 text-right text-gray-700">{b.kolom3}</td>
+                {tampilPenumpang && (
+                  <SelPenumpang
+                    angka={dariHitung(b.penumpang || kosongPenumpang())}
+                    kelas="px-2 py-1.5 text-center"
+                  />
+                )}
                 <td className="px-2 py-1.5 text-right text-gray-900">{b.tiketCash || '-'}</td>
                 <td className="px-2 py-1.5 text-right text-gray-900 whitespace-nowrap">
                   {b.tiketCash > 0 ? formatAngka(b.nilaiCash) : '-'}
@@ -183,6 +218,12 @@ export default function TabelRekapFee({
             <tr className="border-t-2 border-gray-300 bg-gray-50">
               <td colSpan={2} className="px-2 py-1.5 text-left font-bold text-gray-900">{labelTotal}</td>
               <td className="px-2 py-1.5 text-left text-[9px] md:text-xs text-gray-600">{catatanTotal}</td>
+              {tampilPenumpang && (
+                <SelPenumpang
+                  angka={dariHitung(total.penumpang || kosongPenumpang())}
+                  kelas="px-2 py-1.5 text-center"
+                />
+              )}
               <td className="px-2 py-1.5 text-right font-bold text-gray-900">{total.tiketCash}</td>
               <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(total.nilaiCash)}</td>
               <td className="px-2 py-1.5 text-right font-bold text-gray-900">{total.tiketQris}</td>

@@ -24,6 +24,8 @@ import {
 import MemuatPenuh from '@/components/MemuatPenuh'
 import TabelRekapFee, { type BarisRekapFee } from '@/components/fee/TabelRekapFee'
 import TabelPerTanggalFee from '@/components/fee/TabelPerTanggalFee'
+import RingkasanPenumpang from '@/components/RingkasanPenumpang'
+import { kosongPenumpang } from '@/lib/ringkasanPenumpang'
 
 function tanggalHariIni(): string {
   const now = new Date()
@@ -113,7 +115,8 @@ function LaporanFeeDaerahContent() {
     fee: d.feeAgen,
     feePlatform: d.feePlatform,
     feeOnline: d.feeOnline,
-    bersih: d.net
+    bersih: d.net,
+    penumpang: d.penumpang
   }))
 
   return (
@@ -132,10 +135,20 @@ function LaporanFeeDaerahContent() {
             Satuan uang TIDAK ditulis di sini: kepala tabel (TabelRekapFee) sudah
             mencetaknya, jadi kalau diulang hasil PDF-nya dobel. */}
         <div className="hidden print:block mb-2 border-b-2 border-gray-800 pb-1">
-          <p className="text-sm font-bold text-gray-900">Rekap Fee Semua Daerah</p>
-          <p className="text-[11px] text-gray-700">
-            {mode === 'harian' ? formatTanggalPendek(tanggalAktif) : labelBulan(bulanAktif)}
-          </p>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-bold text-gray-900">Rekap Fee Semua Daerah</p>
+              <p className="text-[11px] text-gray-700">
+                {mode === 'harian' ? formatTanggalPendek(tanggalAktif) : labelBulan(bulanAktif)}
+              </p>
+            </div>
+            {/* Kotak TOTAL PENUMPANG di sisi KANAN kepala cetakan, susunan sama
+                dengan laporan penjualan lain (permintaan pemilik, 7 Des 2026). */}
+            <RingkasanPenumpang
+              hitung={hasil?.penumpang || kosongPenumpang()}
+              className="shrink-0"
+            />
+          </div>
         </div>
         <div className="flex justify-between items-start gap-2 mb-3 bg-white p-3 rounded shadow-sm border border-gray-200 print-hidden">
           <div>
@@ -146,6 +159,12 @@ function LaporanFeeDaerahContent() {
             </p>
           </div>
           <div className="flex flex-col items-end gap-1 flex-shrink-0">
+            {/* Kotak TOTAL PENUMPANG juga tampil di layar (bukan hanya cetakan)
+                supaya rekap daerah langsung memperlihatkan jumlah orang. */}
+            <RingkasanPenumpang
+              hitung={hasil?.penumpang || kosongPenumpang()}
+              className="shrink-0"
+            />
             <div className="flex gap-2">
               <button
                 onClick={() => setTimeout(() => window.print(), 100)}
@@ -267,6 +286,7 @@ function LaporanFeeDaerahContent() {
             feePlatformMin={hasil?.feePlatformTarif.min || 0}
             feePlatformMax={hasil?.feePlatformTarif.max || 0}
             baris={barisTabel}
+            tampilPenumpang
             total={{
               tiketCash: hasil?.cash.tiket || 0,
               nilaiCash: hasil?.cash.penjualan || 0,
@@ -275,7 +295,8 @@ function LaporanFeeDaerahContent() {
               fee: totalFee,
               feePlatform: totalFeePlatform,
               feeOnline: totalFeeOnline,
-              bersih: totalBersih
+              bersih: totalBersih,
+              penumpang: hasil?.penumpang || kosongPenumpang()
             }}
             labelTotal="TOTAL SEMUA DAERAH"
             catatanTotal={`${hasil?.agen || 0} agen`}
