@@ -658,11 +658,14 @@ function ScanContent() {
           <p className="text-[10px] text-blue-700 bg-blue-50 rounded px-2 py-1 mt-1">
             Jendela scan: {labelBatasBoarding(batasBoarding)} (maksimal {TUTUP_SESUDAH_MENIT_MAKS} menit sesudah berangkat).
           </p>
-          <p className={`text-[10px] mt-1 rounded px-2 py-1 ${kodeTerakhirAlat ? 'bg-green-50 text-green-700' : 'bg-gray-50 text-gray-500'}`}>
+          {/* Baris ini BUKTI ALAT, bukan hasil boarding. Warnanya sengaja netral
+              (bukan hijau) supaya petugas tidak mengira tiket sudah tercatat
+              boarding hanya karena alatnya berhasil mengirim kode. */}
+          <p className={`text-[10px] mt-1 rounded px-2 py-1 ${kodeTerakhirAlat ? 'bg-gray-100 text-gray-700' : 'bg-gray-50 text-gray-500'}`}>
             {kodeTerakhirAlat ? (
               <>
-                ✓ Alat terkirim ke halaman: <b className="font-mono">{kodeTerakhirAlat}</b> ({kodeTerakhirAlat.length} karakter)
-                pukul {jamTerakhirAlat}
+                <b>Kode dari alat diterima:</b> <b className="font-mono">{kodeTerakhirAlat}</b> ({kodeTerakhirAlat.length} karakter)
+                pukul {jamTerakhirAlat}. Ini <b>bukti alatnya jalan</b>, <b>bukan</b> hasil boarding — hasil boarding ada di kotak hasil.
               </>
             ) : (
               <>Menunggu kode dari alat. Kalau sudah menembak tapi tulisan ini tetap begini, berarti HP belum menerima ketikan
