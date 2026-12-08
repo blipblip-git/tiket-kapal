@@ -7,9 +7,24 @@ import { Html5Qrcode } from 'html5-qrcode'
 import { formatJam } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
+/** Satu baris tiket yang dibaca saat boarding (kolom yang dipilih di prosesScan). */
+type PesananScan = {
+  id: string
+  nama_penumpang: string | null
+  nik: string | null
+  kode_tiket: string
+  status: string | null
+  status_boarding: string | null
+  jadwal_id: string
+  kursi_id: string | null
+  is_balita: boolean | null
+  induk_id: string | null
+  jadwal?: { tanggal: string; jam_berangkat: string; rute_asal: string; rute_tujuan: string } | null
+}
+
 type HasilScan = {
   status: 'valid' | 'sudah_boarding' | 'tidak_valid' | 'terlalu_awal' | 'terlambat' | 'salah_rute'
-  pesanan?: any
+  pesanan?: PesananScan
   nomor_kursi?: string
   balita?: { id: string; nama_penumpang: string; status_boarding: string | null }[]
   pesan: string
@@ -26,6 +41,25 @@ function ScanContent() {
   const scannerRef = useRef<Html5Qrcode | null>(null)
   const [scannerAktif, setScannerAktif] = useState(false)
   const isProcessingRef = useRef(false)
+
+  // ---- ALAT SCANNER FISIK (USB / Bluetooth / 2.4G) ----------------------
+  // Alat barcode/QR seperti EZCODE TBH-MO bekerja sebagai KEYBOARD (HID):
+  // tanpa driver, tanpa izin kamera — begitu ditembak, alat MENEKAN kode tiket
+  // lalu tombol Enter. Jadi cukup satu <input> di layar ini; kode masuk
+  // otomatis dan langsung diproses. Bisa dipakai bersamaan dengan kamera HP
+  // (kamera untuk petugas tanpa alat, kolom ini untuk petugas yang pakai alat).
+  const inputKodeRef = useRef<HTMLInputElement | null>(null)
+  const [kodeAlat, setKodeAlat] = useState('')
+  const [memprosesAlat, setMemprosesAlat] = useState(false)
+
+  function fokusInputKode() {
+    // `preventScroll` supaya layar tidak melompat ke kolom saat klop kamera.
+    try {
+      inputKodeRef.current?.focus({ preventScroll: true })
+    } catch {
+      inputKodeRef.current?.focus()
+    }
+  }
 
   function safePause() {
     const s = scannerRef.current
@@ -44,6 +78,22 @@ function ScanContent() {
       s.resume()
     } catch (err) {
       console.warn('Abaikan error resume:', err)
+    }
+  }
+
+  /** Kode dari ALAT (sudah ditempel alat + Enter) langsung diproses. */
+  async function prosesDariAlat() {
+    const kode = kodeAlat.trim()
+    if (!kode || memprosesAlat) return
+    setMemprosesAlat(true)
+    try {
+      await prosesScan(kode)
+    } finally {
+      // Kolom selalu dikosongkan & difokuskan lagi supaya tembakan berikutnya
+      // langsung masuk tanpa petugas harus klik dulu.
+      setKodeAlat('')
+      setMemprosesAlat(false)
+      setTimeout(fokusInputKode, 0)
     }
   }
 
@@ -69,6 +119,8 @@ function ScanContent() {
       }
       setProfile(userProfile)
       setLoading(false)
+      // Kolom kode alat langsung siap: petugas cukup menembak, tanpa klik dulu.
+      setTimeout(fokusInputKode, 100)
     }
     init()
 
@@ -76,7 +128,9 @@ function ScanContent() {
       if (scannerRef.current) {
         try {
           scannerRef.current.stop().catch(() => {})
-        } catch (e) {}
+        } catch {
+          // abaikan: kamera mungkin sudah berhenti sendiri
+        }
       }
     }
   }, [router])
@@ -105,6 +159,9 @@ function ScanContent() {
         () => {}
       )
       setScannerAktif(true)
+      // Kamera jalan sambil kolom kode tetap fokus, jadi alat barcode bisa
+      // dipakai bergantian dengan kamera tanpa klik apa pun.
+      fokusInputKode()
 
       setTimeout(async () => {
         try {
@@ -114,11 +171,13 @@ function ScanContent() {
             const track = stream.getVideoTracks()[0];
             
             if (track && track.getCapabilities) {
-              const capabilities = track.getCapabilities() as any;
-              if (capabilities.zoom) {
+              // `zoom` belum ada di tipe bawaan TS, jadi dibaca sebagai bentuk sendiri.
+              const capabilities = track.getCapabilities() as { zoom?: { min?: number } }
+              const zoomMin = capabilities.zoom?.min
+              if (typeof zoomMin === 'number') {
                 await track.applyConstraints({
-                  advanced: [{ zoom: capabilities.zoom.min } as any]
-                });
+                  advanced: [{ zoom: zoomMin }]
+                } as unknown as MediaTrackConstraints)
                 console.log("Berhasil melakukan paksa Zoom Out");
               }
             }
@@ -128,17 +187,18 @@ function ScanContent() {
         }
       }, 1500);
 
-    } catch (err: any) {
+    } catch (err) {
       console.error('Camera error:', err)
+      const e = err as { name?: string; message?: string }
       let pesanError = 'Gagal membuka kamera.'
-      if (err?.name === 'NotAllowedError' || err?.message?.includes('Permission denied')) {
+      if (e?.name === 'NotAllowedError' || e?.message?.includes('Permission denied')) {
         pesanError = 'Akses kamera ditolak. Izinkan kamera di pengaturan browser Anda.'
-      } else if (err?.name === 'NotFoundError' || err?.message?.includes('Requested device not found')) {
+      } else if (e?.name === 'NotFoundError' || e?.message?.includes('Requested device not found')) {
         pesanError = 'Kamera tidak ditemukan di perangkat ini.'
-      } else if (err?.name === 'NotReadableError') {
+      } else if (e?.name === 'NotReadableError') {
         pesanError = 'Kamera sedang dipakai aplikasi lain. Tutup aplikasi tersebut dan coba lagi.'
-      } else if (err?.message) {
-        pesanError = err.message
+      } else if (e?.message) {
+        pesanError = e.message
       }
       
       setError(pesanError)
@@ -151,10 +211,13 @@ function ScanContent() {
       try {
         await scannerRef.current.stop()
         scannerRef.current.clear()
-      } catch (err) {}
+      } catch {
+        // abaikan: kamera mungkin sudah mati lebih dulu
+      }
     }
     setScannerAktif(false)
     setScanning(false)
+    fokusInputKode()
   }
 
   async function prosesScan(kodeTiket: string) {
@@ -337,6 +400,7 @@ function ScanContent() {
       const timer = setTimeout(() => {
         safeResume()
         setHasil(null)
+        fokusInputKode()
       }, 3000)
 
       return () => clearTimeout(timer)
@@ -358,6 +422,51 @@ function ScanContent() {
           <button onClick={async () => { await stopScan(); router.push('/dashboard/keberangkatan'); }} className="text-sm text-blue-600 hover:underline">
             &larr; Kembali
           </button>
+        </div>
+
+        <div className="bg-white p-4 rounded shadow mb-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="font-bold text-gray-900 text-sm">🔫 Scan dengan Alat Barcode / QR</p>
+              <p className="text-[11px] text-gray-600 mt-1 leading-relaxed">
+                Tembakkan alat ke QR di tiket (kertas maupun layar HP). Alat bekerja seperti keyboard,
+                jadi kodenya masuk sendiri ke kolom di bawah lalu langsung diproses. Tanpa driver, tanpa izin kamera.
+              </p>
+            </div>
+            {memprosesAlat && <span className="text-[10px] text-blue-600 font-bold whitespace-nowrap">memproses…</span>}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              prosesDariAlat()
+            }}
+            className="mt-3 flex gap-2"
+          >
+            <input
+              ref={inputKodeRef}
+              value={kodeAlat}
+              onChange={(e) => setKodeAlat(e.target.value)}
+              placeholder="Kode tiket (mis. TKT-…)"
+              className="flex-1 min-w-0 border border-gray-300 rounded px-3 py-2 text-sm text-gray-900 font-mono"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              enterKeyHint="done"
+              aria-label="Kode tiket dari alat scanner"
+            />
+            <button
+              type="submit"
+              disabled={memprosesAlat || !kodeAlat.trim()}
+              className="bg-gray-900 text-white px-3 py-2 rounded text-xs font-bold hover:bg-gray-700 disabled:bg-gray-400 whitespace-nowrap"
+            >
+              Proses
+            </button>
+          </form>
+          <p className="text-[10px] text-gray-500 mt-2">
+            Kalau hasil tembakan tidak muncul, klik sekali di kolom itu lalu tembak ulang (fokus keyboard harus di halaman ini).
+          </p>
         </div>
 
         <div className="bg-white p-4 rounded shadow mb-4">
@@ -393,7 +502,7 @@ function ScanContent() {
                 </div>
               )}
               {hasil.status !== 'valid' && (
-                <button onClick={() => { setHasil(null); safeResume() }} className="mt-3 w-full bg-blue-600 text-white py-2 rounded font-medium hover:bg-blue-700">
+                <button onClick={() => { setHasil(null); safeResume(); fokusInputKode() }} className="mt-3 w-full bg-blue-600 text-white py-2 rounded font-medium hover:bg-blue-700">
                   Scan Lagi
                 </button>
               )}
