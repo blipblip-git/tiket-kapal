@@ -418,7 +418,7 @@ function ScanContent() {
       if (profile?.role !== 'admin_utama' && j.rute_asal !== profile?.lokasi) {
         setHasil({
           status: 'salah_rute',
-          pesan: `Salah Rute! Tiket ini milik ${j.rute_asal}, bukan ${profile?.lokasi}.`
+          pesan: `Salah rute. Tiket ini rute ${j.rute_asal} → ${j.rute_tujuan} (${formatJam(j.jam_berangkat)}), sedangkan lokasi kamu ${profile?.lokasi}. Boarding hanya bisa dicatat di terminal asal tiket.`
         })
         return
       }
@@ -432,7 +432,7 @@ function ScanContent() {
       if (tanggalJadwal !== hariIniLokal) {
         setHasil({
           status: 'tidak_valid',
-          pesan: `Bukan hari ini. (Jadwal: ${tanggalJadwal}, Hari ini: ${hariIniLokal})`
+          pesan: `Tiket ini untuk jadwal ${tanggalJadwal} pukul ${formatJam(j.jam_berangkat)} (${j.rute_asal} → ${j.rute_tujuan}), sedangkan hari ini ${hariIniLokal}. Boarding hanya bisa dicatat pada HARI KEBERANGKATAN, bukan sehari sebelumnya.`
         })
         return
       }
@@ -599,6 +599,61 @@ function ScanContent() {
           </button>
         </div>
 
+        {/* Hasil scan DITARUH DI ATAS dan sticky. Dulu kotak ini berada di kartu
+            kamera (di bawah kolom kode), sehingga saat petugas menembak dengan
+            ALAT barcode, peringatan merah/oranye/hijau muncul di luar layar
+            tablet — petugas hanya melihat baris bukti alat lalu menyimpulkan
+            "tidak ada peringatan". Sekarang hasil selalu kelihatan di atas. */}
+        {hasil && (
+          <div className="sticky top-0 z-30 mb-4 pt-1">
+            <div
+              role="alert"
+              aria-live="assertive"
+              className={`p-4 rounded border-2 shadow ${
+                hasil.status === 'valid' ? 'bg-green-50 border-green-500' :
+                hasil.status === 'sudah_boarding' ? 'bg-yellow-50 border-yellow-500' :
+                hasil.status === 'terlalu_awal' ? 'bg-orange-50 border-orange-500' :
+                'bg-red-50 border-red-500'
+              }`}
+            >
+              <p className={`text-[11px] font-black tracking-wide uppercase ${
+                hasil.status === 'valid' ? 'text-green-700' :
+                hasil.status === 'sudah_boarding' ? 'text-yellow-700' :
+                hasil.status === 'terlalu_awal' ? 'text-orange-700' :
+                'text-red-700'
+              }`}>
+                {hasil.status === 'valid' ? '✅ BOARDING TERCATAT' :
+                 hasil.status === 'sudah_boarding' ? '⚠️ SUDAH PERNAH DI-SCAN' :
+                 hasil.status === 'terlalu_awal' ? '⏰ BELUM WAKTUNYA' :
+                 '⛔ BOARDING DITOLAK'}
+              </p>
+              <p className={`font-bold text-lg ${
+                hasil.status === 'valid' ? 'text-green-700' :
+                hasil.status === 'sudah_boarding' ? 'text-yellow-700' :
+                hasil.status === 'terlalu_awal' ? 'text-orange-700' :
+                'text-red-700'
+              }`}>
+                {hasil.pesan}
+              </p>
+              {hasil.pesanan && (
+                <div className="text-sm mt-2 space-y-1 text-gray-900">
+                  <p>Nama: <b>{hasil.pesanan.nama_penumpang}</b></p>
+                  <p>Kursi: <b>{hasil.nomor_kursi}</b></p>
+                  {hasil.balita && hasil.balita.length > 0 && (
+                    <p>Balita ({hasil.balita.length}): <b>{hasil.balita.map((b) => b.nama_penumpang).join(', ')}</b></p>
+                  )}
+                  <p>Kapal: {hasil.pesanan.jadwal?.rute_asal} &rarr; {hasil.pesanan.jadwal?.rute_tujuan} ({formatJam(hasil.pesanan.jadwal?.jam_berangkat)})</p>
+                </div>
+              )}
+              {hasil.status !== 'valid' && (
+                <button onClick={() => { setHasil(null); safeResume(); fokusInputKode() }} className="mt-3 w-full bg-blue-600 text-white py-2 rounded font-medium hover:bg-blue-700">
+                  Scan Lagi
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="bg-white p-4 rounded shadow mb-4">
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -709,39 +764,6 @@ function ScanContent() {
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-600 text-sm p-3 rounded mb-4 font-medium">
               {error}
-            </div>
-          )}
-
-          {hasil && (
-            <div className={`p-4 rounded mb-4 border-2 ${
-              hasil.status === 'valid' ? 'bg-green-50 border-green-500' :
-              hasil.status === 'sudah_boarding' ? 'bg-yellow-50 border-yellow-500' :
-              hasil.status === 'terlalu_awal' ? 'bg-orange-50 border-orange-500' :
-              'bg-red-50 border-red-500'
-            }`}>
-              <p className={`font-bold text-lg ${
-                hasil.status === 'valid' ? 'text-green-700' :
-                hasil.status === 'sudah_boarding' ? 'text-yellow-700' :
-                hasil.status === 'terlalu_awal' ? 'text-orange-700' :
-                'text-red-700'
-              }`}>
-                {hasil.pesan}
-              </p>
-              {hasil.pesanan && (
-                <div className="text-sm mt-2 space-y-1 text-gray-900">
-                  <p>Nama: <b>{hasil.pesanan.nama_penumpang}</b></p>
-                  <p>Kursi: <b>{hasil.nomor_kursi}</b></p>
-                  {hasil.balita && hasil.balita.length > 0 && (
-                    <p>Balita ({hasil.balita.length}): <b>{hasil.balita.map((b) => b.nama_penumpang).join(', ')}</b></p>
-                  )}
-                  <p>Kapal: {hasil.pesanan.jadwal?.rute_asal} &rarr; {hasil.pesanan.jadwal?.rute_tujuan} ({formatJam(hasil.pesanan.jadwal?.jam_berangkat)})</p>
-                </div>
-              )}
-              {hasil.status !== 'valid' && (
-                <button onClick={() => { setHasil(null); safeResume(); fokusInputKode() }} className="mt-3 w-full bg-blue-600 text-white py-2 rounded font-medium hover:bg-blue-700">
-                  Scan Lagi
-                </button>
-              )}
             </div>
           )}
 
