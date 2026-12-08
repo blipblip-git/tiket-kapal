@@ -102,8 +102,9 @@ function ScanContent() {
   const [jumlahBoarding, setJumlahBoarding] = useState(0)
 
   // Jendela waktu scan boarding. Nilai awalnya bawaan (30 menit sebelum s/d
-  // 120 menit sesudah jam berangkat), lalu diganti dengan setelan penyewa
-  // sesaat setelah profil termuat — lihat ambilBatasBoarding().
+  // MAKSIMAL 5 menit sesudah jam berangkat sesuai aturan pemilik), lalu diganti
+  // dengan setelan penyewa sesaat setelah profil termuat — lihat
+  // ambilBatasBoarding().
   const batasRef = useRef<BatasBoarding>(BATAS_BOARDING_BAWAAN)
   const [batasBoarding, setBatasBoarding] = useState<BatasBoarding>(BATAS_BOARDING_BAWAAN)
 
@@ -632,7 +633,10 @@ function ScanContent() {
                 }
               }}
               placeholder="Kode tiket (mis. TKT-…)"
-              className="flex-1 min-w-0 border border-gray-300 rounded px-3 py-2 text-sm text-gray-900 font-mono"
+              // text-base (16px) di layar kecil: di bawah 16px, Safari iPhone/iPad
+              // otomatis zoom saat kolom difokuskan sehingga layar melompat dan
+              // petugas bisa tidak sadar sudah kehilangan fokus kolom.
+              className="flex-1 min-w-0 border border-gray-300 rounded px-3 py-2 text-base sm:text-sm text-gray-900 font-mono"
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="off"
