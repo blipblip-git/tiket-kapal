@@ -478,9 +478,22 @@ function ScanContent() {
                 <b>Dongle 2.4G:</b> colok dongle ke HP/tablet lewat <b>adapter OTG</b> (USB-C / micro-USB). Alat langsung terbaca seperti keyboard USB.
               </li>
               <li>
-                <b>Keyboard layar hilang setelah pairing?</b> Itu normal — HP menganggap alat sebagai keyboard fisik. Ketik manual lewat
-                ikon keyboard di pojok layar (Android: notifikasi “Pilih keyboard” / iOS: tombol ⌨ di kanan bawah), atau nyalakan
-                “Tampilkan keyboard virtual” di setelan Gboard.
+                <b>Keyboard layar hilang setelah pairing?</b> Itu NORMAL: HP menganggap alat = <b>keyboard fisik</b>, jadi keyboard layar
+                disembunyikan. Pilih salah satu:
+                <span className="block mt-1">
+                  <b>Android:</b> Pengaturan → Sistem → Bahasa &amp; masukan → <b>Keyboard fisik</b> → nama alat → nyalakan
+                  <b> “Tampilkan keyboard virtual”</b>.
+                </span>
+                <span className="block">
+                  <b>Samsung:</b> Pengaturan → Manajemen umum → <b>Keyboard fisik</b> → nyalakan <b>“Tampilkan keyboard di layar”</b>.
+                </span>
+                <span className="block">
+                  <b>iPad/iPhone:</b> tombol ⌨ di kanan bawah (iPad), atau matikan Bluetooth sebentar / lepaskan pairing saat perlu mengetik.
+                </span>
+                <span className="block">
+                  <b>Cara paling aman:</b> login dulu (sebelum alat dipasangkan) — sesi petugas tetap tersimpan di perangkat ini,
+                  jadi pairing cukup dilakukan setelah masuk.
+                </span>
               </li>
               <li>Alat tetap bisa dipakai bergantian dengan kamera HP: kolom kode sudah difokuskan, jadi tinggal tembak.</li>
             </ul>
