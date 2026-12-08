@@ -4,10 +4,12 @@
 //   node scripts/uji-boarding.mjs
 //
 // Latar belakang: 8 Des 2026 petugas melaporkan "scanner tidak bisa menyambung".
-// Scanner ternyata sehat; /scan menolak semua tiket karena batas boarding lama
-// hanya 5 menit sesudah jam berangkat. Uji ini mengunci perilaku baru:
+// Scanner ternyata sehat; /scan menolak tiket karena batas boarding dan pesan
+// penolakannya menyesatkan. Uji ini mengunci ATURAN PEMILIK:
+//   * scan dibuka 30 menit sebelum jam berangkat (boleh diatur),
+//   * toleransi sesudah berangkat MAKSIMAL 5 MENIT — angka lebih besar
+//     (mis. 120 menit) selalu dipaksa turun ke 5,
 //   * kosong/ngawur -> nilai bawaan, bukan crash,
-//   * batas 0/120 menit dihitung dengan benar (termasuk tepat di batas),
 //   * data waktu aneh tidak mengunci petugas.
 //
 // Butuh Node >= 22.18 karena berkas .ts diimpor langsung (type stripping).
@@ -19,6 +21,7 @@ import {
   labelBatasBoarding,
   normalisasiBatas,
   rapikanMenit,
+  TUTUP_SESUDAH_MENIT_MAKS,
 } from '../lib/boardingBatas.ts'
 
 let gagal = 0
@@ -34,52 +37,61 @@ function cek(nama, dapat, harap) {
 
 console.log('--- nilai bawaan ---')
 cek('bawaan buka', BATAS_BOARDING_BAWAAN.bukaSebelumMenit, 30)
-cek('bawaan tutup', BATAS_BOARDING_BAWAAN.tutupSesudahMenit, 120)
+cek('bawaan tutup (aturan maks 5)', BATAS_BOARDING_BAWAAN.tutupSesudahMenit, 5)
+cek('batas keras tutup', TUTUP_SESUDAH_MENIT_MAKS, 5)
 
 console.log('--- rapikanMenit ---')
 cek('kosong -> bawaan', rapikanMenit('', 30), 30)
-cek('null -> bawaan', rapikanMenit(null, 120), 120)
+cek('null -> bawaan', rapikanMenit(null, 5), 5)
 cek('teks ngawur -> bawaan', rapikanMenit('abc', 30), 30)
 cek('angka teks dipakai', rapikanMenit('45', 30), 45)
 cek('desimal dibulatkan', rapikanMenit(44.6, 30), 45)
 cek('negatif -> 0', rapikanMenit(-10, 30), 0)
 cek('terlalu besar -> 1440', rapikanMenit(99999, 30), 1440)
 
-console.log('--- normalisasiBatas ---')
+console.log('--- normalisasiBatas (tutup dipotong ke maks 5) ---')
 cek('dua-duanya kosong', normalisasiBatas(undefined, null), {
   bukaSebelumMenit: 30,
-  tutupSesudahMenit: 120,
+  tutupSesudahMenit: 5,
 })
 cek('nol tetap nol', normalisasiBatas(0, 0), { bukaSebelumMenit: 0, tutupSesudahMenit: 0 })
-cek('nilai penyewa dipakai', normalisasiBatas('60', '240'), {
+cek('nilai penyewa wajar dipakai', normalisasiBatas('60', '4'), {
   bukaSebelumMenit: 60,
-  tutupSesudahMenit: 240,
+  tutupSesudahMenit: 4,
+})
+cek('penyewa minta 240 -> dipaksa 5', normalisasiBatas('60', '240'), {
+  bukaSebelumMenit: 60,
+  tutupSesudahMenit: 5,
+})
+cek('nilai lama 120 di database -> dipaksa 5', normalisasiBatas(30, 120), {
+  bukaSebelumMenit: 30,
+  tutupSesudahMenit: 5,
 })
 
 console.log('--- batasUntukForm ---')
 cek('form kosong -> bawaan', batasUntukForm('', 30), '30')
-cek('form ngawur -> bawaan', batasUntukForm('xyz', 120), '120')
+cek('form ngawur -> bawaan', batasUntukForm('xyz', 5), '5')
 cek('form angka dipakai', batasUntukForm('15', 120), '15')
+cek('form tutup 9 -> dipotong 5', batasUntukForm('9', 5, TUTUP_SESUDAH_MENIT_MAKS), '5')
 
-console.log('--- cekJendelaScan (bawaan 30 sebelum / 120 sesudah) ---')
+console.log('--- cekJendelaScan (bawaan 30 sebelum / maks 5 sesudah) ---')
 cek('40 menit sebelum -> belum dibuka', cekJendelaScan(40, BATAS_BOARDING_BAWAAN), 'terlalu_awal')
 cek('tepat 30 menit sebelum -> boleh', cekJendelaScan(30, BATAS_BOARDING_BAWAAN), 'boleh')
 cek('tepat jam berangkat -> boleh', cekJendelaScan(0, BATAS_BOARDING_BAWAAN), 'boleh')
-cek('5 menit sesudah (dulu DITOLAK) -> boleh', cekJendelaScan(-5, BATAS_BOARDING_BAWAAN), 'boleh')
-cek('tepat 120 menit sesudah -> boleh', cekJendelaScan(-120, BATAS_BOARDING_BAWAAN), 'boleh')
-cek('121 menit sesudah -> terlambat', cekJendelaScan(-121, BATAS_BOARDING_BAWAAN), 'terlambat')
+cek('tepat 5 menit sesudah -> boleh', cekJendelaScan(-5, BATAS_BOARDING_BAWAAN), 'boleh')
+cek('6 menit sesudah -> terlambat', cekJendelaScan(-6, BATAS_BOARDING_BAWAAN), 'terlambat')
+cek('batas 120 dari database diabaikan -> terlambat', cekJendelaScan(-30, { bukaSebelumMenit: 30, tutupSesudahMenit: 120 }), 'terlambat')
 cek('selisih tidak valid -> jangan kunci', cekJendelaScan(Number.NaN, BATAS_BOARDING_BAWAAN), 'boleh')
 
 console.log('--- skenario nyata 8 Des 2026 (kapal 15.00, scan 17.39) ---')
 const selisihTelat = -159
-cek('toleransi bawaan 120 -> masih ditolak', cekJendelaScan(selisihTelat, BATAS_BOARDING_BAWAAN), 'terlambat')
-cek('toleransi lama 5 -> juga ditolak', cekJendelaScan(selisihTelat, { bukaSebelumMenit: 30, tutupSesudahMenit: 5 }), 'terlambat')
-cek('penyewa set 180 -> diterima', cekJendelaScan(selisihTelat, { bukaSebelumMenit: 30, tutupSesudahMenit: 180 }), 'boleh')
+cek('toleransi bawaan -> ditolak', cekJendelaScan(selisihTelat, BATAS_BOARDING_BAWAAN), 'terlambat')
+cek('walau penyewa set 180 -> tetap ditolak', cekJendelaScan(selisihTelat, normalisasiBatas(30, 180)), 'terlambat')
 
 console.log('--- labelBatasBoarding ---')
 const label = labelBatasBoarding(BATAS_BOARDING_BAWAAN)
 cek('label memuat angka buka', label.includes('30 menit sebelum'), true)
-cek('label memuat angka tutup', label.includes('120 menit sesudah'), true)
+cek('label memuat angka tutup', label.includes('5 menit sesudah'), true)
 
 console.log('')
 if (gagal > 0) {

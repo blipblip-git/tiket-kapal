@@ -5,8 +5,8 @@
 // lib/boardingBatas.ts supaya bisa diuji tanpa browser.
 //
 // Batas disimpan per penyewa di `pengaturan_sistem`:
-//   boarding_buka_menit   -> default 30
-//   boarding_tutup_menit  -> default 120
+//   boarding_buka_menit   -> default 30 (boleh diatur)
+//   boarding_tutup_menit  -> default 5, MAKSIMAL 5 (aturan pemilik)
 // (SQL: supabase/boarding-toleransi.sql)
 //
 // Kalau kolomnya belum ada, RLS menolak, atau jaringan bermasalah, fungsi di

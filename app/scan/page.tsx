@@ -11,6 +11,7 @@ import {
   BATAS_BOARDING_BAWAAN,
   cekJendelaScan,
   labelBatasBoarding,
+  TUTUP_SESUDAH_MENIT_MAKS,
   type BatasBoarding,
 } from '@/lib/boarding'
 import MemuatPenuh from '@/components/MemuatPenuh'
@@ -458,9 +459,11 @@ function ScanContent() {
 
       if (statusJendela === 'terlambat') {
         const lewatMenit = Math.round(Math.abs(selisihMenit))
+        const toleransi = batas.tutupSesudahMenit
         setHasil({
           status: 'terlambat',
-          pesan: `Batas boarding sudah lewat ${lewatMenit} menit. Toleransi penyewa ini ${batas.tutupSesudahMenit} menit sesudah jam berangkat (${formatJam(j.jam_berangkat)}). Kalau kapal masih di pelabuhan, minta Admin Utama memperbesar batas di Pengaturan.`
+          pesan: `Batas boarding sudah lewat ${lewatMenit} menit. Toleransi boarding ${toleransi} menit sesudah jam berangkat ${formatJam(j.jam_berangkat)} (maksimal ${TUTUP_SESUDAH_MENIT_MAKS} menit), jadi tiket ini TIDAK bisa dicatat boarding lewat scan.` +
+            (lewatMenit <= TUTUP_SESUDAH_MENIT_MAKS + 1 ? ' Coba scan ulang — sepertinya kamu baru saja melewati batas.' : '')
         })
         return
       }
@@ -649,7 +652,7 @@ function ScanContent() {
             Kalau hasil tembakan tidak muncul, klik sekali di kolom itu lalu tembak ulang (fokus keyboard harus di halaman ini).
           </p>
           <p className="text-[10px] text-blue-700 bg-blue-50 rounded px-2 py-1 mt-1">
-            Jendela scan: {labelBatasBoarding(batasBoarding)}. Bisa diubah Admin Utama di menu Pengaturan.
+            Jendela scan: {labelBatasBoarding(batasBoarding)} (maksimal {TUTUP_SESUDAH_MENIT_MAKS} menit sesudah berangkat).
           </p>
           <p className={`text-[10px] mt-1 rounded px-2 py-1 ${kodeTerakhirAlat ? 'bg-green-50 text-green-700' : 'bg-gray-50 text-gray-500'}`}>
             {kodeTerakhirAlat ? (

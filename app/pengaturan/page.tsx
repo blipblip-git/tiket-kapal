@@ -9,7 +9,9 @@ import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import {
   BUKA_SEBELUM_MENIT_BAWAAN,
+  MENIT_MAKSIMAL,
   TUTUP_SESUDAH_MENIT_BAWAAN,
+  TUTUP_SESUDAH_MENIT_MAKS,
   lupakanBatasBoarding,
   normalisasiBatas,
 } from '@/lib/boarding'
@@ -222,7 +224,7 @@ export default function PengaturanPage() {
                   <input
                     type="number"
                     min={0}
-                    max={1440}
+                    max={MENIT_MAKSIMAL}
                     step={1}
                     inputMode="numeric"
                     value={boardingBuka}
@@ -235,7 +237,7 @@ export default function PengaturanPage() {
                   <input
                     type="number"
                     min={0}
-                    max={1440}
+                    max={TUTUP_SESUDAH_MENIT_MAKS}
                     step={1}
                     inputMode="numeric"
                     value={boardingTutup}
@@ -245,8 +247,11 @@ export default function PengaturanPage() {
                 </div>
               </div>
               <p className="text-xs text-gray-500 mt-2">
-                Petugas hanya bisa scan tiket dalam rentang ini. Bawaan 30 menit sebelum s/d 120 menit sesudah jam berangkat.
-                Kalau kapal sering terlambat berangkat, perbesar angka kedua supaya boarding tetap tercatat di laporan manifest.
+                Petugas hanya bisa scan tiket dalam rentang ini. Bawaan 30 menit sebelum berangkat s/d 5 menit sesudah jam berangkat.
+                Toleransi sesudah berangkat <strong>maksimal {TUTUP_SESUDAH_MENIT_MAKS} menit</strong> — angka lebih besar otomatis dipotong ke {TUTUP_SESUDAH_MENIT_MAKS}.
+              </p>
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 mt-2">
+                Tiket yang baru discan lebih dari {TUTUP_SESUDAH_MENIT_MAKS} menit sesudah jam berangkat akan <strong>ditolak</strong> oleh /scan dan boarding-nya tidak tercatat di laporan manifest. Itu memang aturannya, bukan kerusakan alat.
               </p>
             </div>
 
