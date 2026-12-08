@@ -608,6 +608,41 @@ function FormContent() {
                     />
                   </div>
                   
+                  {/* Jenis kelamin DEWASA tepat di bawah Nama Lengkap, sama
+                      dengan urutan form offline (petugas & agen): Nama ->
+                      Jenis Kelamin -> bawa anak/balita -> NIK. Sebelumnya
+                      kolom ini baru muncul setelah pilihan bayi/anak, jadi
+                      pembeli online melihat urutan yang berbeda. */}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700">
+                      Jenis Kelamin <span className="text-red-600">*</span>
+                    </label>
+                    <div className="mt-1 grid grid-cols-2 gap-2">
+                      {[
+                        { nilai: 'L', label: 'Laki-laki' },
+                        { nilai: 'P', label: 'Perempuan' },
+                      ].map((opsi) => {
+                        const aktif = p.jenis_kelamin === opsi.nilai
+                        return (
+                          <button
+                            key={opsi.nilai}
+                            type="button"
+                            id={`jk-${idx}-${opsi.nilai}`}
+                            aria-pressed={aktif}
+                            onClick={() => updatePenumpang(idx, 'jenis_kelamin', opsi.nilai)}
+                            className={`px-3 py-2 rounded-md border text-sm font-bold transition-colors ${
+                              aktif
+                                ? 'bg-blue-600 border-blue-600 text-white'
+                                : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+                            }`}
+                          >
+                            {opsi.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
                   <div>
                     <label className="block text-xs font-medium text-gray-700">
                       Apakah bawa anak / balita ?
@@ -790,36 +825,6 @@ function FormContent() {
                     </button>
                   </div>
                 )}
-
-                <div>
-                  <label className="block text-xs font-medium text-gray-700">
-                    Jenis Kelamin <span className="text-red-600">*</span>
-                  </label>
-                  <div className="mt-1 grid grid-cols-2 gap-2">
-                    {[
-                      { nilai: 'L', label: 'Laki-laki' },
-                      { nilai: 'P', label: 'Perempuan' },
-                    ].map((opsi) => {
-                      const aktif = p.jenis_kelamin === opsi.nilai
-                      return (
-                        <button
-                          key={opsi.nilai}
-                          type="button"
-                          id={`jk-${idx}-${opsi.nilai}`}
-                          aria-pressed={aktif}
-                          onClick={() => updatePenumpang(idx, 'jenis_kelamin', opsi.nilai)}
-                          className={`px-3 py-2 rounded-md border text-sm font-bold transition-colors ${
-                            aktif
-                              ? 'bg-blue-600 border-blue-600 text-white'
-                              : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
-                          }`}
-                        >
-                          {opsi.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
 
                 <div>
                   <label className="block text-xs font-medium text-gray-700">NIK (16 digit)</label>
