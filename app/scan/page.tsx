@@ -467,6 +467,24 @@ function ScanContent() {
           <p className="text-[10px] text-gray-500 mt-2">
             Kalau hasil tembakan tidak muncul, klik sekali di kolom itu lalu tembak ulang (fokus keyboard harus di halaman ini).
           </p>
+          <details className="mt-2 text-[10px] text-gray-600">
+            <summary className="cursor-pointer font-bold text-gray-700">Cara menyambung ke HP / tablet</summary>
+            <ul className="mt-1 space-y-1 list-disc pl-4 leading-relaxed">
+              <li>
+                <b>Bluetooth (paling praktis):</b> nyalakan alat → mode Bluetooth (scan barcode setelan di buku manual kalau perlu) →
+                Pengaturan HP → Bluetooth → pilih nama alat (mis. <i>EZCODE…</i> / <i>Barcode Scanner</i>). Kalau diminta PIN: <b>0000</b> atau <b>1234</b>.
+              </li>
+              <li>
+                <b>Dongle 2.4G:</b> colok dongle ke HP/tablet lewat <b>adapter OTG</b> (USB-C / micro-USB). Alat langsung terbaca seperti keyboard USB.
+              </li>
+              <li>
+                <b>Keyboard layar hilang setelah pairing?</b> Itu normal — HP menganggap alat sebagai keyboard fisik. Ketik manual lewat
+                ikon keyboard di pojok layar (Android: notifikasi “Pilih keyboard” / iOS: tombol ⌨ di kanan bawah), atau nyalakan
+                “Tampilkan keyboard virtual” di setelan Gboard.
+              </li>
+              <li>Alat tetap bisa dipakai bergantian dengan kamera HP: kolom kode sudah difokuskan, jadi tinggal tembak.</li>
+            </ul>
+          </details>
         </div>
 
         <div className="bg-white p-4 rounded shadow mb-4">
