@@ -68,6 +68,10 @@ function SyahbandarContent() {
     return new Date(today.getTime() - offset).toISOString().split('T')[0]
   })
   const [expandedKunci, setExpandedKunci] = useState<string | null>(null)
+  // Auto-refresh: manifest ditarik ulang tiap 20 detik tanpa kedip "MemuatPenuh"
+  // supaya jam boarding hasil scan petugas langsung kelihatan di layar ini.
+  const [versiMuat, setVersiMuat] = useState(0)
+  const diamRef = useRef(false)
 
   // Portal Syahbandar WAJIB login. Profil tidak dipakai untuk menyaring
   // manifest (satu akun berlaku untuk semua daerah), hanya sebagai pintu masuk.
@@ -178,7 +182,10 @@ function SyahbandarContent() {
         return
       }
 
-      setLoading(true)
+      // Auto-refresh berjalan diam-diam: jangan tampilkan MemuatPenuh penuh layar.
+      const diam = diamRef.current
+      diamRef.current = false
+      if (!diam) setLoading(true)
 
       let queryTemplate = supabase
         .from('template_jadwal')
@@ -309,7 +316,18 @@ function SyahbandarContent() {
       setLoading(false)
     }
     fetchData()
-  }, [tanggal, lokasi, tujuan, operatorId])
+  }, [tanggal, lokasi, tujuan, operatorId, versiMuat])
+
+  // Tarik ulang manifest tiap 20 detik (hanya saat tab terlihat) supaya jam
+  // boarding yang baru di-scan petugas muncul tanpa reload manual.
+  useEffect(() => {
+    const jam = setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      diamRef.current = true
+      setVersiMuat((v) => v + 1)
+    }, 20000)
+    return () => clearInterval(jam)
+  }, [])
 
   const handlePrint = () => { setTimeout(() => window.print(), 100) }
 

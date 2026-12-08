@@ -51,6 +51,14 @@ function ScanContent() {
   const inputKodeRef = useRef<HTMLInputElement | null>(null)
   const [kodeAlat, setKodeAlat] = useState('')
   const [memprosesAlat, setMemprosesAlat] = useState(false)
+  // Bukti untuk petugas: kode mentah terakhir yang benar-benar sampai ke HP.
+  // Kalau setelah menembak baris ini tetap kosong, berarti alatnya belum
+  // mengirim sebagai keyboard (HID) — bukan masalah halaman ini.
+  const [kodeTerakhirAlat, setKodeTerakhirAlat] = useState('')
+  const [jamTerakhirAlat, setJamTerakhirAlat] = useState('')
+  const prosesRef = useRef<(kode: string) => void>(() => {})
+  const bufferAlatRef = useRef('')
+  const bufferWaktuRef = useRef(0)
 
   function fokusInputKode() {
     // `preventScroll` supaya layar tidak melompat ke kolom saat klop kamera.
@@ -82,9 +90,11 @@ function ScanContent() {
   }
 
   /** Kode dari ALAT (sudah ditempel alat + Enter) langsung diproses. */
-  async function prosesDariAlat() {
-    const kode = kodeAlat.trim()
+  async function prosesDariAlat(kodeMentah?: string) {
+    const kode = (kodeMentah ?? kodeAlat).trim()
     if (!kode || memprosesAlat) return
+    setKodeTerakhirAlat(kode)
+    setJamTerakhirAlat(new Date().toLocaleTimeString('id-ID', { hour12: false }))
     setMemprosesAlat(true)
     try {
       await prosesScan(kode)
@@ -96,6 +106,43 @@ function ScanContent() {
       setTimeout(fokusInputKode, 0)
     }
   }
+
+  // Selalu simpan versi TERBARU prosesDariAlat, dipakai penangkap keyboard
+  // di bawah supaya data profil petugas tidak basi (closure lama).
+  useEffect(() => {
+    prosesRef.current = prosesDariAlat
+  })
+
+  // Jaring pengaman untuk scanner fisik: kalau kolom kode kebetulan tidak
+  // fokus (petugas tidak sengaja menyentuh layar lain), tembakan tetap
+  // ditangkap di level halaman. Alat mengetik sangat cepat (~10-30 ms/huruf)
+  // lalu menekan Enter, jadi ketikan dianggap satu kode bila jedanya < 300 ms.
+  useEffect(() => {
+    function tangkapKetikan(e: KeyboardEvent) {
+      if (e.ctrlKey || e.altKey || e.metaKey) return
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName?.toLowerCase()
+      // Fokus di kolom mana pun: biarkan perilaku normal (kolom kode sudah
+      // punya form sendiri yang memproses saat Enter).
+      if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return
+
+      const sekarang = Date.now()
+      if (e.key === 'Enter') {
+        const kode = bufferAlatRef.current.trim()
+        bufferAlatRef.current = ''
+        bufferWaktuRef.current = 0
+        if (kode.length >= 4) prosesRef.current(kode)
+        return
+      }
+      if (e.key.length !== 1) return
+      if (sekarang - bufferWaktuRef.current > 300) bufferAlatRef.current = ''
+      bufferWaktuRef.current = sekarang
+      bufferAlatRef.current += e.key
+    }
+
+    window.addEventListener('keydown', tangkapKetikan)
+    return () => window.removeEventListener('keydown', tangkapKetikan)
+  }, [])
 
   useEffect(() => {
     async function init() {
@@ -466,6 +513,17 @@ function ScanContent() {
           </form>
           <p className="text-[10px] text-gray-500 mt-2">
             Kalau hasil tembakan tidak muncul, klik sekali di kolom itu lalu tembak ulang (fokus keyboard harus di halaman ini).
+          </p>
+          <p className={`text-[10px] mt-1 rounded px-2 py-1 ${kodeTerakhirAlat ? 'bg-green-50 text-green-700' : 'bg-gray-50 text-gray-500'}`}>
+            {kodeTerakhirAlat ? (
+              <>
+                ✓ Alat terkirim ke halaman: <b className="font-mono">{kodeTerakhirAlat}</b> ({kodeTerakhirAlat.length} karakter)
+                pukul {jamTerakhirAlat}
+              </>
+            ) : (
+              <>Menunggu kode dari alat. Kalau sudah menembak tapi tulisan ini tetap begini, berarti HP belum menerima ketikan
+                dari alat (bukan masalah halaman) — cek lagi mode keyboard/HID alatnya.</>
+            )}
           </p>
           <details className="mt-2 text-[10px] text-gray-600">
             <summary className="cursor-pointer font-bold text-gray-700">Cara menyambung ke HP / tablet</summary>

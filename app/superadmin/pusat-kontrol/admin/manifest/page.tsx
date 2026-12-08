@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, Suspense } from 'react'
+import { useEffect, useState, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { cocokOperator } from '@/lib/tenant'
@@ -75,6 +75,10 @@ function ManifestSuperadminContent() {
     return new Date(today.getTime() - offset).toISOString().split('T')[0]
   })
   const [expandedKunci, setExpandedKunci] = useState<string | null>(null)
+  // Auto-refresh: manifest ditarik ulang tiap 20 detik tanpa kedip
+  // "MemuatPenuh", supaya jam boarding hasil scan petugas langsung kelihatan.
+  const [versiMuat, setVersiMuat] = useState(0)
+  const diamRef = useRef(false)
 
   useEffect(() => {
     async function init() {
@@ -108,7 +112,10 @@ function ManifestSuperadminContent() {
         setLoading(false)
         return
       }
-      setLoading(true)
+      // Auto-refresh berjalan diam-diam: jangan tampilkan MemuatPenuh penuh layar.
+      const diam = diamRef.current
+      diamRef.current = false
+      if (!diam) setLoading(true)
 
       let targetOperatorId = operatorIdParam
       if (profile.role !== 'superadmin') {
@@ -229,7 +236,18 @@ function ManifestSuperadminContent() {
       setLoading(false)
     }
     fetchData()
-  }, [profile, tanggal, lokasi, tujuan, operatorIdParam])
+  }, [profile, tanggal, lokasi, tujuan, operatorIdParam, versiMuat])
+
+  // Tarik ulang manifest tiap 20 detik (hanya saat tab terlihat) supaya jam
+  // boarding yang baru di-scan petugas muncul tanpa reload manual.
+  useEffect(() => {
+    const jam = setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      diamRef.current = true
+      setVersiMuat((v) => v + 1)
+    }, 20000)
+    return () => clearInterval(jam)
+  }, [])
 
   const handlePrint = () => { setTimeout(() => window.print(), 100) }
 
