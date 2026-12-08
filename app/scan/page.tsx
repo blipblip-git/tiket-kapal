@@ -59,6 +59,12 @@ function ScanContent() {
   const prosesRef = useRef<(kode: string) => void>(() => {})
   const bufferAlatRef = useRef('')
   const bufferWaktuRef = useRef(0)
+  const bufferTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Alat mengetik jauh lebih cepat dari manusia (~5-30 ms/huruf). Dipakai untuk
+  // membedakan tembakan alat (auto-proses) dari ketikan manual (tunggu Enter).
+  const karakterTerakhirRef = useRef(0)
+  const cepatRef = useRef(false)
+  const [jumlahBoarding, setJumlahBoarding] = useState(0)
 
   function fokusInputKode() {
     // `preventScroll` supaya layar tidak melompat ke kolom saat klop kamera.
@@ -103,8 +109,20 @@ function ScanContent() {
       // langsung masuk tanpa petugas harus klik dulu.
       setKodeAlat('')
       setMemprosesAlat(false)
+      cepatRef.current = false
+      karakterTerakhirRef.current = 0
       setTimeout(fokusInputKode, 0)
     }
+  }
+
+  /** Catat kecepatan ketikan untuk membedakan tembakan alat vs ketikan manual. */
+  function ubahKodeAlat(nilai: string) {
+    const sekarang = Date.now()
+    const jeda = sekarang - karakterTerakhirRef.current
+    if (nilai.length <= 1) cepatRef.current = true
+    else cepatRef.current = jeda <= 120 // > 120 ms per huruf = ketikan manusia
+    karakterTerakhirRef.current = sekarang
+    setKodeAlat(nilai)
   }
 
   // Selalu simpan versi TERBARU prosesDariAlat, dipakai penangkap keyboard
@@ -112,6 +130,17 @@ function ScanContent() {
   useEffect(() => {
     prosesRef.current = prosesDariAlat
   })
+
+  // Alat sering TIDAK mengirim Enter di akhir kode. Jadi kalau ketikan datang
+  // sangat cepat (ciri tembakan alat) dan panjangnya sudah mirip kode tiket
+  // (>= 8 karakter), langsung diproses 500 ms setelah ketikan berhenti.
+  // Ketikan manual (pelan) tetap menunggu tombol Enter / tombol Proses.
+  useEffect(() => {
+    const kode = kodeAlat.trim()
+    if (!cepatRef.current || kode.length < 8) return
+    const timer = setTimeout(() => prosesRef.current(kode), 500)
+    return () => clearTimeout(timer)
+  }, [kodeAlat])
 
   // Jaring pengaman untuk scanner fisik: kalau kolom kode kebetulan tidak
   // fokus (petugas tidak sengaja menyentuh layar lain), tembakan tetap
@@ -127,10 +156,13 @@ function ScanContent() {
       if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return
 
       const sekarang = Date.now()
-      if (e.key === 'Enter') {
-        const kode = bufferAlatRef.current.trim()
+      const kodeBuffer = () => bufferAlatRef.current.trim()
+
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        const kode = kodeBuffer()
         bufferAlatRef.current = ''
         bufferWaktuRef.current = 0
+        if (bufferTimerRef.current) clearTimeout(bufferTimerRef.current)
         if (kode.length >= 4) prosesRef.current(kode)
         return
       }
@@ -138,10 +170,22 @@ function ScanContent() {
       if (sekarang - bufferWaktuRef.current > 300) bufferAlatRef.current = ''
       bufferWaktuRef.current = sekarang
       bufferAlatRef.current += e.key
+
+      // Tidak semua alat mengirim Enter di akhir kode. Jadi begitu ketikan
+      // berhenti 500 ms dan panjangnya sudah mirip kode tiket, langsung proses.
+      if (bufferTimerRef.current) clearTimeout(bufferTimerRef.current)
+      bufferTimerRef.current = setTimeout(() => {
+        const kode = kodeBuffer()
+        bufferAlatRef.current = ''
+        if (kode.length >= 8) prosesRef.current(kode)
+      }, 500)
     }
 
     window.addEventListener('keydown', tangkapKetikan)
-    return () => window.removeEventListener('keydown', tangkapKetikan)
+    return () => {
+      window.removeEventListener('keydown', tangkapKetikan)
+      if (bufferTimerRef.current) clearTimeout(bufferTimerRef.current)
+    }
   }, [])
 
   useEffect(() => {
@@ -402,6 +446,9 @@ function ScanContent() {
         return
       }
 
+      // Penghitung di layar: bukti cepat bahwa tembakan alat benar-benar tersimpan.
+      setJumlahBoarding((n) => n + 1)
+
       if (daftarBalita.length > 0) {
         const belumBoarding = daftarBalita.filter((b) => b.status_boarding !== 'sudah')
         if (belumBoarding.length > 0) {
@@ -481,6 +528,9 @@ function ScanContent() {
               </p>
             </div>
             {memprosesAlat && <span className="text-[10px] text-blue-600 font-bold whitespace-nowrap">memproses…</span>}
+            {jumlahBoarding > 0 && (
+              <span className="text-[10px] text-green-700 font-bold whitespace-nowrap">{jumlahBoarding} boarding ✓</span>
+            )}
           </div>
 
           <form
@@ -493,7 +543,14 @@ function ScanContent() {
             <input
               ref={inputKodeRef}
               value={kodeAlat}
-              onChange={(e) => setKodeAlat(e.target.value)}
+              onChange={(e) => ubahKodeAlat(e.target.value)}
+              onKeyDown={(e) => {
+                // Sebagian alat menutup kode dengan Tab, bukan Enter.
+                if (e.key === 'Tab') {
+                  e.preventDefault()
+                  prosesDariAlat()
+                }
+              }}
               placeholder="Kode tiket (mis. TKT-…)"
               className="flex-1 min-w-0 border border-gray-300 rounded px-3 py-2 text-sm text-gray-900 font-mono"
               autoComplete="off"
