@@ -10,7 +10,6 @@ import {
   ambilBatasBoarding,
   BATAS_BOARDING_BAWAAN,
   cekJendelaScan,
-  labelBatasBoarding,
   TUTUP_SESUDAH_MENIT_MAKS,
   type BatasBoarding,
 } from '@/lib/boarding'
@@ -86,11 +85,6 @@ function ScanContent() {
   const inputKodeRef = useRef<HTMLInputElement | null>(null)
   const [kodeAlat, setKodeAlat] = useState('')
   const [memprosesAlat, setMemprosesAlat] = useState(false)
-  // Bukti untuk petugas: kode mentah terakhir yang benar-benar sampai ke HP.
-  // Kalau setelah menembak baris ini tetap kosong, berarti alatnya belum
-  // mengirim sebagai keyboard (HID) — bukan masalah halaman ini.
-  const [kodeTerakhirAlat, setKodeTerakhirAlat] = useState('')
-  const [jamTerakhirAlat, setJamTerakhirAlat] = useState('')
   const prosesRef = useRef<(kode: string) => void>(() => {})
   const bufferAlatRef = useRef('')
   const bufferWaktuRef = useRef(0)
@@ -99,14 +93,12 @@ function ScanContent() {
   // membedakan tembakan alat (auto-proses) dari ketikan manual (tunggu Enter).
   const karakterTerakhirRef = useRef(0)
   const cepatRef = useRef(false)
-  const [jumlahBoarding, setJumlahBoarding] = useState(0)
 
   // Jendela waktu scan boarding. Nilai awalnya bawaan (30 menit sebelum s/d
   // MAKSIMAL 5 menit sesudah jam berangkat sesuai aturan pemilik), lalu diganti
   // dengan setelan penyewa sesaat setelah profil termuat — lihat
   // ambilBatasBoarding().
   const batasRef = useRef<BatasBoarding>(BATAS_BOARDING_BAWAAN)
-  const [batasBoarding, setBatasBoarding] = useState<BatasBoarding>(BATAS_BOARDING_BAWAAN)
 
   function fokusInputKode() {
     // `preventScroll` supaya layar tidak melompat ke kolom saat klop kamera.
@@ -141,8 +133,6 @@ function ScanContent() {
   async function prosesDariAlat(kodeMentah?: string) {
     const kode = (kodeMentah ?? kodeAlat).trim()
     if (!kode || memprosesAlat) return
-    setKodeTerakhirAlat(kode)
-    setJamTerakhirAlat(new Date().toLocaleTimeString('id-ID', { hour12: false }))
     setMemprosesAlat(true)
     try {
       await prosesScan(kode)
@@ -257,7 +247,6 @@ function ScanContent() {
       // Gagal membaca = tetap memakai nilai bawaan, halaman tidak rusak.
       const batas = await ambilBatasBoarding(idOperator(userProfile))
       batasRef.current = batas
-      setBatasBoarding(batas)
 
       // Kolom kode alat langsung siap: petugas cukup menembak, tanpa klik dulu.
       setTimeout(fokusInputKode, 100)
@@ -527,9 +516,6 @@ function ScanContent() {
         return
       }
 
-      // Penghitung di layar: bukti cepat bahwa tembakan alat benar-benar tersimpan.
-      setJumlahBoarding((n) => n + 1)
-
       if (daftarBalita.length > 0) {
         const belumBoarding = daftarBalita.filter((b) => b.status_boarding !== 'sudah')
         if (belumBoarding.length > 0) {
@@ -586,14 +572,11 @@ function ScanContent() {
   if (!profile) return null
 
   return (
-    <div className="min-h-screen bg-gray-100 p-6 flex flex-col items-center">
+    <div className="min-h-screen bg-gray-100 p-4 flex flex-col items-center">
       <div className="max-w-md w-full">
 
-        <div className="flex justify-between items-center mb-6">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Scan Boarding</h1>
-            <p className="text-sm text-gray-700">Petugas: {profile.nama} ({profile.lokasi})</p>
-          </div>
+        <div className="flex justify-between items-center mb-3">
+          <h1 className="text-lg font-bold text-gray-900">Scan Boarding</h1>
           <button onClick={async () => { await stopScan(); router.push('/dashboard/keberangkatan'); }} className="text-sm text-blue-600 hover:underline">
             &larr; Kembali
           </button>
@@ -654,27 +637,15 @@ function ScanContent() {
           </div>
         )}
 
-        <div className="bg-white p-4 rounded shadow mb-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="font-bold text-gray-900 text-sm">🔫 Scan dengan Alat Barcode / QR</p>
-              <p className="text-[11px] text-gray-600 mt-1 leading-relaxed">
-                Tembakkan alat ke QR di tiket (kertas maupun layar HP). Alat bekerja seperti keyboard,
-                jadi kodenya masuk sendiri ke kolom di bawah lalu langsung diproses. Tanpa driver, tanpa izin kamera.
-              </p>
-            </div>
-            {memprosesAlat && <span className="text-[10px] text-blue-600 font-bold whitespace-nowrap">memproses…</span>}
-            {jumlahBoarding > 0 && (
-              <span className="text-[10px] text-green-700 font-bold whitespace-nowrap">{jumlahBoarding} boarding ✓</span>
-            )}
-          </div>
+        <div className="bg-white p-3 rounded shadow mb-3">
+          <p className="font-bold text-gray-900 text-sm mb-2">🔫 Scan pakai Alat Barcode</p>
 
           <form
             onSubmit={(e) => {
               e.preventDefault()
               prosesDariAlat()
             }}
-            className="mt-3 flex gap-2"
+            className="flex gap-2"
           >
             <input
               ref={inputKodeRef}
@@ -707,27 +678,7 @@ function ScanContent() {
               Proses
             </button>
           </form>
-          <p className="text-[10px] text-gray-500 mt-2">
-            Kalau hasil tembakan tidak muncul, klik sekali di kolom itu lalu tembak ulang (fokus keyboard harus di halaman ini).
-          </p>
-          <p className="text-[10px] text-blue-700 bg-blue-50 rounded px-2 py-1 mt-1">
-            Jendela scan: {labelBatasBoarding(batasBoarding)} (maksimal {TUTUP_SESUDAH_MENIT_MAKS} menit sesudah berangkat).
-          </p>
-          {/* Baris ini BUKTI ALAT, bukan hasil boarding. Warnanya sengaja netral
-              (bukan hijau) supaya petugas tidak mengira tiket sudah tercatat
-              boarding hanya karena alatnya berhasil mengirim kode. */}
-          <p className={`text-[10px] mt-1 rounded px-2 py-1 ${kodeTerakhirAlat ? 'bg-gray-100 text-gray-700' : 'bg-gray-50 text-gray-500'}`}>
-            {kodeTerakhirAlat ? (
-              <>
-                <b>Kode dari alat diterima:</b> <b className="font-mono">{kodeTerakhirAlat}</b> ({kodeTerakhirAlat.length} karakter)
-                pukul {jamTerakhirAlat}. Ini <b>bukti alatnya jalan</b>, <b>bukan</b> hasil boarding — hasil boarding ada di kotak hasil.
-              </>
-            ) : (
-              <>Menunggu kode dari alat. Kalau sudah menembak tapi tulisan ini tetap begini, berarti HP belum menerima ketikan
-                dari alat (bukan masalah halaman) — cek lagi mode keyboard/HID alatnya.</>
-            )}
-          </p>
-          <details className="mt-2 text-[10px] text-gray-600">
+          <details className="mt-2 text-[11px] text-gray-600">
             <summary className="cursor-pointer font-bold text-gray-700">Cara menyambung ke HP / tablet</summary>
             <ul className="mt-1 space-y-1 list-disc pl-4 leading-relaxed">
               <li>
@@ -760,23 +711,22 @@ function ScanContent() {
           </details>
         </div>
 
-        <div className="bg-white p-4 rounded shadow mb-4">
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-600 text-sm p-3 rounded mb-4 font-medium">
-              {error}
-            </div>
-          )}
-
+        <div className="bg-white p-3 rounded shadow">
           <div id="qr-reader" className="w-full rounded overflow-hidden" />
 
-          {!scannerAktif && !hasil && (
-            <button onClick={mulaiScan} disabled={scanning} className="w-full bg-blue-600 text-white py-3 rounded hover:bg-blue-700 disabled:bg-gray-400 font-bold mt-2">
-              {scanning ? 'Membuka Kamera...' : '📷 Buka Kamera'}
-            </button>
+          {error && (
+            <p className="bg-red-50 border border-red-200 text-red-600 text-sm p-2 rounded mb-2 font-medium">
+              {error}
+            </p>
           )}
-          {scannerAktif && (
-            <button onClick={stopScan} className="w-full mt-2 bg-red-600 text-white py-2 rounded hover:bg-red-700 text-sm font-bold">
+
+          {scannerAktif ? (
+            <button onClick={stopScan} className="w-full bg-red-600 text-white py-3 rounded hover:bg-red-700 font-bold">
               Hentikan Kamera
+            </button>
+          ) : (
+            <button onClick={mulaiScan} disabled={scanning} className="w-full bg-blue-600 text-white py-3 rounded hover:bg-blue-700 disabled:bg-gray-400 font-bold">
+              {scanning ? 'Membuka Kamera...' : '📷 Buka Kamera'}
             </button>
           )}
         </div>
