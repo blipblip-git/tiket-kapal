@@ -5,6 +5,14 @@ import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { Html5Qrcode } from 'html5-qrcode'
 import { formatJam } from '@/lib/periode'
+import { idOperator } from '@/lib/tenant'
+import {
+  ambilBatasBoarding,
+  BATAS_BOARDING_BAWAAN,
+  cekJendelaScan,
+  labelBatasBoarding,
+  type BatasBoarding,
+} from '@/lib/boarding'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 /** Satu baris tiket yang dibaca saat boarding (kolom yang dipilih di prosesScan). */
@@ -28,6 +36,32 @@ type HasilScan = {
   nomor_kursi?: string
   balita?: { id: string; nama_penumpang: string; status_boarding: string | null }[]
   pesan: string
+}
+
+/**
+ * Ubah error database menjadi pesan yang bisa ditindaklanjuti petugas.
+ *
+ * Sebelumnya SEMUA kegagalan query ditampilkan sebagai "Tiket tidak ditemukan
+ * di sistem". Akibatnya sesi login yang kedaluwarsa (error 42501 / JWT) terlihat
+ * sama seperti kode tiket yang salah, dan scanner dituduh rusak padahal hanya
+ * perlu login ulang.
+ */
+function pesanGagalDatabase(
+  error: { message?: string; code?: string } | null | undefined,
+  aksi: string
+): string {
+  const pesan = String(error?.message || '').trim()
+  const kode = String(error?.code || '')
+  const sesiBermasalah =
+    kode === '42501' ||
+    kode === 'PGRST301' ||
+    /permission denied|row-level security|jwt|invalid api key|token|sesi/i.test(pesan)
+
+  if (sesiBermasalah) {
+    return `Gagal ${aksi}: sesi login tidak berlaku atau tidak punya izin. Keluar lalu login ulang, kemudian coba lagi.`
+  }
+  if (pesan) return `Gagal ${aksi}: ${pesan}`
+  return `Gagal ${aksi}. Coba lagi; kalau tetap gagal, hubungi Admin Utama.`
 }
 
 function ScanContent() {
@@ -65,6 +99,12 @@ function ScanContent() {
   const karakterTerakhirRef = useRef(0)
   const cepatRef = useRef(false)
   const [jumlahBoarding, setJumlahBoarding] = useState(0)
+
+  // Jendela waktu scan boarding. Nilai awalnya bawaan (30 menit sebelum s/d
+  // 120 menit sesudah jam berangkat), lalu diganti dengan setelan penyewa
+  // sesaat setelah profil termuat — lihat ambilBatasBoarding().
+  const batasRef = useRef<BatasBoarding>(BATAS_BOARDING_BAWAAN)
+  const [batasBoarding, setBatasBoarding] = useState<BatasBoarding>(BATAS_BOARDING_BAWAAN)
 
   function fokusInputKode() {
     // `preventScroll` supaya layar tidak melompat ke kolom saat klop kamera.
@@ -210,6 +250,13 @@ function ScanContent() {
       }
       setProfile(userProfile)
       setLoading(false)
+
+      // Batas scan milik penyewa ini (diatur Admin Utama di /pengaturan).
+      // Gagal membaca = tetap memakai nilai bawaan, halaman tidak rusak.
+      const batas = await ambilBatasBoarding(idOperator(userProfile))
+      batasRef.current = batas
+      setBatasBoarding(batas)
+
       // Kolom kode alat langsung siap: petugas cukup menembak, tanpa klik dulu.
       setTimeout(fokusInputKode, 100)
     }
@@ -323,8 +370,20 @@ function ScanContent() {
         .eq('kode_tiket', kodeTiket)
         .maybeSingle()
 
-      if (errP || !p) {
-        setHasil({ status: 'tidak_valid', pesan: 'Tiket tidak ditemukan di sistem' })
+      if (errP) {
+        // Gangguan database / sesi kedaluwarsa BUKAN "tiket tidak ditemukan".
+        // Dulu keduanya memakai pesan yang sama, jadi petugas menyimpulkan
+        // scannernya rusak padahal cukup login ulang.
+        console.error('Scan: gagal membaca pesanan', errP)
+        setHasil({ status: 'tidak_valid', pesan: pesanGagalDatabase(errP, 'membaca data tiket') })
+        return
+      }
+
+      if (!p) {
+        setHasil({
+          status: 'tidak_valid',
+          pesan: `Tiket "${kodeTiket}" (${kodeTiket.length} karakter) tidak ditemukan di sistem. Kalau kode di layar sudah benar, tiket ini bukan milik database penyewa yang sedang login.`,
+        })
         return
       }
 
@@ -343,8 +402,14 @@ function ScanContent() {
         .eq('id', p.jadwal_id)
         .maybeSingle()
 
-      if (errJ || !j) {
-        setHasil({ status: 'tidak_valid', pesan: 'Jadwal untuk tiket ini tidak ditemukan' })
+      if (errJ) {
+        console.error('Scan: gagal membaca jadwal', errJ)
+        setHasil({ status: 'tidak_valid', pesan: pesanGagalDatabase(errJ, 'membaca jadwal kapal') })
+        return
+      }
+
+      if (!j) {
+        setHasil({ status: 'tidak_valid', pesan: 'Jadwal untuk tiket ini tidak ditemukan di sistem.' })
         return
       }
 
@@ -376,18 +441,26 @@ function ScanContent() {
 
       const selisihMenit = (jamBerangkat.getTime() - now.getTime()) / 60000
 
-      if (selisihMenit > 30) {
+      // === JENDELA WAKTU SCAN (bisa diatur Admin Utama di /pengaturan) ======
+      // Bawaan: 30 menit sebelum s/d 120 menit sesudah jam berangkat.
+      // Dulu ditutup 5 menit sesudah berangkat, sehingga kapal yang terlambat
+      // membuat SEMUA tembakan ditolak dan boarding tidak pernah tercatat.
+      const batas = batasRef.current
+      const statusJendela = cekJendelaScan(selisihMenit, batas)
+
+      if (statusJendela === 'terlalu_awal') {
         setHasil({
           status: 'terlalu_awal',
-          pesan: `Belum waktunya scan. Scan dibuka 30 menit sebelum berangkat. (Sisa ${Math.ceil(selisihMenit)} menit lagi)`
+          pesan: `Belum waktunya scan. Scan dibuka ${batas.bukaSebelumMenit} menit sebelum berangkat. (Sisa ${Math.ceil(selisihMenit)} menit lagi)`
         })
         return
       }
 
-      if (selisihMenit < -5) {
+      if (statusJendela === 'terlambat') {
+        const lewatMenit = Math.round(Math.abs(selisihMenit))
         setHasil({
           status: 'terlambat',
-          pesan: `Tiket hangus! Sudah melewati batas toleransi 5 menit dari jam keberangkatan (${formatJam(j.jam_berangkat)}).`
+          pesan: `Batas boarding sudah lewat ${lewatMenit} menit. Toleransi penyewa ini ${batas.tutupSesudahMenit} menit sesudah jam berangkat (${formatJam(j.jam_berangkat)}). Kalau kapal masih di pelabuhan, minta Admin Utama memperbesar batas di Pengaturan.`
         })
         return
       }
@@ -402,7 +475,7 @@ function ScanContent() {
           .maybeSingle()
 
         if (errK) {
-          setHasil({ status: 'tidak_valid', pesan: 'Gagal mengambil data kursi, coba lagi' })
+          setHasil({ status: 'tidak_valid', pesan: pesanGagalDatabase(errK, 'mengambil data kursi') })
           return
         }
         nomorKursi = k?.nomor_kursi || '-'
@@ -442,7 +515,11 @@ function ScanContent() {
         .eq('id', p.id)
 
       if (errUpdate) {
-        setHasil({ status: 'tidak_valid', pesan: 'Gagal menyimpan boarding, coba scan ulang' })
+        console.error('Scan: gagal menyimpan boarding', errUpdate)
+        setHasil({
+          status: 'tidak_valid',
+          pesan: `${pesanGagalDatabase(errUpdate, 'menyimpan boarding')} Boarding BELUM tersimpan — scan ulang setelah sesi pulih.`,
+        })
         return
       }
 
@@ -570,6 +647,9 @@ function ScanContent() {
           </form>
           <p className="text-[10px] text-gray-500 mt-2">
             Kalau hasil tembakan tidak muncul, klik sekali di kolom itu lalu tembak ulang (fokus keyboard harus di halaman ini).
+          </p>
+          <p className="text-[10px] text-blue-700 bg-blue-50 rounded px-2 py-1 mt-1">
+            Jendela scan: {labelBatasBoarding(batasBoarding)}. Bisa diubah Admin Utama di menu Pengaturan.
           </p>
           <p className={`text-[10px] mt-1 rounded px-2 py-1 ${kodeTerakhirAlat ? 'bg-green-50 text-green-700' : 'bg-gray-50 text-gray-500'}`}>
             {kodeTerakhirAlat ? (

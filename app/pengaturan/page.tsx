@@ -7,6 +7,24 @@ import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/su
 import Jam24 from '@/components/Jam24'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
+import {
+  BUKA_SEBELUM_MENIT_BAWAAN,
+  TUTUP_SESUDAH_MENIT_BAWAAN,
+  lupakanBatasBoarding,
+  normalisasiBatas,
+} from '@/lib/boarding'
+
+/**
+ * Pesan simpan yang bisa ditindaklanjuti. Kolom jendela scan adalah kolom BARU
+ * (supabase/boarding-toleransi.sql); kalau SQL-nya belum dijalankan di database
+ * yang sedang dipakai, jangan tampilkan error mentah "column ... does not exist".
+ */
+function pesanGagalSimpan(pesanAsli: string): string {
+  if (/column .*(boarding_buka_menit|boarding_tutup_menit).* does not exist/i.test(pesanAsli)) {
+    return 'Kolom jendela scan boarding belum ada di database ini. Jalankan SQL supabase/boarding-toleransi.sql di Supabase SQL Editor, lalu simpan lagi.'
+  }
+  return 'Gagal menyimpan: ' + pesanAsli
+}
 
 export default function PengaturanPage() {
   const router = useRouter()
@@ -18,6 +36,9 @@ export default function PengaturanPage() {
   const [jamMulai, setJamMulai] = useState('06:00')
   const [jamSelesai, setJamSelesai] = useState('17:00')
   const [autoLogoutAktif, setAutoLogoutAktif] = useState(true)
+  // Jendela waktu scan boarding di /scan (bukan jam kerja petugas).
+  const [boardingBuka, setBoardingBuka] = useState(String(BUKA_SEBELUM_MENIT_BAWAAN))
+  const [boardingTutup, setBoardingTutup] = useState(String(TUTUP_SESUDAH_MENIT_BAWAAN))
   const [settingId, setSettingId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -56,6 +77,9 @@ export default function PengaturanPage() {
         setJamMulai((setting.jam_mulai_kerja || '06:00').slice(0, 5))
         setJamSelesai((setting.jam_selesai_kerja || '17:00').slice(0, 5))
         setAutoLogoutAktif(setting.auto_logout_aktif !== false)
+        const batas = normalisasiBatas(setting.boarding_buka_menit, setting.boarding_tutup_menit)
+        setBoardingBuka(String(batas.bukaSebelumMenit))
+        setBoardingTutup(String(batas.tutupSesudahMenit))
       }
       setLoading(false)
     }
@@ -65,49 +89,81 @@ export default function PengaturanPage() {
   async function handleSimpan(e: React.FormEvent) {
     e.preventDefault()
     if (!profile) return
+    const profil = profile
     setSaving(true)
     setPesan(null)
 
-    const payload = {
+    const batas = normalisasiBatas(boardingBuka, boardingTutup)
+
+    const payloadDasar = {
       jam_mulai_kerja: jamMulai,
       jam_selesai_kerja: jamSelesai,
       auto_logout_aktif: autoLogoutAktif,
       updated_at: new Date().toISOString(),
-      updated_by: profile.email,
-      operator_id: profile.id, // <-- DINDING PEMISAH
+      updated_by: profil.email,
+      operator_id: profil.id, // <-- DINDING PEMISAH
     }
 
-    if (settingId) {
-      // Update kalau udah ada
-      const { error } = await supabase
-        .from('pengaturan_sistem')
-        .update(payload)
-        .eq('id', settingId)
-        .eq('operator_id', profile.id)
+    // Dua kolom jendela scan boarding adalah kolom BARU
+    // (supabase/boarding-toleransi.sql). Kalau database yang sedang dipakai
+    // belum menjalankannya, menyimpan jam kerja tidak boleh ikut gagal — jadi
+    // percobaan pertama memakai dua kolom itu, percobaan kedua tanpa kolom itu.
+    const payload = {
+      ...payloadDasar,
+      boarding_buka_menit: batas.bukaSebelumMenit,
+      boarding_tutup_menit: batas.tutupSesudahMenit,
+    }
 
-      if (error) {
-        setPesan({ tipe: 'err', teks: 'Gagal menyimpan: ' + error.message })
-        setSaving(false)
-        return
+    async function kirim(isi: typeof payloadDasar | typeof payload) {
+      if (settingId) {
+        const { error } = await supabase
+          .from('pengaturan_sistem')
+          .update(isi)
+          .eq('id', settingId)
+          .eq('operator_id', profil.id)
+        return { error }
       }
-    } else {
-      // Insert kalau belum ada
+
       const { data, error } = await supabase
         .from('pengaturan_sistem')
-        .insert(payload)
+        .insert(isi)
         .select()
         .single()
 
-      if (error) {
-        setPesan({ tipe: 'err', teks: 'Gagal menyimpan: ' + error.message })
-        setSaving(false)
-        return
-      }
       if (data) setSettingId(data.id)
+      return { error }
+    }
+
+    let { error } = await kirim(payload)
+    let boardingTersimpan = true
+
+    if (
+      error &&
+      /column .*(boarding_buka_menit|boarding_tutup_menit).* does not exist/i.test(error.message)
+    ) {
+      boardingTersimpan = false
+      ;({ error } = await kirim(payloadDasar))
+    }
+
+    if (error) {
+      setPesan({ tipe: 'err', teks: pesanGagalSimpan(error.message) })
+      setSaving(false)
+      return
     }
 
     setSaving(false)
-    setPesan({ tipe: 'ok', teks: 'Pengaturan berhasil disimpan.' })
+    // Halaman /scan memakai cache batas; buang supaya nilai baru langsung dipakai.
+    lupakanBatasBoarding()
+
+    if (boardingTersimpan) {
+      setPesan({ tipe: 'ok', teks: 'Pengaturan berhasil disimpan.' })
+    } else {
+      setPesan({
+        tipe: 'err',
+        teks:
+          'Jam kerja & auto-logout tersimpan, TAPI jendela scan boarding belum bisa disimpan karena kolomnya belum ada di database ini. Jalankan SQL supabase/boarding-toleransi.sql di Supabase SQL Editor, lalu simpan lagi.',
+      })
+    }
   }
 
   if (loading) return <MemuatPenuh teks="Memuat pengaturan..." />
@@ -118,7 +174,7 @@ export default function PengaturanPage() {
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Pengaturan Sistem</h1>
-            <p className="text-sm text-gray-700">Atur jam kerja dan auto-logout petugas</p>
+            <p className="text-sm text-gray-700">Atur jam kerja, auto-logout petugas, dan jendela waktu scan boarding</p>
           </div>
           <button onClick={() => router.push('/dashboard')} className="text-sm text-blue-600 hover:underline">
             ← Kembali ke Dashboard
@@ -156,6 +212,42 @@ export default function PengaturanPage() {
                 <span className="text-sm text-gray-800 font-medium">Aktifkan pembatasan jam operasional &amp; auto-logout untuk semua petugas lapangan</span>
               </label>
               <p className="text-xs text-gray-500 mt-2 ml-8">Kalau dimatikan, petugas bisa login di luar jam kerja. Admin Utama tidak akan terkena auto-logout.</p>
+            </div>
+
+            <div className="mb-6">
+              <h3 className="text-lg font-bold text-gray-900 mb-3 border-b pb-2">Jendela Waktu Scan Boarding</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Dibuka sebelum berangkat (menit)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={1440}
+                    step={1}
+                    inputMode="numeric"
+                    value={boardingBuka}
+                    onChange={(e) => setBoardingBuka(e.target.value)}
+                    className="w-full border border-gray-300 rounded px-3 py-2 text-sm text-gray-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Masih diterima sesudah berangkat (menit)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={1440}
+                    step={1}
+                    inputMode="numeric"
+                    value={boardingTutup}
+                    onChange={(e) => setBoardingTutup(e.target.value)}
+                    className="w-full border border-gray-300 rounded px-3 py-2 text-sm text-gray-900"
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-gray-500 mt-2">
+                Petugas hanya bisa scan tiket dalam rentang ini. Bawaan 30 menit sebelum s/d 120 menit sesudah jam berangkat.
+                Kalau kapal sering terlambat berangkat, perbesar angka kedua supaya boarding tetap tercatat di laporan manifest.
+              </p>
             </div>
 
             <div className="border-t pt-4 flex justify-end">
