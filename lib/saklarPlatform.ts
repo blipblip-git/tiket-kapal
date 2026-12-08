@@ -65,7 +65,7 @@ function sebarkan(nilai: SaklarPlatform) {
   cache = nilai
   pendengar.forEach((dengar) => {
     try {
-      dengarkan(nilai)
+      dengar(nilai)
     } catch {
       // pendengar rusak tidak boleh menghentikan saklar lain
     }
@@ -235,7 +235,7 @@ export function pantauSaklarPlatform(dengar: (nilai: SaklarPlatform) => void): (
   pendengar.add(dengar)
   if (cache) {
     try {
-      dengarkan(cache)
+      dengar(cache)
     } catch {
       // abaikan
     }

@@ -71,7 +71,7 @@ function LaporanFeeRinciContent() {
 
       const petaKota = await petaKodeKota()
       const idPenjual = sayaSendiri ? String(profile.id) : agenParam
-      let dataPenjual: any = null
+      let dataPenjual: Record<string, unknown> | null = null
 
       if (idPenjual) {
         const { data } = await supabase.from('profiles').select('*').eq('id', idPenjual).maybeSingle()
@@ -85,7 +85,7 @@ function LaporanFeeRinciContent() {
       }
 
       const infoPenjual: PenjualFee = {
-        id: dataPenjual.id,
+        id: String(dataPenjual.id),
         nama: String(dataPenjual.nama || '-'),
         email: String(dataPenjual.email || ''),
         nomor_hp: String(dataPenjual.nomor_hp || ''),
@@ -129,7 +129,7 @@ function LaporanFeeRinciContent() {
   // melihat FEE AGEN sesuai penjualannya (permintaan pemilik, 7 Des 2026).
   // Ditambah SAKLAR PEMILIK (Pusat Kontrol Website) untuk mode presentasi.
   const tampilkanFeePlatform =
-    (profile.role === 'admin_utama' || profile.role === 'superadmin') && saklarFeeTampil
+    (profile?.role === 'admin_utama' || profile?.role === 'superadmin') && saklarFeeTampil
 
   // Pisahkan uang CASH (tunai) & QRIS (non-tunai) per tiket.
   // Setiap tiket hanya mengisi salah satu kolom; tiket tanpa metode bayar
