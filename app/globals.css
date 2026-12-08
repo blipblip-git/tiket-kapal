@@ -46,10 +46,17 @@
   --color-aqua-garis: #a5e3ec;
 
   /* ===== WARNA TOMBOL BERANDA (3 kartu CTA) =====
-     Aqua   : Pantone 3262 C = #00b5cc (tombol "Cari Jadwal")
-     Plum   : Pantone 2593 C  (~#7b3fa0, ungu violet) "Cek Jadwal Speed"
-     HotPink: Pantone 214 C   (~#e8467c, pink magenta) "Cek Transaksi / Tiket"
-     -gelap dipakai untuk hover supaya tombol tetap terasa "ditekan". */
+     Permintaan pemilik (9 Des 2026): tombol beranda memakai warna titik
+     merek bulat di bawah tulisan "LintasAir" supaya beranda terlihat satu
+     kesatuan.
+       - "Cari Jadwal"           : bg-red-500    (#ef4444, titik merah)
+       - "Cek Jadwal Speed"      : bg-yellow-400 (#facc15, titik kuning)
+       - "Cek Transaksi / Tiket" : bg-green-500  (#22c55e, titik hijau)
+     Ketiganya warna bawaan Tailwind (persis sama dengan titik di app/page.tsx),
+     jadi tidak perlu variabel tema baru.
+
+     Plum & HotPink di bawah ini tidak lagi dipakai di beranda. Disisakan
+     supaya halaman lain yang mungkin memakainya tidak kehilangan warnanya. */
   --color-plum: #7b3fa0;
   --color-plum-gelap: #5f2f7d;
   --color-hotpink: #e8467c;

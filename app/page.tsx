@@ -28,6 +28,13 @@ const DAFTAR_KOTA_CADANGAN: KotaRute[] = [
   { nama_kota: 'Tarakan', singkatan: 'TRK' }
 ]
 
+// Tinggi SERAGAM tiga tombol utama beranda ("Cari Jadwal", "Cek Jadwal Speed
+// Hari Ini", "Cek Transaksi / Tiket Anda"). Rumusnya satu supaya ketiganya
+// benar-benar sama tinggi di HP maupun desktop:
+//   2 x padding vertikal + 1,5 x ukuran huruf
+const TINGGI_TOMBOL_BERANDA =
+  'h-[calc(2*clamp(8px,1.6vh,14px)+1.5*clamp(13px,2.1vh,16px))]'
+
 // Pintu rahasia "klik 3x judul LintasAir -> /login" untuk petugas/agen.
 // Aktif di REAL maupun DEMO. Pintu 3x ke /superadmin di /cek-tiket sudah
 // dihapus total (tidak dipakai lagi).
@@ -414,7 +421,11 @@ function BerandaContent() {
         </div>
       </div>
 
-      <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm p-[clamp(10px,2.2vh,22px)] relative">
+      {/* Padding kiri-kanan kartu ini SENGAJA disamakan dengan dua kartu CTA
+          di bawahnya, supaya kolom Dari / Ke / Tanggal dan tombol "Cari
+          Jadwal" punya lebar persis sama dengan tombol "Cek Jadwal Speed Hari
+          Ini" dan "Cek Transaksi / Tiket Anda". */}
+      <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm px-[clamp(8px,1.4vh,12px)] py-[clamp(10px,2.2vh,22px)] relative">
         <div className="relative flex items-center justify-center mb-[clamp(8px,1.8vh,20px)] min-h-[clamp(26px,4vh,34px)]">
           <h2 className="text-[clamp(15px,2.5vh,20px)] font-bold text-gray-900 text-center">Cari Tiket Speed</h2>
           <button
@@ -543,12 +554,13 @@ function BerandaContent() {
             />
           </div>
 
-          {/* Warna tombol Cari Jadwal disamakan dengan tombol
-              "Cek Transaksi / Tiket Anda" (hot pink, Pantone 214 C) supaya dua
-              ajakan utama di beranda memakai warna yang sama. */}
+          {/* Merah = titik merah bulat di bawah tulisan "LintasAir"
+              (bg-red-500), supaya tombol ini sejalan dengan warna merek di
+              kepala beranda. Tinggi & lebar tombol mengikuti dua tombol CTA
+              di bawahnya. */}
           <button
             type="submit"
-            className="w-full bg-hotpink text-white py-[clamp(8px,1.5vh,12px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-hotpink-gelap shadow-md transition-colors"
+            className={`w-full ${TINGGI_TOMBOL_BERANDA} flex items-center justify-center rounded-lg bg-red-500 text-white font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-red-600 shadow-md transition-colors`}
           >
             Cari Jadwal
           </button>
@@ -556,14 +568,16 @@ function BerandaContent() {
 
       </div>
 
-      {/* Kartu Cek Jadwal Speed: teks judul sekarang berada DI DALAM tombol
-          plum (Pantone 2593 C) supaya tombolnya bisa diklik. */}
+      {/* Kartu Cek Jadwal Speed: teks judul berada DI DALAM tombol kuning
+          (bg-yellow-400, sama dengan titik kuning bulat di bawah "LintasAir")
+          supaya tombolnya bisa diklik. Hurufnya sengaja gelap karena latar
+          kuning terang. Tinggi tombol memakai TINGGI_TOMBOL_BERANDA. */}
       <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm p-[clamp(8px,1.4vh,12px)]">
         <button
           type="button"
           onClick={() => router.push('/jadwal-kapal')}
           title="Semua rute & jam keberangkatan hari ini"
-          className="w-full flex items-center justify-center gap-2 bg-plum text-white py-[clamp(8px,1.6vh,14px)] rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-plum-gelap shadow-md transition-colors"
+          className={`w-full ${TINGGI_TOMBOL_BERANDA} flex items-center justify-center gap-2 rounded-lg bg-yellow-400 text-gray-900 font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-yellow-500 shadow-md transition-colors`}
         >
           <svg
             className="w-[clamp(15px,2.4vh,18px)] h-[clamp(15px,2.4vh,18px)] shrink-0"
@@ -584,17 +598,16 @@ function BerandaContent() {
       </div>
 
       {/* Kartu Cek Transaksi / Tiket: keterangan "Lupa / belum simpan e-tiket"
-          sekarang diselipkan DI DALAM tombol hot pink (Pantone 214 C) (di bawah
-          judul) dengan huruf lebih kecil, jadi tidak ada lagi teks di luar
-          tombol. Tinggi tombol dipatok memakai rumus yang sama dengan tombol
-          "Cek Jadwal Speed Hari Ini" (2 x padding vertikal + 1,5 x ukuran
-          huruf) supaya kedua kotak selalu sama tinggi dan kartu putihnya ikut
-          rata. */}
+          diselipkan DI DALAM tombol hijau (bg-green-500, sama dengan titik
+          hijau bulat di bawah "LintasAir") di bawah judul dengan huruf lebih
+          kecil, jadi tidak ada teks di luar tombol. Tinggi tombol memakai
+          rumus TINGGI_TOMBOL_BERANDA yang sama dengan dua tombol lain,
+          sehingga ketiga kotak di beranda selalu sama tinggi. */}
       <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm p-[clamp(8px,1.4vh,12px)]">
         <button
           type="button"
           onClick={() => router.push('/cek-tiket')}
-          className="w-full h-[calc(2*clamp(8px,1.6vh,14px)+1.5*clamp(13px,2.1vh,16px))] flex flex-col items-center justify-center gap-[clamp(0px,0.3vh,2px)] bg-hotpink text-white rounded-lg font-bold text-[clamp(13px,2.1vh,16px)] leading-tight hover:bg-hotpink-gelap shadow-md transition-colors"
+          className={`w-full ${TINGGI_TOMBOL_BERANDA} flex flex-col items-center justify-center gap-[clamp(0px,0.3vh,2px)] rounded-lg bg-green-500 text-white font-bold text-[clamp(13px,2.1vh,16px)] leading-tight hover:bg-green-600 shadow-md transition-colors`}
         >
           <span className="flex items-center justify-center gap-2">
             <svg

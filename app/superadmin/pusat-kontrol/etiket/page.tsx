@@ -586,19 +586,24 @@ function EtiketSuperadminContent() {
 
           <BukaDiChrome tampil={butuhChrome} />
 
+          {/* Tab tiket: nomor + NAMA penumpang yang tertera di tiket
+              ("Tiket #1 Kujang"), sama seperti e-tiket pembeli online. */}
           {tiketList.length > 1 && (
             <div className="flex overflow-x-auto gap-1 pb-1 mb-2 print-hidden">
               {tiketList.map((_, i) => (
                 <button
                   key={i}
                   onClick={() => setActiveTiketIndex(i)}
-                  className={`flex-shrink-0 px-3 py-1.5 text-xs md:text-sm rounded-t-lg font-medium transition-colors ${
+                  title={`Tiket #${i + 1} - ${tiketList[i].pesanan.nama_penumpang}`}
+                  className={`flex-shrink-0 whitespace-nowrap px-3 py-1.5 text-xs md:text-sm rounded-t-lg font-medium transition-colors ${
                     activeTiketIndex === i 
                       ? 'bg-blue-600 text-white' 
                       : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
                   }`}
                 >
-                  Tiket #{i + 1}
+                  Tiket #{i + 1}{' '}
+                  {String(tiketList[i].pesanan.nama_penumpang || '').trim() ||
+                    (tiketList[i].pesanan.is_anak ? 'Anak' : 'Dewasa')}
                 </button>
               ))}
             </div>
