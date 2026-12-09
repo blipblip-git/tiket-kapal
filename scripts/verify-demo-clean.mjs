@@ -9,12 +9,22 @@
  *   DEMO_SUPABASE_SERVICE_ROLE_KEY
  *
  * Script ini TIDAK menulis/menghapus apa pun. Hanya menghitung baris lewat REST.
- * Gagal (exit 1) kalau ada kapal/jadwal/kursi/pesanan/pembayaran/audit/refund,
- * akun Superadmin, atau file storage di demo.
+ * Gagal (exit 1) kalau masih ada data operasional penyewa (kapal/jadwal/kursi/
+ * pesanan/pembayaran/tagihan/closing/transfer/audit/master rute/master kota
+ * milik penyewa), akun Superadmin, akun login auth yang tersisa, atau file
+ * storage di demo.
+ *
+ * Catatan: `rate_limit` hanya DILAPORKAN, tidak menggagalkan pemeriksaan —
+ * tabel itu status runtime (penghitung percobaan login/API), bukan data demo.
  */
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
+// Data penyewa/operasional: WAJIB 0 setelah "Hapus Semua Data Demo".
+// Daftar ini memuat SEMUA tabel operasional di schema public, termasuk tabel
+// turunan hasil V-HAPUSTOTAL2 (tagihan, closing kapal, transfer pemilik, dsb.)
+// yang dulu tertinggal sebagai sampah. Menambah tabel operasional baru?
+// Tambahkan juga di sini supaya tidak lolos dari pemeriksaan.
 const OPERASIONAL = [
   'kapal',
   'template_jadwal',
@@ -22,21 +32,33 @@ const OPERASIONAL = [
   'kursi',
   'kursi_pakai',
   'pesanan',
+  'pesanan_nik',
   'pembayaran',
   'refund',
+  'tagihan',
+  'tagihan_split',
+  'closing_kapal',
+  'transfer_pemilik',
+  'transfer_pemilik_item',
+  'rekening_penerima',
+  'master_rute',
   'audit_log',
   'api_klien',
   'penyewa_dihapus'
 ]
 
+// Pengaturan pusat/referensi platform: boleh ada, bukan data penyewa.
 const BOLEH_ADA = [
   'profiles',
   'master_kota',
-  'master_rute',
   'pengaturan_teks',
   'pengaturan_sistem',
-  'pengaturan_platform'
+  'pengaturan_platform',
+  'metode_bayar'
 ]
+
+// Status runtime (penghitung rate limit). Boleh berisi baris; hanya dilaporkan.
+const RUNTIME = ['rate_limit']
 
 const BATAS_WAKTU = 15000
 
@@ -154,6 +176,25 @@ async function daftarSuperadmin(url, key) {
   return (Array.isArray(data) ? data : []).map((p) => String(p.email || '(tanpa email)'))
 }
 
+async function hitungAkunAuth(url, key) {
+  let total = 0
+  for (let halaman = 1; halaman <= 20; halaman += 1) {
+    const res = await fetch(`${url}/auth/v1/admin/users?page=${halaman}&per_page=200`, {
+      headers: header(key),
+      signal: AbortSignal.timeout(BATAS_WAKTU)
+    })
+
+    if (res.status === 404) return { tersedia: false, jumlah: 0 }
+    if (!res.ok) throw new Error(`auth.users: HTTP ${res.status}`)
+
+    const data = await res.json()
+    const daftar = Array.isArray(data?.users) ? data.users : []
+    total += daftar.length
+    if (daftar.length < 200) return { tersedia: true, jumlah: total }
+  }
+  return { tersedia: true, jumlah: total }
+}
+
 async function cekStorage(url, key) {
   const res = await fetch(`${url}/storage/v1/bucket`, {
     headers: header(key),
@@ -229,6 +270,50 @@ async function main() {
 
   console.log('\n--- Tabel referensi/pengaturan (boleh ada) ---')
   for (const tabel of BOLEH_ADA) {
+    try {
+      const { ada, jumlah } = await hitung(urlDemo, keyDemo, tabel)
+      console.log(`  ${tabel.padEnd(20)} ${ada ? jumlah : 'TIDAK ADA'}`)
+    } catch (err) {
+      console.log(`  ${tabel.padEnd(20)} GAGAL: ${err.message}`)
+    }
+  }
+
+  // Master kota pusat (operator_id NULL) memang milik platform. Yang tidak boleh
+  // ada: kota tambahan milik penyewa demo (operator_id terisi) — dulu tertinggal
+  // setelah penyewa dihapus.
+  console.log('\n--- Master kota milik penyewa (wajib 0) ---')
+  try {
+    const { ada, jumlah } = await hitung(
+      urlDemo,
+      keyDemo,
+      'master_kota',
+      '&operator_id=not.is.null'
+    )
+    console.log(`  master_kota penyewa ${ada ? jumlah : 'TIDAK ADA (dianggap bersih)'}`)
+    if (ada && jumlah !== 0) gagal = true
+  } catch (err) {
+    console.log(`  master_kota penyewa GAGAL: ${err.message}`)
+    gagal = true
+  }
+
+  // Akun login yatim (auth.users tanpa profil) dulu bisa tertinggal setelah
+  // hapus penyewa. Endpoint "Hapus Semua Data Demo" ikut membersihkannya.
+  console.log('\n--- Akun login auth.users di demo (wajib 0) ---')
+  try {
+    const akun = await hitungAkunAuth(urlDemo, keyDemo)
+    if (!akun.tersedia) {
+      console.log('  auth.users           TIDAK TERSEDIA (dianggap bersih)')
+    } else {
+      console.log(`  auth.users           ${akun.jumlah}`)
+      if (akun.jumlah > 0) gagal = true
+    }
+  } catch (err) {
+    console.log(`  auth.users           GAGAL: ${err.message}`)
+    gagal = true
+  }
+
+  console.log('\n--- Status runtime (boleh ada, bukan data demo) ---')
+  for (const tabel of RUNTIME) {
     try {
       const { ada, jumlah } = await hitung(urlDemo, keyDemo, tabel)
       console.log(`  ${tabel.padEnd(20)} ${ada ? jumlah : 'TIDAK ADA'}`)
