@@ -2,8 +2,9 @@
 // Housekeeping harian (Vercel Cron, 01:30 WITA = 17:30 UTC).
 //
 // Yang dikerjakan: satu panggilan RPC `bersih_harian` (supabase/bersih-harian.sql)
-// yang membuang kursi jadwal lama, melepas kunci kursi kedaluwarsa, dan menutup
-// pesanan online yang ditinggal pembeli.
+// yang membuang kursi jadwal lama, melepas kunci kursi kedaluwarsa, menutup
+// pesanan online yang ditinggal pembeli, dan membuang penghitung `rate_limit`
+// yang lebih tua dari 1 hari (V-SAMPAH-AUTO, 10 Des 2026).
 //
 // Kenapa jam 01:30 WITA: semua keberangkatan berangkat 08:40-15:20, loket tutup
 // 17:00, dan masa bayar online 15 menit. Jendela ini paling sepi, jadi tidak
@@ -106,6 +107,20 @@ async function jalankan(request: Request) {
       }
     }
 
+    // Penghitung pembatas percobaan lama tetap dibersihkan walau fungsi SQL
+    // `bersih_harian` belum dipasang di database ini (langkah 5 di
+    // supabase/bersih-harian.sql). Kalau dibiarkan, kunci kedaluwarsa bisa
+    // menumpuk berhari-hari seperti yang terjadi di REAL (55 baris sisa uji).
+    let rateLimitLama = 0
+    if (!kering) {
+      const batasRate = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+      const { count } = await admin
+        .from('rate_limit')
+        .delete({ count: 'exact' })
+        .lt('jendela_mulai', batasRate)
+      rateLimitLama = count ?? 0
+    }
+
     return NextResponse.json({
       ok: false,
       lengkap: false,
@@ -114,6 +129,7 @@ async function jalankan(request: Request) {
       perbaikan: 'Jalankan supabase/bersih-harian.sql di SQL Editor Supabase (project REAL).',
       hold_kedaluwarsa_dilepas: holdDilepas,
       pending_dibatalkan: pendingDibatalkan,
+      rate_limit_lama_dihapus: rateLimitLama,
       ms: Date.now() - mulai
     })
   }

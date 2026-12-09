@@ -22,6 +22,9 @@
 --     pernah berubah menjadi operasi 40 menit.
 --  6. Pesanan online yang ditinggal pembeli ditandai 'batal' (BUKAN dihapus)
 --     setelah lewat 1 hari — jejak audit dan laporan tetap utuh.
+--  7. Penghitung pembatas percobaan (`rate_limit`) yang lebih tua dari 1 hari
+--     dibuang. Bukan data bisnis: ini status runtime yang dulu menumpuk jadi
+--     sampah (REAL punya 55 baris sisa uji 3-9 Des 2026). V-SAMPAH-AUTO.
 --
 -- Dipanggil oleh: app/api/cron/bersih/route.ts (Vercel Cron, 01:30 WITA).
 -- Aman dipanggil berulang kali (idempoten).
@@ -46,6 +49,7 @@ declare
   v_kunci    integer := 0;
   v_hold     integer := 0;
   v_batal    integer := 0;
+  v_rate     integer := 0;
 begin
   -- Hitung kandidat lebih dulu: angka ini juga menjadi hasil dry-run.
   select count(*)
@@ -102,6 +106,16 @@ begin
        and waktu_expired is not null
        and waktu_expired < now() - interval '1 day';
     get diagnostics v_batal = row_count;
+
+    -- 5) Penghitung pembatas percobaan (rate_limit) yang sudah kedaluwarsa.
+    --    fn_rate_limit hanya membersihkan 5% peluang tiap panggilan, jadi job
+    --    harian inilah yang menjamin tabel tidak menyimpan kunci berminggu-minggu.
+    --    Aman: baris > 1 hari sudah pasti lewat jendela (KTP harian = 24 jam).
+    if to_regclass('public.rate_limit') is not null then
+      delete from public.rate_limit
+       where jendela_mulai < now() - interval '1 day';
+      get diagnostics v_rate = row_count;
+    end if;
   end if;
 
   return jsonb_build_object(
@@ -113,13 +127,14 @@ begin
     'kunci_lama_dihapus', v_kunci,
     'hold_kedaluwarsa_dilepas', v_hold,
     'pending_dibatalkan', v_batal,
+    'rate_limit_dihapus', v_rate,
     'dijalankan', p_jalankan
   );
 end;
 $$;
 
 comment on function public.bersih_harian(integer, integer, boolean) is
-  'Housekeeping harian: buang kursi jadwal lama yang tak terpakai, lepas kunci kursi kedaluwarsa, tutup pesanan online yang ditinggal. Idempoten; default dry-run.';
+  'Housekeeping harian: buang kursi jadwal lama yang tak terpakai, lepas kunci kursi kedaluwarsa, tutup pesanan online yang ditinggal, buang penghitung rate_limit > 1 hari. Idempoten; default dry-run.';
 
 -- Hanya server (service_role) yang boleh menjalankan. Anon/authenticated tidak,
 -- supaya endpoint publik tidak bisa dipakai menghapus data.

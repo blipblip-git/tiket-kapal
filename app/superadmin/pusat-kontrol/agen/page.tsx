@@ -15,7 +15,6 @@ export default function EditTeksAgenPage() {
 
   const [teks, setTeks] = useState({
     judul_dashboard: 'Dashboard Agen',
-    sub_judul: 'Tarakan - Agen Tarakan',
     menu_jual: 'Jual Tiket',
     menu_laporan: 'Laporan Penjualan',
     menu_cetak: 'Cetak Ulang Tiket',
@@ -45,7 +44,17 @@ export default function EditTeksAgenPage() {
         .single()
 
       if (data && data.data_teks) {
-        setTeks((lama) => ({ ...lama, ...(data.data_teks as any) }))
+        // Hanya 4 tulisan yang benar-benar dipakai. `sub_judul` dulu tersimpan
+        // "Tarakan - Agen Tarakan" padahal dashboard agen menghitung sendiri
+        // `${profil.lokasi} - ${profil.nama}`; nilai itu data mati berbau demo,
+        // jadi tidak dibaca dan tidak ditulis lagi (V-SAMPAH-AUTO).
+        const isi = data.data_teks as Record<string, string | undefined>
+        setTeks((lama) => ({
+          judul_dashboard: isi.judul_dashboard || lama.judul_dashboard,
+          menu_jual: isi.menu_jual || lama.menu_jual,
+          menu_laporan: isi.menu_laporan || lama.menu_laporan,
+          menu_cetak: isi.menu_cetak || lama.menu_cetak
+        }))
       }
       setLoading(false)
     }
@@ -126,7 +135,7 @@ export default function EditTeksAgenPage() {
               ) : (
                 <h1 className="text-lg font-bold text-gray-900 leading-tight">{teks.judul_dashboard}</h1>
               )}
-              <p className="text-sm text-gray-600 mt-1 font-medium">Tarakan - Agen Tarakan <span className="text-[10px] text-gray-400">(otomatis: lokasi - nama agen)</span></p>
+              <p className="text-sm text-gray-600 mt-1 font-medium">Lokasi - Nama Agen <span className="text-[10px] text-gray-400">(otomatis: lokasi - nama agen)</span></p>
             </div>
             <button className="text-xs bg-red-600 text-white px-3 py-1.5 rounded font-bold shadow-sm opacity-50 cursor-not-allowed">
               Logout

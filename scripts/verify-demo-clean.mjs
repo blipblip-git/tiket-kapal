@@ -11,11 +11,15 @@
  * Script ini TIDAK menulis/menghapus apa pun. Hanya menghitung baris lewat REST.
  * Gagal (exit 1) kalau masih ada data operasional penyewa (kapal/jadwal/kursi/
  * pesanan/pembayaran/tagihan/closing/transfer/audit/master rute/master kota
- * milik penyewa), akun Superadmin, akun login auth yang tersisa, atau file
- * storage di demo.
+ * milik penyewa), akun Superadmin, akun login auth yang tersisa, file storage,
+ * atau baris `rate_limit` yang sudah kedaluwarsa lebih dari 1 hari.
  *
- * Catatan: `rate_limit` hanya DILAPORKAN, tidak menggagalkan pemeriksaan —
- * tabel itu status runtime (penghitung percobaan login/API), bukan data demo.
+ * Soal `rate_limit`: ini status runtime (penghitung percobaan login/API), bukan
+ * data demo, jadi tidak wajib 0. Yang dianggap SAMPAH adalah baris yang lebih
+ * tua dari 1 hari — dulu 36 baris seperti itu tertinggal di DEMO (dan 55 baris
+ * di REAL). Sekarang "Hapus Semua Data Demo" mengosongkan seluruh tabel
+ * (RPC rate_limit_kosongkan), cron bersih_harian membuang baris > 1 hari, dan
+ * fn_rate_limit membersihkan 5% peluang tiap panggilan.
  */
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -57,8 +61,8 @@ const BOLEH_ADA = [
   'metode_bayar'
 ]
 
-// Status runtime (penghitung rate limit). Boleh berisi baris; hanya dilaporkan.
-const RUNTIME = ['rate_limit']
+// Status runtime (penghitung rate limit) — diperiksa khusus oleh
+// periksaRateLimit(): baris yang lebih tua dari 1 hari dianggap sampah.
 
 const BATAS_WAKTU = 15000
 
@@ -195,6 +199,37 @@ async function hitungAkunAuth(url, key) {
   return { tersedia: true, jumlah: total }
 }
 
+/**
+ * Periksa penghitung pembatas percobaan (`rate_limit`).
+ * Kunci berbentuk `login|<ip>|<email>` / `publik-pesan|<ip>`, jadi baris lama
+ * tidak menyimpan data bisnis apa pun — tapi kalau dibiarkan berhari-hari ia
+ * tetap sampah yang harus dibersihkan (V-SAMPAH-AUTO).
+ */
+async function periksaRateLimit(url, key) {
+  const res = await fetch(`${url}/rest/v1/rate_limit?select=kunci,jendela_mulai&limit=5000`, {
+    headers: header(key),
+    signal: AbortSignal.timeout(BATAS_WAKTU)
+  })
+
+  if (res.status === 404) return { ada: false, total: 0, kedaluwarsa: 0, palingLama: null }
+  if (!res.ok) throw new Error(`rate_limit: HTTP ${res.status}`)
+
+  const data = await res.json()
+  const baris = Array.isArray(data) ? data : []
+  const batasSampah = Date.now() - 24 * 60 * 60 * 1000
+  let kedaluwarsa = 0
+  let palingLama = null
+
+  for (const r of baris) {
+    const waktu = Date.parse(String(r?.jendela_mulai || ''))
+    if (!Number.isFinite(waktu)) continue
+    if (palingLama === null || waktu < palingLama) palingLama = waktu
+    if (waktu < batasSampah) kedaluwarsa += 1
+  }
+
+  return { ada: true, total: baris.length, kedaluwarsa, palingLama }
+}
+
 async function cekStorage(url, key) {
   const res = await fetch(`${url}/storage/v1/bucket`, {
     headers: header(key),
@@ -312,14 +347,25 @@ async function main() {
     gagal = true
   }
 
-  console.log('\n--- Status runtime (boleh ada, bukan data demo) ---')
-  for (const tabel of RUNTIME) {
-    try {
-      const { ada, jumlah } = await hitung(urlDemo, keyDemo, tabel)
-      console.log(`  ${tabel.padEnd(20)} ${ada ? jumlah : 'TIDAK ADA'}`)
-    } catch (err) {
-      console.log(`  ${tabel.padEnd(20)} GAGAL: ${err.message}`)
+  // Status runtime: tidak wajib 0 (aktivitas login/API memang membuat baris),
+  // tetapi baris yang lebih tua dari 1 hari adalah sampah.
+  console.log('\n--- Status runtime rate_limit (baris > 1 hari = sampah) ---')
+  try {
+    const rate = await periksaRateLimit(urlDemo, keyDemo)
+    if (!rate.ada) {
+      console.log('  rate_limit           TIDAK ADA (dianggap bersih)')
+    } else {
+      const palingLama = rate.palingLama
+        ? new Date(rate.palingLama).toISOString().replace('T', ' ').slice(0, 16)
+        : '-'
+      console.log(
+        `  total ${rate.total} baris | kedaluwarsa (>1 hari) ${rate.kedaluwarsa} | paling lama ${palingLama}`
+      )
+      if (rate.kedaluwarsa > 0) gagal = true
     }
+  } catch (err) {
+    console.log(`  rate_limit           GAGAL: ${err.message}`)
+    gagal = true
   }
 
   console.log('\n--- Storage (bucket boleh ada, isi harus kosong) ---')

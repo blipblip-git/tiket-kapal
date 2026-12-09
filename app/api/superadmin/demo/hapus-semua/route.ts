@@ -19,6 +19,10 @@ import { buatClientDemoAdmin, pesanError, statusDemo } from '@/lib/demoServer'
  *      yang tidak punya baris profil lagi.
  *   3. Catatan `penyewa_dihapus` milik penyewa demo tersebut, supaya database
  *      demo tetap bersih (scripts/verify-demo-clean.mjs mewajibkan 0 baris).
+ *   4. SELURUH baris `rate_limit` (penghitung percobaan login/API). V-SAMPAH-AUTO
+ *      (10 Des 2026): dulu tabel ini ditinggal dan menyisakan kunci kedaluwarsa
+ *      berhari-hari; sekarang tombol ini mengosongkannya lewat RPC
+ *      `rate_limit_kosongkan` (cadangan: DELETE lewat REST service role).
  *
  * Yang TIDAK dihapus: pengaturan platform demo (fee, saklar tampilan),
  * master kota pusat, dan metode bayar — sama seperti hapus per penyewa.
@@ -26,6 +30,38 @@ import { buatClientDemoAdmin, pesanError, statusDemo } from '@/lib/demoServer'
 
 /** Kalimat yang wajib diketik Superadmin di kotak konfirmasi. */
 const KONFIRMASI = 'HAPUS SEMUA DEMO'
+
+type KlienDemo = NonNullable<ReturnType<typeof buatClientDemoAdmin>>
+
+/**
+ * Kosongkan penghitung pembatas percobaan di database demo.
+ * Sisa kunci `login|…`, `publik-pesan|…`, `publik-jadwal-hari-ini|…` dari uji
+ * sebelumnya bukan data demo dan tidak boleh tertinggal.
+ */
+async function kosongkanRateLimit(demo: KlienDemo): Promise<number> {
+  try {
+    const { data, error } = await demo.rpc('rate_limit_kosongkan')
+    if (!error && typeof data === 'number') return data
+    if (error) {
+      console.warn('RPC rate_limit_kosongkan tidak tersedia, memakai DELETE REST:', error.message)
+    }
+  } catch (err: unknown) {
+    console.warn('RPC rate_limit_kosongkan gagal:', pesanError(err))
+  }
+
+  // Cadangan: fungsi SQL belum dipasang. Service role melewati RLS, jadi
+  // DELETE tanpa filter nilai (semua baris) tetap sah.
+  const { count, error } = await demo
+    .from('rate_limit')
+    .delete({ count: 'exact' })
+    .neq('kunci', '')
+
+  if (error) {
+    console.error('Gagal mengosongkan rate_limit demo:', error.message)
+    return 0
+  }
+  return count ?? 0
+}
 
 type ProfilDemo = {
   id: string
@@ -75,12 +111,18 @@ export async function POST(request: Request) {
     )
 
     if (penyewa.length === 0) {
+      // Tidak ada penyewa untuk dihapus, tapi sisa penghitung percobaan
+      // (rate_limit) tetap sampah dan harus ikut dibuang.
+      const rateLimitDibersihkan = await kosongkanRateLimit(demo)
       return NextResponse.json({
         success: true,
-        pesan: 'Database demo sudah bersih: tidak ada penyewa demo untuk dihapus.',
+        pesan: rateLimitDibersihkan > 0
+          ? `Database demo sudah bersih: tidak ada penyewa demo. ${rateLimitDibersihkan} sisa penghitung percobaan (rate_limit) dibuang.`
+          : 'Database demo sudah bersih: tidak ada penyewa demo untuk dihapus.',
         penyewa: 0,
         penyewa_terhapus: 0,
         auth_terhapus: 0,
+        rate_limit_dibersihkan: rateLimitDibersihkan,
         gagal: []
       })
     }
@@ -182,8 +224,13 @@ export async function POST(request: Request) {
       authTerhapus += 1
     }
 
+    // --- 5) Buang penghitung pembatas percobaan (rate_limit) ---------------
+    // Sisa kunci login/publik dari uji demo bukan data demo; setelah semua
+    // penyewa hilang, seluruh barisnya memang sampah.
+    const rateLimitDibersihkan = await kosongkanRateLimit(demo)
+
     const pesan = gagal.length === 0
-      ? `Semua data demo dibersihkan: ${penyewaTerhapus} penyewa demo dan ${authTerhapus} akun login dihapus. Platform demo (fee, saklar, master kota pusat, metode bayar) tetap utuh.`
+      ? `Semua data demo dibersihkan: ${penyewaTerhapus} penyewa demo dan ${authTerhapus} akun login dihapus, ${rateLimitDibersihkan} sisa penghitung percobaan (rate_limit) dibuang. Platform demo (fee, saklar, master kota pusat, metode bayar) tetap utuh.`
       : `Sebagian belum terhapus: ${penyewaTerhapus} dari ${penyewa.length} penyewa demo berhasil dihapus, ${gagal.length} gagal (lihat daftar).`
 
     return NextResponse.json({
@@ -192,6 +239,7 @@ export async function POST(request: Request) {
       penyewa: penyewa.length,
       penyewa_terhapus: penyewaTerhapus,
       auth_terhapus: authTerhapus,
+      rate_limit_dibersihkan: rateLimitDibersihkan,
       gagal
     })
   } catch (error: unknown) {
