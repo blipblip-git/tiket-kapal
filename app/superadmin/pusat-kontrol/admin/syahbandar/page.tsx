@@ -17,6 +17,7 @@ import { supabase, type Profile } from '@/lib/supabase'
 import { fieldPasswordBaru } from '@/lib/password'
 import { validasiNomorHpUnik, pesanGagalSimpanAkun } from '@/lib/validasiAkun'
 import { normalisasiNomorHp } from '@/lib/nomorHp'
+import { pilihanLokasi, useLokasiOperasional } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import { keJudul } from '@/lib/teks'
@@ -32,8 +33,15 @@ export default function AdminSyahbandarPage() {
   const [aksiLoading, setAksiLoading] = useState<string | null>(null)
   const [pesan, setPesan] = useState<{ tipe: 'ok' | 'err'; teks: string } | null>(null)
 
+  // Daftar daerah/pos diambil dari Master Rute (master_kota + master_rute) —
+  // sumber tunggal yang sama dengan form Agen & Petugas, tidak di-hardcode.
+  const { lokasiList, memuatLokasi } = useLokasiOperasional()
+
   // Form tambah
   const [modalTambah, setModalTambah] = useState(false)
+  // Daerah/pos WAJIB: satu akun Syahbandar hanya membuka manifest daerahnya
+  // sendiri (dulu selalu null = boleh semua daerah).
+  const [inputDaerah, setInputDaerah] = useState('')
   const [inputNama, setInputNama] = useState('')
   const [inputHp, setInputHp] = useState('')
   const [inputUnit, setInputUnit] = useState('')
@@ -42,6 +50,7 @@ export default function AdminSyahbandarPage() {
 
   // Edit inline
   const [editId, setEditId] = useState<string | null>(null)
+  const [editDaerah, setEditDaerah] = useState('')
   const [editNama, setEditNama] = useState('')
   const [editHp, setEditHp] = useState('')
   const [editUnit, setEditUnit] = useState('')
@@ -151,6 +160,11 @@ export default function AdminSyahbandarPage() {
     setPesan(null)
     // Nomor HP opsional: login Syahbandar hanya memakai password, nomor HP
     // cuma dipakai untuk tombol WA/kontak.
+    if (!inputDaerah.trim()) {
+      setPesan({ tipe: 'err', teks: 'Daerah/pos wajib dipilih. Satu akun hanya membuka manifest daerah itu.' })
+      return
+    }
+
     if (!inputNama.trim() || !inputUnit.trim() || !inputPass) {
       setPesan({ tipe: 'err', teks: 'Nama, instansi, dan password wajib diisi. Nomor HP boleh dikosongkan.' })
       return
@@ -178,7 +192,8 @@ export default function AdminSyahbandarPage() {
       nomor_hp: inputHp.trim() ? normalisasiNomorHp(inputHp) : null,
       nama: inputNama.trim(),
       role: 'syahbandar',
-      lokasi: null, // berlaku untuk SEMUA daerah, bukan satu pelabuhan
+      // Daerah tugas = kunci tampilan manifest di /syahbandar.
+      lokasi: inputDaerah.trim(),
       unit: inputUnit.trim(),
       aktif: true,
       operator_id: null, // akun platform, bukan milik satu penyewa
@@ -191,14 +206,29 @@ export default function AdminSyahbandarPage() {
       return
     }
 
-    setPesan({ tipe: 'ok', teks: `Akun syahbandar ${inputNama} berhasil dibuat.` })
+    // Akun lain di daerah yang sama boleh, tetapi password WAJIB berbeda:
+    // login Syahbandar hanya memakai password, jadi password kembar membuat
+    // sistem harus menanyakan "pilih nama Anda".
+    const seDaerah = akun.filter(
+      (a) => (a.lokasi || '').trim().toLowerCase() === inputDaerah.trim().toLowerCase() && a.aktif
+    )
+
+    setPesan({
+      tipe: 'ok',
+      teks:
+        `Akun syahbandar ${inputNama} (${inputDaerah.trim()}) berhasil dibuat.` +
+        (seDaerah.length > 0
+          ? ` Catatan: sudah ada akun aktif di daerah ini (${seDaerah.map((a) => a.nama).join(', ')}). Pastikan password tiap akun berbeda supaya login tidak ambigu.`
+          : '')
+    })
     setModalTambah(false)
-    setInputNama(''); setInputHp(''); setInputUnit(''); setInputPass('')
+    setInputDaerah(''); setInputNama(''); setInputHp(''); setInputUnit(''); setInputPass('')
     await loadAkun()
   }
 
   function mulaiEdit(p: Profile) {
     setEditId(p.id)
+    setEditDaerah(p.lokasi || '')
     setEditNama(p.nama)
     setEditHp(p.nomor_hp || '')
     setEditUnit(p.unit || '')
@@ -207,6 +237,11 @@ export default function AdminSyahbandarPage() {
   }
 
   async function handleSimpanEdit(id: string) {
+    if (!editDaerah.trim()) {
+      setPesan({ tipe: 'err', teks: 'Daerah/pos wajib dipilih supaya akun ini punya daerah tugas.' })
+      return
+    }
+
     if (!editNama.trim() || !editUnit.trim()) {
       setPesan({ tipe: 'err', teks: 'Nama dan instansi wajib diisi. Nomor HP boleh dikosongkan.' })
       return
@@ -236,7 +271,7 @@ export default function AdminSyahbandarPage() {
       nomor_hp: editHp.trim() ? normalisasiNomorHp(editHp) : null,
       unit: editUnit.trim(),
       email: null,
-      lokasi: null,
+      lokasi: editDaerah.trim(),
       operator_id: null,
     }
 
@@ -276,7 +311,7 @@ export default function AdminSyahbandarPage() {
     if (noHpMurni.startsWith('0')) noHpMurni = '62' + noHpMurni.slice(1)
 
     // Password TIDAK pernah dikirim lewat chat. Sampaikan langsung/lisan.
-    const isi = `Halo ${p.nama}, ini pesan dari Admin.\n\nAkun Syahbandar Anda sudah siap.\nBuka: ${URL_LOGIN}\nInstansi: ${p.unit || '-'}\n\nCukup masukkan PASSWORD akun Syahbandar Anda (tanpa nomor HP/email). Password TIDAK dikirim lewat chat demi keamanan — minta Admin mereset bila lupa.`
+    const isi = `Halo ${p.nama}, ini pesan dari Admin.\n\nAkun Syahbandar Anda sudah siap.\nBuka: ${URL_LOGIN}\nDaerah: ${p.lokasi || '-'}\nInstansi: ${p.unit || '-'}\n\nCukup masukkan PASSWORD akun Syahbandar Anda (tanpa nomor HP/email). Password TIDAK dikirim lewat chat demi keamanan — minta Admin mereset bila lupa.`
     window.open(`https://wa.me/${noHpMurni}?text=${encodeURIComponent(isi)}`, '_blank')
   }
 
@@ -296,7 +331,7 @@ export default function AdminSyahbandarPage() {
               </span>
             </h1>
             <p className="text-sm text-gray-500 mt-1">
-              Satu akun berlaku untuk semua daerah. Login lewat halaman Login (tab Syahbandar) hanya dengan password — tanpa nomor HP/email. Nomor HP cukup untuk kontak/WA dan boleh dikosongkan.
+              Satu akun = satu daerah/pos (Syahbandar Tarakan, Syahbandar Tanjung Selor, Syahbandar Nunukan, …). Akun hanya bisa membuka manifest daerahnya sendiri. Login lewat halaman Login (tab Syahbandar) hanya dengan password — tanpa nomor HP/email.
             </p>
           </div>
           <div className="flex gap-2 w-full md:w-auto">
@@ -317,11 +352,12 @@ export default function AdminSyahbandarPage() {
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm text-left">
+            <table className="w-full min-w-[860px] text-sm text-left">
               <thead className="bg-gray-50 text-gray-700 border-b">
                 <tr>
                   <th className="px-4 py-3 w-12">No</th>
                   <th className="px-4 py-3">Nama</th>
+                  <th className="px-4 py-3">Daerah / Pos</th>
                   <th className="px-4 py-3">Instansi</th>
                   <th className="px-4 py-3">Kontak / Pass</th>
                   <th className="px-4 py-3 text-center">Status</th>
@@ -338,6 +374,19 @@ export default function AdminSyahbandarPage() {
                         <td className="px-4 py-2 text-center font-bold text-gray-500">{idx + 1}</td>
                         <td className="px-4 py-2">
                           <input type="text" value={editNama} onChange={(e) => setEditNama(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" />
+                        </td>
+                        <td className="px-4 py-2">
+                          <select
+                            value={editDaerah}
+                            onChange={(e) => setEditDaerah(e.target.value)}
+                            className="w-full border rounded px-2 py-1 text-gray-900"
+                            required
+                          >
+                            <option value="">{memuatLokasi ? 'Memuat…' : '— Pilih daerah —'}</option>
+                            {pilihanLokasi(lokasiList, editDaerah).map((d) => (
+                              <option key={`edit-${d}`} value={d}>{d}</option>
+                            ))}
+                          </select>
                         </td>
                         <td className="px-4 py-2">
                           <input type="text" value={editUnit} onChange={(e) => setEditUnit(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="KSOP Tarakan" />
@@ -363,6 +412,13 @@ export default function AdminSyahbandarPage() {
                     <tr key={p.id} className="hover:bg-gray-50">
                       <td className="px-4 py-3 text-center font-bold text-gray-500">{idx + 1}</td>
                       <td className="px-4 py-3 font-bold text-gray-900">{p.nama}</td>
+                      <td className="px-4 py-3 font-medium text-gray-900">
+                        {p.lokasi ? (
+                          <span className="inline-flex items-center rounded bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-800 border border-blue-200">{p.lokasi}</span>
+                        ) : (
+                          <span className="text-[11px] font-normal italic text-red-600">Belum diisi — semua daerah</span>
+                        )}
+                      </td>
                       <td className="px-4 py-3 font-medium text-gray-900">{p.unit || '-'}</td>
                       <td className="px-4 py-3 text-gray-600">
                         <div>{p.nomor_hp || <span className="italic text-gray-400">Tanpa No HP</span>}</div>
@@ -403,6 +459,9 @@ export default function AdminSyahbandarPage() {
           Tips: kirim link <span className="font-mono">{URL_LOGIN}</span> dan sampaikan password secara langsung (bukan lewat WA/chat).
           Tombol <span className="font-semibold text-red-600">Hapus</span> bersifat permanen; pakai <span className="font-semibold">Nonaktifkan</span> kalau hanya ingin menutup akses sementara.
         </p>
+        <p className="mt-2 text-xs text-gray-500">
+          Akun yang masih bertanda <span className="font-semibold text-red-600">Belum diisi — semua daerah</span> adalah akun lama. Klik <span className="font-semibold">Edit</span> dan pilih daerahnya supaya akun itu hanya membuka manifest daerah sendiri.
+        </p>
       </div>
 
       {modalTambah && (
@@ -410,8 +469,36 @@ export default function AdminSyahbandarPage() {
           <div className="bg-white rounded-lg shadow-xl max-w-sm w-full p-6 max-h-[90dvh] overflow-y-auto">
             <h3 className="text-lg font-bold mb-4 text-gray-800">Tambah Akun Syahbandar</h3>
             <form onSubmit={handleTambah}>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label>
-              <input type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required />
+              <label className="block text-sm font-medium text-gray-700 mb-1">Daerah / Pos</label>
+              <select
+                value={inputDaerah}
+                onChange={(e) => {
+                  const daerah = e.target.value
+                  setInputDaerah(daerah)
+                  // Nama & instansi diisi otomatis mengikuti pola yang dipakai
+                  // pemilik (Syahbandar Tarakan, Syahbandar Tanjung Selor, …)
+                  // tetapi tetap boleh diubah manual.
+                  if (daerah) {
+                    if (!inputNama.trim() || inputNama.trim().toLowerCase().startsWith('syahbandar')) {
+                      setInputNama(`Syahbandar ${daerah}`)
+                    }
+                    if (!inputUnit.trim() || inputUnit.trim().toLowerCase().startsWith('ksop')) {
+                      setInputUnit(`KSOP ${daerah}`)
+                    }
+                  }
+                }}
+                className="w-full border rounded px-3 py-2 mb-1 text-gray-900"
+                required
+              >
+                <option value="">{memuatLokasi ? 'Memuat daftar daerah…' : '— Pilih daerah —'}</option>
+                {pilihanLokasi(lokasiList, inputDaerah).map((d) => (
+                  <option key={`tambah-${d}`} value={d}>{d}</option>
+                ))}
+              </select>
+              <p className="text-[11px] text-gray-500 mb-3">Akun ini hanya bisa membuka manifest daerah yang dipilih. Daftar diambil dari Master Rute (Daerah).</p>
+
+              <label className="block text-sm font-medium text-gray-700 mb-1">Nama Akun</label>
+              <input type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="Syahbandar Tarakan" required />
 
               <label className="block text-sm font-medium text-gray-700 mb-1">Nomor HP (opsional)</label>
               <input type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-1 text-gray-900" placeholder="0823... (boleh dikosongkan)" />

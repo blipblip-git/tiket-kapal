@@ -39,7 +39,7 @@ function LoginContent() {
   const [showPassword, setShowPassword] = useState(false)
   // Password Syahbandar boleh sama di beberapa akun. Kalau itu terjadi, server
   // mengembalikan kode 'pilih_akun' + daftar nama, lalu pengguna memilih.
-  const [pilihanAkun, setPilihanAkun] = useState<{ id: string; nama: string }[]>([])
+  const [pilihanAkun, setPilihanAkun] = useState<{ id: string; nama: string; lokasi?: string | null }[]>([])
 
   async function prosesLogin(akunId?: string) {
     // Tab Syahbandar hanya memakai password — tidak ada nomor HP/email.
@@ -75,9 +75,13 @@ function LoginContent() {
         // nama, bukan menolak login.
         if (hasil?.kode === 'pilih_akun' && Array.isArray(hasil.akun)) {
           setPilihanAkun(
-            (hasil.akun as { id?: unknown; nama?: unknown }[])
+            (hasil.akun as { id?: unknown; nama?: unknown; lokasi?: unknown }[])
               .filter((a) => typeof a?.id === 'string')
-              .map((a) => ({ id: String(a.id), nama: String(a.nama || 'Tanpa nama') }))
+              .map((a) => ({
+                id: String(a.id),
+                nama: String(a.nama || 'Tanpa nama'),
+                lokasi: a.lokasi ? String(a.lokasi) : null
+              }))
           )
           setPesan(hasil.error || 'Pilih nama Anda.')
           setLoading(false)
@@ -224,6 +228,9 @@ function LoginContent() {
                     className="w-full rounded border border-gray-300 px-3 py-2 text-left text-sm text-gray-900 hover:bg-blue-50 disabled:bg-gray-100"
                   >
                     {a.nama}
+                    {a.lokasi ? (
+                      <span className="mt-0.5 block text-[11px] font-normal text-gray-500">Daerah: {a.lokasi}</span>
+                    ) : null}
                   </button>
                 ))}
               </div>

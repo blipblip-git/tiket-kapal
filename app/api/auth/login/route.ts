@@ -261,7 +261,10 @@ export async function POST(request: Request) {
             kode: 'pilih_akun',
             akun: cocokSyahbandar.map((p) => ({
               id: p.id,
-              nama: p.nama || p.email || 'Tanpa nama'
+              nama: p.nama || p.email || 'Tanpa nama',
+              // Daerah tugas ikut dikirim supaya petugas tidak salah memilih
+              // saat beberapa akun memakai password yang sama.
+              lokasi: p.lokasi || null
             }))
           }, { status: 409 })
         }

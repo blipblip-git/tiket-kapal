@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, Suspense, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { supabase, logoutOperator } from '@/lib/supabase'
+import { supabase, getProfile, logoutOperator } from '@/lib/supabase'
 import { beroperasiPada } from '@/lib/hari'
 import { kotaTerdekat, RADIUS_DETEKSI_KM } from '@/lib/geo'
 import {
@@ -49,9 +49,19 @@ type DaerahManifest = {
 function SyahbandarContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const lokasi = searchParams.get('lokasi') || ''
+  const lokasiParam = searchParams.get('lokasi') || ''
   const tujuan = searchParams.get('tujuan') || ''
   const operatorId = searchParams.get('operator') || ''
+
+  // DAERAH TUGAS AKUN ------------------------------------------------------
+  // Sejak akun Syahbandar dibuat per daerah (Superadmin → Akun Syahbandar),
+  // halaman ini TERKUNCI ke profiles.lokasi milik akun yang login. Parameter
+  // ?lokasi=... pada URL tidak bisa dipakai membelokkan ke daerah lain.
+  // Akun lama yang daerahnya belum diisi tetap bebas memilih seperti dulu,
+  // supaya tidak ada manifest yang tiba-tiba kosong saat transisi.
+  const [daerahTugas, setDaerahTugas] = useState('')
+  const [statusDaerah, setStatusDaerah] = useState<'memuat' | 'terkunci' | 'bebas'>('memuat')
+  const lokasi = daerahTugas || lokasiParam
 
   const [loading, setLoading] = useState(true)
   const [laporan, setLaporan] = useState<LaporanPerJam[]>([])
@@ -73,9 +83,35 @@ function SyahbandarContent() {
   const [versiMuat, setVersiMuat] = useState(0)
   const diamRef = useRef(false)
 
-  // Portal Syahbandar WAJIB login. Profil tidak dipakai untuk menyaring
-  // manifest (satu akun berlaku untuk semua daerah), hanya sebagai pintu masuk.
-  // Pemeriksaan sesi dilakukan komponen GerbangSesi di bawah.
+  // Portal Syahbandar WAJIB login (diperiksa GerbangSesi di bawah). Selain itu,
+  // daerah tugas dibaca dari PROFIL lewat sesi Supabase Auth — bukan dari
+  // localStorage `petugas_session` yang bisa diubah pengguna di browser.
+  useEffect(() => {
+    let batal = false
+
+    getProfile({ utamakanAuth: true })
+      .then((profil) => {
+        if (batal) return
+        const pos = String(profil?.lokasi || '').trim()
+        // Hanya akun syahbandar yang punya daerah tugas. Akun lain (mis.
+        // Superadmin membuka halaman ini) tetap bebas memilih semua daerah.
+        if (profil?.role === 'syahbandar' && pos) {
+          setDaerahTugas(pos)
+          setStatusDaerah('terkunci')
+        } else {
+          setStatusDaerah('bebas')
+        }
+      })
+      .catch(() => {
+        // Kalau profil gagal dibaca, jangan kunci halaman: biarkan petugas
+        // memilih manual daripada layar kosong tanpa penjelasan.
+        if (!batal) setStatusDaerah('bebas')
+      })
+
+    return () => {
+      batal = true
+    }
+  }, [])
 
   // Kartu daerah dibuat OTOMATIS dari semua rute yang ada di sistem (master_rute)
   useEffect(() => {
@@ -134,13 +170,13 @@ function SyahbandarContent() {
   // Deteksi lokasi Syahbandar dari GPS, lalu pilih daerah terdekat otomatis.
   // Hanya berjalan sekali dan tidak menimpa pilihan manual (?lokasi=...).
   useEffect(() => {
-    if (lokasi || sudahDeteksi.current || daftarDaerah.length === 0) return
+    if (lokasi || statusDaerah !== 'bebas' || sudahDeteksi.current || daftarDaerah.length === 0) return
     sudahDeteksi.current = true
     terapkanLokasiTerdekat()
     // terapkanLokasiTerdekat sengaja tidak masuk daftar dependensi: efek ini
     // hanya boleh jalan sekali, dijaga oleh ref sudahDeteksi.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lokasi, daftarDaerah])
+  }, [lokasi, statusDaerah, daftarDaerah])
 
   function terapkanLokasiTerdekat() {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -331,6 +367,9 @@ function SyahbandarContent() {
 
   const handlePrint = () => { setTimeout(() => window.print(), 100) }
 
+  // Tunggu daerah tugas selesai dibaca: akun terkunci tidak boleh sempat
+  // melihat layar "pilih daerah" atau menarik manifest daerah lain.
+  if (statusDaerah === 'memuat') return <MemuatPenuh teks="Memeriksa daerah tugas…" />
   if (loading) return <MemuatPenuh />
 
   const now = new Date()
@@ -503,18 +542,25 @@ function SyahbandarContent() {
                   </button>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Pilih Daerah</label>
-                  <select
-                    value={lokasi}
-                    onChange={(e) => pilihLokasi(e.target.value)}
-                    disabled={memuatDaerah}
-                    className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
-                  >
-                    <option value="">— Pilih daerah —</option>
-                    {daftarDaerah.map((d) => (
-                      <option key={d.asal} value={d.asal}>{d.asal}</option>
-                    ))}
-                  </select>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Daerah</label>
+                  {statusDaerah === 'terkunci' ? (
+                    <p className="w-full rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-900">
+                      {lokasi}
+                      <span className="ml-2 text-[10px] font-normal text-blue-700">sesuai akun Anda</span>
+                    </p>
+                  ) : (
+                    <select
+                      value={lokasi}
+                      onChange={(e) => pilihLokasi(e.target.value)}
+                      disabled={memuatDaerah}
+                      className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+                    >
+                      <option value="">— Pilih daerah —</option>
+                      {daftarDaerah.map((d) => (
+                        <option key={d.asal} value={d.asal}>{d.asal}</option>
+                      ))}
+                    </select>
+                  )}
                 </div>
                 <div className="mt-3">
                   <label className="block text-xs font-bold text-gray-700 mb-1">Pilih Tanggal</label>
