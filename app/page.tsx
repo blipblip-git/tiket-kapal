@@ -421,7 +421,11 @@ function BerandaContent() {
 
               <div>
                 <div className="flex items-center justify-between gap-2 mb-[clamp(2px,0.6vh,5px)]">
-                  <label className="block text-[clamp(11px,1.8vh,14px)] font-medium text-gray-700">Dari</label>
+                  {/* "Dari" memberi nama pada TOMBOL pemilih kota, bukan pada
+                      <input>, jadi ditulis sebagai <span>: <label> yang tidak
+                      menempel ke form field dilaporkan Chrome DevTools sebagai
+                      "No label associated with a form field". */}
+                  <span className="block text-[clamp(11px,1.8vh,14px)] font-medium text-gray-700">Dari</span>
                   {statusLokasi === 'mencari' && (
                     <span className="text-[10px] font-medium text-gray-500">Mendeteksi lokasi…</span>
                   )}
@@ -474,7 +478,8 @@ function BerandaContent() {
               </div>
 
               <div>
-                <label className="block text-[clamp(11px,1.8vh,14px)] font-medium text-gray-700 mb-[clamp(2px,0.6vh,5px)]">Ke</label>
+                {/* Sama seperti "Dari": ini judul untuk tombol pemilih kota. */}
+                <span className="block text-[clamp(11px,1.8vh,14px)] font-medium text-gray-700 mb-[clamp(2px,0.6vh,5px)]">Ke</span>
                 <button
                   type="button"
                   ref={kotakTujuanRef}
@@ -521,8 +526,13 @@ function BerandaContent() {
           </div>
 
           <div>
-            <label className="block text-[clamp(11px,1.8vh,14px)] font-medium text-gray-700 mb-[clamp(2px,0.6vh,5px)]">Tanggal</label>
+            <label
+              htmlFor="tanggal-berangkat"
+              className="block text-[clamp(11px,1.8vh,14px)] font-medium text-gray-700 mb-[clamp(2px,0.6vh,5px)]"
+            >Tanggal</label>
             <input
+              id="tanggal-berangkat"
+              name="tanggal"
               type="date"
               value={tanggal}
               onChange={(e) => setTanggal(e.target.value)}
@@ -614,6 +624,9 @@ function BerandaContent() {
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-xs overflow-hidden flex flex-col max-h-[80vh]">
             <div className="p-3 border-b bg-gray-50">
               <input
+                id="cari-kota-asal"
+                name="cari_kota_asal"
+                aria-label="Cari kota asal"
                 type="text"
                 autoFocus
                 placeholder="Cari kota..."
@@ -664,6 +677,9 @@ function BerandaContent() {
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-xs overflow-hidden flex flex-col max-h-[80vh]">
             <div className="p-3 border-b bg-gray-50">
               <input
+                id="cari-kota-tujuan"
+                name="cari_kota_tujuan"
+                aria-label="Cari kota tujuan"
                 type="text"
                 autoFocus
                 placeholder="Cari kota..."

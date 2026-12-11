@@ -161,8 +161,10 @@ function CekTiketContent() {
 
         <form onSubmit={handleCari} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Nomor HP</label>
+            <label htmlFor="cek-nomor-hp" className="block text-sm font-medium text-gray-700 mb-1">Nomor HP</label>
             <input
+              id="cek-nomor-hp"
+              name="no_hp"
               type="tel"
               required
               className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-gray-900 focus:ring-blue-500 focus:border-blue-500"
@@ -172,10 +174,12 @@ function CekTiketContent() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="cek-nik-4" className="block text-sm font-medium text-gray-700 mb-1">
               4 Digit Terakhir NIK
             </label>
             <input
+              id="cek-nik-4"
+              name="nik_4"
               type="text"
               required
               inputMode="numeric"

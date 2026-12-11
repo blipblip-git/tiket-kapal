@@ -189,14 +189,14 @@ function LoginContent() {
           <form onSubmit={handleLogin} className="p-6" autoComplete="off">
             {tab === 'operator' && (
               <>
-                <label className="block mb-2 text-sm font-medium text-gray-900">Nomor HP / Email</label>
-                <input type="text" name="operator_hp_no_autofill" value={noHp} onChange={(e) => setNoHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-4 text-gray-900 focus:ring-blue-500 focus:border-blue-500" required autoComplete="off" />
+                <label htmlFor="login-hp" className="block mb-2 text-sm font-medium text-gray-900">Nomor HP / Email</label>
+                <input id="login-hp" type="text" name="operator_hp_no_autofill" value={noHp} onChange={(e) => setNoHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-4 text-gray-900 focus:ring-blue-500 focus:border-blue-500" required autoComplete="off" />
               </>
             )}
 
-            <label className="block mb-2 text-sm font-medium text-gray-900">Password</label>
+            <label htmlFor="login-password" className="block mb-2 text-sm font-medium text-gray-900">Password</label>
             <div className="relative mb-4">
-              <input type={showPassword ? 'text' : 'password'} name="admin_pass_no_autofill" value={password} onChange={(e) => { setPassword(e.target.value); setPilihanAkun([]) }} className="w-full border rounded px-3 py-2 pr-10 text-gray-900 focus:ring-blue-500 focus:border-blue-500" required autoComplete="new-password" />
+              <input id="login-password" type={showPassword ? 'text' : 'password'} name="admin_pass_no_autofill" value={password} onChange={(e) => { setPassword(e.target.value); setPilihanAkun([]) }} className="w-full border rounded px-3 py-2 pr-10 text-gray-900 focus:ring-blue-500 focus:border-blue-500" required autoComplete="new-password" />
               <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none">
                 {showPassword ? '🙈' : '👁️'}
               </button>

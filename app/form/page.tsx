@@ -596,7 +596,10 @@ function FormContent() {
               <div className="space-y-3">
                 <div className="grid grid-cols-1 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-700">Nama Lengkap</label>
+                    <label
+                      htmlFor={`nama-${idx}`}
+                      className="block text-xs font-medium text-gray-700"
+                    >Nama Lengkap</label>
                     <input
                       type="text"
                       required
@@ -614,9 +617,11 @@ function FormContent() {
                       kolom ini baru muncul setelah pilihan bayi/anak, jadi
                       pembeli online melihat urutan yang berbeda. */}
                   <div>
-                    <label className="block text-xs font-medium text-gray-700">
+                    {/* Judul kelompok tombol (bukan <input>), jadi ditulis
+                        <span> supaya tidak dilaporkan sebagai label tanpa field. */}
+                    <span className="block text-xs font-medium text-gray-700">
                       Jenis Kelamin <span className="text-red-600">*</span>
-                    </label>
+                    </span>
                     <div className="mt-1 grid grid-cols-2 gap-2">
                       {[
                         { nilai: 'L', label: 'Laki-laki' },
@@ -644,9 +649,10 @@ function FormContent() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-gray-700">
+                    {/* Judul kelompok tombol Bayi / Anak, bukan label input. */}
+                    <span className="block text-xs font-medium text-gray-700">
                       Apakah bawa anak / balita ?
-                    </label>
+                    </span>
                     <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {/* BAYI (< 3 th): gratis, dipangku, tanpa kursi. Nama
                           bayinya diisi di kotak oranye di bawah dan boarding
@@ -827,7 +833,10 @@ function FormContent() {
                 )}
 
                 <div>
-                  <label className="block text-xs font-medium text-gray-700">NIK (16 digit)</label>
+                  <label
+                    htmlFor={`nik-${idx}`}
+                    className="block text-xs font-medium text-gray-700"
+                  >NIK (16 digit)</label>
                   <input
                     type="text"
                     required
@@ -857,9 +866,10 @@ function FormContent() {
           )}
 
           <div className="border-t pt-4">
-            <label className="block text-sm font-medium text-gray-700">Nomor HP (Aktif)</label>
+            <label htmlFor="hp" className="block text-sm font-medium text-gray-700">Nomor HP (Aktif)</label>
             <input
               type="tel"
+              name="no_hp"
               required
               className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-gray-900 focus:ring-blue-500 focus:border-blue-500"
               id="hp"

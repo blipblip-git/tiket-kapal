@@ -261,8 +261,10 @@ function CariTiketContent() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">Pilih Tanggal Keberangkatan</label>
+            <label htmlFor="tanggal-keberangkatan" className="block text-xs font-bold text-gray-700 mb-1">Pilih Tanggal Keberangkatan</label>
             <input
+              id="tanggal-keberangkatan"
+              name="tanggal"
               type="date"
               value={tanggal}
               onChange={(e) => setTanggal(e.target.value)}
