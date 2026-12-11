@@ -219,12 +219,15 @@ Di tabel **Daftar Penyewa Demo** setiap baris punya tombol **Edit** dan
   (`password_hash` PBKDF2). Kalau email sudah dipakai akun demo lain, Supabase
   menolak dan profil tidak berubah. Nonaktifkan akun = staf/petugas demo di
   bawahnya ikut nonaktif, data tidak dihapus.
-- **Hapus** (`DELETE /api/superadmin/demo/penyewa/[id]`) wajib mengetik nama
-  perusahaan (atau nama pemilik) di kotak konfirmasi. Server menjalankan
-  `hapus_penyewa_total` di database demo (kapal, jadwal, kursi, pesanan,
-  pembayaran, refund, template, master rute, pengaturan, audit log, staf,
-  profil) lalu menghapus akun login demo. Catatan `penyewa_dihapus` yang
-  ditulis fungsi itu dibersihkan lagi supaya `demo:verify` tetap **BERSIH**.
+- **Hapus** (`DELETE /api/superadmin/demo/penyewa/[id]`) memakai popup
+  konfirmasi **"Anda yakin untuk menghapus <nama perusahaan> ?"** dengan pilihan
+  **Ya / Batal** (tidak perlu mengetik nama). Klien mengirim
+  `{ "konfirmasi": "YA" }` — nama perusahaan tetap diterima kalau ada klien lama
+  yang belum di-refresh. Server menjalankan `hapus_penyewa_total` di database
+  demo (kapal, jadwal, kursi, pesanan, pembayaran, refund, template, master
+  rute, pengaturan, audit log, staf, profil) lalu menghapus akun login demo.
+  Catatan `penyewa_dihapus` yang ditulis fungsi itu dibersihkan lagi supaya
+  `demo:verify` tetap **BERSIH**.
 
 Keduanya hanya menerima akun `role='admin_utama'` demo; akun staf/petugas demo
 tidak bisa diubah/dihapus dari halaman ini.
@@ -249,7 +252,9 @@ dengan password (tanpa nomor HP/email).
   Nonaktifkan) tidak menimpa identitas akun — akun lama yang belum punya
   daerah tetap bisa dinonaktifkan.
 - `DELETE` menghapus profil demo; kalau akun Auth demo-nya sudah pernah dibuat,
-  akun login itu ikut dihapus supaya tidak jadi akun yatim.
+  akun login itu ikut dihapus supaya tidak jadi akun yatim. Konfirmasinya juga
+  popup **Ya / Batal** (`{ "konfirmasi": "YA" }`); nama akun tetap diterima
+  untuk klien lama.
 
 Ketiganya menolak selain `role='syahbandar'` (403) dan mewajibkan sesi
 Superadmin REAL (401 tanpa Bearer token). Saat demo dikosongkan lewat
