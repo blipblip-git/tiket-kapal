@@ -270,23 +270,6 @@ function BerandaContent() {
     setStatusLokasi('idle')
   }
 
-  // TOMBOL REFRESH: bersihkan pilihan kembali ke default + muat ulang master rute.
-  const handleRefresh = () => {
-    setAsal('')
-    setTujuan('')
-    setSearchAsal('')
-    setSearchTujuan('')
-    setShowAsalModal(false)
-    setShowTujuanModal(false)
-    setDeteksiLokasi('')
-    setInfoJauh('')
-    setTanggal(getTanggalDefault())
-    // Refresh = mulai bersih, jadi deteksi lokasi boleh jalan lagi.
-    sudahDeteksi.current = true
-    deteksiLokasiOtomatis()
-    muatRute()
-  }
-
   const handleCari = (e: React.FormEvent) => {
     e.preventDefault()
     if (!asal || !tujuan || !tanggal) {
@@ -426,22 +409,7 @@ function BerandaContent() {
           Jadwal" punya lebar persis sama dengan tombol "Cek Jadwal Speed Hari
           Ini" dan "Cek Transaksi / Tiket Anda". */}
       <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm px-[clamp(8px,1.4vh,12px)] py-[clamp(10px,2.2vh,22px)] relative">
-        <div className="relative flex items-center justify-center mb-[clamp(8px,1.8vh,20px)] min-h-[clamp(26px,4vh,34px)]">
-          <h2 className="text-[clamp(15px,2.5vh,20px)] font-bold text-gray-900 text-center">Cari Tiket Speed</h2>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={memuatRute}
-            title="Bersihkan pilihan & muat ulang rute"
-            aria-label="Bersihkan pilihan dan muat ulang rute"
-            className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1 text-xs font-bold text-aqua-tua bg-aqua-muda border border-aqua-garis rounded-full px-2 sm:px-2.5 py-1.5 hover:bg-aqua-lembut disabled:opacity-50"
-          >
-            <svg className={`w-4 h-4 ${memuatRute ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v6h6M20 20v-6h-6M20 8a8 8 0 00-14.9-3M4 16a8 8 0 0014.9 3" />
-            </svg>
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-        </div>
+        <h2 className="text-[clamp(15px,2.5vh,20px)] font-bold text-gray-900 text-center mb-[clamp(8px,1.8vh,20px)]">Cari Tiket Speed</h2>
 
         <form onSubmit={handleCari} className="space-y-[clamp(4px,1.1vh,13px)]">
 
@@ -479,7 +447,11 @@ function BerandaContent() {
                 <button
                   type="button"
                   ref={kotakAsalRef}
-                  onClick={() => setShowAsalModal(true)}
+                  onClick={() => {
+                    setShowAsalModal(true)
+                    // Tanpa tombol refresh: kalau daftar rute belum siap, muat otomatis di sini.
+                    if (daftarKota.length === 0) muatRute()
+                  }}
                   className="w-full text-left border border-gray-300 rounded-lg px-3 sm:px-4 py-[clamp(7px,1.5vh,12px)] text-[clamp(13px,2.1vh,16px)] text-gray-900 focus:ring-aqua focus:border-aqua bg-white"
                 >
                   {asal ? labelKota(asal) : '-- Pilih Kota --'}
@@ -506,7 +478,11 @@ function BerandaContent() {
                 <button
                   type="button"
                   ref={kotakTujuanRef}
-                  onClick={() => setShowTujuanModal(true)}
+                  onClick={() => {
+                    setShowTujuanModal(true)
+                    // Tanpa tombol refresh: kalau daftar rute belum siap, muat otomatis di sini.
+                    if (daftarKota.length === 0) muatRute()
+                  }}
                   className="w-full text-left border border-gray-300 rounded-lg px-3 sm:px-4 py-[clamp(7px,1.5vh,12px)] text-[clamp(13px,2.1vh,16px)] text-gray-900 focus:ring-aqua focus:border-aqua bg-white"
                 >
                   {tujuan ? labelKota(tujuan) : '-- Pilih Kota --'}
@@ -554,13 +530,13 @@ function BerandaContent() {
             />
           </div>
 
-          {/* Merah = titik merah bulat di bawah tulisan "LintasAir"
-              (bg-red-500), supaya tombol ini sejalan dengan warna merek di
-              kepala beranda. Tinggi & lebar tombol mengikuti dua tombol CTA
-              di bawahnya. */}
+          {/* Ketiga tombol utama beranda memakai AQUA TUA (bg-aqua-tua,
+              sengaja lebih tua dari latar bg-aqua) supaya tombol tetap
+              terbaca tanpa warna merah/kuning/hijau yang menabrak latar.
+              Tinggi & lebar tombol mengikuti dua tombol CTA di bawahnya. */}
           <button
             type="submit"
-            className={`w-full ${TINGGI_TOMBOL_BERANDA} flex items-center justify-center rounded-lg bg-red-500 text-white font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-red-600 shadow-md transition-colors`}
+            className={`w-full ${TINGGI_TOMBOL_BERANDA} flex items-center justify-center rounded-lg bg-aqua-tua text-white font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-aqua-gelap shadow-md transition-colors`}
           >
             Cari Jadwal
           </button>
@@ -568,16 +544,16 @@ function BerandaContent() {
 
       </div>
 
-      {/* Kartu Cek Jadwal Speed: teks judul berada DI DALAM tombol kuning
-          (bg-yellow-400, sama dengan titik kuning bulat di bawah "LintasAir")
-          supaya tombolnya bisa diklik. Hurufnya sengaja gelap karena latar
-          kuning terang. Tinggi tombol memakai TINGGI_TOMBOL_BERANDA. */}
+      {/* Kartu Cek Jadwal Speed: teks judul berada DI DALAM tombol aqua tua
+          (bg-aqua-tua, lebih tua dari latar bg-aqua) supaya tombolnya bisa
+          diklik; hurufnya putih agar kontrasnya cukup. Tinggi tombol memakai
+          TINGGI_TOMBOL_BERANDA. */}
       <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm p-[clamp(8px,1.4vh,12px)]">
         <button
           type="button"
           onClick={() => router.push('/jadwal-kapal')}
           title="Semua rute & jam keberangkatan hari ini"
-          className={`w-full ${TINGGI_TOMBOL_BERANDA} flex items-center justify-center gap-2 rounded-lg bg-yellow-400 text-gray-900 font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-yellow-500 shadow-md transition-colors`}
+          className={`w-full ${TINGGI_TOMBOL_BERANDA} flex items-center justify-center gap-2 rounded-lg bg-aqua-tua text-white font-bold text-[clamp(13px,2.1vh,16px)] hover:bg-aqua-gelap shadow-md transition-colors`}
         >
           <svg
             className="w-[clamp(15px,2.4vh,18px)] h-[clamp(15px,2.4vh,18px)] shrink-0"
@@ -598,16 +574,16 @@ function BerandaContent() {
       </div>
 
       {/* Kartu Cek Transaksi / Tiket: keterangan "Lupa / belum simpan e-tiket"
-          diselipkan DI DALAM tombol hijau (bg-green-500, sama dengan titik
-          hijau bulat di bawah "LintasAir") di bawah judul dengan huruf lebih
-          kecil, jadi tidak ada teks di luar tombol. Tinggi tombol memakai
-          rumus TINGGI_TOMBOL_BERANDA yang sama dengan dua tombol lain,
-          sehingga ketiga kotak di beranda selalu sama tinggi. */}
+          diselipkan DI DALAM tombol aqua tua (bg-aqua-tua, sama dengan dua
+          tombol lain di beranda) di bawah judul dengan huruf lebih kecil,
+          jadi tidak ada teks di luar tombol. Tinggi tombol memakai rumus
+          TINGGI_TOMBOL_BERANDA yang sama dengan dua tombol lain, sehingga
+          ketiga kotak di beranda selalu sama tinggi. */}
       <div className="bg-white rounded-3xl shadow-lg w-full max-w-[340px] sm:max-w-sm p-[clamp(8px,1.4vh,12px)]">
         <button
           type="button"
           onClick={() => router.push('/cek-tiket')}
-          className={`w-full ${TINGGI_TOMBOL_BERANDA} flex flex-col items-center justify-center gap-[clamp(0px,0.3vh,2px)] rounded-lg bg-green-500 text-white font-bold text-[clamp(13px,2.1vh,16px)] leading-tight hover:bg-green-600 shadow-md transition-colors`}
+          className={`w-full ${TINGGI_TOMBOL_BERANDA} flex flex-col items-center justify-center gap-[clamp(0px,0.3vh,2px)] rounded-lg bg-aqua-tua text-white font-bold text-[clamp(13px,2.1vh,16px)] leading-tight hover:bg-aqua-gelap shadow-md transition-colors`}
         >
           <span className="flex items-center justify-center gap-2">
             <svg
@@ -675,17 +651,6 @@ function BerandaContent() {
               })}
             </div>
             <div className="p-3 border-t bg-gray-50 flex items-center justify-center gap-3">
-              <button
-                onClick={muatRute}
-                disabled={memuatRute}
-                className="text-sm text-aqua-tua font-bold hover:underline disabled:opacity-50 flex items-center gap-1"
-              >
-                <svg className={`w-4 h-4 ${memuatRute ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v6h6M20 20v-6h-6M20 8a8 8 0 00-14.9-3M4 16a8 8 0 0014.9 3" />
-                </svg>
-                Muat Ulang Rute
-              </button>
-              <span className="text-gray-300">|</span>
               <button onClick={() => setShowAsalModal(false)} className="text-sm text-gray-600 font-medium hover:underline">
                 Batal
               </button>
@@ -736,17 +701,6 @@ function BerandaContent() {
               })}
             </div>
             <div className="p-3 border-t bg-gray-50 flex items-center justify-center gap-3">
-              <button
-                onClick={muatRute}
-                disabled={memuatRute}
-                className="text-sm text-aqua-tua font-bold hover:underline disabled:opacity-50 flex items-center gap-1"
-              >
-                <svg className={`w-4 h-4 ${memuatRute ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v6h6M20 20v-6h-6M20 8a8 8 0 00-14.9-3M4 16a8 8 0 0014.9 3" />
-                </svg>
-                Muat Ulang Rute
-              </button>
-              <span className="text-gray-300">|</span>
               <button onClick={() => setShowTujuanModal(false)} className="text-sm text-gray-600 font-medium hover:underline">
                 Batal
               </button>

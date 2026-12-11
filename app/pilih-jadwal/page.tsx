@@ -17,7 +17,6 @@ import {
 import { kunciRuteJadwal } from '@/lib/jadwalHarian'
 import { petaFeeOnline } from '@/lib/feePenyewa'
 import MemuatPenuh from '@/components/MemuatPenuh'
-import SpinWarna from '@/components/SpinWarna'
 
 type JadwalItem = {
   id: string
@@ -37,8 +36,6 @@ function PilihJadwalContent() {
   const operatorId = searchParams.get('operator') || ''
 
   const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
-  const [reloadKey, setReloadKey] = useState(0)
   const [jadwalTersedia, setJadwalTersedia] = useState<JadwalItem[]>([])
   const [showEmptyPopup, setShowEmptyPopup] = useState(false)
   const [infoKosong, setInfoKosong] = useState<{ hariTerpilih: string; hariOperasi: string; tanggalTerdekat: string } | null>(null)
@@ -62,8 +59,6 @@ function PilihJadwalContent() {
 
   useEffect(() => {
     async function fetchJadwal() {
-      if (reloadKey > 0) setRefreshing(true)
-
       if (!asal || !tujuan || !tanggal) {
         router.push('/')
         return
@@ -185,15 +180,14 @@ function PilihJadwalContent() {
         }).sort((a, b) => a.jam_berangkat.localeCompare(b.jam_berangkat))
 
         setJadwalTersedia(mapped)
-      } catch (err) {
+      } catch {
         setShowEmptyPopup(true)
       } finally {
-        setRefreshing(false)
         setLoading(false)
       }
     }
     fetchJadwal()
-  }, [asal, tujuan, tanggal, operatorId, router, reloadKey])
+  }, [asal, tujuan, tanggal, operatorId, router])
 
   const handlePilihJadwal = (jadwalId: string) => {
     router.push(`/kursi?jadwal=${jadwalId}`)
@@ -214,23 +208,6 @@ function PilihJadwalContent() {
             <h1 className="text-lg font-bold text-gray-900 leading-tight">Pilih Jadwal</h1>
             <p className="text-xs text-gray-600">{labelRute(asal)} - {labelRute(tujuan)} | {tanggal}</p>
           </div>
-          <button
-            onClick={() => setReloadKey((k) => k + 1)}
-            disabled={refreshing}
-            title="Muat ulang jadwal"
-            aria-label="Muat ulang jadwal"
-            className="text-sm bg-gray-100 text-gray-700 border border-gray-300 px-2.5 py-1.5 rounded hover:bg-gray-200 font-bold disabled:opacity-50"
-          >
-            <span className="inline-flex items-center justify-center w-4 h-4">
-              {refreshing ? (
-                <SpinWarna ukuran={16} />
-              ) : (
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-              )}
-            </span>
-          </button>
         </div>
       </div>
 
