@@ -21,6 +21,11 @@ dibiarkan kosong.
    - `DELETE /api/superadmin/demo/penyewa/[id]` — hapus permanen akun demo +
      seluruh data miliknya di database demo
    - `GET /api/superadmin/demo/fee?bulan=YYYY-MM` — fee simulasi
+   - `GET /api/superadmin/demo/syahbandar` — daftar akun syahbandar demo
+   - `POST /api/superadmin/demo/syahbandar` — buat akun syahbandar demo
+     (role `syahbandar`, satu akun satu daerah/pos)
+   - `PATCH|DELETE /api/superadmin/demo/syahbandar/[id]` — edit (nama, daerah,
+     instansi, HP, password, status) dan hapus akun syahbandar demo
    Browser tidak pernah memegang service role key demo.
 5. Fee demo selalu diberi label **SIMULASI — bukan pendapatan nyata**.
 
@@ -223,6 +228,34 @@ Di tabel **Daftar Penyewa Demo** setiap baris punya tombol **Edit** dan
 
 Keduanya hanya menerima akun `role='admin_utama'` demo; akun staf/petugas demo
 tidak bisa diubah/dihapus dari halaman ini.
+
+### Akun syahbandar demo
+
+Manifest syahbandar ikut diuji di demo, jadi akun syahbandarnya pun dibuat dari
+REAL: **Data Penyewa → Daftar Penyewa Demo → kartu Akun Syahbandar**
+(`/dashboard-superadmin/penyewa/demo/syahbandar`). Satu akun = satu daerah/pos,
+sama seperti di REAL; petugas login di `<demo>/login` tab **Syahbandar** hanya
+dengan password (tanpa nomor HP/email).
+
+- `GET /api/superadmin/demo/syahbandar` membaca `profiles` demo
+  (`role='syahbandar'`) dan hanya mengembalikan kolom yang tidak sensitif
+  (`id, nama, lokasi, unit, nomor_hp, aktif, created_at`).
+- `POST` membuat profil demo langsung (tanpa akun Auth; akun Auth demo baru
+  dibuat GoTrue saat petugas login pertama kali, pola yang sama dengan akun
+  staf REAL) dan menyimpan `password_hash` PBKDF2. Nomor HP opsional; kalau
+  diisi harus valid dan belum dipakai akun demo lain (409).
+- `PATCH` mengubah nama/daerah/instansi/HP/status dan mereset password bila
+  kolom password diisi. Mengirim `{ "aktif": false }` saja (tombol
+  Nonaktifkan) tidak menimpa identitas akun — akun lama yang belum punya
+  daerah tetap bisa dinonaktifkan.
+- `DELETE` menghapus profil demo; kalau akun Auth demo-nya sudah pernah dibuat,
+  akun login itu ikut dihapus supaya tidak jadi akun yatim.
+
+Ketiganya menolak selain `role='syahbandar'` (403) dan mewajibkan sesi
+Superadmin REAL (401 tanpa Bearer token). Saat demo dikosongkan lewat
+**Hapus Semua Data Demo**, akun syahbandar demo tidak ikut terhapus karena
+bukan milik penyewa — hapus lewat halaman ini (atau biarkan, karena akun
+syahbandar tidak punya data operasional).
 
 ## Status demo saat ini (dibangun 27 Nov 2026)
 

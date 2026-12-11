@@ -183,7 +183,7 @@ export default function PenerimaanFeeDemoPage() {
             <p className="text-[11px] text-amber-200">Semua angka dalam Rp (Rupiah)</p>
             <div className="flex items-center gap-2">
               <button
-                onClick={() => router.push('/dashboard-superadmin/penyewa/demo')}
+                onClick={() => router.push('/dashboard-superadmin/penyewa/demo/penyewa')}
                 className="text-sm bg-amber-900 text-white px-3 py-2 rounded hover:bg-amber-800 border border-amber-700 font-bold"
               >
                 Penyewa Demo
