@@ -148,7 +148,7 @@ export default function DaftarPenyewaDemoPage() {
 
       setJudulSukses('Penyewa demo dibuat')
       setPesanSukses(
-        `Akun ${form.email} dibuat. Minta pemilik login di ${demoUrl || 'URL demo'}/login dengan email dan password yang tadi diisi.` +
+        `Akun ${form.email} berhasil dibuat.` +
         (hasil?.fee === null ? ' Catatan: kolom fee belum ada di database demo (jalankan supabase/fee-penyewa.sql).' : '')
       )
       setForm({ nama: '', nama_perusahaan: '', email: '', nomor_hp: '', password: '', fee: '', fee_online: '', fee_offline: '' })
@@ -322,7 +322,9 @@ export default function DaftarPenyewaDemoPage() {
         <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
           <div>
             <h1 className="text-2xl font-bold text-white">Daftar Penyewa Demo</h1>
-            <p className="text-sm text-gray-400">Dibaca langsung dari database demo. Tidak ada data real di halaman ini.</p>
+            <p className="text-sm text-gray-400">
+              Jumlah Penyewa : <span className="font-bold text-white">{penyewaList.length}</span>
+            </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <button
@@ -359,15 +361,6 @@ export default function DaftarPenyewaDemoPage() {
           </div>
         </div>
 
-        <div className="bg-amber-950/60 border border-amber-800 rounded-xl p-4 mb-6">
-          <p className="text-sm font-bold text-amber-200">Environment demo terpisah</p>
-          <p className="text-xs text-amber-100/80 mt-1">
-            Akun pemilik kapal demo dibuat, diubah, dan dihapus dari halaman ini, lalu ditulis ke
-            database demo lewat server (service key demo tidak pernah dikirim ke browser).
-            Setelah dibuat, pemilik login sendiri di /login pada deployment demo.
-          </p>
-        </div>
-
         {pesanSukses && (
           <div className="bg-green-950 border border-green-800 rounded-xl p-4 mb-4">
             <p className="text-sm font-bold text-green-200">{judulSukses}</p>
@@ -377,10 +370,7 @@ export default function DaftarPenyewaDemoPage() {
 
         {formTerbuka && (
           <form onSubmit={handleTambah} className="bg-gray-800 border border-gray-700 rounded-xl p-5 mb-6">
-            <p className="text-sm font-bold text-white">Tambah Penyewa Demo</p>
-            <p className="text-xs text-gray-400 mt-1 mb-4">
-              Pemilik memakai email + password di bawah untuk login di {demoUrl || 'deployment demo'}/login.
-            </p>
+            <p className="text-sm font-bold text-white mb-4">Tambah Penyewa Demo</p>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
@@ -513,6 +503,7 @@ export default function DaftarPenyewaDemoPage() {
               <table className="w-full text-left text-sm text-gray-300">
                 <thead className="bg-gray-900 text-xs uppercase text-gray-400 border-b border-gray-700">
                   <tr>
+                    <th className="px-4 py-4 text-center">No</th>
                     <th className="px-6 py-4">Nama Pemilik / PT</th>
                     <th className="px-6 py-4">Kontak</th>
                     <th className="px-6 py-4">Fee Online</th>
@@ -525,13 +516,14 @@ export default function DaftarPenyewaDemoPage() {
                 <tbody className="divide-y divide-gray-700">
                   {penyewaList.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-6 py-10 text-center text-gray-500 italic">
+                      <td colSpan={8} className="px-6 py-10 text-center text-gray-500 italic">
                         Belum ada penyewa demo. Database demo masih bersih.
                       </td>
                     </tr>
                   ) : (
-                    penyewaList.map((p) => (
+                    penyewaList.map((p, i) => (
                       <tr key={p.id} className="hover:bg-gray-750 transition">
+                        <td className="px-4 py-4 text-center text-xs text-gray-400">{i + 1}</td>
                         <td className="px-6 py-4">
                           <p className="font-bold text-white">{p.nama}</p>
                           <p className="text-xs text-gray-400">{p.nama_perusahaan || '-'}</p>

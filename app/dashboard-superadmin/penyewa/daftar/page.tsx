@@ -288,6 +288,7 @@ export default function DaftarPenyewaPage() {
             <table className="w-full text-left text-sm text-gray-300">
               <thead className="bg-gray-900 text-xs uppercase text-gray-400 border-b border-gray-700">
                 <tr>
+                  <th className="px-4 py-4 text-center">No</th>
                   <th className="px-6 py-4">Nama Pemilik / PT</th>
                   <th className="px-6 py-4">Kontak</th>
                   <th className="px-6 py-4">Fee Online</th>
@@ -299,10 +300,11 @@ export default function DaftarPenyewaPage() {
               </thead>
               <tbody className="divide-y divide-gray-700">
                 {penyewaList.length === 0 ? (
-                  <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500 italic">Belum ada penyewa terdaftar.</td></tr>
+                  <tr><td colSpan={8} className="px-6 py-8 text-center text-gray-500 italic">Belum ada penyewa terdaftar.</td></tr>
                 ) : (
-                  penyewaList.map((p) => (
+                  penyewaList.map((p, i) => (
                     <tr key={p.id} className="hover:bg-gray-750 transition">
+                      <td className="px-4 py-4 text-center text-xs text-gray-400">{i + 1}</td>
                       <td className="px-6 py-4">
                         <p className="font-bold text-white">{p.nama}</p>
                         <p className="text-xs text-gray-400">{p.nama_perusahaan || '-'}</p>
