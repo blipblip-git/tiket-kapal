@@ -39,8 +39,6 @@ export default function SyahbandarDemoPage() {
   // dengan form Agen/Syahbandar). Nama daerah platform memang sama di demo.
   const { lokasiList, memuatLokasi } = useLokasiOperasional()
 
-  const [pesanSukses, setPesanSukses] = useState('')
-  const [judulSukses, setJudulSukses] = useState('Akun syahbandar demo disimpan')
 
   // Form tambah (terbuka di atas tabel, sama seperti Daftar Penyewa Demo).
   const [formTerbuka, setFormTerbuka] = useState(false)
@@ -72,7 +70,6 @@ export default function SyahbandarDemoPage() {
   const [hapusLoading, setHapusLoading] = useState(false)
   const [hapusGagal, setHapusGagal] = useState('')
 
-  const demoUrl = String(process.env.NEXT_PUBLIC_DEMO_URL || '').replace(/\/+$/, '')
 
   async function muatAkun(tokenSesi: string) {
     const response = await fetch('/api/superadmin/demo/syahbandar', {
@@ -133,7 +130,6 @@ export default function SyahbandarDemoPage() {
     }
 
     setSimpan(true)
-    setPesanSukses('')
     setPesanGagal('')
 
     try {
@@ -148,11 +144,6 @@ export default function SyahbandarDemoPage() {
       const hasil = await response.json()
       if (!response.ok) throw new Error(hasil.error || 'Gagal membuat akun syahbandar demo.')
 
-      setJudulSukses('Akun syahbandar demo dibuat')
-      setPesanSukses(
-        `Akun ${form.nama} (${form.lokasi}) dibuat di database demo. Petugas login di ` +
-        `${demoUrl || 'deployment demo'}/login (tab Syahbandar) hanya dengan password yang tadi diisi.`
-      )
       setForm({ nama: '', lokasi: '', unit: '', nomor_hp: '', password: '' })
       setFormTerbuka(false)
       await muatAkun(token)
@@ -164,7 +155,6 @@ export default function SyahbandarDemoPage() {
   }
 
   function bukaEdit(a: AkunSyahbandarDemo) {
-    setPesanSukses('')
     setPesanGagal('')
     setEditGagal('')
     setEditTarget(a)
@@ -210,12 +200,6 @@ export default function SyahbandarDemoPage() {
       const hasil = await response.json()
       if (!response.ok) throw new Error(hasil.error || 'Gagal menyimpan perubahan.')
 
-      setJudulSukses('Akun syahbandar demo diperbarui')
-      setPesanSukses(
-        `Data ${editForm.nama} (${editForm.lokasi}) tersimpan.` +
-        (editForm.password ? ' Password baru sudah aktif.' : ' Password tidak diubah.') +
-        (editForm.aktif ? '' : ' Akun nonaktif: tidak bisa login sampai diaktifkan lagi.')
-      )
       setEditTarget(null)
       await muatAkun(token)
     } catch (err: unknown) {
@@ -232,7 +216,6 @@ export default function SyahbandarDemoPage() {
       : `Nonaktifkan akun syahbandar ${a.nama}?\n\nAkun ini tidak akan bisa login lagi.`
     if (!confirm(konfirmasi)) return
 
-    setPesanSukses('')
     setPesanGagal('')
 
     try {
@@ -247,8 +230,6 @@ export default function SyahbandarDemoPage() {
       const hasil = await response.json()
       if (!response.ok) throw new Error(hasil.error || 'Gagal mengubah status akun.')
 
-      setJudulSukses(aksiBaru ? 'Akun diaktifkan' : 'Akun dinonaktifkan')
-      setPesanSukses(`Akun ${a.nama} (${a.lokasi || '-'}) berhasil di${aksiBaru ? 'aktifkan' : 'nonaktifkan'}.`)
       await muatAkun(token)
     } catch (err: unknown) {
       setPesanGagal(err instanceof Error ? err.message : 'Gagal mengubah status akun.')
@@ -256,7 +237,6 @@ export default function SyahbandarDemoPage() {
   }
 
   function bukaHapus(a: AkunSyahbandarDemo) {
-    setPesanSukses('')
     setPesanGagal('')
     setHapusGagal('')
     setHapusTarget(a)
@@ -277,8 +257,6 @@ export default function SyahbandarDemoPage() {
       const hasil = await response.json()
       if (!response.ok) throw new Error(hasil.error || 'Gagal menghapus akun syahbandar demo.')
 
-      setJudulSukses('Akun syahbandar demo dihapus')
-      setPesanSukses(hasil.message || `${hapusTarget.nama} dihapus dari database demo.`)
       setHapusTarget(null)
       await muatAkun(token)
     } catch (err: unknown) {
@@ -305,7 +283,6 @@ export default function SyahbandarDemoPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={() => {
-                setPesanSukses('')
                 setPesanGagal('')
                 setFormTerbuka((buka) => !buka)
               }}
@@ -322,29 +299,9 @@ export default function SyahbandarDemoPage() {
           </div>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 mb-6">
-          <p className="text-sm font-bold text-white">Satu akun = satu daerah / pos</p>
-          <p className="text-xs text-gray-400 mt-1">
-            Akun syahbandar demo hanya membuka manifest daerahnya sendiri dan login lewat halaman Login
-            (tab Syahbandar) memakai password — tanpa nomor HP/email. Akun dibuat dari REAL lalu ditulis ke
-            database demo lewat server; service key demo tidak pernah dikirim ke browser.
-          </p>
-        </div>
-
-        {pesanSukses && (
-          <div className="bg-green-950 border border-green-800 rounded-xl p-4 mb-4">
-            <p className="text-sm font-bold text-green-200">{judulSukses}</p>
-            <p className="text-xs text-green-100 mt-1 break-words">{pesanSukses}</p>
-          </div>
-        )}
-
         {formTerbuka && (
           <form onSubmit={handleTambah} className="bg-gray-800 border border-gray-700 rounded-xl p-5 mb-6">
-            <p className="text-sm font-bold text-white">Tambah Akun Syahbandar Demo</p>
-            <p className="text-xs text-gray-400 mt-1 mb-4">
-              Petugas memakai password di bawah untuk login di {demoUrl || 'deployment demo'}/login (tab
-              Syahbandar). Catat dan serahkan langsung — password tidak dikirim lewat email/WA.
-            </p>
+            <p className="text-sm font-bold text-white mb-4">Tambah Akun Syahbandar Demo</p>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
@@ -475,6 +432,7 @@ export default function SyahbandarDemoPage() {
               <table className="w-full text-left text-sm text-gray-300">
                 <thead className="bg-gray-900 text-xs uppercase text-gray-400 border-b border-gray-700">
                   <tr>
+                    <th className="px-4 py-4 text-center">No</th>
                     <th className="px-6 py-4">Nama Akun</th>
                     <th className="px-6 py-4">Daerah / Pos</th>
                     <th className="px-6 py-4">Instansi</th>
@@ -487,13 +445,14 @@ export default function SyahbandarDemoPage() {
                 <tbody className="divide-y divide-gray-700">
                   {akunList.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-6 py-10 text-center text-gray-500 italic">
+                      <td colSpan={8} className="px-6 py-10 text-center text-gray-500 italic">
                         Belum ada akun syahbandar demo.
                       </td>
                     </tr>
                   ) : (
-                    akunList.map((a) => (
+                    akunList.map((a, i) => (
                       <tr key={a.id} className="hover:bg-gray-750 transition">
+                        <td className="px-4 py-4 text-center text-xs text-gray-400">{i + 1}</td>
                         <td className="px-6 py-4">
                           <p className="font-bold text-white">{a.nama}</p>
                         </td>
@@ -552,13 +511,6 @@ export default function SyahbandarDemoPage() {
             </div>
           </div>
         )}
-
-        <p className="mt-4 text-xs text-gray-500">
-          Kirim link <span className="font-mono">{demoUrl || 'deployment demo'}/login</span> (tab Syahbandar)
-          dan sampaikan password secara langsung — bukan lewat WA/chat. Tombol{' '}
-          <span className="font-semibold text-red-400">Hapus</span> permanen; pakai{' '}
-          <span className="font-semibold">Nonaktifkan</span> kalau hanya ingin menutup akses sementara.
-        </p>
       </div>
 
       {editTarget && (
