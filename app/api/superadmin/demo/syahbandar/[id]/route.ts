@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { uuidValid, wajibSuperadmin } from '@/lib/serverAuth'
 import { buatClientDemoAdmin, pesanError, statusDemo } from '@/lib/demoServer'
+import { hapusAkunAuthProfil } from '@/lib/akunAuth'
 import { hashPasswordServer, kolomPasswordHashBelumAda } from '@/lib/passwordServer'
 import { normalisasiNomorHp, nomorHpValid } from '@/lib/nomorHp'
 import { keJudul } from '@/lib/teks'
@@ -210,13 +211,17 @@ export async function DELETE(request: Request, konteks: KonteksRute) {
       return NextResponse.json({ error: 'Gagal hapus profil demo: ' + errorHapus.message }, { status: 500 })
     }
 
-    // Akun Supabase Auth demo dibuat saat login pertama; hapus juga supaya tidak
-    // tertinggal sebagai akun yatim.
-    if (target.auth_user_id) {
-      const { error: errorAuth } = await demo.auth.admin.deleteUser(target.auth_user_id)
-      if (errorAuth) {
-        console.warn('hapus syahbandar demo: akun login gagal dihapus —', errorAuth.message)
+    // Akun Supabase Auth demo dibuat saat login pertama dengan email
+    // `staf-<id profil>@akun.tempakul.app` (kolom auth_user_id bisa kosong kalau
+    // baris profil belum sempat disimpan), jadi pencarian lewat helper:
+    // id profil, email staf, dan user_metadata.profil_id.
+    try {
+      const hasilAuth = await hapusAkunAuthProfil(demo, [id])
+      if (hasilAuth.gagal > 0) {
+        console.warn('hapus syahbandar demo: ' + hasilAuth.gagal + ' akun login gagal dihapus')
       }
+    } catch (err: unknown) {
+      console.warn('hapus syahbandar demo: akun login gagal dihapus —', err instanceof Error ? err.message : String(err))
     }
 
     return NextResponse.json({ success: true, message: 'Akun syahbandar demo dihapus' })

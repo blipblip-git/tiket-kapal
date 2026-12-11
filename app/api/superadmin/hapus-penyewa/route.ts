@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { uuidValid, wajibSuperadmin } from '@/lib/serverAuth'
+import { hapusAkunAuthProfil } from '@/lib/akunAuth'
 
 
 /**
@@ -91,28 +92,16 @@ export async function POST(request: Request) {
     }
 
     // Hapus auth.users milik penyewa + stafnya (kalau ada).
+    // Akun staf dibuat dengan email `staf-<id profil>@akun.tempakul.app`, jadi id
+    // auth-nya BUKAN id profil. Helper ini mencari lewat id profil, email staf,
+    // dan user_metadata.profil_id — sebelumnya pencocokan hanya lewat id profil
+    // sehingga akun staf tertinggal sebagai akun yatim (26 sisa di REAL).
     let authDihapus = 0
     try {
-      const targetIds = new Set([id, ...idStaf])
-      const emailTarget = (target.email || '').toLowerCase()
-
-      const { data: daftarUser } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 })
-      const kandidat = (daftarUser?.users || []).filter((u) => {
-        const email = (u.email || '').toLowerCase()
-        if (email === 'superadmin@gmail.com') return false
-        return targetIds.has(u.id) || (emailTarget && email === emailTarget)
-      })
-
-      for (const u of kandidat) {
-        const { error } = await admin.auth.admin.deleteUser(u.id)
-        if (!error) authDihapus += 1
-      }
-
-      // Profil yang dibuat manual (bukan Supabase Auth) — coba hapus id-nya juga.
-      for (const stafId of targetIds) {
-        if (kandidat.some((u) => u.id === stafId)) continue
-        const { error } = await admin.auth.admin.deleteUser(stafId)
-        if (!error) authDihapus += 1
+      const hasilAuth = await hapusAkunAuthProfil(admin, [id, ...idStaf])
+      authDihapus = hasilAuth.dihapus
+      if (hasilAuth.gagal > 0) {
+        console.warn(`hapus penyewa: ${hasilAuth.gagal} akun login gagal dihapus`)
       }
     } catch (err: unknown) {
       console.error('Gagal hapus auth user penyewa:', err instanceof Error ? err.message : String(err))

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { uuidValid, wajibSuperadmin } from '@/lib/serverAuth'
 import { buatClientDemoAdmin, pesanError, statusDemo } from '@/lib/demoServer'
+import { hapusAkunAuthProfil } from '@/lib/akunAuth'
 import { hashPasswordServer, kolomPasswordHashBelumAda } from '@/lib/passwordServer'
 import { normalisasiNomorHp, nomorHpValid } from '@/lib/nomorHp'
 import { cariPemilikNomorHp, pesanNomorHpTerpakai } from '@/lib/validasiNomorHpServer'
@@ -353,17 +354,18 @@ export async function DELETE(request: Request, konteks: KonteksRute) {
       }
     }
 
-    // Hapus akun login demo (pemilik + stafnya).
+    // Hapus akun login demo (pemilik + stafnya). Akun staf dibuat dengan email
+    // `staf-<id profil>@akun.tempakul.app` sehingga id auth-nya berbeda dari id
+    // profil — helper ini mencari lewat id, email staf, dan user_metadata.
     let authDihapus = 0
-    for (const uid of [id, ...idStaf]) {
-      const { error } = await demo.auth.admin.deleteUser(uid)
-      if (error) {
-        if (!/not found|does not exist/i.test(error.message || '')) {
-          console.error('Gagal hapus auth demo ' + uid + ':', error.message)
-        }
-        continue
+    try {
+      const hasilAuth = await hapusAkunAuthProfil(demo, [id, ...idStaf])
+      authDihapus = hasilAuth.dihapus
+      if (hasilAuth.gagal > 0) {
+        console.warn(`hapus penyewa demo: ${hasilAuth.gagal} akun login gagal dihapus`)
       }
-      authDihapus += 1
+    } catch (err: unknown) {
+      console.error('Gagal hapus auth demo:', err instanceof Error ? err.message : String(err))
     }
 
     return NextResponse.json({

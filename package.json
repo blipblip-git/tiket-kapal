@@ -19,7 +19,8 @@
     "secret:scan": "gitleaks git . --redact --no-banner",
     "secret:scan:staged": "gitleaks git . --staged --redact --no-banner",
     "uji:cetak-ulang": "node scripts/uji-cetak-ulang.mjs",
-    "uji:a11y": "node scripts/cek-a11y.mjs"
+    "uji:a11y": "node scripts/cek-a11y.mjs",
+    "bersih:auth-yatim": "node scripts/bersih-auth-yatim.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.3",

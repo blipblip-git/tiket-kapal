@@ -110,3 +110,55 @@ export async function pastikanSesiStaf(
     }
   }
 }
+
+/**
+ * Hapus akun Supabase Auth milik sekumpulan profil (pemilik + staf/agennya).
+ *
+ * PENTING: akun staf dibuat `pastikanSesiStaf()` dengan email
+ * `staf-<id profil>@akun.tempakul.app`, sehingga **id auth-nya BUKAN id profil**.
+ * Menghapus `auth.users` hanya dengan `deleteUser(idProfil)` akan gagal
+ * ("user not found") dan menyisakan akun yatim — inilah sisa 26 akun di REAL
+ * yang ditemukan 12 Des 2026. Karena itu pencocokan dilakukan lewat tiga jalur:
+ *   1. id auth = id profil (akun pemilik/penyewa dibuat dengan id yang sama),
+ *   2. email `staf-<id profil>@akun.tempakul.app`,
+ *   3. `user_metadata.profil_id`.
+ *
+ * Hanya profil yang dikirim yang disentuh, jadi akun Superadmin aman.
+ * Dipakai route hapus penyewa (REAL & DEMO) dan hapus akun syahbandar.
+ */
+export async function hapusAkunAuthProfil(
+  admin: SupabaseClient,
+  idProfil: string[]
+): Promise<{ dihapus: number; gagal: number; dipertimbangkan: number }> {
+  const target = new Set(idProfil.filter((id) => typeof id === 'string' && id.length > 0))
+  if (target.size === 0) return { dihapus: 0, gagal: 0, dipertimbangkan: 0 }
+
+  const emailTarget = new Set([...target].map((id) => emailAuthStaf(id).toLowerCase()))
+  const kandidat = new Set<string>()
+
+  // listUsers di Supabase tidak bisa difilter, jadi halaman dibaca berurutan.
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 })
+    if (error || !data?.users?.length) break
+
+    for (const u of data.users) {
+      const email = (u.email || '').toLowerCase()
+      const profilMeta = String((u.user_metadata as Record<string, unknown> | null)?.profil_id || '')
+      if (target.has(u.id) || emailTarget.has(email) || (profilMeta && target.has(profilMeta))) {
+        kandidat.add(u.id)
+      }
+    }
+
+    if (data.users.length < 200) break
+  }
+
+  let dihapus = 0
+  let gagal = 0
+  for (const uid of kandidat) {
+    const { error } = await admin.auth.admin.deleteUser(uid)
+    if (error) gagal += 1
+    else dihapus += 1
+  }
+
+  return { dihapus, gagal, dipertimbangkan: kandidat.size }
+}
