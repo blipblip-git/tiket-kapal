@@ -51,7 +51,6 @@ export default function DaftarPenyewaPage() {
 
   // Hapus permanen
   const [hapusTarget, setHapusTarget] = useState<Penyewa | null>(null)
-  const [hapusKetik, setHapusKetik] = useState('')
   const [hapusLoading, setHapusLoading] = useState(false)
 
   useEffect(() => {
@@ -236,7 +235,6 @@ export default function DaftarPenyewaPage() {
 
   function bukaHapus(p: Penyewa) {
     setHapusTarget(p)
-    setHapusKetik('')
   }
 
   async function handleHapusPermanen(e: React.FormEvent) {
@@ -248,14 +246,13 @@ export default function DaftarPenyewaPage() {
       const response = await fetch('/api/superadmin/hapus-penyewa', {
         method: 'POST',
         headers: await headerSuperadmin(),
-        body: JSON.stringify({ id: hapusTarget.id, konfirmasi: hapusKetik }),
+        body: JSON.stringify({ id: hapusTarget.id, konfirmasi: 'YA' }),
       })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || 'Gagal menghapus penyewa')
 
       alert(result.message || 'Penyewa dihapus permanen.')
       setHapusTarget(null)
-      setHapusKetik('')
       fetchPenyewa()
     } catch (err) {
       alert('Gagal menghapus: ' + pesanError(err, 'Terjadi kesalahan'))
@@ -447,8 +444,10 @@ export default function DaftarPenyewaPage() {
             </div>
 
             <form onSubmit={handleHapusPermanen} className="p-4 space-y-4">
-              <p className="text-sm text-gray-300">
-                <span className="font-bold text-white">{hapusTarget.nama_perusahaan || hapusTarget.nama}</span> ({hapusTarget.email})
+              <p className="text-sm text-gray-200">
+                Anda yakin untuk menghapus{' '}
+                <span className="font-bold text-white">{hapusTarget.nama_perusahaan || hapusTarget.nama}</span>{' '}
+                ({hapusTarget.email}) ?
               </p>
 
               <ul className="text-xs text-red-300 bg-red-950/40 border border-red-900 rounded p-3 space-y-1">
@@ -459,27 +458,14 @@ export default function DaftarPenyewaPage() {
                 <li className="font-bold">Tindakan ini TIDAK bisa dibatalkan.</li>
               </ul>
 
-              <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">
-                  Ketik <span className="text-white">{hapusTarget.nama_perusahaan || hapusTarget.nama}</span> untuk konfirmasi
-                </label>
-                <input
-                  type="text"
-                  value={hapusKetik}
-                  onChange={(e) => setHapusKetik(e.target.value)}
-                  className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-red-500 outline-none"
-                  autoFocus
-                />
-              </div>
-
               <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setHapusTarget(null)} className="px-4 py-2 rounded text-gray-300 hover:bg-gray-700 text-sm font-medium">Batal</button>
+                <button type="button" onClick={() => setHapusTarget(null)} autoFocus className="px-4 py-2 rounded text-gray-300 hover:bg-gray-700 text-sm font-medium">Batal</button>
                 <button
                   type="submit"
-                  disabled={hapusLoading || hapusKetik.trim().toLowerCase() !== (hapusTarget.nama_perusahaan || hapusTarget.nama).trim().toLowerCase()}
+                  disabled={hapusLoading}
                   className="bg-red-700 hover:bg-red-600 text-white px-4 py-2 rounded font-bold text-sm disabled:bg-gray-600 disabled:cursor-not-allowed"
                 >
-                  {hapusLoading ? <SpinTombol teks="Menghapus..." /> : 'Hapus Permanen'}
+                  {hapusLoading ? <SpinTombol teks="Menghapus..." /> : 'Ya'}
                 </button>
               </div>
             </form>

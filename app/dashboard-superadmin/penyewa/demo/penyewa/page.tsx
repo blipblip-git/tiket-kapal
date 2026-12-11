@@ -71,17 +71,14 @@ export default function DaftarPenyewaDemoPage() {
   const [editSimpan, setEditSimpan] = useState(false)
   const [editGagal, setEditGagal] = useState('')
 
-  // Hapus permanen penyewa demo (wajib mengetik nama perusahaan / nama pemilik).
+  // Hapus permanen penyewa demo (popup konfirmasi Ya / Batal).
   const [hapusTarget, setHapusTarget] = useState<PenyewaDemo | null>(null)
-  const [hapusKetik, setHapusKetik] = useState('')
   const [hapusLoading, setHapusLoading] = useState(false)
   const [hapusGagal, setHapusGagal] = useState('')
 
   // HAPUS SEMUA DATA DEMO sekaligus (jalan pintas; tombol Hapus per penyewa
-  // tetap ada). Wajib mengetik "HAPUS SEMUA DEMO".
-  const KONFIRMASI_SEMUA = 'HAPUS SEMUA DEMO'
+  // tetap ada). Konfirmasi lewat popup Ya / Batal.
   const [semuaTerbuka, setSemuaTerbuka] = useState(false)
-  const [semuaKetik, setSemuaKetik] = useState('')
   const [semuaLoading, setSemuaLoading] = useState(false)
   const [semuaGagal, setSemuaGagal] = useState('')
 
@@ -226,7 +223,6 @@ export default function DaftarPenyewaDemoPage() {
     setPesanSukses('')
     setPesanGagal('')
     setHapusGagal('')
-    setHapusKetik('')
     setHapusTarget(p)
   }
 
@@ -235,7 +231,6 @@ export default function DaftarPenyewaDemoPage() {
     if (!hapusTarget || hapusLoading) return
 
     const namaTampil = (hapusTarget.nama_perusahaan || hapusTarget.nama || '').trim()
-    if (hapusKetik.trim().toLowerCase() !== namaTampil.toLowerCase()) return
 
     setHapusLoading(true)
     setHapusGagal('')
@@ -247,7 +242,7 @@ export default function DaftarPenyewaDemoPage() {
           Authorization: `Bearer ${token}`,
           'content-type': 'application/json'
         },
-        body: JSON.stringify({ konfirmasi: hapusKetik })
+        body: JSON.stringify({ konfirmasi: 'YA' })
       })
       const hasil = await response.json()
       if (!response.ok) throw new Error(hasil.error || 'Gagal menghapus penyewa demo.')
@@ -255,7 +250,6 @@ export default function DaftarPenyewaDemoPage() {
       setJudulSukses('Penyewa demo dihapus')
       setPesanSukses(hasil.message || `${namaTampil} dihapus dari database demo.`)
       setHapusTarget(null)
-      setHapusKetik('')
       await muatPenyewa(token)
     } catch (err: unknown) {
       setHapusGagal(err instanceof Error ? err.message : 'Gagal menghapus penyewa demo.')
@@ -268,14 +262,12 @@ export default function DaftarPenyewaDemoPage() {
     setPesanSukses('')
     setPesanGagal('')
     setSemuaGagal('')
-    setSemuaKetik('')
     setSemuaTerbuka(true)
   }
 
   async function handleHapusSemua(e: React.FormEvent) {
     e.preventDefault()
     if (semuaLoading) return
-    if (semuaKetik.trim().toUpperCase() !== KONFIRMASI_SEMUA) return
 
     setSemuaLoading(true)
     setSemuaGagal('')
@@ -287,7 +279,7 @@ export default function DaftarPenyewaDemoPage() {
           Authorization: `Bearer ${token}`,
           'content-type': 'application/json'
         },
-        body: JSON.stringify({ konfirmasi: semuaKetik.trim() })
+        body: JSON.stringify({ konfirmasi: 'YA' })
       })
       const hasil = await response.json()
       if (!response.ok) throw new Error(hasil.error || 'Gagal menghapus semua data demo.')
@@ -312,7 +304,6 @@ export default function DaftarPenyewaDemoPage() {
       }
 
       setSemuaTerbuka(false)
-      setSemuaKetik('')
     } catch (err: unknown) {
       setSemuaGagal(err instanceof Error ? err.message : 'Gagal menghapus semua data demo.')
     } finally {
@@ -771,11 +762,12 @@ export default function DaftarPenyewaDemoPage() {
             </div>
 
             <form onSubmit={handleHapus} className="space-y-4 p-4">
-              <p className="text-sm text-gray-300">
+              <p className="text-sm text-gray-200">
+                Anda yakin untuk menghapus{' '}
                 <span className="font-bold text-white">
                   {hapusTarget.nama_perusahaan || hapusTarget.nama}
                 </span>{' '}
-                ({hapusTarget.email})
+                ({hapusTarget.email}) ?
               </p>
 
               <ul className="space-y-1 rounded border border-red-900 bg-red-950/40 p-3 text-xs text-red-300">
@@ -785,23 +777,6 @@ export default function DaftarPenyewaDemoPage() {
                 <li>&bull; Database demo tidak menyimpan catatan penghapusan.</li>
                 <li className="font-bold">Tindakan ini TIDAK bisa dibatalkan.</li>
               </ul>
-
-              <label className="block">
-                <span className="text-xs font-bold text-gray-400">
-                  Ketik{' '}
-                  <span className="text-white">
-                    {hapusTarget.nama_perusahaan || hapusTarget.nama}
-                  </span>{' '}
-                  untuk konfirmasi
-                </span>
-                <input
-                  type="text"
-                  value={hapusKetik}
-                  onChange={(e) => setHapusKetik(e.target.value)}
-                  autoFocus
-                  className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
-                />
-              </label>
 
               {hapusGagal && (
                 <p className="whitespace-pre-wrap rounded border border-red-800 bg-red-950 p-2 text-xs text-red-300">
@@ -813,20 +788,17 @@ export default function DaftarPenyewaDemoPage() {
                 <button
                   type="button"
                   onClick={() => setHapusTarget(null)}
+                  autoFocus
                   className="rounded px-4 py-2 text-sm font-medium text-gray-300 hover:bg-gray-700"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  disabled={
-                    hapusLoading ||
-                    hapusKetik.trim().toLowerCase() !==
-                      (hapusTarget.nama_perusahaan || hapusTarget.nama || '').trim().toLowerCase()
-                  }
+                  disabled={hapusLoading}
                   className="rounded bg-red-700 px-4 py-2 text-sm font-bold text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-600"
                 >
-                  {hapusLoading ? <SpinTombol teks="Menghapus..." /> : 'Hapus Permanen'}
+                  {hapusLoading ? <SpinTombol teks="Menghapus..." /> : 'Ya'}
                 </button>
               </div>
             </form>
@@ -849,10 +821,11 @@ export default function DaftarPenyewaDemoPage() {
             </div>
 
             <form onSubmit={handleHapusSemua} className="space-y-4 p-4">
-              <p className="text-sm text-gray-300">
-                Semua <span className="font-bold text-white">{penyewaList.length}</span> penyewa demo
-                (pemilik + stafnya) dihapus sekaligus. Data milik masing-masing penyewa di database demo ikut
-                dihapus lewat fungsi yang sama dengan tombol Hapus per penyewa.
+              <p className="text-sm text-gray-200">
+                Anda yakin untuk menghapus semua data demo? Semua{' '}
+                <span className="font-bold text-white">{penyewaList.length}</span> penyewa demo (pemilik +
+                stafnya) dihapus sekaligus. Data milik masing-masing penyewa di database demo ikut dihapus lewat
+                fungsi yang sama dengan tombol Hapus per penyewa.
               </p>
 
               <ul className="space-y-1 rounded border border-red-900 bg-red-950/40 p-3 text-xs text-red-300">
@@ -862,20 +835,6 @@ export default function DaftarPenyewaDemoPage() {
                 <li>&bull; Database demo tidak menyimpan catatan penghapusan.</li>
                 <li className="font-bold">Tindakan ini TIDAK bisa dibatalkan.</li>
               </ul>
-
-              <label className="block">
-                <span className="text-xs font-bold text-gray-400">
-                  Ketik <span className="text-white">{KONFIRMASI_SEMUA}</span> untuk konfirmasi
-                </span>
-                <input
-                  type="text"
-                  value={semuaKetik}
-                  onChange={(e) => setSemuaKetik(e.target.value)}
-                  autoFocus
-                  placeholder={KONFIRMASI_SEMUA}
-                  className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
-                />
-              </label>
 
               {semuaGagal && (
                 <p className="max-h-40 overflow-auto whitespace-pre-wrap rounded border border-red-800 bg-red-950 p-2 text-xs text-red-300">
@@ -887,16 +846,17 @@ export default function DaftarPenyewaDemoPage() {
                 <button
                   type="button"
                   onClick={() => setSemuaTerbuka(false)}
+                  autoFocus
                   className="rounded px-4 py-2 text-sm font-medium text-gray-300 hover:bg-gray-700"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  disabled={semuaLoading || semuaKetik.trim().toUpperCase() !== KONFIRMASI_SEMUA}
+                  disabled={semuaLoading}
                   className="rounded bg-red-700 px-4 py-2 text-sm font-bold text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-600"
                 >
-                  {semuaLoading ? <SpinTombol teks="Menghapus..." /> : 'Hapus Semua'}
+                  {semuaLoading ? <SpinTombol teks="Menghapus..." /> : 'Ya'}
                 </button>
               </div>
             </form>

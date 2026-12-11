@@ -15,8 +15,8 @@ import { rapikanBiayaAdmin } from '@/lib/payment/biayaAdmin'
  *
  * PATCH  : ubah nama / perusahaan / nomor HP / email login / password / status.
  * DELETE : hapus permanen akun demo + seluruh data miliknya di database demo.
- *          Wajib mengetik nama perusahaan (atau nama pemilik) sebagai konfirmasi,
- *          sama seperti hapus penyewa di REAL.
+ *          Klien mengirim `konfirmasi: 'YA'` dari popup Ya / Batal
+ *          (mengetik nama tetap diterima untuk kompatibilitas).
  */
 
 type KonteksRute = { params: Promise<{ id: string }> }
@@ -303,9 +303,11 @@ export async function DELETE(request: Request, konteks: KonteksRute) {
     }
 
     const namaTampil = String(target.nama_perusahaan || target.nama || '').trim()
-    if (!namaTampil || konfirmasi.toLowerCase() !== namaTampil.toLowerCase()) {
+    // Popup "Ya / Batal" cukup mengirim "YA"; mengetik nama tetap diterima.
+    const setuju = konfirmasi.toLowerCase() === 'ya'
+    if (!namaTampil || (!setuju && konfirmasi.toLowerCase() !== namaTampil.toLowerCase())) {
       return NextResponse.json({
-        error: `Konfirmasi tidak cocok. Ketik "${namaTampil}" untuk menghapus.`
+        error: 'Konfirmasi tidak diterima. Tekan "Ya" pada popup konfirmasi untuk menghapus.'
       }, { status: 400 })
     }
 

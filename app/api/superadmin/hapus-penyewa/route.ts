@@ -56,9 +56,11 @@ export async function POST(request: Request) {
 
     const namaTampil = (target.nama_perusahaan || target.nama || '').trim()
     const ketikan = String(konfirmasi || '').trim()
-    if (!namaTampil || ketikan.toLowerCase() !== namaTampil.toLowerCase()) {
+    // Popup "Ya / Batal" cukup mengirim "YA"; mengetik nama tetap diterima.
+    const setuju = ketikan.toLowerCase() === 'ya'
+    if (!namaTampil || (!setuju && ketikan.toLowerCase() !== namaTampil.toLowerCase())) {
       return NextResponse.json({
-        error: `Konfirmasi tidak cocok. Ketik "${namaTampil}" untuk menghapus permanen.`
+        error: 'Konfirmasi tidak diterima. Tekan "Ya" pada popup konfirmasi untuk menghapus permanen.'
       }, { status: 400 })
     }
 
@@ -112,8 +114,8 @@ export async function POST(request: Request) {
         const { error } = await admin.auth.admin.deleteUser(stafId)
         if (!error) authDihapus += 1
       }
-    } catch (err: any) {
-      console.error('Gagal hapus auth user penyewa:', err?.message)
+    } catch (err: unknown) {
+      console.error('Gagal hapus auth user penyewa:', err instanceof Error ? err.message : String(err))
     }
 
     return NextResponse.json({
@@ -122,8 +124,9 @@ export async function POST(request: Request) {
       terhapus: hasil || null,
       auth_terhapus: authDihapus,
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error hapus penyewa:', error)
-    return NextResponse.json({ error: 'Server Error: ' + error.message }, { status: 500 })
+    const pesan = error instanceof Error ? error.message : 'Terjadi kesalahan'
+    return NextResponse.json({ error: 'Server Error: ' + pesan }, { status: 500 })
   }
 }

@@ -67,9 +67,8 @@ export default function SyahbandarDemoPage() {
   const [editSimpan, setEditSimpan] = useState(false)
   const [editGagal, setEditGagal] = useState('')
 
-  // Hapus permanen (wajib mengetik nama akun).
+  // Hapus permanen (popup konfirmasi Ya / Batal, tanpa mengetik nama).
   const [hapusTarget, setHapusTarget] = useState<AkunSyahbandarDemo | null>(null)
-  const [hapusKetik, setHapusKetik] = useState('')
   const [hapusLoading, setHapusLoading] = useState(false)
   const [hapusGagal, setHapusGagal] = useState('')
 
@@ -260,14 +259,12 @@ export default function SyahbandarDemoPage() {
     setPesanSukses('')
     setPesanGagal('')
     setHapusGagal('')
-    setHapusKetik('')
     setHapusTarget(a)
   }
 
   async function handleHapus(e: React.FormEvent) {
     e.preventDefault()
     if (!hapusTarget || hapusLoading) return
-    if (hapusKetik.trim().toLowerCase() !== (hapusTarget.nama || '').trim().toLowerCase()) return
 
     setHapusLoading(true)
     setHapusGagal('')
@@ -283,7 +280,6 @@ export default function SyahbandarDemoPage() {
       setJudulSukses('Akun syahbandar demo dihapus')
       setPesanSukses(hasil.message || `${hapusTarget.nama} dihapus dari database demo.`)
       setHapusTarget(null)
-      setHapusKetik('')
       await muatAkun(token)
     } catch (err: unknown) {
       setHapusGagal(err instanceof Error ? err.message : 'Gagal menghapus akun syahbandar demo.')
@@ -696,9 +692,10 @@ export default function SyahbandarDemoPage() {
             </div>
 
             <form onSubmit={handleHapus} className="space-y-4 p-4">
-              <p className="text-sm text-gray-300">
+              <p className="text-sm text-gray-200">
+                Anda yakin untuk menghapus{' '}
                 <span className="font-bold text-white">{hapusTarget.nama}</span>
-                {hapusTarget.lokasi ? ` (${hapusTarget.lokasi})` : ''}
+                {hapusTarget.lokasi ? ` (${hapusTarget.lokasi})` : ''} ?
               </p>
 
               <ul className="space-y-1 rounded border border-red-900 bg-red-950/40 p-3 text-xs text-red-300">
@@ -706,19 +703,6 @@ export default function SyahbandarDemoPage() {
                 <li>&bull; Kalau akun ini pernah login, akun login demo-nya ikut dihapus.</li>
                 <li className="font-bold">Tindakan ini TIDAK bisa dibatalkan.</li>
               </ul>
-
-              <label className="block">
-                <span className="text-xs font-bold text-gray-400">
-                  Ketik <span className="text-white">{hapusTarget.nama}</span> untuk konfirmasi
-                </span>
-                <input
-                  type="text"
-                  value={hapusKetik}
-                  onChange={(e) => setHapusKetik(e.target.value)}
-                  autoFocus
-                  className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
-                />
-              </label>
 
               {hapusGagal && (
                 <p className="whitespace-pre-wrap rounded border border-red-800 bg-red-950 p-2 text-xs text-red-300">
@@ -730,19 +714,17 @@ export default function SyahbandarDemoPage() {
                 <button
                   type="button"
                   onClick={() => setHapusTarget(null)}
+                  autoFocus
                   className="rounded px-4 py-2 text-sm font-medium text-gray-300 hover:bg-gray-700"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  disabled={
-                    hapusLoading ||
-                    hapusKetik.trim().toLowerCase() !== (hapusTarget.nama || '').trim().toLowerCase()
-                  }
+                  disabled={hapusLoading}
                   className="rounded bg-red-700 px-4 py-2 text-sm font-bold text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-600"
                 >
-                  {hapusLoading ? <SpinTombol teks="Menghapus..." /> : 'Hapus Permanen'}
+                  {hapusLoading ? <SpinTombol teks="Menghapus..." /> : 'Ya'}
                 </button>
               </div>
             </form>

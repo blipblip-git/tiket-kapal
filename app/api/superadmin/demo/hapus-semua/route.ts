@@ -28,7 +28,7 @@ import { buatClientDemoAdmin, pesanError, statusDemo } from '@/lib/demoServer'
  * master kota pusat, dan metode bayar — sama seperti hapus per penyewa.
  */
 
-/** Kalimat yang wajib diketik Superadmin di kotak konfirmasi. */
+/** Frasa lama yang masih diterima (klien lama / bookmark). */
 const KONFIRMASI = 'HAPUS SEMUA DEMO'
 
 type KlienDemo = NonNullable<ReturnType<typeof buatClientDemoAdmin>>
@@ -90,9 +90,10 @@ export async function POST(request: Request) {
 
     const body = await request.json().catch(() => ({}))
     const konfirmasi = String(body?.konfirmasi || '').trim()
-    if (konfirmasi.toUpperCase() !== KONFIRMASI) {
+    // Popup "Ya / Batal" cukup mengirim "YA"; frasa lama tetap diterima.
+    if (!(konfirmasi.toUpperCase() === 'YA' || konfirmasi.toUpperCase() === KONFIRMASI)) {
       return NextResponse.json({
-        error: `Konfirmasi tidak cocok. Ketik "${KONFIRMASI}" untuk menghapus semua data demo.`
+        error: 'Konfirmasi tidak diterima. Tekan "Ya" pada popup konfirmasi untuk menghapus semua data demo.'
       }, { status: 400 })
     }
 
