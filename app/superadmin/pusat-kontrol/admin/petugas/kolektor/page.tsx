@@ -317,14 +317,14 @@ export default function AdminPetugasKolektorPage() {
                       Edit kolektor {idx + 1}. {p.nama}
                     </p>
                     <div className="grid grid-cols-2 gap-1.5">
-                      <input
+                      <input aria-label="Nama petugas"
                         type="text"
                         value={editNama}
                         onChange={(e) => setEditNama(e.target.value)}
                         placeholder="Nama"
                         className="col-span-2 border rounded px-2 py-1 text-[12px] text-gray-900"
                       />
-                      <select
+                      <select aria-label="Lokasi tugas"
                         value={editLokasi}
                         onChange={(e) => setEditLokasi(e.target.value)}
                         className="border rounded px-1 py-1 text-[12px] text-gray-900"
@@ -333,14 +333,14 @@ export default function AdminPetugasKolektorPage() {
                           <option key={lok} value={lok}>{lok}</option>
                         ))}
                       </select>
-                      <input
+                      <input aria-label="Nomor HP"
                         type="tel"
                         value={editHp}
                         onChange={(e) => setEditHp(e.target.value)}
                         placeholder="No HP"
                         className="border rounded px-2 py-1 text-[12px] text-gray-900"
                       />
-                      <input
+                      <input aria-label="Password baru (opsional)"
                         type="text"
                         value={editPass}
                         onChange={(e) => setEditPass(e.target.value)}
@@ -409,15 +409,15 @@ export default function AdminPetugasKolektorPage() {
                       return (
                         <tr key={p.id} className="bg-yellow-50 border-t border-yellow-200">
                           <td className="px-4 py-2 text-center font-bold">{idx + 1}</td>
-                          <td className="px-4 py-2"><input type="text" value={editNama} onChange={(e) => setEditNama(e.target.value)} className="border rounded px-2 py-1 w-full text-gray-900" /></td>
+                          <td className="px-4 py-2"><input aria-label="Nama petugas" type="text" value={editNama} onChange={(e) => setEditNama(e.target.value)} className="border rounded px-2 py-1 w-full text-gray-900" /></td>
                           <td className="px-4 py-2">
-                            <select value={editLokasi} onChange={(e) => setEditLokasi(e.target.value)} className="border rounded px-2 py-1 text-gray-900 w-full">
+                            <select aria-label="Lokasi tugas" value={editLokasi} onChange={(e) => setEditLokasi(e.target.value)} className="border rounded px-2 py-1 text-gray-900 w-full">
                               {pilihanLokasi(lokasiList, editLokasi).map((lok) => <option key={lok} value={lok}>{lok}</option>)}
                             </select>
                           </td>
                           <td className="px-4 py-2 space-y-1">
-                            <input type="tel" value={editHp} onChange={(e) => setEditHp(e.target.value)} className="border rounded px-2 py-1 w-full text-gray-900" />
-                            <input type="text" value={editPass} onChange={(e) => setEditPass(e.target.value)} className="border rounded px-2 py-1 w-full text-gray-900" placeholder="Kosongkan jika tidak ganti password" />
+                            <input aria-label="Nomor HP" type="tel" value={editHp} onChange={(e) => setEditHp(e.target.value)} className="border rounded px-2 py-1 w-full text-gray-900" />
+                            <input aria-label="Password baru (opsional)" type="text" value={editPass} onChange={(e) => setEditPass(e.target.value)} className="border rounded px-2 py-1 w-full text-gray-900" placeholder="Kosongkan jika tidak ganti password" />
                           </td>
                           <td className="px-4 py-2 text-center text-gray-400">—</td>
                           <td className="px-4 py-2 text-center space-x-1 whitespace-nowrap">
@@ -474,19 +474,19 @@ export default function AdminPetugasKolektorPage() {
               </div>
             )}
             <form onSubmit={handleTambah}>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label>
-              <input type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required />
+              <label htmlFor="input-nama" className="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label>
+              <input id="input-nama" type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required />
 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nomor HP (untuk login)</label>
-              <input type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="0823..." required />
+              <label htmlFor="input-hp" className="block text-sm font-medium text-gray-700 mb-1">Nomor HP (untuk login)</label>
+              <input id="input-hp" type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="0823..." required />
 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Lokasi Tugas</label>
-              <select value={inputLokasiForm} onChange={(e) => setInputLokasi(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required>
+              <label htmlFor="input-lokasi-form" className="block text-sm font-medium text-gray-700 mb-1">Lokasi Tugas</label>
+              <select id="input-lokasi-form" value={inputLokasiForm} onChange={(e) => setInputLokasi(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required>
                 {pilihanLokasi(lokasiList, inputLokasiForm).map((lok) => <option key={lok} value={lok}>{lok}</option>)}
               </select>
 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-              <input type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border rounded px-3 py-2 mb-4 text-gray-900" required />
+              <label htmlFor="input-pass" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+              <input id="input-pass" type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border rounded px-3 py-2 mb-4 text-gray-900" required />
 
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setModalTambah(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded">Batal</button>

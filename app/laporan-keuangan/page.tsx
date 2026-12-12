@@ -310,8 +310,8 @@ function LaporanKeuanganContent() {
 
         <div className="bg-white p-4 rounded shadow mb-6 flex flex-col md:flex-row gap-4 items-center justify-between print-hidden">
           <div className="flex items-center gap-2">
-            <label className="text-sm font-medium text-gray-700">Tanggal:</label>
-            <input 
+            <label htmlFor="tanggal" className="text-sm font-medium text-gray-700">Tanggal:</label>
+            <input id="tanggal" 
               type="date" 
               value={tanggal}
               onChange={(e) => setTanggal(e.target.value)}

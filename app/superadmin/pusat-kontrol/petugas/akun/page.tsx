@@ -174,25 +174,25 @@ export default function MotherFileAkunPetugasPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-400 mb-1">Judul Halaman</label>
-            <input type="text" name="judul_akun_petugas" value={teks.judul_akun_petugas} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+            <label htmlFor="judul_akun_petugas" className="block text-xs font-bold text-gray-400 mb-1">Judul Halaman</label>
+            <input id="judul_akun_petugas" type="text" name="judul_akun_petugas" value={teks.judul_akun_petugas} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-400 mb-1">Keterangan Halaman</label>
-            <textarea name="ket_akun_petugas" value={teks.ket_akun_petugas} onChange={handleChange} rows={2} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+            <label htmlFor="ket_akun_petugas" className="block text-xs font-bold text-gray-400 mb-1">Keterangan Halaman</label>
+            <textarea id="ket_akun_petugas" name="ket_akun_petugas" value={teks.ket_akun_petugas} onChange={handleChange} rows={2} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
           </div>
 
           <div className="border-t border-gray-700 pt-4 mt-2">
             <h3 className="text-sm font-bold text-white mb-3">Kartu Petugas Keberangkatan</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Nama Kartu</label>
-                <input type="text" name="menu_akun_keberangkatan" value={teks.menu_akun_keberangkatan} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="menu_akun_keberangkatan" className="block text-xs font-bold text-gray-400 mb-1">Nama Kartu</label>
+                <input id="menu_akun_keberangkatan" type="text" name="menu_akun_keberangkatan" value={teks.menu_akun_keberangkatan} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Keterangan Kartu</label>
-                <textarea name="ket_akun_keberangkatan" value={teks.ket_akun_keberangkatan} onChange={handleChange} rows={2} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="ket_akun_keberangkatan" className="block text-xs font-bold text-gray-400 mb-1">Keterangan Kartu</label>
+                <textarea id="ket_akun_keberangkatan" name="ket_akun_keberangkatan" value={teks.ket_akun_keberangkatan} onChange={handleChange} rows={2} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
             </div>
           </div>
@@ -201,12 +201,12 @@ export default function MotherFileAkunPetugasPage() {
             <h3 className="text-sm font-bold text-white mb-3">Kartu Petugas Kolektor</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Nama Kartu</label>
-                <input type="text" name="menu_akun_kolektor" value={teks.menu_akun_kolektor} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="menu_akun_kolektor" className="block text-xs font-bold text-gray-400 mb-1">Nama Kartu</label>
+                <input id="menu_akun_kolektor" type="text" name="menu_akun_kolektor" value={teks.menu_akun_kolektor} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Keterangan Kartu</label>
-                <textarea name="ket_akun_kolektor" value={teks.ket_akun_kolektor} onChange={handleChange} rows={2} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="ket_akun_kolektor" className="block text-xs font-bold text-gray-400 mb-1">Keterangan Kartu</label>
+                <textarea id="ket_akun_kolektor" name="ket_akun_kolektor" value={teks.ket_akun_kolektor} onChange={handleChange} rows={2} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
             </div>
           </div>
@@ -218,12 +218,12 @@ export default function MotherFileAkunPetugasPage() {
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Nama Kartu</label>
-                <input type="text" name="menu_akun_asisten" value={teks.menu_akun_asisten} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="menu_akun_asisten" className="block text-xs font-bold text-gray-400 mb-1">Nama Kartu</label>
+                <input id="menu_akun_asisten" type="text" name="menu_akun_asisten" value={teks.menu_akun_asisten} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Keterangan Kartu</label>
-                <textarea name="ket_akun_asisten" value={teks.ket_akun_asisten} onChange={handleChange} rows={2} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="ket_akun_asisten" className="block text-xs font-bold text-gray-400 mb-1">Keterangan Kartu</label>
+                <textarea id="ket_akun_asisten" name="ket_akun_asisten" value={teks.ket_akun_asisten} onChange={handleChange} rows={2} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
             </div>
           </div>

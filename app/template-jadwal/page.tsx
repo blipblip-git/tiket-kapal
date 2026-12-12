@@ -385,8 +385,8 @@ function TemplateJadwalContent() {
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Pilih Kapal *</label>
-                  <select value={kapalId} onChange={e => setKapalId(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" required>
+                  <label htmlFor="jadwal-kapal" className="block text-sm font-medium text-gray-700 mb-1">Pilih Kapal *</label>
+                  <select id="jadwal-kapal" value={kapalId} onChange={e => setKapalId(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" required>
                     <option value="">-- Pilih Kapal --</option>
                     {kapalList.map(k => (
                       <option key={k.id} value={k.id}>{k.nama} (Kap: {k.kapasitas})</option>
@@ -394,8 +394,9 @@ function TemplateJadwalContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Rute Asal *</label>
+                  <label htmlFor="jadwal-rute-asal" className="block text-sm font-medium text-gray-700 mb-1">Rute Asal *</label>
                   <select
+                    id="jadwal-rute-asal"
                     value={ruteAsal}
                     onChange={e => setRuteAsal(e.target.value)}
                     className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500"
@@ -412,8 +413,9 @@ function TemplateJadwalContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Rute Tujuan *</label>
+                  <label htmlFor="jadwal-rute-tujuan" className="block text-sm font-medium text-gray-700 mb-1">Rute Tujuan *</label>
                   <select
+                    id="jadwal-rute-tujuan"
                     value={ruteTujuan}
                     onChange={e => setRuteTujuan(e.target.value)}
                     className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500"
@@ -430,8 +432,9 @@ function TemplateJadwalContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Pelabuhan Asal</label>
+                  <label htmlFor="jadwal-pelabuhan-asal" className="block text-sm font-medium text-gray-700 mb-1">Pelabuhan Asal</label>
                   <input
+                    id="jadwal-pelabuhan-asal"
                     type="text"
                     value={pelabuhanAsal}
                     onChange={e => setPelabuhanAsal(e.target.value)}
@@ -441,8 +444,9 @@ function TemplateJadwalContent() {
                   <p className="text-xs text-gray-500 mt-1">Nama pelabuhan yang tercetak di manifest syahbandar.</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Pelabuhan Tujuan</label>
+                  <label htmlFor="jadwal-pelabuhan-tujuan" className="block text-sm font-medium text-gray-700 mb-1">Pelabuhan Tujuan</label>
                   <input
+                    id="jadwal-pelabuhan-tujuan"
                     type="text"
                     value={pelabuhanTujuan}
                     onChange={e => setPelabuhanTujuan(e.target.value)}
@@ -451,30 +455,31 @@ function TemplateJadwalContent() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Jam Berangkat *</label>
+                  <span id="jadwal-jam-label" className="block text-sm font-medium text-gray-700 mb-1">Jam Berangkat *</span>
                   <Jam24 value={jamBerangkat} onChange={setJamBerangkat} required ariaLabel="Jam berangkat" />
                   <p className="text-xs text-gray-500 mt-1">Pilih jam lalu menit. Format 24 jam, contoh 15 : 00 = jam 3 sore.</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Harga (Rp) *</label>
-                  <input type="number" min={1} value={harga} onChange={e => setHarga(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: 145000" required />
+                  <label htmlFor="jadwal-harga" className="block text-sm font-medium text-gray-700 mb-1">Harga (Rp) *</label>
+                  <input id="jadwal-harga" type="number" min={1} value={harga} onChange={e => setHarga(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: 145000" required />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                  <select value={aktif ? 'aktif' : 'nonaktif'} onChange={e => setAktif(e.target.value === 'aktif')} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500">
+                  <label htmlFor="jadwal-status" className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                  <select id="jadwal-status" value={aktif ? 'aktif' : 'nonaktif'} onChange={e => setAktif(e.target.value === 'aktif')} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500">
                     <option value="aktif">Aktif</option>
                     <option value="nonaktif">Nonaktif</option>
                   </select>
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Hari Operasi *</label>
-                  <div className="flex flex-wrap gap-2">
+                  <span id="jadwal-hari-label" className="block text-sm font-medium text-gray-700 mb-1">Hari Operasi *</span>
+                  <div className="flex flex-wrap gap-2" role="group" aria-labelledby="jadwal-hari-label">
                     {SEMUA_HARI.map(h => {
                       const dipilih = hariOperasi.includes(h)
                       return (
                         <button
                           key={h}
                           type="button"
+                          aria-pressed={dipilih}
                           onClick={() => toggleHari(h)}
                           className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
                             dipilih

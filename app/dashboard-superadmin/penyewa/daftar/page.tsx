@@ -363,24 +363,25 @@ export default function DaftarPenyewaPage() {
             
             <form onSubmit={handleSimpan} className="p-4 space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Nama Pemilik</label>
-                <input type="text" required value={formData.nama} onChange={(e) => setFormData({...formData, nama: keJudul(e.target.value)})} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="penyewa-nama" className="block text-xs font-bold text-gray-400 mb-1">Nama Pemilik</label>
+                <input id="penyewa-nama" type="text" required value={formData.nama} onChange={(e) => setFormData({...formData, nama: keJudul(e.target.value)})} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Nama Perusahaan (Opsional)</label>
-                <input type="text" value={formData.nama_perusahaan} onChange={(e) => setFormData({...formData, nama_perusahaan: keJudul(e.target.value)})} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="penyewa-perusahaan" className="block text-xs font-bold text-gray-400 mb-1">Nama Perusahaan (Opsional)</label>
+                <input id="penyewa-perusahaan" type="text" value={formData.nama_perusahaan} onChange={(e) => setFormData({...formData, nama_perusahaan: keJudul(e.target.value)})} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">No. HP (WhatsApp)</label>
-                <input type="text" value={formData.nomor_hp} onChange={(e) => setFormData({...formData, nomor_hp: e.target.value})} placeholder="0812xxxx" className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="penyewa-hp" className="block text-xs font-bold text-gray-400 mb-1">No. HP (WhatsApp)</label>
+                <input id="penyewa-hp" type="text" value={formData.nomor_hp} onChange={(e) => setFormData({...formData, nomor_hp: e.target.value})} placeholder="0812xxxx" className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 mb-1">Fee Online (Rp / tiket dewasa)</label>
+                  <label htmlFor="penyewa-fee-online" className="block text-xs font-bold text-gray-400 mb-1">Fee Online (Rp / tiket dewasa)</label>
                   <input
+                    id="penyewa-fee-online"
                     type="number"
                     min={0}
                     step={500}
@@ -394,8 +395,9 @@ export default function DaftarPenyewaPage() {
                   </p>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 mb-1">Fee Offline (Rp / tiket dewasa)</label>
+                  <label htmlFor="penyewa-fee-offline" className="block text-xs font-bold text-gray-400 mb-1">Fee Offline (Rp / tiket dewasa)</label>
                   <input
+                    id="penyewa-fee-offline"
                     type="number"
                     min={0}
                     step={500}
@@ -411,14 +413,14 @@ export default function DaftarPenyewaPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Email (Kunci Login)</label>
-                <input type="email" required value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} disabled={editingId !== null} className={`w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none ${editingId ? 'opacity-50 cursor-not-allowed' : ''}`} />
+                <label htmlFor="penyewa-email" className="block text-xs font-bold text-gray-400 mb-1">Email (Kunci Login)</label>
+                <input id="penyewa-email" type="email" required value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} disabled={editingId !== null} className={`w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none ${editingId ? 'opacity-50 cursor-not-allowed' : ''}`} />
               </div>
 
               {!editingId && (
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 mb-1">Password Sementara</label>
-                  <input type="text" required value={formData.password} onChange={(e) => setFormData({...formData, password: e.target.value})} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                  <label htmlFor="penyewa-pass" className="block text-xs font-bold text-gray-400 mb-1">Password Sementara</label>
+                  <input id="penyewa-pass" type="text" required value={formData.password} onChange={(e) => setFormData({...formData, password: e.target.value})} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
                 </div>
               )}
 

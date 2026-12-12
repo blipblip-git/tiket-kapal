@@ -386,25 +386,25 @@ export default function ManajemenAgenPage() {
           <div className="bg-gray-800 rounded-xl shadow-2xl border border-gray-600 max-w-sm w-full p-6 text-white">
             <h3 className="text-lg font-bold mb-4">Tambah Agen Baru</h3>
             <form onSubmit={handleTambah}>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Perusahaan Penyewa</label>
-              <select value={inputTenant} onChange={(e) => setInputTenant(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required>
+              <label htmlFor="agen-tenan" className="block text-sm font-medium text-gray-300 mb-1">Perusahaan Penyewa</label>
+              <select id="agen-tenan" value={inputTenant} onChange={(e) => setInputTenant(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required>
                 <option value="">-- Pilih Penyewa --</option>
                 {tenanList.map((t) => <option key={t.id} value={t.id}>{t.nama_perusahaan || t.nama}</option>)}
               </select>
 
-              <label className="block text-sm font-medium text-gray-300 mb-1">Nama Agen</label>
-              <input type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" placeholder="Contoh: Agen Loket Tarakan" required />
+              <label htmlFor="agen-nama" className="block text-sm font-medium text-gray-300 mb-1">Nama Agen</label>
+              <input id="agen-nama" type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" placeholder="Contoh: Agen Loket Tarakan" required />
 
-              <label className="block text-sm font-medium text-gray-300 mb-1">Nomor HP (Login)</label>
-              <input type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" placeholder="0812..." required />
+              <label htmlFor="agen-hp" className="block text-sm font-medium text-gray-300 mb-1">Nomor HP (Login)</label>
+              <input id="agen-hp" type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" placeholder="0812..." required />
 
-              <label className="block text-sm font-medium text-gray-300 mb-1">Lokasi Tugas</label>
-              <select value={inputLokasi} onChange={(e) => setInputLokasi(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required>
+              <label htmlFor="agen-lokasi" className="block text-sm font-medium text-gray-300 mb-1">Lokasi Tugas</label>
+              <select id="agen-lokasi" value={inputLokasi} onChange={(e) => setInputLokasi(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required>
                 {pilihanLokasi(lokasiList, inputLokasi).map((lok) => <option key={lok} value={lok}>{lok}</option>)}
               </select>
 
-              <label className="block text-sm font-medium text-gray-300 mb-1">Password</label>
-              <input type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-6 text-white focus:outline-none focus:border-blue-500" placeholder="Minimal 8 karakter" required />
+              <label htmlFor="agen-pass" className="block text-sm font-medium text-gray-300 mb-1">Password</label>
+              <input id="agen-pass" type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-6 text-white focus:outline-none focus:border-blue-500" placeholder="Minimal 8 karakter" required />
 
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setModalTambah(false)} className="px-4 py-2 text-gray-300 hover:bg-gray-700 rounded">Batal</button>
@@ -423,25 +423,25 @@ export default function ManajemenAgenPage() {
           <div className="bg-gray-800 rounded-xl shadow-2xl border border-gray-600 max-w-sm w-full p-6 text-white">
             <h3 className="text-lg font-bold mb-4">Edit Agen: {modalEdit.nama}</h3>
             <form onSubmit={handleEdit}>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Perusahaan Penyewa</label>
-              <select value={inputTenant} onChange={(e) => setInputTenant(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required>
+              <label htmlFor="agen-edit-tenan" className="block text-sm font-medium text-gray-300 mb-1">Perusahaan Penyewa</label>
+              <select id="agen-edit-tenan" value={inputTenant} onChange={(e) => setInputTenant(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required>
                 <option value="">-- Pilih Penyewa --</option>
                 {tenanList.map((t) => <option key={t.id} value={t.id}>{t.nama_perusahaan || t.nama}</option>)}
               </select>
 
-              <label className="block text-sm font-medium text-gray-300 mb-1">Nama Agen</label>
-              <input type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required />
+              <label htmlFor="agen-edit-nama" className="block text-sm font-medium text-gray-300 mb-1">Nama Agen</label>
+              <input id="agen-edit-nama" type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required />
 
-              <label className="block text-sm font-medium text-gray-300 mb-1">Nomor HP</label>
-              <input type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required />
+              <label htmlFor="agen-edit-hp" className="block text-sm font-medium text-gray-300 mb-1">Nomor HP</label>
+              <input id="agen-edit-hp" type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required />
 
-              <label className="block text-sm font-medium text-gray-300 mb-1">Lokasi Tugas</label>
-              <select value={inputLokasi} onChange={(e) => setInputLokasi(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required>
+              <label htmlFor="agen-edit-lokasi" className="block text-sm font-medium text-gray-300 mb-1">Lokasi Tugas</label>
+              <select id="agen-edit-lokasi" value={inputLokasi} onChange={(e) => setInputLokasi(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-3 text-white focus:outline-none focus:border-blue-500" required>
                 {pilihanLokasi(lokasiList, inputLokasi).map((lok) => <option key={lok} value={lok}>{lok}</option>)}
               </select>
 
-              <label className="block text-sm font-medium text-gray-300 mb-1">Password</label>
-              <input type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-6 text-white focus:outline-none focus:border-blue-500" placeholder="Kosongkan jika tidak ganti password" />
+              <label htmlFor="agen-edit-pass" className="block text-sm font-medium text-gray-300 mb-1">Password</label>
+              <input id="agen-edit-pass" type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border border-gray-600 rounded bg-gray-700 px-3 py-2 mb-6 text-white focus:outline-none focus:border-blue-500" placeholder="Kosongkan jika tidak ganti password" />
               <p className="text-xs text-gray-400 -mt-5 mb-4">Password lama tidak bisa dilihat. Isi hanya kalau mau mengganti.</p>
 
               <div className="flex justify-end gap-2">

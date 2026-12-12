@@ -205,6 +205,7 @@ function LaporanFeeDaerahContent() {
 
           {mode === 'harian' ? (
             <input
+              aria-label="Pilih tanggal"
               type="date"
               value={tanggalAktif}
               onChange={(e) => gantiTanggal(e.target.value)}
@@ -213,6 +214,7 @@ function LaporanFeeDaerahContent() {
           ) : (
             <>
               <select
+                aria-label="Pilih bulan"
                 value={nomorBulanAktif}
                 onChange={(e) => gantiBulan(Number(e.target.value), tahunAktif)}
                 className="border rounded px-2 py-1 text-[10px] md:text-sm text-gray-900 bg-white"
@@ -224,6 +226,7 @@ function LaporanFeeDaerahContent() {
                 ))}
               </select>
               <select
+                aria-label="Pilih tahun"
                 value={tahunAktif}
                 onChange={(e) => gantiBulan(nomorBulanAktif, Number(e.target.value))}
                 className="border rounded px-2 py-1 text-[10px] md:text-sm text-gray-900 bg-white"

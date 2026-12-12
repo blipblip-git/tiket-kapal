@@ -260,8 +260,8 @@ export default function AuditPage() {
         {/* FILTER */}
         <div className="bg-white p-4 rounded shadow mb-4 grid grid-cols-1 md:grid-cols-3 gap-3 print-hidden">
           <div>
-            <label className="block mb-1 text-xs font-medium text-gray-700">Aksi</label>
-            <select value={filterAksi} onChange={(e) => setFilterAksi(e.target.value)} className="w-full border rounded px-3 py-2 text-sm text-gray-900">
+            <label htmlFor="filter-aksi" className="block mb-1 text-xs font-medium text-gray-700">Aksi</label>
+            <select id="filter-aksi" value={filterAksi} onChange={(e) => setFilterAksi(e.target.value)} className="w-full border rounded px-3 py-2 text-sm text-gray-900">
               <option value="semua">Semua</option>
               {daftarAksi.map((a) => (
                 <option key={a} value={a}>{labelAksi(a)}</option>
@@ -270,8 +270,8 @@ export default function AuditPage() {
           </div>
 
           <div>
-            <label className="block mb-1 text-xs font-medium text-gray-700">Petugas</label>
-            <select value={filterPetugas} onChange={(e) => setFilterPetugas(e.target.value)} className="w-full border rounded px-3 py-2 text-sm text-gray-900">
+            <label htmlFor="filter-petugas" className="block mb-1 text-xs font-medium text-gray-700">Petugas</label>
+            <select id="filter-petugas" value={filterPetugas} onChange={(e) => setFilterPetugas(e.target.value)} className="w-full border rounded px-3 py-2 text-sm text-gray-900">
               <option value="semua">Semua</option>
               {daftarPetugas.map((p) => (
                 <option key={p} value={p}>{p}</option>
@@ -280,8 +280,8 @@ export default function AuditPage() {
           </div>
 
           <div>
-            <label className="block mb-1 text-xs font-medium text-gray-700">Tanggal</label>
-            <input type="date" value={filterTanggal} onChange={(e) => setFilterTanggal(e.target.value)} className="w-full border rounded px-3 py-2 text-sm text-gray-900" />
+            <label htmlFor="filter-tanggal" className="block mb-1 text-xs font-medium text-gray-700">Tanggal</label>
+            <input id="filter-tanggal" type="date" value={filterTanggal} onChange={(e) => setFilterTanggal(e.target.value)} className="w-full border rounded px-3 py-2 text-sm text-gray-900" />
           </div>
         </div>
 

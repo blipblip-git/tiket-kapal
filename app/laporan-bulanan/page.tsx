@@ -356,13 +356,13 @@ function LaporanBulananContent() {
         </div>
 
         <div className="bg-white p-2 md:p-3 rounded shadow mb-3 flex flex-wrap items-center gap-2 print-hidden flex-shrink-0">
-          <label className="text-[10px] md:text-sm font-medium text-gray-700">Periode:</label>
-          <select value={nomorBulanAktif} onChange={(e) => handleGantiBulan(Number(e.target.value), tahunAktif)} className="border rounded px-2 py-1 text-[10px] md:text-sm text-gray-900 bg-white">
+          <label htmlFor="nomor-bulan-aktif" className="text-[10px] md:text-sm font-medium text-gray-700">Periode:</label>
+          <select id="nomor-bulan-aktif" value={nomorBulanAktif} onChange={(e) => handleGantiBulan(Number(e.target.value), tahunAktif)} className="border rounded px-2 py-1 text-[10px] md:text-sm text-gray-900 bg-white">
             {NAMA_BULAN.map((nama, idx) => (
               <option key={nama} value={idx + 1}>{nama}</option>
             ))}
           </select>
-          <select value={tahunAktif} onChange={(e) => handleGantiBulan(nomorBulanAktif, Number(e.target.value))} className="border rounded px-2 py-1 text-[10px] md:text-sm text-gray-900 bg-white">
+          <select aria-label="Pilih tahun" value={tahunAktif} onChange={(e) => handleGantiBulan(nomorBulanAktif, Number(e.target.value))} className="border rounded px-2 py-1 text-[10px] md:text-sm text-gray-900 bg-white">
             {daftarTahun.map((tahun) => (
               <option key={tahun} value={tahun}>{tahun}</option>
             ))}

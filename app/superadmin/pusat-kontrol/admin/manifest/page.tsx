@@ -395,8 +395,8 @@ function ManifestSuperadminContent() {
                 <div className="space-y-2">
                   {ruteList.length > 0 && (
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Pilih Rute</label>
-                      <select
+                      <label htmlFor="kunci-rute-aktif" className="block text-xs font-bold text-gray-700 mb-1">Pilih Rute</label>
+                      <select id="kunci-rute-aktif"
                         value={kunciRuteAktif}
                         onChange={(e) => {
                           const nilai = e.target.value
@@ -419,8 +419,8 @@ function ManifestSuperadminContent() {
                     </div>
                   )}
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">Pilih Tanggal</label>
-                    <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm focus:ring-blue-500 focus:border-blue-500" />
+                    <label htmlFor="tanggal" className="block text-xs font-bold text-gray-700 mb-1">Pilih Tanggal</label>
+                    <input id="tanggal" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm focus:ring-blue-500 focus:border-blue-500" />
                   </div>
                 </div>
               </div>

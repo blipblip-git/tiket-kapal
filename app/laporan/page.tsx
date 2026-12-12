@@ -786,8 +786,8 @@ function LaporanContent() {
 
         {!selectedJam && (
           <div className="bg-white p-3 rounded shadow mb-4 flex items-center gap-4 print-hidden flex-shrink-0">
-            <label className="text-xs md:text-sm font-medium text-gray-700">Ganti Tanggal:</label>
-            <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="border rounded px-2 py-1 text-xs md:text-sm text-gray-900" />
+            <label htmlFor="tanggal" className="text-xs md:text-sm font-medium text-gray-700">Ganti Tanggal:</label>
+            <input id="tanggal" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="border rounded px-2 py-1 text-xs md:text-sm text-gray-900" />
           </div>
         )}
 

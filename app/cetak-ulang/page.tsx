@@ -431,7 +431,7 @@ function CetakUlangContent() {
           
           <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-200">
             <form onSubmit={handleCari} className="flex gap-2">
-              <input
+              <input aria-label="Cari tiket berdasarkan nama atau kode"
                 type="text"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}

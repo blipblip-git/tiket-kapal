@@ -116,13 +116,13 @@ function FeePlatformBulananContent() {
               Online
             </button>
           </div>
-          <label className="text-sm font-medium text-gray-300">Periode:</label>
-          <select value={nomorBulanAktif} onChange={(e) => gantiBulan(Number(e.target.value), tahunAktif)} className="border border-gray-600 bg-gray-900 text-white rounded px-2 py-1 text-sm">
+          <label htmlFor="nomor-bulan-aktif" className="text-sm font-medium text-gray-300">Periode:</label>
+          <select id="nomor-bulan-aktif" value={nomorBulanAktif} onChange={(e) => gantiBulan(Number(e.target.value), tahunAktif)} className="border border-gray-600 bg-gray-900 text-white rounded px-2 py-1 text-sm">
             {NAMA_BULAN.map((nama, idx) => (
               <option key={nama} value={idx + 1}>{nama}</option>
             ))}
           </select>
-          <select value={tahunAktif} onChange={(e) => gantiBulan(nomorBulanAktif, Number(e.target.value))} className="border border-gray-600 bg-gray-900 text-white rounded px-2 py-1 text-sm">
+          <select aria-label="Pilih tahun" value={tahunAktif} onChange={(e) => gantiBulan(nomorBulanAktif, Number(e.target.value))} className="border border-gray-600 bg-gray-900 text-white rounded px-2 py-1 text-sm">
             {daftarTahun.map((tahun) => (
               <option key={tahun} value={tahun}>{tahun}</option>
             ))}

@@ -220,8 +220,8 @@ function LaporanOperatorContent() {
           </div>
 
           <div className="bg-white p-4 rounded shadow mb-6 flex items-center gap-4">
-            <label className="text-sm font-medium text-gray-700">Pilih Tanggal:</label>
-            <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="border rounded px-3 py-1 text-gray-900" />
+            <label htmlFor="tanggal" className="text-sm font-medium text-gray-700">Pilih Tanggal:</label>
+            <input id="tanggal" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="border rounded px-3 py-1 text-gray-900" />
           </div>
 
           <div className="mb-8">

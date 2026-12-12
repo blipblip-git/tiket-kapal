@@ -24,8 +24,8 @@ export default function LupaPasswordPage() {
 
         <form onSubmit={handleLupa} className="p-6" autoComplete="off">
           
-          <label className="block mb-2 text-sm font-medium text-gray-300">Masukkan Email Anda</label>
-          <input
+          <label htmlFor="email" className="block mb-2 text-sm font-medium text-gray-300">Masukkan Email Anda</label>
+          <input id="email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}

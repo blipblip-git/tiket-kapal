@@ -400,6 +400,7 @@ export default function ManajemenAsistenPage() {
                     <div className="grid grid-cols-2 gap-1.5">
                       <input
                         type="text"
+                        aria-label="Nama asisten"
                         value={editNama}
                         onChange={(e) => setEditNama(keJudul(e.target.value))}
                         placeholder="Nama"
@@ -407,6 +408,7 @@ export default function ManajemenAsistenPage() {
                       />
                       <input
                         type="tel"
+                        aria-label="Nomor HP asisten"
                         value={editHp}
                         onChange={(e) => setEditHp(e.target.value)}
                         placeholder="No HP"
@@ -414,6 +416,7 @@ export default function ManajemenAsistenPage() {
                       />
                       <input
                         type="text"
+                        aria-label="Password baru (opsional)"
                         value={editPass}
                         onChange={(e) => setEditPass(e.target.value)}
                         placeholder="Pass baru (opsional)"
@@ -485,11 +488,11 @@ export default function ManajemenAsistenPage() {
                       <tr key={p.id} className="bg-indigo-50">
                         <td className="px-4 py-2 text-center font-bold text-gray-500">{idx + 1}</td>
                         <td className="px-4 py-2">
-                          <input type="text" value={editNama} onChange={(e) => setEditNama(keJudul(e.target.value))} className="w-full border rounded px-2 py-1 text-gray-900" />
+                          <input type="text" aria-label="Nama asisten" value={editNama} onChange={(e) => setEditNama(keJudul(e.target.value))} className="w-full border rounded px-2 py-1 text-gray-900" />
                         </td>
                         <td className="px-4 py-2 space-y-1">
-                          <input type="tel" value={editHp} onChange={(e) => setEditHp(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" />
-                          <input type="text" value={editPass} onChange={(e) => setEditPass(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="Kosongkan jika tidak ganti password" />
+                          <input type="tel" aria-label="Nomor HP asisten" value={editHp} onChange={(e) => setEditHp(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" />
+                          <input type="text" aria-label="Password baru (opsional)" value={editPass} onChange={(e) => setEditPass(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="Kosongkan jika tidak ganti password" />
                         </td>
                         <td className="px-4 py-2 text-xs font-bold text-indigo-700">Hanya lihat</td>
                         <td className="px-4 py-2 text-center text-gray-400">—</td>
@@ -553,14 +556,14 @@ export default function ManajemenAsistenPage() {
               Akun ini hanya bisa melihat dashboard. Login lewat halaman Login memakai No HP + Password.
             </p>
             <form onSubmit={handleTambah}>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label>
-              <input type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required />
+              <label htmlFor="asisten-nama" className="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label>
+              <input id="asisten-nama" type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required />
 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nomor HP</label>
-              <input type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="0823..." required />
+              <label htmlFor="asisten-hp" className="block text-sm font-medium text-gray-700 mb-1">Nomor HP</label>
+              <input id="asisten-hp" type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="0823..." required />
 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Password (min. 8 karakter)</label>
-              <input type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border rounded px-3 py-2 mb-4 text-gray-900" required />
+              <label htmlFor="asisten-pass" className="block text-sm font-medium text-gray-700 mb-1">Password (min. 8 karakter)</label>
+              <input id="asisten-pass" type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border rounded px-3 py-2 mb-4 text-gray-900" required />
 
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setModalTambah(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded">Batal</button>

@@ -191,8 +191,8 @@ function LaporanFeePlatformContent() {
 
           {mode === 'harian' ? (
             <div>
-              <label className="block text-[11px] font-bold text-gray-700 mb-1">Tanggal</label>
-              <input
+              <label htmlFor="tanggal-aktif" className="block text-[11px] font-bold text-gray-700 mb-1">Tanggal</label>
+              <input id="tanggal-aktif"
                 type="date"
                 value={tanggalAktif}
                 onChange={(e) => router.replace(urlDengan({ tanggal: e.target.value }))}
@@ -201,8 +201,8 @@ function LaporanFeePlatformContent() {
             </div>
           ) : (
             <div>
-              <label className="block text-[11px] font-bold text-gray-700 mb-1">Bulan</label>
-              <input
+              <label htmlFor="bulan-aktif" className="block text-[11px] font-bold text-gray-700 mb-1">Bulan</label>
+              <input id="bulan-aktif"
                 type="month"
                 value={bulanAktif}
                 onChange={(e) => router.replace(urlDengan({ bulan: e.target.value }))}

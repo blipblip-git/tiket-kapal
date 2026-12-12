@@ -480,8 +480,8 @@ function LaporanGabunganContent() {
         </div>
 
         <div className="bg-white p-3 md:p-4 rounded shadow mb-4 flex flex-wrap items-center gap-2 border border-gray-200 print-hidden">
-          <label className="text-xs md:text-sm font-medium text-gray-700">Pilih Tanggal:</label>
-          <input
+          <label htmlFor="tanggal" className="text-xs md:text-sm font-medium text-gray-700">Pilih Tanggal:</label>
+          <input id="tanggal"
             type="date"
             value={tanggal}
             onChange={(e) => {

@@ -887,19 +887,19 @@ function LoketJualAgenContent() {
 
                     <div className="grid grid-cols-1 gap-2">
                       <div>
-                        <label className="block mb-0.5 text-[9px] md:text-[10px] font-medium text-gray-600">
+                        <label htmlFor={`p-nama-${idx}`} className="block mb-0.5 text-[9px] md:text-[10px] font-medium text-gray-600">
                           Nama Lengkap <span className="font-normal text-gray-500">(dewasa, sesuai KTP)</span>
                         </label>
-                        <input type="text" value={p.nama} onChange={(e) => updatePenumpang(idx, 'nama', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1 md:py-1.5 text-xs text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Sesuai KTP" required />
+                        <input id={`p-nama-${idx}`} type="text" value={p.nama} onChange={(e) => updatePenumpang(idx, 'nama', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1 md:py-1.5 text-xs text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Sesuai KTP" required />
                       </div>
                       {/* Jenis kelamin HANYA untuk penumpang DEWASA dan ditaruh
                           tepat di bawah nama, supaya identitas ortu tidak dobel
                           dengan data anak/bayi. */}
                       <div>
-                        <label className="block mb-0.5 text-[9px] md:text-[10px] font-medium text-gray-600">
+                        <span id={`jk-${idx}`} className="block mb-0.5 text-[9px] md:text-[10px] font-medium text-gray-600">
                           Jenis Kelamin <span className="text-red-600">*</span>
-                        </label>
-                        <div className="grid grid-cols-2 gap-1.5">
+                        </span>
+                        <div role="group" aria-labelledby={`jk-${idx}`} className="grid grid-cols-2 gap-1.5">
                           {[
                             { nilai: 'L', label: 'Laki-laki' },
                             { nilai: 'P', label: 'Perempuan' },
@@ -924,8 +924,8 @@ function LoketJualAgenContent() {
                         </div>
                       </div>
                       <div>
-                        <label className="block mb-0.5 text-[9px] md:text-[10px] font-medium text-gray-600">Apakah bawa anak / balita ?</label>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <span id={`balita-${idx}`} className="block mb-0.5 text-[9px] md:text-[10px] font-medium text-gray-600">Apakah bawa anak / balita ?</span>
+                        <div role="group" aria-labelledby={`balita-${idx}`} className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {/* BAYI (< 3 th): gratis, dipangku, tanpa kursi. */}
                           <button
                             type="button"
@@ -987,6 +987,7 @@ function LoketJualAgenContent() {
                         {p.balita.map((namaBalita, bIdx) => (
                           <div key={bIdx} className="flex items-center gap-2">
                             <input
+                              aria-label={`Nama bayi ${bIdx + 1}`}
                               type="text"
                               className="block w-full px-3 py-2 border border-orange-300 rounded-md shadow-sm text-gray-900 focus:ring-orange-500 focus:border-orange-500 text-sm"
                               value={namaBalita}
@@ -1028,6 +1029,7 @@ function LoketJualAgenContent() {
                             <div key={aIdx} className="space-y-1">
                               <div className="flex items-center gap-2">
                                 <input
+                                  aria-label={`Nama anak ${aIdx + 1}`}
                                   type="text"
                                   className="block w-full px-3 py-2 border border-aqua rounded-md shadow-sm text-gray-900 focus:ring-aqua-tua focus:border-aqua-tua text-sm"
                                   value={namaAnak}
@@ -1082,10 +1084,10 @@ function LoketJualAgenContent() {
                     {/* NIK opsional: sistem Syahbandar belum aktif. Kalau
                         diisi harus 16 digit; tersimpan tersamar (****1234). */}
                     <div className="mt-2">
-                      <label className="block mb-0.5 text-[9px] md:text-[10px] font-medium text-gray-600">
+                      <label htmlFor={`p-nik-${idx}`} className="block mb-0.5 text-[9px] md:text-[10px] font-medium text-gray-600">
                         NIK (Opsional)
                       </label>
-                      <input
+                      <input id={`p-nik-${idx}`}
                         type="text"
                         inputMode="numeric"
                         maxLength={16}
@@ -1104,7 +1106,7 @@ function LoketJualAgenContent() {
               })}
 
               <div className="bg-white p-2 md:p-3 rounded-lg shadow-sm border border-gray-200 flex-shrink-0">
-                <label className="block mb-0.5 text-[9px] md:text-[10px] font-medium text-gray-600">
+                <label htmlFor="input-nomor-hp" className="block mb-0.5 text-[9px] md:text-[10px] font-medium text-gray-600">
                   Nomor HP <span className="text-red-600">*</span>
                 </label>
                 <input

@@ -119,28 +119,28 @@ export default function MotherFilePetugasPage() {
         <div className="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700 space-y-4">
 
           <div>
-            <label className="block text-xs font-bold text-gray-400 mb-1">Judul Dashboard</label>
-            <input type="text" name="judul_dashboard" value={teks.judul_dashboard} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+            <label htmlFor="judul_dashboard" className="block text-xs font-bold text-gray-400 mb-1">Judul Dashboard</label>
+            <input id="judul_dashboard" type="text" name="judul_dashboard" value={teks.judul_dashboard} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
           </div>
 
           <div className="border-t border-gray-700 pt-4 mt-2">
             <h3 className="text-sm font-bold text-white mb-3">Menu Dashboard Petugas</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Menu Scan Boarding</label>
-                <input type="text" name="menu_scan" value={teks.menu_scan} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="menu_scan" className="block text-xs font-bold text-gray-400 mb-1">Menu Scan Boarding</label>
+                <input id="menu_scan" type="text" name="menu_scan" value={teks.menu_scan} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Menu Jual Tiket</label>
-                <input type="text" name="menu_jual" value={teks.menu_jual} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="menu_jual" className="block text-xs font-bold text-gray-400 mb-1">Menu Jual Tiket</label>
+                <input id="menu_jual" type="text" name="menu_jual" value={teks.menu_jual} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Menu Pusat Laporan</label>
-                <input type="text" name="menu_laporan" value={teks.menu_laporan} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="menu_laporan" className="block text-xs font-bold text-gray-400 mb-1">Menu Pusat Laporan</label>
+                <input id="menu_laporan" type="text" name="menu_laporan" value={teks.menu_laporan} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Menu Cetak Ulang</label>
-                <input type="text" name="menu_cetak" value={teks.menu_cetak} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="menu_cetak" className="block text-xs font-bold text-gray-400 mb-1">Menu Cetak Ulang</label>
+                <input id="menu_cetak" type="text" name="menu_cetak" value={teks.menu_cetak} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
             </div>
           </div>

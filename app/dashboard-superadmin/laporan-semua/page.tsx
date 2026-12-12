@@ -246,7 +246,7 @@ export default function LaporanSemuaKapalPage() {
             </label>
           )}
 
-          <input
+          <input aria-label="Cari kapal atau penyewa"
             type="text"
             value={cari}
             onChange={(e) => setCari(e.target.value)}

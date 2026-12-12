@@ -196,11 +196,11 @@ export default function PengaturanPage() {
               <h3 className="text-lg font-bold text-gray-900 mb-3 border-b pb-2">Jam Kerja Petugas</h3>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Jam Mulai Kerja</label>
+                  <span className="block text-sm font-medium text-gray-700 mb-1">Jam Mulai Kerja</span>
                   <Jam24 value={jamMulai} onChange={setJamMulai} ariaLabel="Jam mulai kerja" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Jam Selesai Kerja</label>
+                  <span className="block text-sm font-medium text-gray-700 mb-1">Jam Selesai Kerja</span>
                   <Jam24 value={jamSelesai} onChange={setJamSelesai} ariaLabel="Jam selesai kerja" />
                 </div>
               </div>
@@ -220,8 +220,8 @@ export default function PengaturanPage() {
               <h3 className="text-lg font-bold text-gray-900 mb-3 border-b pb-2">Jendela Waktu Scan Boarding</h3>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Dibuka sebelum berangkat (menit)</label>
-                  <input
+                  <label htmlFor="boarding-buka" className="block text-sm font-medium text-gray-700 mb-1">Dibuka sebelum berangkat (menit)</label>
+                  <input id="boarding-buka"
                     type="number"
                     min={0}
                     max={MENIT_MAKSIMAL}
@@ -233,8 +233,8 @@ export default function PengaturanPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Masih diterima sesudah berangkat (menit)</label>
-                  <input
+                  <label htmlFor="boarding-tutup" className="block text-sm font-medium text-gray-700 mb-1">Masih diterima sesudah berangkat (menit)</label>
+                  <input id="boarding-tutup"
                     type="number"
                     min={0}
                     max={TUTUP_SESUDAH_MENIT_MAKS}

@@ -394,7 +394,7 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
         <span className="text-[10px] text-gray-500">Hanya Nama &amp; NIK</span>
       </div>
 
-      <input
+      <input aria-label="Pilih berkas gambar KTP"
         type="file"
         accept="image/*"
         onChange={handleFileChange}
@@ -578,8 +578,8 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
             )}
 
             <div>
-              <label className="block text-[10px] font-medium text-gray-700 mb-0.5">Nama</label>
-              <input
+              <label htmlFor="hasil-nama" className="block text-[10px] font-medium text-gray-700 mb-0.5">Nama</label>
+              <input id="hasil-nama"
                 type="text"
                 value={hasilNama}
                 onChange={(e) => setHasilNama(e.target.value)}
@@ -589,7 +589,7 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
             </div>
 
             <div>
-              <label className="block text-[10px] font-medium text-gray-700 mb-0.5">
+              <label htmlFor="hasil-nik" className="block text-[10px] font-medium text-gray-700 mb-0.5">
                 NIK (16 digit)
                 {keyakinanNik !== null && (
                   <span className="ml-1 font-normal text-gray-500">
@@ -597,7 +597,7 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
                   </span>
                 )}
               </label>
-              <input
+              <input id="hasil-nik"
                 type="text"
                 inputMode="numeric"
                 maxLength={16}

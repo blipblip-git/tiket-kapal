@@ -204,8 +204,8 @@ export default function KamusKotaPage() {
             
             <form onSubmit={handleSimpan} className="p-4 space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Nama Kota / Daerah</label>
-                <input 
+                <label htmlFor="input-nama" className="block text-xs font-bold text-gray-400 mb-1">Nama Kota / Daerah</label>
+                <input id="input-nama" 
                   type="text" required
                   value={inputNama}
                   onChange={(e) => setInputNama(keJudul(e.target.value))}
@@ -215,8 +215,8 @@ export default function KamusKotaPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Singkatan (Maks 3 Huruf)</label>
-                <input 
+                <label htmlFor="input-singkatan" className="block text-xs font-bold text-gray-400 mb-1">Singkatan (Maks 3 Huruf)</label>
+                <input id="input-singkatan" 
                   type="text" required maxLength={3}
                   value={inputSingkatan}
                   onChange={(e) => setInputSingkatan(e.target.value.toUpperCase())}

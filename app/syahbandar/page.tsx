@@ -542,7 +542,7 @@ function SyahbandarContent() {
                   </button>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Daerah</label>
+                  <label htmlFor="daerah" className="block text-xs font-bold text-gray-700 mb-1">Daerah</label>
                   {statusDaerah === 'terkunci' ? (
                     <p className="w-full rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-900">
                       {lokasi}
@@ -550,6 +550,7 @@ function SyahbandarContent() {
                     </p>
                   ) : (
                     <select
+                      id="daerah"
                       value={lokasi}
                       onChange={(e) => pilihLokasi(e.target.value)}
                       disabled={memuatDaerah}
@@ -563,8 +564,8 @@ function SyahbandarContent() {
                   )}
                 </div>
                 <div className="mt-3">
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Pilih Tanggal</label>
-                  <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm focus:ring-blue-500 focus:border-blue-500" />
+                  <label htmlFor="tanggal" className="block text-xs font-bold text-gray-700 mb-1">Pilih Tanggal</label>
+                  <input id="tanggal" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm focus:ring-blue-500 focus:border-blue-500" />
                 </div>
               </div>
             </div>

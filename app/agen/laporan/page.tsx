@@ -314,8 +314,8 @@ export default function LaporanAgenPage() {
           </div>
 
           <div className="bg-gray-50 border border-gray-200 p-2 md:p-3 rounded-lg">
-            <label className="block text-[10px] md:text-sm font-bold text-gray-700 mb-1">Pilih Tanggal</label>
-            <input
+            <label htmlFor="tanggal" className="block text-[10px] md:text-sm font-bold text-gray-700 mb-1">Pilih Tanggal</label>
+            <input id="tanggal"
               type="date"
               value={tanggal}
               onChange={(e) => {

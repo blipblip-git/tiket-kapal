@@ -542,7 +542,7 @@ export default function DashboardLoketPage() {
                         {g.pesanan.map((p, idx) => (
                           <tr key={p.id} className="border-b last:border-0 hover:bg-gray-50">
                             <td className="px-4 py-3 w-10 text-center">
-                              <input type="checkbox" checked={selectedPesanan.includes(p.id)} onChange={() => togglePesanan(p.id)} className="w-4 h-4 text-blue-600 rounded cursor-pointer" />
+                              <input aria-label="Pilih pesanan ini" type="checkbox" checked={selectedPesanan.includes(p.id)} onChange={() => togglePesanan(p.id)} className="w-4 h-4 text-blue-600 rounded cursor-pointer" />
                             </td>
                             <td className="px-2 py-3 text-gray-500 text-xs w-8">{idx + 1}.</td>
                             <td className="px-2 py-3 font-bold text-gray-900">{p.nama_penumpang}</td>
@@ -568,9 +568,10 @@ export default function DashboardLoketPage() {
           <div className="flex justify-between items-center mb-4">
             <h2 className="font-bold text-gray-900">Jadwal Bisa Dijual</h2>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Pilih Tanggal</label>
+              <label htmlFor="tanggal-pilihan" className="block text-xs font-medium text-gray-700 mb-1">Pilih Tanggal</label>
               {tanggalPilihan && (
                 <input
+                  id="tanggal-pilihan"
                   type="date"
                   value={tanggalPilihan}
                   onChange={(e) => setTanggalPilihan(e.target.value)}

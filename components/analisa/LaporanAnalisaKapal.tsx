@@ -115,8 +115,8 @@ export default function LaporanAnalisaKapal({
           <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-gray-100">
             {mode === 'harian' ? (
               <>
-                <label className="text-xs md:text-sm font-medium text-gray-700">Tanggal:</label>
-                <input
+                <label htmlFor="tanggal" className="text-xs md:text-sm font-medium text-gray-700">Tanggal:</label>
+                <input id="tanggal"
                   type="date"
                   value={tanggal}
                   onChange={(e) => gantiTanggal(e.target.value)}
@@ -125,8 +125,8 @@ export default function LaporanAnalisaKapal({
               </>
             ) : (
               <>
-                <label className="text-xs md:text-sm font-medium text-gray-700">Bulan:</label>
-                <input
+                <label htmlFor="bulan" className="text-xs md:text-sm font-medium text-gray-700">Bulan:</label>
+                <input id="bulan"
                   type="month"
                   value={bulan}
                   onChange={(e) => gantiBulan(e.target.value)}

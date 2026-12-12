@@ -68,8 +68,8 @@ export default function SuperAdminLoginPage() {
 
         <form onSubmit={handleLogin} className="p-6" autoComplete="off">
           
-          <label className="block mb-2 text-sm font-medium text-gray-300">Email Pemilik</label>
-          <input
+          <label htmlFor="email" className="block mb-2 text-sm font-medium text-gray-300">Email Pemilik</label>
+          <input id="email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -78,9 +78,10 @@ export default function SuperAdminLoginPage() {
             autoComplete="off"
           />
 
-          <label className="block mb-2 text-sm font-medium text-gray-300">Kunci Rahasia</label>
+          <label htmlFor="kunci-rahasia" className="block mb-2 text-sm font-medium text-gray-300">Kunci Rahasia</label>
           <div className="relative mb-6">
             <input
+              id="kunci-rahasia"
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}

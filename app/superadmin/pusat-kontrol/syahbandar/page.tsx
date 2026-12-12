@@ -296,16 +296,16 @@ function SyahbandarContent() {
 
                 <div className="grid grid-cols-2 gap-2 mb-3">
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">Pelabuhan</label>
-                    <select value={lokasi} onChange={(e) => setLokasi(e.target.value)} className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    <label htmlFor="lokasi" className="block text-xs font-bold text-gray-700 mb-1">Pelabuhan</label>
+                    <select id="lokasi" value={lokasi} onChange={(e) => setLokasi(e.target.value)} className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm focus:ring-blue-500 focus:border-blue-500">
                       {pilihanLokasi(lokasiList, lokasi).map((lok) => (
                         <option key={lok} value={lok}>{lok}</option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">Pilih Tanggal</label>
-                    <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm focus:ring-blue-500 focus:border-blue-500" />
+                    <label htmlFor="tanggal" className="block text-xs font-bold text-gray-700 mb-1">Pilih Tanggal</label>
+                    <input id="tanggal" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm focus:ring-blue-500 focus:border-blue-500" />
                   </div>
                 </div>
               </div>

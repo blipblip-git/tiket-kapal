@@ -320,21 +320,21 @@ export default function AdminPetugasPage() {
                       Edit petugas {idx + 1}. {p.nama}
                     </p>
                     <div className="grid grid-cols-2 gap-1.5">
-                      <input
+                      <input aria-label="Nama petugas"
                         type="text"
                         value={editNama}
                         onChange={(e) => setEditNama(e.target.value)}
                         placeholder="Nama"
                         className="col-span-2 border rounded px-2 py-1 text-[12px] text-gray-900"
                       />
-                      <input
+                      <input aria-label="Unit kerja"
                         type="text"
                         value={editUnit}
                         onChange={(e) => setEditUnit(e.target.value)}
                         placeholder="Unit"
                         className="border rounded px-2 py-1 text-[12px] text-gray-900"
                       />
-                      <select
+                      <select aria-label="Lokasi tugas"
                         value={editLokasi}
                         onChange={(e) => setEditLokasi(e.target.value)}
                         className="border rounded px-1 py-1 text-[12px] text-gray-900"
@@ -343,14 +343,14 @@ export default function AdminPetugasPage() {
                           <option key={lok} value={lok}>{lok}</option>
                         ))}
                       </select>
-                      <input
+                      <input aria-label="Nomor HP"
                         type="tel"
                         value={editHp}
                         onChange={(e) => setEditHp(e.target.value)}
                         placeholder="No HP"
                         className="border rounded px-2 py-1 text-[12px] text-gray-900"
                       />
-                      <input
+                      <input aria-label="Password baru (opsional)"
                         type="text"
                         value={editPass}
                         onChange={(e) => setEditPass(e.target.value)}
@@ -424,19 +424,19 @@ export default function AdminPetugasPage() {
                       <tr key={p.id} className="bg-yellow-50">
                         <td className="px-4 py-2 text-center font-bold text-gray-500">{idx + 1}</td>
                         <td className="px-4 py-2">
-                          <input type="text" value={editNama} onChange={(e) => setEditNama(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" />
+                          <input aria-label="Nama petugas" type="text" value={editNama} onChange={(e) => setEditNama(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" />
                         </td>
                         <td className="px-4 py-2">
-                          <input type="text" value={editUnit} onChange={(e) => setEditUnit(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="Loket 1" />
+                          <input aria-label="Unit kerja" type="text" value={editUnit} onChange={(e) => setEditUnit(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="Loket 1" />
                         </td>
                         <td className="px-4 py-2">
-                          <select value={editLokasi} onChange={(e) => setEditLokasi(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900">
+                          <select aria-label="Lokasi tugas" value={editLokasi} onChange={(e) => setEditLokasi(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900">
                             {pilihanLokasi(lokasiList, editLokasi).map((lok) => <option key={lok} value={lok}>{lok}</option>)}
                           </select>
                         </td>
                         <td className="px-4 py-2 space-y-1">
-                          <input type="tel" value={editHp} onChange={(e) => setEditHp(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" />
-                          <input type="text" value={editPass} onChange={(e) => setEditPass(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="Kosongkan jika tidak ganti password" />
+                          <input aria-label="Nomor HP" type="tel" value={editHp} onChange={(e) => setEditHp(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" />
+                          <input aria-label="Password baru (opsional)" type="text" value={editPass} onChange={(e) => setEditPass(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="Kosongkan jika tidak ganti password" />
                         </td>
                         <td className="px-4 py-2 text-center text-gray-400">—</td>
                         <td className="px-4 py-2 text-center space-x-1 whitespace-nowrap">
@@ -494,22 +494,22 @@ export default function AdminPetugasPage() {
           <div className="bg-white rounded-lg shadow-xl max-w-sm w-full p-6 max-h-[90dvh] overflow-y-auto">
             <h3 className="text-lg font-bold mb-4 text-gray-800">Tambah Petugas</h3>
             <form onSubmit={handleTambah}>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label>
-              <input type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required />
+              <label htmlFor="input-nama" className="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label>
+              <input id="input-nama" type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required />
 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nomor HP</label>
-              <input type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="0823..." required />
+              <label htmlFor="input-hp" className="block text-sm font-medium text-gray-700 mb-1">Nomor HP</label>
+              <input id="input-hp" type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="0823..." required />
 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nama Unit (Wajib)</label>
-              <input type="text" value={inputUnit} onChange={(e) => setInputUnit(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="Contoh: Terminal 1" required />
+              <label htmlFor="input-unit" className="block text-sm font-medium text-gray-700 mb-1">Nama Unit (Wajib)</label>
+              <input id="input-unit" type="text" value={inputUnit} onChange={(e) => setInputUnit(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="Contoh: Terminal 1" required />
 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Lokasi Tugas</label>
-              <select value={inputLokasiForm} onChange={(e) => setInputLokasi(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required>
+              <label htmlFor="input-lokasi-form" className="block text-sm font-medium text-gray-700 mb-1">Lokasi Tugas</label>
+              <select id="input-lokasi-form" value={inputLokasiForm} onChange={(e) => setInputLokasi(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required>
                 {pilihanLokasi(lokasiList, inputLokasiForm).map((lok) => <option key={lok} value={lok}>{lok}</option>)}
               </select>
 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-              <input type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border rounded px-3 py-2 mb-4 text-gray-900" required />
+              <label htmlFor="input-pass" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+              <input id="input-pass" type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border rounded px-3 py-2 mb-4 text-gray-900" required />
 
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setModalTambah(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded">Batal</button>

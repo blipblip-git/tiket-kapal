@@ -111,8 +111,8 @@ function FeePlatformHarianContent() {
               Online
             </button>
           </div>
-          <label className="text-sm font-medium text-gray-300">Tanggal:</label>
-          <input
+          <label htmlFor="tanggal-aktif" className="text-sm font-medium text-gray-300">Tanggal:</label>
+          <input id="tanggal-aktif"
             type="date"
             value={tanggalAktif}
             onChange={(e) => router.replace(`/dashboard-superadmin/penerimaan-fee/harian?tanggal=${e.target.value}&kanal=${kanal}`)}

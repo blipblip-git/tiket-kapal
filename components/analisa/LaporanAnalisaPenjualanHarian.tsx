@@ -103,8 +103,8 @@ export default function LaporanAnalisaPenjualanHarian({ profile }: { profile: Pr
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-gray-100">
-            <label className="text-xs md:text-sm font-medium text-gray-700">Tanggal:</label>
-            <input
+            <label htmlFor="tanggal" className="text-xs md:text-sm font-medium text-gray-700">Tanggal:</label>
+            <input id="tanggal"
               type="date"
               value={tanggal}
               onChange={(e) => gantiTanggal(e.target.value)}

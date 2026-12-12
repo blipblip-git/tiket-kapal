@@ -104,8 +104,8 @@ export default function LaporanAnalisaPenjualanBulanan({ profile }: { profile: P
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-gray-100">
-            <label className="text-xs md:text-sm font-medium text-gray-700">Bulan:</label>
-            <input
+            <label htmlFor="bulan" className="text-xs md:text-sm font-medium text-gray-700">Bulan:</label>
+            <input id="bulan"
               type="month"
               value={bulan}
               onChange={(e) => gantiBulan(e.target.value)}

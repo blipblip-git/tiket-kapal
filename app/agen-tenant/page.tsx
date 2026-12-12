@@ -219,29 +219,30 @@ function AgenTenantContent() {
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Nama Agen *</label>
-                  <input type="text" value={nama} onChange={e => setNama(keJudul(e.target.value))} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-purple-500 focus:border-purple-500" placeholder="Contoh: Agen ABC" required />
+                  <label htmlFor="agen-nama" className="block text-sm font-medium text-gray-700 mb-1">Nama Agen *</label>
+                  <input id="agen-nama" type="text" value={nama} onChange={e => setNama(keJudul(e.target.value))} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-purple-500 focus:border-purple-500" placeholder="Contoh: Agen ABC" required />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Nomor HP (Login) *</label>
-                  <input type="text" value={nomorHp} onChange={e => setNomorHp(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-purple-500 focus:border-purple-500" placeholder="0812..." required />
+                  <label htmlFor="agen-hp" className="block text-sm font-medium text-gray-700 mb-1">Nomor HP (Login) *</label>
+                  <input id="agen-hp" type="text" value={nomorHp} onChange={e => setNomorHp(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-purple-500 focus:border-purple-500" placeholder="0812..." required />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Password *</label>
-                  <input type="text" value={password} onChange={e => setPassword(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-purple-500 focus:border-purple-500" placeholder={editId ? 'Kosongkan jika tidak ganti password' : 'Password untuk login'} required={!editId} />
+                  <label htmlFor="agen-pass" className="block text-sm font-medium text-gray-700 mb-1">Password *</label>
+                  <input id="agen-pass" type="text" value={password} onChange={e => setPassword(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-purple-500 focus:border-purple-500" placeholder={editId ? 'Kosongkan jika tidak ganti password' : 'Password untuk login'} required={!editId} />
                   {editId && <p className="text-xs text-gray-500 mt-1">Password lama tidak bisa dilihat. Isi hanya kalau mau mengganti.</p>}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Lokasi Operasional</label>
-                  <select value={lokasiForm} onChange={e => setLokasi(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-purple-500 focus:border-purple-500">
+                  <label htmlFor="agen-lokasi" className="block text-sm font-medium text-gray-700 mb-1">Lokasi Operasional</label>
+                  <select id="agen-lokasi" value={lokasiForm} onChange={e => setLokasi(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-purple-500 focus:border-purple-500">
                     {pilihanLokasi(lokasiList, lokasiForm).map(l => (
                       <option key={l} value={l}>{l}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Fee per Tiket (Rp)</label>
+                  <label htmlFor="agen-fee" className="block text-sm font-medium text-gray-700 mb-1">Fee per Tiket (Rp)</label>
                   <input
+                    id="agen-fee"
                     type="number"
                     min={0}
                     step={500}
@@ -258,8 +259,8 @@ function AgenTenantContent() {
                   )}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                  <select value={aktif ? 'aktif' : 'nonaktif'} onChange={e => setAktif(e.target.value === 'aktif')} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-purple-500 focus:border-purple-500">
+                  <label htmlFor="agen-status" className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                  <select id="agen-status" value={aktif ? 'aktif' : 'nonaktif'} onChange={e => setAktif(e.target.value === 'aktif')} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-purple-500 focus:border-purple-500">
                     <option value="aktif">Aktif</option>
                     <option value="nonaktif">Nonaktif</option>
                   </select>

@@ -57,6 +57,19 @@ function isiLabel(teks, mulai) {
   return tutup === -1 ? sisa.slice(0, 400) : sisa.slice(0, tutup + 8)
 }
 
+// Kontrol yang dibungkus <label> (teks label jadi <span> di dalamnya) sudah
+// punya nama aksesibel walau tanpa id/name — jangan dilaporkan.
+function diDalamLabel(teks, mulai) {
+  const sebelum = teks.slice(0, mulai).toLowerCase()
+  return sebelum.lastIndexOf('<label') > sebelum.lastIndexOf('</label>')
+}
+
+// Tag yang muncul di dalam komentar baris (// ...) bukan JSX — abaikan.
+function diKomentarBaris(teks, mulai) {
+  const awal = teks.lastIndexOf('\n', mulai) + 1
+  return teks.slice(awal, mulai).includes('//')
+}
+
 const labelBuruk = new Map()
 const fieldBuruk = new Map()
 
@@ -85,6 +98,8 @@ for (const d of DIRS) {
     for (const nama of ['input', 'select', 'textarea']) {
       for (const { mulai, tag } of tagIter(teks, nama)) {
         if (/\bid=|\bname=|aria-label|\{\.\.\./.test(tag)) continue
+        if (diDalamLabel(teks, mulai)) continue
+        if (diKomentarBaris(teks, mulai)) continue
         const jenis = tag.match(/type="([^"]+)"/)
         if (!fieldBuruk.has(rel)) fieldBuruk.set(rel, [])
         fieldBuruk.get(rel).push({ baris: baris(mulai), jenis: jenis ? jenis[1] : nama })

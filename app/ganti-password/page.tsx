@@ -121,9 +121,10 @@ export default function GantiPasswordPage() {
 
         <form onSubmit={handleSubmit} className="p-6" autoComplete="off">
           
-          <label className="block mb-2 text-sm font-medium text-gray-700">Password Baru</label>
+          <label htmlFor="password-baru" className="block mb-2 text-sm font-medium text-gray-700">Password Baru</label>
           <div className="relative mb-4">
             <input
+              id="password-baru"
               type={showPassword ? 'text' : 'password'}
               value={passwordBaru}
               onChange={(e) => setPasswordBaru(e.target.value)}
@@ -141,8 +142,8 @@ export default function GantiPasswordPage() {
             </button>
           </div>
 
-          <label className="block mb-2 text-sm font-medium text-gray-700">Konfirmasi Password Baru</label>
-          <input
+          <label htmlFor="konfirmasi" className="block mb-2 text-sm font-medium text-gray-700">Konfirmasi Password Baru</label>
+          <input id="konfirmasi"
             type={showPassword ? 'text' : 'password'}
             value={konfirmasi}
             onChange={(e) => setKonfirmasi(e.target.value)}

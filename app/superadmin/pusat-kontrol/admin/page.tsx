@@ -96,23 +96,23 @@ export default function MotherFileAdminPage() {
         <div className="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700 space-y-4">
           
           <div>
-            <label className="block text-xs font-bold text-gray-400 mb-1">Judul Dashboard</label>
-            <input type="text" name="judul_dashboard" value={teks.judul_dashboard} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+            <label htmlFor="judul_dashboard" className="block text-xs font-bold text-gray-400 mb-1">Judul Dashboard</label>
+            <input id="judul_dashboard" type="text" name="judul_dashboard" value={teks.judul_dashboard} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-400 mb-1">Sub Judul</label>
-            <input type="text" name="sub_judul" value={teks.sub_judul} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+            <label htmlFor="sub_judul" className="block text-xs font-bold text-gray-400 mb-1">Sub Judul</label>
+            <input id="sub_judul" type="text" name="sub_judul" value={teks.sub_judul} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-gray-400 mb-1">Tombol Ganti Password</label>
-              <input type="text" name="tombol_ganti_password" value={teks.tombol_ganti_password} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+              <label htmlFor="tombol_ganti_password" className="block text-xs font-bold text-gray-400 mb-1">Tombol Ganti Password</label>
+              <input id="tombol_ganti_password" type="text" name="tombol_ganti_password" value={teks.tombol_ganti_password} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
             </div>
             <div>
-              <label className="block text-xs font-bold text-gray-400 mb-1">Tombol Logout</label>
-              <input type="text" name="tombol_logout" value={teks.tombol_logout} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+              <label htmlFor="tombol_logout" className="block text-xs font-bold text-gray-400 mb-1">Tombol Logout</label>
+              <input id="tombol_logout" type="text" name="tombol_logout" value={teks.tombol_logout} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
             </div>
           </div>
 
@@ -120,32 +120,32 @@ export default function MotherFileAdminPage() {
             <h3 className="text-sm font-bold text-white mb-3">Menu Grid Dashboard</h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Menu Kapal</label>
-                <input type="text" name="menu_kapal" value={teks.menu_kapal} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="menu_kapal" className="block text-xs font-bold text-gray-400 mb-1">Menu Kapal</label>
+                <input id="menu_kapal" type="text" name="menu_kapal" value={teks.menu_kapal} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Menu Jadwal</label>
-                <input type="text" name="menu_jadwal" value={teks.menu_jadwal} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="menu_jadwal" className="block text-xs font-bold text-gray-400 mb-1">Menu Jadwal</label>
+                <input id="menu_jadwal" type="text" name="menu_jadwal" value={teks.menu_jadwal} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Menu Petugas</label>
-                <input type="text" name="menu_petugas" value={teks.menu_petugas} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="menu_petugas" className="block text-xs font-bold text-gray-400 mb-1">Menu Petugas</label>
+                <input id="menu_petugas" type="text" name="menu_petugas" value={teks.menu_petugas} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Menu Agen</label>
-                <input type="text" name="menu_agen" value={teks.menu_agen} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="menu_agen" className="block text-xs font-bold text-gray-400 mb-1">Menu Agen</label>
+                <input id="menu_agen" type="text" name="menu_agen" value={teks.menu_agen} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Menu Pengaturan</label>
-                <input type="text" name="menu_pengaturan" value={teks.menu_pengaturan} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="menu_pengaturan" className="block text-xs font-bold text-gray-400 mb-1">Menu Pengaturan</label>
+                <input id="menu_pengaturan" type="text" name="menu_pengaturan" value={teks.menu_pengaturan} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Menu Laporan</label>
-                <input type="text" name="menu_laporan" value={teks.menu_laporan} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="menu_laporan" className="block text-xs font-bold text-gray-400 mb-1">Menu Laporan</label>
+                <input id="menu_laporan" type="text" name="menu_laporan" value={teks.menu_laporan} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-1">Menu Audit Log</label>
-                <input type="text" name="menu_audit" value={teks.menu_audit} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
+                <label htmlFor="menu_audit" className="block text-xs font-bold text-gray-400 mb-1">Menu Audit Log</label>
+                <input id="menu_audit" type="text" name="menu_audit" value={teks.menu_audit} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />
               </div>
             </div>
           </div>

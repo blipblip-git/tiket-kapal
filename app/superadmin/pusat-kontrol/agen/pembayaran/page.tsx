@@ -192,15 +192,19 @@ function PembayaranSuperadminContent() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Metode Pembayaran</label>
-          <div className="flex gap-3">
+          <span id="label-metode" className="block text-sm font-medium text-gray-700 mb-2">Metode Pembayaran</span>
+          <div role="group" aria-labelledby="label-metode" className="flex gap-3">
             <button
+              type="button"
+              aria-pressed={metode === 'cash'}
               onClick={() => setMetode('cash')}
               className={`flex-1 py-2 rounded-lg border font-bold text-sm ${metode === 'cash' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 border-gray-300'}`}
             >
               Cash
             </button>
             <button
+              type="button"
+              aria-pressed={metode === 'qris'}
               onClick={() => setMetode('qris')}
               className={`flex-1 py-2 rounded-lg border font-bold text-sm ${metode === 'qris' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 border-gray-300'}`}
             >

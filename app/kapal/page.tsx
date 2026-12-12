@@ -246,29 +246,30 @@ function KapalContent() {
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Nama Kapal</label>
-                  <input type="text" value={nama} onChange={e => setNama(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: SB. Andalas 1" />
+                  <label htmlFor="kapal-nama" className="block text-sm font-medium text-gray-700 mb-1">Nama Kapal</label>
+                  <input id="kapal-nama" type="text" value={nama} onChange={e => setNama(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: SB. Andalas 1" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Nomor Voy</label>
-                  <input type="text" value={nomorVoy} onChange={e => setNomorVoy(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: 0123" />
+                  <label htmlFor="kapal-voy" className="block text-sm font-medium text-gray-700 mb-1">Nomor Voy</label>
+                  <input id="kapal-voy" type="text" value={nomorVoy} onChange={e => setNomorVoy(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: 0123" />
                   <p className="text-xs text-gray-500 mt-1">Muncul di kepala manifest syahbandar.</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Kapasitas Kursi</label>
-                  <input type="number" value={kapasitas} onChange={e => setKapasitas(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: 60" />
+                  <label htmlFor="kapal-kapasitas" className="block text-sm font-medium text-gray-700 mb-1">Kapasitas Kursi</label>
+                  <input id="kapal-kapasitas" type="number" value={kapasitas} onChange={e => setKapasitas(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: 60" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Nama Kapten</label>
-                  <input type="text" value={namaKapten} onChange={e => setNamaKapten(keJudul(e.target.value))} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: Budi" />
+                  <label htmlFor="kapal-kapten" className="block text-sm font-medium text-gray-700 mb-1">Nama Kapten</label>
+                  <input id="kapal-kapten" type="text" value={namaKapten} onChange={e => setNamaKapten(keJudul(e.target.value))} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: Budi" />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Nama ABK</label>
-                  <div className="space-y-2">
+                  <span id="kapal-abk-label" className="block text-sm font-medium text-gray-700 mb-1">Nama ABK</span>
+                  <div className="space-y-2" role="group" aria-labelledby="kapal-abk-label">
                     {daftarAbk.map((namaAbkItem, idx) => (
                       <div key={idx} className="flex gap-2">
                         <input
                           type="text"
+                          aria-label={`Nama ABK ${idx + 1}`}
                           value={namaAbkItem}
                           onChange={(e) => {
                             const baru = [...daftarAbk]
@@ -299,8 +300,8 @@ function KapalContent() {
                   <p className="text-xs text-gray-500 mt-1">Satu kolom untuk satu orang ABK.</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Layout Kursi</label>
-                  <select value={layout} onChange={e => setLayout(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500">
+                  <label htmlFor="kapal-layout" className="block text-sm font-medium text-gray-700 mb-1">Layout Kursi</label>
+                  <select id="kapal-layout" value={layout} onChange={e => setLayout(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500">
                     <option value="tanpa_layout">Tanpa Layout (Grid)</option>
                     <option value="2-3">2 - 3 (Kiri 2, Kanan 3)</option>
                     <option value="3-2">3 - 2 (Kiri 3, Kanan 2)</option>
@@ -308,8 +309,8 @@ function KapalContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                  <select value={status} onChange={e => setStatus(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500">
+                  <label htmlFor="kapal-status" className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                  <select id="kapal-status" value={status} onChange={e => setStatus(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500">
                     <option value="aktif">Aktif</option>
                     <option value="nonaktif">Nonaktif</option>
                   </select>
@@ -317,8 +318,8 @@ function KapalContent() {
               </div>
               
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Catatan (Opsional)</label>
-                <textarea value={catatan} onChange={e => setCatatan(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" rows={2}></textarea>
+                <label htmlFor="kapal-catatan" className="block text-sm font-medium text-gray-700 mb-1">Catatan (Opsional)</label>
+                <textarea id="kapal-catatan" value={catatan} onChange={e => setCatatan(e.target.value)} className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500" rows={2}></textarea>
               </div>
 
               {error && <p className="text-red-500 text-sm whitespace-pre-line">{error}</p>}

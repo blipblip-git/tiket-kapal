@@ -373,10 +373,10 @@ export default function AdminSyahbandarPage() {
                       <tr key={p.id} className="bg-yellow-50">
                         <td className="px-4 py-2 text-center font-bold text-gray-500">{idx + 1}</td>
                         <td className="px-4 py-2">
-                          <input type="text" value={editNama} onChange={(e) => setEditNama(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" />
+                          <input aria-label="Nama akun" type="text" value={editNama} onChange={(e) => setEditNama(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" />
                         </td>
                         <td className="px-4 py-2">
-                          <select
+                          <select aria-label="Daerah / pos"
                             value={editDaerah}
                             onChange={(e) => setEditDaerah(e.target.value)}
                             className="w-full border rounded px-2 py-1 text-gray-900"
@@ -389,11 +389,11 @@ export default function AdminSyahbandarPage() {
                           </select>
                         </td>
                         <td className="px-4 py-2">
-                          <input type="text" value={editUnit} onChange={(e) => setEditUnit(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="KSOP Tarakan" />
+                          <input aria-label="Instansi / unit" type="text" value={editUnit} onChange={(e) => setEditUnit(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="KSOP Tarakan" />
                         </td>
                         <td className="px-4 py-2 space-y-1">
-                          <input type="tel" value={editHp} onChange={(e) => setEditHp(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="No HP opsional" />
-                          <input type="text" value={editPass} onChange={(e) => setEditPass(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="Kosongkan jika tidak reset password" />
+                          <input aria-label="Nomor HP (opsional)" type="tel" value={editHp} onChange={(e) => setEditHp(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="No HP opsional" />
+                          <input aria-label="Password baru (opsional)" type="text" value={editPass} onChange={(e) => setEditPass(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="Kosongkan jika tidak reset password" />
                         </td>
                         <td className="px-4 py-2 text-center text-gray-400">—</td>
                         <td className="px-4 py-2 text-center space-x-1 whitespace-nowrap">
@@ -469,8 +469,8 @@ export default function AdminSyahbandarPage() {
           <div className="bg-white rounded-lg shadow-xl max-w-sm w-full p-6 max-h-[90dvh] overflow-y-auto">
             <h3 className="text-lg font-bold mb-4 text-gray-800">Tambah Akun Syahbandar</h3>
             <form onSubmit={handleTambah}>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Daerah / Pos</label>
-              <select
+              <label htmlFor="input-daerah" className="block text-sm font-medium text-gray-700 mb-1">Daerah / Pos</label>
+              <select id="input-daerah"
                 value={inputDaerah}
                 onChange={(e) => {
                   const daerah = e.target.value
@@ -497,18 +497,18 @@ export default function AdminSyahbandarPage() {
               </select>
               <p className="text-[11px] text-gray-500 mb-3">Akun ini hanya bisa membuka manifest daerah yang dipilih. Daftar diambil dari Master Rute (Daerah).</p>
 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nama Akun</label>
-              <input type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="Syahbandar Tarakan" required />
+              <label htmlFor="input-nama" className="block text-sm font-medium text-gray-700 mb-1">Nama Akun</label>
+              <input id="input-nama" type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="Syahbandar Tarakan" required />
 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nomor HP (opsional)</label>
-              <input type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-1 text-gray-900" placeholder="0823... (boleh dikosongkan)" />
+              <label htmlFor="input-hp" className="block text-sm font-medium text-gray-700 mb-1">Nomor HP (opsional)</label>
+              <input id="input-hp" type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-1 text-gray-900" placeholder="0823... (boleh dikosongkan)" />
               <p className="text-[11px] text-gray-500 mb-3">Hanya untuk tombol WA/kontak — login Syahbandar tetap memakai password.</p>
 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Instansi</label>
-              <input type="text" value={inputUnit} onChange={(e) => setInputUnit(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="Contoh: KSOP Tarakan" required />
+              <label htmlFor="input-unit" className="block text-sm font-medium text-gray-700 mb-1">Instansi</label>
+              <input id="input-unit" type="text" value={inputUnit} onChange={(e) => setInputUnit(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="Contoh: KSOP Tarakan" required />
 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-              <input type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border rounded px-3 py-2 mb-1 text-gray-900" required />
+              <label htmlFor="input-pass" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+              <input id="input-pass" type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border rounded px-3 py-2 mb-1 text-gray-900" required />
               <p className="text-[11px] text-gray-500 mb-4">Login Syahbandar hanya memakai password. Minimal 8 karakter — kalau dua akun memakai password sama, saat login akan diminta memilih nama. Catat dan serahkan langsung ke petugas syahbandar.</p>
 
               <div className="flex justify-end gap-2">
