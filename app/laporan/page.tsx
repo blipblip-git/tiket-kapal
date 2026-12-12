@@ -10,6 +10,13 @@ import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { petaPenjualProfil, hitungBiayaBaris, netTampil } from '@/lib/laporanFee'
 import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
+import {
+  muatKasPerTanggal,
+  muatSaldoBelumJatuhTempo,
+  type KasPerTanggal,
+  type SaldoBelumJatuhTempo
+} from '@/lib/laporanKas'
+import { tanggalWITA } from '@/lib/hariIni'
 // formatAngka = angka tanpa "Rp" (satuan Rp ditulis sekali di pojok kanan atas).
 import { formatAngka } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
@@ -106,6 +113,13 @@ function LaporanContent() {
 
   const [expandedJam, setExpandedJam] = useState<string | null>(null)
   const [printMode, setPrintMode] = useState<'rekap-harian' | 'rekap-petugas' | 'rincian-penumpang' | 'rekap-boarding' | 'rincian-boarding' | 'manifest'>('rekap-harian')
+
+  // KAS (uang masuk menurut `pesanan.waktu_bayar`) — pelengkap laporan yang
+  // berbasis TANGGAL KEBERANGKATAN. Lihat docs/RENCANA-LAPORAN-KAS.md.
+  const [kas, setKas] = useState<KasPerTanggal | null>(null)
+  const [saldoKas, setSaldoKas] = useState<SaldoBelumJatuhTempo | null>(null)
+  const [kasError, setKasError] = useState('')
+  const [kasLoading, setKasLoading] = useState(false)
 
   useEffect(() => {
     async function init() {
@@ -473,6 +487,61 @@ function LaporanContent() {
   }, [profile, tanggal, view, lokasiParam])
 
   useEffect(() => {
+    // Kartu KAS: hanya untuk pemilik data (admin utama) & superadmin.
+    // Angka laporan di atas TIDAK diubah — kartu ini pelengkap + penjelas selisih.
+    // Pemeriksaan peran ditaruh DI DALAM fungsi async supaya effect tidak
+    // memanggil setState secara sinkron (react-hooks/set-state-in-effect).
+    let batal = false
+    async function fetchKas() {
+      const peran = String(profile?.role || '')
+      if (!profile || !tanggal || view !== 'penjualan' || (peran !== 'admin_utama' && peran !== 'superadmin')) {
+        setKas(null)
+        setSaldoKas(null)
+        setKasError('')
+        setKasLoading(false)
+        return
+      }
+
+      const lokasiTarget = lokasiParam || profile?.lokasi || null
+      setKasLoading(true)
+      setKasError('')
+
+      const hasilKas = await muatKasPerTanggal({ profile, tanggal, lokasi: lokasiTarget })
+      if (batal) return
+      if (hasilKas.error) {
+        setKas(null)
+        setKasError(hasilKas.error)
+        setSaldoKas(null)
+        setKasLoading(false)
+        return
+      }
+      setKas(hasilKas.data)
+
+      // Saldo dihitung dari HARI INI (bukan tanggal yang sedang dibuka): yang
+      // dimaksud "belum jatuh tempo" adalah keberangkatan setelah hari ini.
+      const hasilSaldo = await muatSaldoBelumJatuhTempo({
+        profile,
+        hariIni: tanggalWITA(),
+        hari: 30,
+        lokasi: lokasiTarget
+      })
+      if (batal) return
+      if (hasilSaldo.error) {
+        setSaldoKas(null)
+        setKasError(hasilSaldo.error)
+      } else {
+        setSaldoKas(hasilSaldo.data)
+      }
+      setKasLoading(false)
+    }
+
+    fetchKas()
+    return () => {
+      batal = true
+    }
+  }, [profile, tanggal, view, lokasiParam])
+
+  useEffect(() => {
     setSelectedJam(null)
     setSelectedPetugas(null)
   }, [tanggal])
@@ -621,6 +690,9 @@ function LaporanContent() {
   }
 
   const totalCashHarian = laporan.reduce((sum, item) => sum + item.total_cash, 0)
+  // PENDAPATAN DIAKUI harian = angka lama laporan (basis TANGGAL KEBERANGKATAN).
+  // Dipakai kartu KAS sebagai pembanding, tabel per jam tidak diubah.
+  const totalPendapatanHarian = laporan.reduce((sum, item) => sum + item.total_pendapatan, 0)
   // Potongan fee & NET harian (satu aturan: SALES − AGEN − PLTFRM − ONLINE).
   const totalFeeAgenHarian = laporan.reduce((sum, item) => sum + item.total_fee_agen, 0)
   const totalFeePlatformHarian = laporan.reduce((sum, item) => sum + item.total_fee_platform, 0)
@@ -728,6 +800,18 @@ function LaporanContent() {
   const netBaris = (net: number, feePlatform: number) =>
     netTampil({ net, feePlatform }, bolehLihatFeePlatform)
 
+  // ---- KARTU KAS (uang masuk vs pendapatan diakui) ----
+  // Hanya pemilik data (admin utama) & superadmin: docs/RENCANA-LAPORAN-KAS.md §4.
+  const kasTampil =
+    (profile.role === 'admin_utama' || profile.role === 'superadmin') && !adalahKolektor(profile)
+  // Selisih = KAS − DIAKUI. Harus sama dengan carryOut + carryLampau − carryIn,
+  // kalau tidak sama berarti ada data cacat (paid tanpa waktu_bayar/jadwal).
+  const selisihKas = kas ? kas.totalDiterima - totalPendapatanHarian : 0
+  const selisihRumus = kas
+    ? kas.carryOut.totalDiterima + kas.carryLampau.totalDiterima - kas.carryIn.totalDiterima
+    : 0
+  const selisihCocok = kas ? Math.abs(selisihKas - selisihRumus) <= 1 : true
+
   return (
     <div className={`h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white flex flex-col overflow-hidden print:h-auto print:overflow-visible ${bolehLihatFeePlatform ? '' : 'tanpa-fee-platform'}`}>
       <style dangerouslySetInnerHTML={{__html: `
@@ -788,6 +872,76 @@ function LaporanContent() {
           <div className="bg-white p-3 rounded shadow mb-4 flex items-center gap-4 print-hidden flex-shrink-0">
             <label htmlFor="tanggal" className="text-xs md:text-sm font-medium text-gray-700">Ganti Tanggal:</label>
             <input id="tanggal" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="border rounded px-2 py-1 text-xs md:text-sm text-gray-900" />
+          </div>
+        )}
+
+        {/* KARTU KAS: membandingkan uang yang MASUK (waktu_bayar) dengan angka
+            laporan yang berbasis tanggal keberangkatan. Tabel per jam di bawah
+            TIDAK diubah — kartu ini hanya penjelas selisih. */}
+        {kasTampil && !selectedJam && (
+          <div className="bg-white rounded shadow border border-gray-200 p-3 md:p-4 mb-4 print-hidden flex-shrink-0">
+            <div className="flex items-baseline justify-between gap-2 flex-wrap mb-2">
+              <h2 className="text-sm md:text-base font-bold text-gray-900">Kas &amp; Pendapatan</h2>
+              <span className="text-[10px] md:text-xs text-gray-500">
+                Kas = uang masuk tanggal ini &middot; Pendapatan diakui = tiket berangkat tanggal ini
+              </span>
+            </div>
+
+            {kasError && <p className="text-[11px] md:text-xs text-red-600 mb-2">Gagal memuat kas: {kasError}</p>}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 md:gap-3">
+              <div className="rounded border border-blue-200 bg-blue-50 p-2 md:p-3">
+                <p className="text-[10px] md:text-xs font-semibold text-blue-700 uppercase">Pendapatan diakui</p>
+                <p className="text-base md:text-xl font-bold text-gray-900">Rp {formatAngka(totalPendapatanHarian)}</p>
+                <p className="text-[10px] md:text-xs text-gray-600">Tiket berangkat {tanggalFormatHeader}</p>
+              </div>
+
+              <div className="rounded border border-emerald-200 bg-emerald-50 p-2 md:p-3">
+                <p className="text-[10px] md:text-xs font-semibold text-emerald-700 uppercase">Kas diterima</p>
+                <p className="text-base md:text-xl font-bold text-gray-900">
+                  {kasLoading && !kas ? 'Memuat…' : `Rp ${formatAngka(kas?.totalDiterima || 0)}`}
+                </p>
+                <p className="text-[10px] md:text-xs text-gray-600">
+                  Dibayar tanggal ini &middot; {kas?.jumlahTiket ?? 0} tiket
+                </p>
+                {kas && kas.biayaLayanan > 0 && (
+                  <p className="text-[10px] md:text-xs text-gray-600">
+                    Tiket Rp {formatAngka(kas.nilaiTiket)} + biaya layanan Rp {formatAngka(kas.biayaLayanan)}
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded border border-amber-200 bg-amber-50 p-2 md:p-3">
+                <p className="text-[10px] md:text-xs font-semibold text-amber-700 uppercase">Saldo belum jatuh tempo</p>
+                <p className="text-base md:text-xl font-bold text-gray-900">Rp {formatAngka(saldoKas?.totalDiterima || 0)}</p>
+                <p className="text-[10px] md:text-xs text-gray-600">
+                  {saldoKas?.jumlahTiket ?? 0} tiket berangkat setelah hari ini
+                </p>
+                <button
+                  onClick={() => router.push('/laporan-belum-jatuh-tempo')}
+                  className="text-[10px] md:text-xs font-semibold text-amber-800 underline mt-1"
+                >
+                  Rincian tiket belum jatuh tempo &rarr;
+                </button>
+              </div>
+            </div>
+
+            {/* Baris identitas WAJIB (docs/RENCANA-LAPORAN-KAS.md §3). */}
+            <p className="text-[10px] md:text-xs text-gray-700 mt-2 leading-snug">
+              Kas &minus; Pendapatan diakui = <strong>Rp {formatAngka(selisihKas)}</strong> = terjual untuk
+              keberangkatan depan Rp {formatAngka(kas?.carryOut.totalDiterima || 0)} + susulan keberangkatan
+              yang sudah lewat Rp {formatAngka(kas?.carryLampau.totalDiterima || 0)} &minus; berangkat tanggal
+              ini yang dibayar sebelumnya Rp {formatAngka(kas?.carryIn.totalDiterima || 0)}
+            </p>
+            {!selisihCocok && (
+              <p className="text-[10px] md:text-xs text-red-600 mt-1">
+                Identitas tidak balance &rarr; periksa tiket <strong>paid</strong> tanpa waktu_bayar / jadwal.
+              </p>
+            )}
+            <p className="text-[10px] text-gray-500 mt-1 leading-snug">
+              Pendapatan dihitung menurut tanggal keberangkatan, bukan tanggal pembayaran. Uang yang sudah
+              diterima untuk keberangkatan berikutnya disajikan pada Saldo Belum Jatuh Tempo.
+            </p>
           </div>
         )}
 

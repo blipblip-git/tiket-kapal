@@ -112,7 +112,7 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan.
 
 ### P0 — Tahap 1: tutup risiko "kok 10jt?" (tanpa tabel baru, tanpa migrasi)
 
-- [ ] **A1 Helper data** — buat `lib/laporanKas.ts`:
+- [x] **A1 Helper data** — buat `lib/laporanKas.ts`:
   - `muatKasPerTanggal({ profile, tanggal })`: `pesanan` `status='paid'` dengan
     `waktu_bayar` pada rentang `tanggal 00:00–23:59 WITA`, join `jadwal`
     (`tanggal, jam_berangkat, rute_asal, rute_tujuan, harga, kapal_id, operator_id`),
@@ -122,19 +122,26 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan.
   - Pakai `ambilSemua()` (`lib/ambilSemua.ts`) — wajib, sesuai P0-1 di
     `docs/RENCANA-SKALABILITAS.md` (tanpa `.range()` hanya dapat 1.000 baris).
   - Konstanta WITA terpusat, jangan pakai `new Date()` mentah di komponen.
-- [ ] **A2 Kartu di `/laporan`** — tampilkan DIAKUI (angka lama), KAS DITERIMA,
+- [x] **A2 Kartu di `/laporan`** — tampilkan DIAKUI (angka lama), KAS DITERIMA,
   SALDO BELUM JATUH TEMPO + baris identitas selisih + 1 baris disclaimer.
   Tanpa mengubah tabel per jam yang sudah ada.
-- [ ] **A3 Uji** — `npx tsc --noEmit` EXIT=0, `npx next build` EXIT=0,
+- [x] **A3 Uji** — `npx tsc --noEmit` EXIT=0, `npx next build` EXIT=0,
   cek manual satu tanggal yang punya penjualan ke depan.
-- [ ] **A4 Catat** — entri riwayat di `PROJECT-NOTES.md` + centang di dokumen ini.
+  Catatan 12 Des 2026: build EXIT=0 (route `/laporan-belum-jatuh-tempo` = `○`);
+  cek angka di project Supabase uji (hari ini 12 Des 2026) → kas 0, diakui
+  Rp 3.750.000, carryOut 0, carryLampau 0, carryIn Rp 3.750.000 → identitas
+  `0 − 3.750.000 = 0 + 0 − 3.750.000` balance, `paid` tanpa `waktu_bayar` = 0.
+- [x] **A4 Catat** — entri riwayat di `PROJECT-NOTES.md` + centang di dokumen ini
+  (entri `V-KAS1`, pelajaran/butir 79 soal dua basis tanggal, pohon folder `app/`).
 
 ### P1 — Tahap 2: halaman rincian yang bisa dicetak
 
-- [ ] **B1** Halaman `/laporan-belum-jatuh-tempo`: tabel per tanggal berangkat,
-      kolom sesuai bagian 3, subtotal per tanggal + grand total, tombol cetak.
-- [ ] **B2** Kartu menu di `/laporan-penjualan-admin`.
-- [ ] **B3** Uji + catat (sama seperti A3/A4).
+- [x] **B1** Halaman `/laporan-belum-jatuh-tempo`: tabel per tanggal berangkat,
+      kolom sesuai bagian 3, subtotal per tanggal + grand total, tombol cetak
+      (A4 landscape, `JudulCetak` + `SatuanRupiah`, bucket `> D+30`).
+- [x] **B2** Kartu menu di `/laporan-penjualan-admin` (`?menu=kas`, hanya
+      `admin_utama`/`superadmin`).
+- [x] **B3** Uji + catat (sama seperti A3/A4) — `tsc` & `next build` EXIT=0.
 
 ### P2 — Tahap 3: pengerasan
 

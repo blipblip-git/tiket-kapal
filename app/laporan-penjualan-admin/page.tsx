@@ -230,6 +230,29 @@ function LaporanPenjualanAdminContent() {
     ]
   }
 
+  // KAS: uang yang benar-benar MASUK (`pesanan.waktu_bayar`) dibandingkan
+  // pendapatan yang diakui per tanggal keberangkatan. Pemilik mengeluh laporan
+  // menulis Rp 10 juta padahal uang di rekening tidak sampai segitu.
+  // Rencana & alasan: docs/RENCANA-LAPORAN-KAS.md.
+  subMenu.kas = {
+    judul: 'Kas & Belum Jatuh Tempo',
+    deskripsi: 'Uang yang sudah dibayar untuk keberangkatan berikutnya',
+    kartu: [
+      {
+        label: 'Rincian Tiket Belum Jatuh Tempo',
+        deskripsi: 'Tiket PAID untuk keberangkatan D+1…D+30: tanggal beli, tanggal berangkat, nilai tiket & biaya layanan',
+        color: 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100',
+        link: '/laporan-belum-jatuh-tempo'
+      },
+      {
+        label: 'Kas Harian vs Pendapatan Diakui',
+        deskripsi: 'Kartu 3 angka di Laporan Rekapan Harian: pendapatan diakui, kas diterima, saldo belum jatuh tempo',
+        color: 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100',
+        link: '/laporan?view=penjualan'
+      }
+    ]
+  }
+
   if (kotaAsal.length >= 2) {
     subMenu.gabungan = {
       judul: 'Laporan Gabungan',
@@ -288,9 +311,16 @@ function LaporanPenjualanAdminContent() {
       label: 'Laporan Fee',
       deskripsi: 'Fee agen & fee platform',
       link: '/laporan-penjualan-admin?menu=fee'
+    },
+    {
+      kunci: 'kas',
+      label: 'Kas & Belum Jatuh Tempo',
+      deskripsi: 'Uang masuk vs pendapatan diakui',
+      link: '/laporan-penjualan-admin?menu=kas'
     }
   ]
-  const navAktif = menu === 'manifest' ? 'manifest' : menu.startsWith('fee') ? 'fee' : 'daerah'
+  const navAktif =
+    menu === 'manifest' ? 'manifest' : menu.startsWith('fee') ? 'fee' : menu === 'kas' ? 'kas' : 'daerah'
 
   // Menu induk untuk tombol Kembali (kosong = sudah di level teratas).
   const indukMenu =
