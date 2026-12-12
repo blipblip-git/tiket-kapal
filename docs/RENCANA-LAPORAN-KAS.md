@@ -145,28 +145,43 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan.
 
 ### P2 — Tahap 3: pengerasan
 
-- [ ] **C1** Index: `create index if not exists idx_pesanan_status_bayar
-      on public.pesanan (status, waktu_bayar);` — **belum ada** (yang ada hanya
-      `(status, waktu_pesan)`, `jadwal_id`, `kursi_id`, `grup_transaksi_id`,
-      `induk_id`, `tagihan_id`, `nomor_hp`, `kode_tiket`).
-      Untuk REAL: jalankan lewat Management API seperti `supabase/nik-aman.sql`,
-      karena SQL Editor manual saja pernah tertinggal (kasus V-NIKREAL1).
-- [ ] **C2** Skrip uji `scripts/uji-laporan-kas.mjs` yang memverifikasi identitas
-      A/B/C pada data contoh (pola sama dengan `scripts/uji-ocr-ktp.mjs`).
-- [ ] **C3** Verifikasi visual di REAL + DEMO, termasuk mobile.
+- [x] **C1** Index: `create index if not exists idx_pesanan_status_bayar
+      on public.pesanan (status, waktu_bayar);`
+      **DEMO: sudah dijalankan** 12 Des 2026 (terverifikasi di `pg_indexes`).
+      **REAL: belum** — skripnya disiapkan di
+      `supabase/pesanan-status-bayar-index.sql` (isi `supabase/index-tambahan.sql`
+      dicek: index ini belum ada di sana), tinggal dijalankan di SQL Editor
+      project REAL. Agent tidak punya `SUPABASE_ACCESS_TOKEN`, jadi Management API
+      (cara `supabase/nik-aman.sql`) tidak bisa dipakai dari sini.
+- [x] **C2** Skrip uji `scripts/uji-laporan-kas.mjs` (npm: `uji:laporan-kas`):
+      membaca semua pesanan `paid` lewat REST (paging `Range`), lalu memeriksa
+      (1) identitas `kas − diakui = carryOut + carryLampau − carryIn` untuk tiap
+      tanggal dalam jendela (`--hari=30`), (2) `paid` tanpa `waktu_bayar`/`jadwal`
+      harus 0, (3) bucket D+1…D+30 + `>D+30` = total tiket depan. Keluar 1 bila
+      ada yang tidak cocok. Hasil 12 Des 2026 — DEMO: `2026-12-11 kas
+      Rp 7.500.000 / diakui Rp 3.750.000 / carryOut Rp 3.750.000` OK,
+      `2026-12-12 kas Rp 0 / diakui Rp 3.750.000 / carryIn Rp 3.750.000` OK,
+      semua cocok. REAL: masih 0 pesanan paid, jadi identitas 0 = 0 — belum
+      bisa dijadikan bukti angka.
+- [ ] **C3** Verifikasi visual di REAL + DEMO, termasuk mobile — baru sebagian:
+      route `/laporan-belum-jatuh-tempo` dijawab 200 di REAL & DEMO dan route-nya
+      ikut ter-build, tapi halaman ini dirender client-side sesudah `getProfile()`
+      sehingga HTML server hanya berisi "Memuat…". Cek angka, cetak, dan layar HP
+      masih **butuh sesi login pemilik**.
 
 ## 7. Berkas yang akan disentuh
 
 Baru:
-- `lib/laporanKas.ts`
-- `app/laporan-belum-jatuh-tempo/page.tsx`
-- `scripts/uji-laporan-kas.mjs` (P2)
+- `lib/laporanKas.ts` ✅
+- `app/laporan-belum-jatuh-tempo/page.tsx` ✅
+- `scripts/uji-laporan-kas.mjs` ✅ (P2, npm: `uji:laporan-kas`)
+- `supabase/pesanan-status-bayar-index.sql` ✅ (skrip index untuk REAL)
 
 Diubah:
-- `app/laporan/page.tsx` (kartu ringkas)
-- `app/laporan-penjualan-admin/page.tsx` (kartu menu)
-- `supabase/index-tambahan.sql` (index baru, P2)
-- `PROJECT-NOTES.md` (riwayat + struktur folder)
+- `app/laporan/page.tsx` (kartu ringkas) ✅
+- `app/laporan-penjualan-admin/page.tsx` (kartu menu) ✅
+- `package.json` (skrip `uji:laporan-kas`) ✅
+- `PROJECT-NOTES.md` (riwayat + struktur folder) ✅
 
 **Tidak disentuh:** alur jual (`/form`, `/loket-jual`, `/agen/loket-jual`),
 `/api/*` pembayaran, `rekap-bagi-hasil*`, `lib/laporanFee.ts`.
