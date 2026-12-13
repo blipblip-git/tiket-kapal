@@ -162,9 +162,23 @@ for (const rel of urut(fieldBuruk)) {
 console.log('TOTAL field bermasalah:', totalField)
 
 console.log('')
-if (totalLabel === 0 && totalField === 0) {
+console.log('=== kolom TANPA id DAN TANPA name (audit Autofill Chrome) ===')
+let totalAutofill = 0
+for (const rel of urut(autofillBuruk)) {
+  const daftar = autofillBuruk.get(rel)
+  totalAutofill += daftar.length
+  const baris = daftar
+    .slice(0, 8)
+    .map((x) => x.baris)
+    .join(', ')
+  console.log(`${rel.padEnd(58)} ${String(daftar.length).padStart(2)}  baris ${baris}`)
+}
+console.log('TOTAL kolom tanpa id/name:', totalAutofill)
+
+console.log('')
+if (totalLabel === 0 && totalField === 0 && totalAutofill === 0) {
   console.log('HASIL: BERSIH (tidak ada label/kolom bermasalah)')
 } else {
-  console.log(`HASIL: ${totalLabel} label + ${totalField} kolom perlu dirapikan`)
+  console.log(`HASIL: ${totalLabel} label + ${totalField} kolom tanpa nama + ${totalAutofill} kolom tanpa id/name perlu dirapikan`)
   process.exitCode = 1
 }
