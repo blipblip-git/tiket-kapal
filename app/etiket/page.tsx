@@ -7,9 +7,10 @@ import { fetchPublik } from '@/lib/publikFetch'
 import { ambilPesananPublik, type PesananPublik } from '@/lib/publikPesanan'
 import QRCode from 'qrcode'
 import { tangkapGambarTiket } from '@/lib/gambarTiket'
-import { buatBlobPdfTiket, unduhBlob } from '@/lib/pdfTiket'
+import { buatBlobPdfTiket, buatBlobPdfTiketBanyak, unduhBlob } from '@/lib/pdfTiket'
 import { namaBerkode, daftarBalitaBerkode } from '@/lib/kodePenumpang'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import SpinTombol from '@/components/SpinTombol'
 import ToastSingkat from '@/components/ToastSingkat'
 
 type Detail = {
@@ -38,6 +39,26 @@ type BarisTiket = {
 function LayarMemuat({ teks }: { teks: string }) {
   return (
     <MemuatPenuh teks={teks} />
+  )
+}
+
+/** Ikon unduh sederhana; warnanya ikut tombol (currentColor). */
+function IkonUnduh({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3v12" />
+      <path d="m7 10 5 5 5-5" />
+      <path d="M5 21h14" />
+    </svg>
   )
 }
 
@@ -388,12 +409,27 @@ function EtiketPublikContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail, tiketList])
 
+  // '' = tidak sedang menyimpan, 'satu' = tiket yang tampil, 'semua' = satu PDF
+  // berisi seluruh tiket satu grup. Dipakai untuk mematikan kedua tombol selama
+  // proses supaya ketukan ganda tidak menumpuk pekerjaan render.
+  const [menyimpan, setMenyimpan] = useState<'' | 'satu' | 'semua'>('')
+
+  function namaBerkasAman(teks: string): string {
+    return String(teks || '')
+      .replace(/[\\/:*?"<>|]+/g, '-')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '')
+  }
+
   async function simpanPdfSatu(t: TiketLengkap) {
+    if (menyimpan) return
     setPesanShare('')
+    setMenyimpan('satu')
     try {
       const dataUrl = await tangkapDariRender(t)
       const namaDepan = t.pesanan.nama_penumpang.split(' ')[0] || 'Tiket'
-      const nama = `${namaDepan}-${t.pesanan.kode_tiket}.pdf`
+      const nama = `${namaBerkasAman(`${namaDepan}-${t.pesanan.kode_tiket}`) || 'Tiket'}.pdf`
 
       const blob = await buatBlobPdfTiket(dataUrl)
       unduhBlob(blob, nama)
@@ -405,6 +441,39 @@ function EtiketPublikContent() {
     } catch (err) {
       console.error('Gagal menyimpan etiket:', err)
       setPesanShare('Gagal menyimpan etiket.')
+    } finally {
+      setMenyimpan('')
+    }
+  }
+
+  /**
+   * "Simpan Semua" = SATU file PDF berisi semua tiket (1 tiket = 1 halaman).
+   *
+   * Tidak mengunduh berkas satu per satu karena HP/tablet hanya mengizinkan
+   * satu unduhan per ketukan; unduhan kedua dan seterusnya diblokir browser,
+   * sehingga pembeli cuma dapat tiket pertama. Satu file juga lebih mudah
+   * dibagikan lewat WhatsApp/email.
+   */
+  async function simpanPdfSemua() {
+    if (menyimpan || tiketList.length === 0) return
+    setPesanShare('')
+    setMenyimpan('semua')
+    try {
+      const gambar: string[] = []
+      for (const tiket of tiketList) {
+        gambar.push(await tangkapDariRender(tiket))
+      }
+
+      const blob = await buatBlobPdfTiketBanyak(gambar)
+      const dasar = namaBerkasAman(`E-Tiket-${detail?.tanggal || ''}-${tiketList.length}tiket`) || 'E-Tiket'
+      unduhBlob(blob, `${dasar}.pdf`)
+
+      setToast(`Semua ${tiketList.length} e-tiket disimpan dalam 1 PDF`)
+    } catch (err) {
+      console.error('Gagal menyimpan semua etiket:', err)
+      setPesanShare('Gagal menyimpan semua etiket.')
+    } finally {
+      setMenyimpan('')
     }
   }
 
@@ -536,24 +605,51 @@ function EtiketPublikContent() {
 
       <div className="flex-shrink-0 bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-20 print-hidden relative">
         <div className="max-w-md mx-auto px-3 py-2 md:px-4 md:py-3 space-y-2">
-          {/* HP & tablet: PDF tidak masuk Galeri, jadi yang dipasang petunjuk
-              tekan-lama pada gambar etiket (menu Android: Simpan gambar /
-              Bagikan gambar -> WhatsApp, Telegram, dll). */}
-          <p className="md:hidden bg-blue-600 text-white py-3 rounded-md text-center text-sm font-bold shadow-sm leading-snug">
-            Klik &amp; Tahan Etiket Untuk Simpan atau Share
-          </p>
+          {/* "Simpan Semua" hanya muncul kalau grupnya lebih dari 1 tiket.
+              Semua perangkat (HP, tablet, laptop) memakai tombol yang sama:
+              SATU PDF berisi seluruh tiket, karena HP/tablet memblokir unduhan
+              kedua dan seterusnya. */}
+          {tiketList.length > 1 && (
+            <button
+              onClick={simpanPdfSemua}
+              disabled={Boolean(menyimpan)}
+              className="w-full inline-flex items-center justify-center gap-2 bg-blue-600 text-white py-3 md:py-3.5 rounded-md hover:bg-blue-700 active:bg-blue-800 disabled:bg-gray-400 disabled:cursor-not-allowed text-sm md:text-base font-bold shadow-sm transition-colors"
+            >
+              {menyimpan === 'semua' ? (
+                <SpinTombol teks="Menyiapkan PDF..." />
+              ) : (
+                <>
+                  <IkonUnduh className="w-4 h-4 md:w-5 md:h-5" />
+                  Simpan Semua ({tiketList.length} Tiket)
+                </>
+              )}
+            </button>
+          )}
 
-          {/* Desktop & laptop: tidak ada masalah saat diklik (langsung masuk
-              folder Download), jadi tombolnya dipertahankan apa adanya. */}
           <button
             onClick={() => simpanPdfSatu(t)}
-            className="hidden md:block w-full bg-blue-600 text-white py-3 md:py-3.5 rounded-md hover:bg-blue-700 active:bg-blue-800 text-sm md:text-base font-bold shadow-sm transition-colors"
+            disabled={Boolean(menyimpan)}
+            className={
+              tiketList.length > 1
+                ? 'w-full inline-flex items-center justify-center gap-2 bg-white text-blue-700 border-2 border-blue-600 py-2.5 md:py-3 rounded-md hover:bg-blue-50 active:bg-blue-100 disabled:border-gray-300 disabled:text-gray-400 disabled:cursor-not-allowed text-sm md:text-base font-bold shadow-sm transition-colors'
+                : 'w-full inline-flex items-center justify-center gap-2 bg-blue-600 text-white py-3 md:py-3.5 rounded-md hover:bg-blue-700 active:bg-blue-800 disabled:bg-gray-400 disabled:cursor-not-allowed text-sm md:text-base font-bold shadow-sm transition-colors'
+            }
           >
-            Simpan Etiket
+            {menyimpan === 'satu' ? (
+              <SpinTombol teks="Menyimpan..." />
+            ) : (
+              <>
+                <IkonUnduh className="w-4 h-4 md:w-5 md:h-5" />
+                {tiketList.length > 1 ? 'Simpan Etiket Ini' : 'Simpan Etiket'}
+              </>
+            )}
           </button>
 
-          <p className="hidden md:block text-[10px] md:text-[11px] text-gray-500 text-center leading-snug">
-            File tersimpan di folder Unduhan/File.
+          {/* HP & tablet: PDF tidak masuk Galeri. Tekan-lama gambar etiket tetap
+              jadi jalan untuk menyimpan gambar / membagikannya ke WhatsApp. */}
+          <p className="text-[10px] md:text-[11px] text-gray-500 text-center leading-snug">
+            {tiketList.length > 1 ? `${tiketList.length} e-tiket disimpan dalam 1 file PDF. ` : ''}
+            PDF masuk folder Unduhan/File. Di HP/tablet, tekan &amp; tahan gambar etiket untuk simpan gambar atau bagikan.
           </p>
         </div>
       </div>

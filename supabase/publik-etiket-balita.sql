@@ -56,7 +56,14 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ---------------------------------------------------------------------
--- 2. RPC untuk /cek-tiket (berdasarkan nomor HP)
+-- 2. RPC untuk /cek-tiket (nomor HP + 4 digit terakhir NIK)
+--
+--    NIK di public.pesanan sudah TERSAMAR, jadi 4 digit terakhir dibaca
+--    dari tabel tertutup public.pesanan_nik. Setelah HP + NIK orang tua
+--    cocok, SELURUH tiket aktif satu grup ikut dikembalikan (bayi & anak).
+--    `is_anak` dibaca lewat to_jsonb supaya file ini tetap bisa dijalankan
+--    sebelum kolomnya dibuat oleh kategori-penumpang.sql.
+--    Penjelasan lengkap: supabase/cek-tiket-nik-grup.sql.
 -- ---------------------------------------------------------------------
 drop function if exists public.publik_tiket_hp(text, text);
 drop function if exists public.publik_tiket_hp(text);
@@ -72,6 +79,7 @@ returns table (
   grup_transaksi_id uuid,
   jadwal_id uuid,
   is_balita boolean,
+  is_anak boolean,
   induk_id uuid,
   rute_asal text,
   rute_tujuan text,
@@ -79,38 +87,88 @@ returns table (
   jam_berangkat text
 )
 language sql stable security definer set search_path = public as $$
-  select
-    p.id, p.nama_penumpang, p.jenis_kelamin, p.nik, p.kode_tiket, p.status, p.waktu_pesan,
-    p.grup_transaksi_id, p.jadwal_id, p.is_balita, p.induk_id,
-    j.rute_asal::text, j.rute_tujuan::text, j.tanggal::text, j.jam_berangkat::text
-  from public.pesanan p
-  left join public.jadwal j on j.id = p.jadwal_id
-  where regexp_replace(coalesce(p_hp, ''), '\D', '', 'g') <> ''
-    and regexp_replace(coalesce(p.nomor_hp, ''), '\D', '', 'g')
-        = regexp_replace(coalesce(p_hp, ''), '\D', '', 'g')
-    -- Verifikasi 4 digit terakhir NIK (NIK tersimpan tersamar: ****1234).
-    -- Balita tidak punya NIK; balita hanya ikut bila orang tuanya cocok.
-    and (
-      coalesce(regexp_replace(coalesce(p_nik4, ''), '\D', '', 'g'), '') = ''
-      or (
-        p.is_balita = false
-        and right(coalesce(p.nik, ''), 4) = right(regexp_replace(coalesce(p_nik4, ''), '\D', '', 'g'), 4)
+  with angka as (
+    select
+      regexp_replace(coalesce(p_hp, ''), '\D', '', 'g') as d,
+      regexp_replace(coalesce(p_nik4, ''), '\D', '', 'g') as n
+  ),
+  parameter as (
+    select
+      hp_mentah,
+      hp_kanonik,
+      case when hp_kanonik <> '' then '62' || substr(hp_kanonik, 2) else '' end as hp_62,
+      case when hp_kanonik <> '' then substr(hp_kanonik, 2) else '' end as hp_8,
+      nik4
+    from (
+      select
+        d as hp_mentah,
+        case
+          when d = '' then ''
+          when left(d, 2) = '62' then '0' || substr(d, 3)
+          when left(d, 1) = '8' then '0' || d
+          else d
+        end as hp_kanonik,
+        case when length(n) >= 4 then right(n, 4) else '' end as nik4
+      from angka
+    ) y
+  ),
+  grup_hp as (
+    select distinct coalesce(p.grup_transaksi_id, p.id) as kunci_grup
+    from public.pesanan p
+    cross join parameter q
+    where q.hp_mentah <> ''
+      and (
+        p.nomor_hp in (q.hp_kanonik, q.hp_62, q.hp_8)
+        or regexp_replace(coalesce(p.nomor_hp, ''), '\D', '', 'g')
+           in (q.hp_kanonik, q.hp_62, q.hp_8)
       )
-      or (
-        p.is_balita = true
-        and exists (
-          select 1
-          from public.pesanan d
-          where d.id = p.induk_id
-            and right(coalesce(d.nik, ''), 4) = right(regexp_replace(coalesce(p_nik4, ''), '\D', '', 'g'), 4)
-        )
+      and (
+        p.status = 'paid'
+        or (p.status = 'pending' and p.waktu_pesan > now() - interval '10 minutes')
       )
-    )
-    and (
-      p.status = 'paid'
+  ),
+  kandidat as (
+    select
+      p.id, p.nama_penumpang, p.jenis_kelamin, p.nik, p.kode_tiket, p.status,
+      p.waktu_pesan, p.grup_transaksi_id, p.jadwal_id, p.is_balita,
+      coalesce((to_jsonb(p) ->> 'is_anak')::boolean, false) as is_anak,
+      p.induk_id, coalesce(p.grup_transaksi_id, p.id) as kunci_grup
+    from public.pesanan p
+    join grup_hp g on g.kunci_grup = coalesce(p.grup_transaksi_id, p.id)
+    where p.status = 'paid'
       or (p.status = 'pending' and p.waktu_pesan > now() - interval '10 minutes')
-    )
-  order by p.waktu_pesan desc
+  ),
+  terverifikasi as (
+    select k.*
+    from kandidat k
+    cross join parameter q
+    where q.nik4 <> ''
+      and exists (
+        select 1
+        from kandidat d
+        where d.kunci_grup = k.kunci_grup
+          and d.is_balita = false
+          and d.is_anak = false
+          and (
+            exists (
+              select 1 from public.pesanan_nik n
+              where n.pesanan_id = d.id and right(n.nik, 4) = q.nik4
+            )
+            or (
+              right(coalesce(d.nik, ''), 4) ~ '^[0-9]{4}$'
+              and right(d.nik, 4) = q.nik4
+            )
+          )
+      )
+  )
+  select
+    t.id, t.nama_penumpang, t.jenis_kelamin, t.nik, t.kode_tiket, t.status,
+    t.waktu_pesan, t.grup_transaksi_id, t.jadwal_id, t.is_balita, t.is_anak,
+    t.induk_id, j.rute_asal::text, j.rute_tujuan::text, j.tanggal::text,
+    j.jam_berangkat::text
+  from terverifikasi t
+  left join public.jadwal j on j.id = t.jadwal_id
+  order by t.is_anak, coalesce(t.induk_id, t.id), t.is_balita, t.waktu_pesan
   limit 50
 $$;
 
