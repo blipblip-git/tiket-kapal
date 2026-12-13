@@ -100,6 +100,30 @@ function rapikanPesanan(row: BarisPesananDb): PesananPublik {
   }
 }
 
+/** Bentuk satu baris tiket untuk halaman cek tiket. */
+function rapikanTiket(t: BarisPesananDb): TiketPublik {
+  const rap = rapikanPesanan(t)
+  return {
+    id: rap.id,
+    nama_penumpang: rap.nama_penumpang,
+    jenis_kelamin: rap.jenis_kelamin,
+    kode_tiket: rap.kode_tiket,
+    status: rap.status,
+    waktu_pesan: String(t.waktu_pesan || ''),
+    grup_transaksi_id: String(t.grup_transaksi_id || ''),
+    jadwal_id: rap.jadwal_id,
+    is_balita: rap.is_balita,
+    is_anak: rap.is_anak,
+    induk_id: rap.induk_id,
+    jadwal: {
+      rute_asal: t.rute_asal || '-',
+      rute_tujuan: t.rute_tujuan || '-',
+      tanggal: t.tanggal || '',
+      jam_berangkat: t.jam_berangkat || ''
+    }
+  }
+}
+
 /** Pesanan untuk halaman pembayaran/e-tiket (berdasarkan ID yang ada di URL). */
 export async function ambilPesananPublik(ids: string[]): Promise<{ data: PesananPublik[]; error: string | null }> {
   const unik = [...new Set(ids.filter(Boolean))]
@@ -145,6 +169,30 @@ export async function ambilPesananPublik(ids: string[]): Promise<{ data: Pesanan
   return { data, error: null }
 }
 
+/**
+ * Coba lewat API server `/api/publik/cek-tiket` (service role).
+ * null = API tidak tersedia / gagal -> pemanggil memakai RPC seperti biasa.
+ * [] = memang tidak ada tiket yang cocok (jawaban sah, jangan fallback).
+ *
+ * Ini jalur utama sejak bug "tiket ada tapi halaman bilang tidak ada": RPC
+ * `publik_tiket_hp` bisa belum terpasang / tertimpa di satu project, sedangkan
+ * SELECT tabel oleh anon ditolak RLS sehingga hasilnya kosong tanpa error.
+ */
+async function cariLewatApi(hp: string, nik4: string): Promise<TiketPublik[] | null> {
+  try {
+    const res = await fetch(
+      '/api/publik/cek-tiket?hp=' + encodeURIComponent(hp) + '&nik4=' + encodeURIComponent(nik4),
+      { headers: { 'x-lintasair-channel': 'web' }, cache: 'no-store' }
+    )
+    if (!res.ok) return null
+    const json = (await res.json()) as { data?: BarisPesananDb[] }
+    if (!Array.isArray(json?.data)) return null
+    return json.data.map(rapikanTiket)
+  } catch {
+    return null
+  }
+}
+
 /** Tiket milik satu nomor HP (halaman cek tiket). NIK 4 digit terakhir opsional. */
 export async function cariTiketPublik(
   noHp: string,
@@ -154,31 +202,12 @@ export async function cariTiketPublik(
   if (!hp) return { data: [], error: null }
   const nikTerakhir = String(nik4 || '').replace(/\D/g, '').slice(-4)
 
+  const viaApi = await cariLewatApi(hp, nikTerakhir)
+  if (viaApi) return { data: viaApi, error: null }
+
   const rpc = await supabase.rpc('publik_tiket_hp', { p_hp: hp, p_nik4: nikTerakhir })
   if (!rpc.error) {
-    const data = ((rpc.data || []) as BarisPesananDb[]).map((t) => {
-      const rap = rapikanPesanan(t)
-      return {
-        id: rap.id,
-        nama_penumpang: rap.nama_penumpang,
-        jenis_kelamin: rap.jenis_kelamin,
-        kode_tiket: rap.kode_tiket,
-        status: rap.status,
-        waktu_pesan: String(t.waktu_pesan || ''),
-        grup_transaksi_id: String(t.grup_transaksi_id || ''),
-        jadwal_id: rap.jadwal_id,
-        is_balita: rap.is_balita,
-        is_anak: rap.is_anak,
-        induk_id: rap.induk_id,
-        jadwal: {
-          rute_asal: t.rute_asal || '-',
-          rute_tujuan: t.rute_tujuan || '-',
-          tanggal: t.tanggal || '',
-          jam_berangkat: t.jam_berangkat || ''
-        }
-      }
-    }) as TiketPublik[]
-    return { data, error: null }
+    return { data: ((rpc.data || []) as BarisPesananDb[]).map(rapikanTiket), error: null }
   }
 
   // Fallback sebelum SQL tahap 3 dijalankan.
