@@ -14,6 +14,7 @@ import { keJudul } from '@/lib/teks'
 import { bersihkanNik, nikTersamar, pesanNikTidakValid, pesanNomorHpWajib } from '@/lib/nik'
 import { simpanNikUtuh } from '@/lib/nikSimpan'
 import { pilihKursiAnak } from '@/lib/kursiAnak'
+import { operatorEfektif, pesanTolakLintasPenyewa } from '@/lib/tenant'
 
 type ProfileAgen = Profile & {
   nomor_hp?: string
@@ -137,9 +138,21 @@ function LoketJualAgenContent() {
 
       const { data: kap } = await supabase
         .from('kapal')
-        .select('nama, kapasitas, layout_kursi')
+        .select('nama, kapasitas, layout_kursi, operator_id')
         .eq('id', j.kapal_id)
         .single()
+
+      // Penjaga lintas penyewa: RLS menolak tiket untuk kapal operator lain,
+      // jadi jangan biarkan agen mengisi form sampai tahap pembayaran.
+      const pemilikJadwal = j.operator_id || kap?.operator_id || null
+      const operatorSendiri = await operatorEfektif(sesi)
+      if (operatorSendiri && pemilikJadwal && pemilikJadwal !== operatorSendiri) {
+        setError(
+          'Jadwal ini milik operator lain. Anda hanya bisa menjual tiket kapal perusahaan Anda sendiri. Kembali dan pilih jadwal kapal Anda.'
+        )
+        setLoading(false)
+        return
+      }
 
       setJadwal({
         id: j.id,
@@ -682,7 +695,11 @@ function LoketJualAgenContent() {
       router.push(`/etiket?pesanan=${ids}&dari=agen`)
       
     } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan saat memproses pembayaran.')
+      setError(
+        pesanTolakLintasPenyewa(err?.message) ||
+          err.message ||
+          'Terjadi kesalahan saat memproses pembayaran.'
+      )
       setLoadingSubmit(false)
       setShowQrisModal(false)
       setShowCashModal(false)

@@ -7,7 +7,7 @@ import { beroperasiPada } from '@/lib/hari'
 import { menitKeBerangkatan, tanggalWITA } from '@/lib/hariIni'
 import { useJagaHari } from '@/lib/useJagaHari'
 import { kunciRuteJadwal } from '@/lib/jadwalHarian'
-import { idOperator } from '@/lib/tenant'
+import { ambilKapalOperator, idOperator, operatorEfektif } from '@/lib/tenant'
 import { lepasKunciKursi, nomorKursiTerpakaiBanyak, type KursiTerpakaiSegmen } from '@/lib/segmen'
 import { formatJam } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
@@ -115,7 +115,13 @@ export default function DashboardLoketPage() {
 
   async function loadJadwal(tgl: string) {
     const lokasiOperator = (profile as any)?.lokasi || 'Tarakan'
-    
+
+    // Hanya kapal milik penyewa yang login. RLS menolak penjualan untuk kapal
+    // operator lain (mis. loket PT Budiman memilih kapal PT Mincen → INSERT
+    // `pesanan` ditolak "row-level security policy"), jadi jadwal itu tidak
+    // boleh muncul di daftar jual.
+    const kapalSendiri = await ambilKapalOperator(await operatorEfektif(profile))
+
     const { data: jadwalData, error: errJ } = await supabase
       .from('jadwal')
       .select('id, rute_asal, rute_tujuan, jam_berangkat, tanggal, harga, kapal_id, status_jadwal')
@@ -133,7 +139,9 @@ export default function DashboardLoketPage() {
       .eq('aktif', true)
       .eq('rute_asal', lokasiOperator) 
 
-    const { data: kapalData } = await supabase.from('kapal').select('id, nama, kapasitas')
+    let qKapal = supabase.from('kapal').select('id, nama, kapasitas')
+    if (kapalSendiri) qKapal = qKapal.in('id', kapalSendiri)
+    const { data: kapalData } = await qKapal
     const kapalMap = new Map(kapalData?.map((k) => [k.id, k]) || [])
 
     const finalList: JadwalTampil[] = []
@@ -252,6 +260,13 @@ export default function DashboardLoketPage() {
   }
 
   async function loadPesananCash() {
+    // Sesi lokal dipakai langsung: `loadPesananCash()` dipanggil tepat setelah
+    // setProfile(), jadi state `profile` belum tentu terisi pada panggilan
+    // pertama (dulu daftar cash kosong sampai halaman disegarkan).
+    const sesi = profile || getOperatorSession()
+    const lokasiSesi = (sesi as any)?.lokasi || null
+    const kapalSendiri = await ambilKapalOperator(await operatorEfektif(sesi))
+
     const { data: p, error: errP } = await supabase
       .from('pesanan')
       .select('id, nama_penumpang, kode_tiket, nomor_hp, jadwal_id, kursi_id, waktu_pesan, grup_transaksi_id')
@@ -266,9 +281,17 @@ export default function DashboardLoketPage() {
 
     const enriched: PesananCash[] = []
     for (const item of p || []) {
-      const { data: j } = await supabase.from('jadwal').select('rute_asal, rute_tujuan, jam_berangkat, harga').eq('id', item.jadwal_id).single()
-      
-      if (j?.rute_asal === (profile as any)?.lokasi) {
+      const { data: j } = await supabase
+        .from('jadwal')
+        .select('rute_asal, rute_tujuan, jam_berangkat, harga, kapal_id')
+        .eq('id', item.jadwal_id)
+        .single()
+
+      // Pesanan cash milik kapal operator lain tidak bisa dikonfirmasi dari
+      // loket ini (RLS menolak UPDATE), jadi tidak ditampilkan.
+      const milikSendiri = !kapalSendiri || (j?.kapal_id && kapalSendiri.includes(String(j.kapal_id)))
+
+      if (j?.rute_asal === lokasiSesi && milikSendiri) {
         enriched.push({ ...item, rute_asal: j?.rute_asal, rute_tujuan: j?.rute_tujuan, jam_berangkat: j?.jam_berangkat, harga: j?.harga })
       }
     }

@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { kunciRuteJadwal, sinkronJadwalHarian } from '@/lib/jadwalHarian'
+import { ambilKapalOperator, operatorEfektif } from '@/lib/tenant'
 import { tanggalWITA } from '@/lib/hariIni'
 import { useJagaHari } from '@/lib/useJagaHari'
 import {
@@ -92,16 +93,14 @@ function CariTiketContent() {
 
   async function loadJadwal(tgl: string, lokasi: string) {
     setIsRefreshing(true)
-    
-    let filterKapalIds: string[] = []
-    if (profile?.role === 'admin_utama') {
-      const { data: kapalSaya } = await supabase
-        .from('kapal')
-        .select('id')
-        .eq('operator_id', profile.id)
-      
-      if (kapalSaya) filterKapalIds = kapalSaya.map(k => k.id)
-    }
+
+    // Petugas terminal juga hanya boleh menjual kapal perusahaannya sendiri:
+    // RLS menolak INSERT `pesanan` untuk jadwal operator lain. Superadmin tetap
+    // melihat semua kapal (operator NULL = tanpa filter).
+    const kapalSaya = await ambilKapalOperator(
+      profile?.role === 'superadmin' ? null : await operatorEfektif(profile)
+    )
+    const filterKapalIds = kapalSaya ?? []
 
     const { jadwal, templateTanpaJadwal } = await sinkronJadwalHarian(supabase, {
       tanggal: tgl,
@@ -125,7 +124,9 @@ function CariTiketContent() {
       new Map(jadwal.map((j) => [kunciRuteJadwal(j), j])).values()
     )
 
-    const { data: kapalData } = await supabase.from('kapal').select('id, nama, kapasitas, status')
+    let qKapal = supabase.from('kapal').select('id, nama, kapasitas, status')
+    if (kapalSaya) qKapal = qKapal.in('id', kapalSaya)
+    const { data: kapalData } = await qKapal
     const kapalMap = new Map(kapalData?.map((k) => [k.id, k]) || [])
 
     const finalList: JadwalTampil[] = []

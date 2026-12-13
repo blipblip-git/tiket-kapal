@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getOperatorSession, bolehModePratinjau, type Profile } from '@/lib/supabase'
 import { kunciRuteJadwal, sinkronJadwalHarian } from '@/lib/jadwalHarian'
+import { ambilKapalOperator, operatorEfektif } from '@/lib/tenant'
 import { nomorKursiTerpakaiBanyak, type KursiTerpakaiSegmen } from '@/lib/segmen'
 import { tanggalWITA } from '@/lib/hariIni'
 import { useJagaHari } from '@/lib/useJagaHari'
@@ -105,10 +106,17 @@ function JualTiketAgenContent() {
 
   async function loadJadwal(tgl: string, lokasiAgen: string) {
     setIsRefreshing(true)
-    
+
+    // Agen hanya menjual kapal perusahaannya sendiri. RLS `pesanan_izin`
+    // menolak tiket untuk kapal operator lain, jadi jadwal tersebut tidak
+    // boleh ikut tampil. Mode pratinjau Superadmin tetap melihat semua.
+    const operatorSendiri = isPreview ? null : await operatorEfektif(profile)
+    const kapalSendiri = await ambilKapalOperator(operatorSendiri)
+
     const { jadwal, templateTanpaJadwal } = await sinkronJadwalHarian(supabase, {
       tanggal: tgl,
       ruteAsal: lokasiAgen,
+      kapalIds: kapalSendiri,
       operatorFallback: profile?.operator_id || null,
     })
 
@@ -121,7 +129,9 @@ function JualTiketAgenContent() {
 
     const jadwalData = jadwal
 
-    const { data: kapalData } = await supabase.from('kapal').select('id, nama, kapasitas')
+    let qKapal = supabase.from('kapal').select('id, nama, kapasitas')
+    if (kapalSendiri) qKapal = qKapal.in('id', kapalSendiri)
+    const { data: kapalData } = await qKapal
     const kapalMap = new Map(kapalData?.map((k) => [k.id, k]) || [])
 
     const finalList: JadwalTampil[] = []

@@ -15,6 +15,7 @@ import { keJudul } from '@/lib/teks'
 import { bersihkanNik, nikTersamar, pesanNikTidakValid, pesanNomorHpWajib } from '@/lib/nik'
 import { simpanNikUtuh } from '@/lib/nikSimpan'
 import { pilihKursiAnak } from '@/lib/kursiAnak'
+import { operatorEfektif, pesanTolakLintasPenyewa } from '@/lib/tenant'
 
 type ProfilePetugas = {
   id: string
@@ -23,6 +24,8 @@ type ProfilePetugas = {
   lokasi: string
   email: string
   nomor_hp?: string
+  /** Penyewa pemilik akun (kosong pada sesi lama sebelum operator_id disimpan). */
+  operator_id?: string | null
 }
 
 type KursiInfo = {
@@ -155,9 +158,23 @@ function LoketJualContent() {
 
       const { data: kap } = await supabase
         .from('kapal')
-        .select('nama, kapasitas, layout_kursi')
+        .select('nama, kapasitas, layout_kursi, operator_id')
         .eq('id', j.kapal_id)
         .single()
+
+      // Penjaga lintas penyewa. Tanpa ini, loket bisa memilih jadwal kapal
+      // operator lain (semua jadwal memang bisa dibaca), mengisi seluruh form,
+      // lalu baru ditolak database saat menyimpan pesanan dengan pesan
+      // "new row violates row-level security policy for table pesanan".
+      const pemilikJadwal = j.operator_id || kap?.operator_id || null
+      const operatorSendiri = await operatorEfektif(p as any)
+      if (operatorSendiri && pemilikJadwal && pemilikJadwal !== operatorSendiri) {
+        setError(
+          'Jadwal ini milik operator lain. Anda hanya bisa menjual tiket kapal perusahaan Anda sendiri. Kembali dan pilih jadwal kapal Anda.'
+        )
+        setLoading(false)
+        return
+      }
 
       setJadwal({
         id: j.id,
@@ -748,7 +765,11 @@ function LoketJualContent() {
       router.push(`/etiket?pesanan=${ids}`)
       
     } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan saat memproses pembayaran.')
+      setError(
+        pesanTolakLintasPenyewa(err?.message) ||
+          err.message ||
+          'Terjadi kesalahan saat memproses pembayaran.'
+      )
       setLoadingSubmit(false)
     }
   }

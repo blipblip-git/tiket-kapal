@@ -61,3 +61,63 @@ export function cocokOperator(
   if (!operatorId) return true
   return pemilikJadwal(jadwal, petaOperatorKapal) === operatorId
 }
+
+/**
+ * Operator efektif dari sesi profil, dengan cadangan ke database.
+ *
+ * Sesi loket/agen lama bisa tersimpan sebelum `operator_id` ikut disimpan.
+ * Kalau dibiarkan NULL, filter "hanya kapal sendiri" akan mengosongkan layar,
+ * jadi datanya diambil ulang dari `profiles` (RLS mengizinkan membaca profil
+ * sendiri). NULL = tanpa filter (superadmin / pemilik tidak diketahui).
+ */
+export async function operatorEfektif(
+  profile: Profile | null | undefined
+): Promise<string | null> {
+  if (!profile) return null
+  if (profile.role === 'superadmin') return null
+  if (profile.operator_id) return profile.operator_id
+
+  const { data } = await supabase
+    .from('profiles')
+    .select('operator_id, role')
+    .eq('id', profile.id)
+    .maybeSingle()
+
+  if (data?.operator_id) return data.operator_id
+  return data?.role === 'admin_utama' ? profile.id : null
+}
+
+/**
+ * Daftar `kapal_id` milik satu operator.
+ *
+ * `operatorId` NULL (superadmin) → NULL, artinya TANPA filter.
+ * Dipakai halaman penjualan supaya loket/agen hanya melihat kapal perusahaannya
+ * sendiri: database (RLS `jadwal_izin`/`pesanan_izin`) memang menolak tiket
+ * untuk kapal penyewa lain, jadi menampilkannya hanya membuat petugas memilih
+ * jadwal yang pasti gagal dibayar.
+ */
+export async function ambilKapalOperator(
+  operatorId: string | null | undefined
+): Promise<string[] | null> {
+  if (!operatorId) return null
+
+  const { data } = await supabase.from('kapal').select('id').eq('operator_id', operatorId)
+  return (data || []).map((k: any) => String(k.id))
+}
+
+/**
+ * Pesan ramah untuk penolakan lintas penyewa dari database.
+ *
+ * RLS menolak tulisan ke `pesanan`/`kursi`/`pembayaran` milik operator lain
+ * dengan "new row violates row-level security policy for table ..." (SQLSTATE
+ * 42501). Pesan aslinya berbahasa Inggris dan tidak bisa ditindaklanjuti
+ * petugas, jadi diterjemahkan. Selain kasus itu, kembalikan NULL supaya
+ * pemanggil tetap memakai pesan aslinya.
+ */
+export function pesanTolakLintasPenyewa(pesan: string | null | undefined): string | null {
+  if (!pesan) return null
+  if (/row-level security|42501/i.test(pesan)) {
+    return 'Jadwal ini milik operator lain. Anda hanya bisa menjual tiket kapal perusahaan Anda sendiri. Kembali, pilih jadwal kapal Anda, lalu coba lagi.'
+  }
+  return null
+}
