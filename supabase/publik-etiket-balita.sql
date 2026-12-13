@@ -147,8 +147,10 @@ language sql stable security definer set search_path = public as $$
         select 1
         from kandidat d
         where d.kunci_grup = k.kunci_grup
-          and d.is_balita = false
-          and d.is_anak = false
+          -- is_balita boleh NULL pada baris lama (kolomnya nullable),
+          -- jadi NULL harus dibaca sebagai "bukan bayi", bukan "tidak cocok".
+          and coalesce(d.is_balita, false) = false
+          and coalesce(d.is_anak, false) = false
           and (
             exists (
               select 1 from public.pesanan_nik n
