@@ -95,6 +95,6 @@ Lalu buka Supabase → Advisors untuk project yang akan dipakai.
 | Hal | Risiko | Rencana |
 |---|---|---|
 | `xlsx@0.18.5` (prototype pollution + ReDoS) | Rendah — hanya dipakai **menulis** file di `/backup-data`, tidak mem-parsing file unggahan orang | Ganti ke `xlsx@0.20.3` (dari cdn.sheetjs.com) sekaligus `await import('xlsx')` agar halaman lebih ringan |
-| `publik_tiket_hp(p_hp)` bisa dipanggil `anon` | Sedang — nomor HP bisa ditebak sehingga tiket orang lain bisa dilihat | Pindah ke `/api/publik/tiket-hp` + rate limit + **wajib kode tiket** untuk membuka e-tiket lengkap |
+| `publik_tiket_hp(p_hp, p_nik4)` bisa dipanggil `anon` | Sedang — nomor HP bisa ditebak, tetapi tiket baru terbuka kalau 4 digit terakhir NIK **juga** cocok (10.000 kemungkinan per HP) | Pindah ke `/api/publik/tiket-hp` + rate limit + **wajib kode tiket** untuk membuka e-tiket lengkap |
 | `profiles.password_plain` (warisan) | Sedang — password teks biasa | Login sudah otomatis migrasi ke hash; hapus kolom setelah semua akun pernah login |
 | Rate limit di `lib/rateLimit.ts` disimpan di memori proses | Rendah — reset saat cold start / pindah instance | Cukup untuk anti-spam; kalau nanti ramai, pasang rate limit di Vercel Firewall / Cloudflare |

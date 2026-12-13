@@ -291,6 +291,13 @@ Migrasi yang tercatat di project demo (`supabase_migrations`):
 `security-tahap4-rls.sql` **tidak dijalankan** (di REAL juga belum), sesuai
 aturan "demo harus sama dengan real".
 
+Sejak 5 Des 2026 pembaruan SQL ke DEMO dicatat sebagai migrasi lewat MCP
+(namanya di `supabase_migrations`), bukan lewat tabel di atas. Yang terbaru:
+`cek_tiket_nik_grup` (`supabase/cek-tiket-nik-grup.sql`) — memperbaiki
+`/cek-tiket` setelah `pesanan.nik` tersamar: HP + 4 digit NIK diverifikasi ke
+tabel tertutup `pesanan_nik`, lalu **seluruh tiket satu grup** (dewasa, bayi,
+anak) dikembalikan.
+
 Data yang ada di demo (semuanya referensi, bukan operasional):
 
 | Tabel | Baris | Keterangan |

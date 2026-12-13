@@ -62,10 +62,14 @@ Setelah SQL itu dijalankan:
   (dulu `status='paid'` membuat semua tiket lunas semua tenant bisa diunduh).
 - `/pembayaran`, `/pembayaran/cash`, `/cek-tiket`, `/etiket` memakai RPC terbatas:
   `publik_pesanan_ids(uuid[])` (hanya ID yang diketahui, lunas atau < 15 menit)
-  dan `publik_tiket_hp(text)` (hanya tiket milik nomor HP yang dimasukkan,
-  tanpa NIK/HP di hasil). Jalankan `supabase/publik-etiket-balita.sql` setelah
-  tahap 3 agar hasilnya juga memuat `is_balita`, `induk_id`,
-  `grup_transaksi_id`, dan `kanal` (balita menempel ke tiket orang tuanya).
+  dan `publik_tiket_hp(p_hp text, p_nik4 text)` (hanya tiket milik nomor HP
+  yang dimasukkan **dan** setelah 4 digit terakhir NIK pemesan cocok dengan
+  NIK utuh di tabel tertutup `pesanan_nik`; tanpa NIK/HP di hasil). Jalankan
+  `supabase/publik-etiket-balita.sql` setelah tahap 3 agar hasilnya juga memuat
+  `is_balita`, `induk_id`, `grup_transaksi_id`, dan `kanal` (balita menempel ke
+  tiket orang tuanya), lalu `supabase/cek-tiket-nik-grup.sql` **setelah**
+  `supabase/nik-aman.sql` supaya HP + NIK tetap bisa membuka **seluruh tiket
+  satu grup** (dewasa + bayi + anak) walau `pesanan.nik` sudah tersamar.
 - `/api/publik/*` wajib header `x-lintasair-channel: web` + Origin/Referer domain
   resmi (opsional tambah domain lain lewat env `PUBLIK_ALLOWED_ORIGINS`, dipisah koma)
   dan dibatasi rate limit per IP. Ini **bukan** API key — memang dipakai browser pembeli.

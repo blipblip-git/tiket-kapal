@@ -19,7 +19,9 @@
 --   (dewasa + bayi + anak), sehingga pembeli tidak perlu mencari ulang.
 --
 -- AMAN dijalankan berulang. Jalankan di Supabase SQL Editor.
--- Setelah file ini, jalankan `notify pgrst` sudah termasuk di bagian akhir.
+-- WAJIB dijalankan SETELAH `supabase/nik-aman.sql` (membaca tabel
+-- public.pesanan_nik). Setelah file ini, `notify pgrst` sudah termasuk
+-- di bagian akhir.
 -- =====================================================================
 
 drop function if exists public.publik_tiket_hp(text, text);
