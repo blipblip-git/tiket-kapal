@@ -533,7 +533,7 @@ export default function DashboardLoketPage() {
                         <b>Rute:</b> {g.rute_asal} → {g.rute_tujuan} • <b>Jam:</b> {formatJam(g.jam_berangkat)} • <b>HP:</b> {g.nomor_hp} • <span className="text-gray-400">Dipesan {formatWaktu(g.waktu_pesan_terawal)}</span>
                       </div>
                       <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-gray-700">
-                        <input type="checkbox" checked={isAllSelected} onChange={() => toggleGrup(g)} className="w-4 h-4 text-blue-600 rounded" />
+                        <input name="pilih-semua" type="checkbox" checked={isAllSelected} onChange={() => toggleGrup(g)} className="w-4 h-4 text-blue-600 rounded" />
                         Centang Semua
                       </label>
                     </div>
@@ -542,7 +542,7 @@ export default function DashboardLoketPage() {
                         {g.pesanan.map((p, idx) => (
                           <tr key={p.id} className="border-b last:border-0 hover:bg-gray-50">
                             <td className="px-4 py-3 w-10 text-center">
-                              <input aria-label="Pilih pesanan ini" type="checkbox" checked={selectedPesanan.includes(p.id)} onChange={() => togglePesanan(p.id)} className="w-4 h-4 text-blue-600 rounded cursor-pointer" />
+                              <input name="pilih-pesanan" aria-label="Pilih pesanan ini" type="checkbox" checked={selectedPesanan.includes(p.id)} onChange={() => togglePesanan(p.id)} className="w-4 h-4 text-blue-600 rounded cursor-pointer" />
                             </td>
                             <td className="px-2 py-3 text-gray-500 text-xs w-8">{idx + 1}.</td>
                             <td className="px-2 py-3 font-bold text-gray-900">{p.nama_penumpang}</td>

@@ -394,7 +394,7 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
         <span className="text-[10px] text-gray-500">Hanya Nama &amp; NIK</span>
       </div>
 
-      <input aria-label="Pilih berkas gambar KTP"
+      <input name="pilih-berkas-gambar-ktp" aria-label="Pilih berkas gambar KTP"
         type="file"
         accept="image/*"
         onChange={handleFileChange}

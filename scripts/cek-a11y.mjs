@@ -1,6 +1,13 @@
 // Cek cepat aksesibilitas kolom form (penyebab peringatan Chrome DevTools →
-// tab "Issues"): (1) <label> tanpa htmlFor dan tanpa kolom di dalamnya,
-// (2) <input>/<select>/<textarea> tanpa id/name/aria-label.
+// tab "Issues"). Tiga pemeriksaan, meniru tiga issue Chrome:
+//   (1) FormLabelHasNeitherForNorNestedInput → <label> tanpa htmlFor dan tanpa
+//       kolom di dalamnya,
+//   (2) "kolom tanpa nama aksesibel" → <input>/<select>/<textarea> tanpa
+//       id/name/aria-label/label-pembungkus,
+//   (3) FormEmptyIdAndNameAttributesForInput → kolom tanpa `id` DAN tanpa
+//       `name`. PENTING: aria-label TIDAK menutup temuan ini (audit Autofill),
+//       sudah diuji langsung ke Chrome 159 lewat CDP domain `Audits` — input
+//       yang hanya punya aria-label tetap dilaporkan Chrome.
 //
 //   npm run uji:a11y
 //   node scripts/cek-a11y.mjs
@@ -72,6 +79,7 @@ function diKomentarBaris(teks, mulai) {
 
 const labelBuruk = new Map()
 const fieldBuruk = new Map()
+const autofillBuruk = new Map()
 
 for (const d of DIRS) {
   for (const path of berkasTsx(join(ROOT, d))) {
@@ -97,12 +105,26 @@ for (const d of DIRS) {
 
     for (const nama of ['input', 'select', 'textarea']) {
       for (const { mulai, tag } of tagIter(teks, nama)) {
-        if (/\bid=|\bname=|aria-label|\{\.\.\./.test(tag)) continue
+        const adaId = /\bid=/.test(tag)
+        const adaName = /\bname=/.test(tag)
+        const adaAria = /aria-label/.test(tag)
+        const sebar = /\{\.\.\./.test(tag)
+
+        // (3) audit Autofill Chrome: butuh id ATAU name, walau sudah ada aria-label.
+        if (!adaId && !adaName && !sebar && !diKomentarBaris(teks, mulai)) {
+          const jenis = tag.match(/type="([^"]+)"/)
+          if (!/type="hidden"/.test(tag)) {
+            if (!autofillBuruk.has(rel)) autofillBuruk.set(rel, [])
+            autofillBuruk.get(rel).push({ baris: baris(mulai), jenis: jenis ? jenis[1] : nama })
+          }
+        }
+
+        // (2) nama aksesibel (id/name/aria-label/label pembungkus)
+        if (adaId || adaName || adaAria || sebar) continue
         if (diDalamLabel(teks, mulai)) continue
         if (diKomentarBaris(teks, mulai)) continue
-        const jenis = tag.match(/type="([^"]+)"/)
         if (!fieldBuruk.has(rel)) fieldBuruk.set(rel, [])
-        fieldBuruk.get(rel).push({ baris: baris(mulai), jenis: jenis ? jenis[1] : nama })
+        fieldBuruk.get(rel).push({ baris: baris(mulai), jenis: nama })
       }
     }
   }

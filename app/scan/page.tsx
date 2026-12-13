@@ -647,7 +647,7 @@ function ScanContent() {
             }}
             className="flex gap-2"
           >
-            <input
+            <input name="kode-alat"
               ref={inputKodeRef}
               value={kodeAlat}
               onChange={(e) => ubahKodeAlat(e.target.value)}

@@ -398,7 +398,7 @@ export default function ManajemenAsistenPage() {
                       Edit asisten {idx + 1}. {p.nama}
                     </p>
                     <div className="grid grid-cols-2 gap-1.5">
-                      <input
+                      <input name="edit-nama"
                         type="text"
                         aria-label="Nama asisten"
                         value={editNama}
@@ -406,7 +406,7 @@ export default function ManajemenAsistenPage() {
                         placeholder="Nama"
                         className="col-span-2 border rounded px-2 py-1 text-[12px] text-gray-900"
                       />
-                      <input
+                      <input name="edit-hp"
                         type="tel"
                         aria-label="Nomor HP asisten"
                         value={editHp}
@@ -414,7 +414,7 @@ export default function ManajemenAsistenPage() {
                         placeholder="No HP"
                         className="border rounded px-2 py-1 text-[12px] text-gray-900"
                       />
-                      <input
+                      <input name="edit-pass"
                         type="text"
                         aria-label="Password baru (opsional)"
                         value={editPass}
@@ -488,11 +488,11 @@ export default function ManajemenAsistenPage() {
                       <tr key={p.id} className="bg-indigo-50">
                         <td className="px-4 py-2 text-center font-bold text-gray-500">{idx + 1}</td>
                         <td className="px-4 py-2">
-                          <input type="text" aria-label="Nama asisten" value={editNama} onChange={(e) => setEditNama(keJudul(e.target.value))} className="w-full border rounded px-2 py-1 text-gray-900" />
+                          <input name="edit-nama" type="text" aria-label="Nama asisten" value={editNama} onChange={(e) => setEditNama(keJudul(e.target.value))} className="w-full border rounded px-2 py-1 text-gray-900" />
                         </td>
                         <td className="px-4 py-2 space-y-1">
-                          <input type="tel" aria-label="Nomor HP asisten" value={editHp} onChange={(e) => setEditHp(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" />
-                          <input type="text" aria-label="Password baru (opsional)" value={editPass} onChange={(e) => setEditPass(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="Kosongkan jika tidak ganti password" />
+                          <input name="edit-hp" type="tel" aria-label="Nomor HP asisten" value={editHp} onChange={(e) => setEditHp(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" />
+                          <input name="edit-pass" type="text" aria-label="Password baru (opsional)" value={editPass} onChange={(e) => setEditPass(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="Kosongkan jika tidak ganti password" />
                         </td>
                         <td className="px-4 py-2 text-xs font-bold text-indigo-700">Hanya lihat</td>
                         <td className="px-4 py-2 text-center text-gray-400">—</td>

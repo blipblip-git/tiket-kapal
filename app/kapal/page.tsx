@@ -267,7 +267,7 @@ function KapalContent() {
                   <div className="space-y-2" role="group" aria-labelledby="kapal-abk-label">
                     {daftarAbk.map((namaAbkItem, idx) => (
                       <div key={idx} className="flex gap-2">
-                        <input
+                        <input name="nama-abk"
                           type="text"
                           aria-label={`Nama ABK ${idx + 1}`}
                           value={namaAbkItem}

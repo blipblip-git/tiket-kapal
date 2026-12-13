@@ -227,7 +227,7 @@ export default function LaporanSemuaKapalPage() {
           {mode === 'harian' ? (
             <label className="text-xs text-gray-300 flex items-center gap-2">
               Tanggal
-              <input
+              <input name="tanggal"
                 type="date"
                 value={tanggal}
                 onChange={(e) => setTanggal(e.target.value)}
@@ -237,7 +237,7 @@ export default function LaporanSemuaKapalPage() {
           ) : (
             <label className="text-xs text-gray-300 flex items-center gap-2">
               Bulan
-              <input
+              <input name="bulan"
                 type="month"
                 value={bulan}
                 onChange={(e) => setBulan(e.target.value)}
@@ -246,7 +246,7 @@ export default function LaporanSemuaKapalPage() {
             </label>
           )}
 
-          <input aria-label="Cari kapal atau penyewa"
+          <input name="cari" aria-label="Cari kapal atau penyewa"
             type="text"
             value={cari}
             onChange={(e) => setCari(e.target.value)}

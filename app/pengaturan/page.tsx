@@ -210,7 +210,7 @@ export default function PengaturanPage() {
             <div className="mb-6">
               <h3 className="text-lg font-bold text-gray-900 mb-3 border-b pb-2">Fitur Auto-Logout</h3>
               <label className="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" checked={autoLogoutAktif} onChange={(e) => setAutoLogoutAktif(e.target.checked)} className="w-5 h-5 text-blue-600 rounded" />
+                <input name="auto-logout" type="checkbox" checked={autoLogoutAktif} onChange={(e) => setAutoLogoutAktif(e.target.checked)} className="w-5 h-5 text-blue-600 rounded" />
                 <span className="text-sm text-gray-800 font-medium">Aktifkan pembatasan jam operasional &amp; auto-logout untuk semua petugas lapangan</span>
               </label>
               <p className="text-xs text-gray-500 mt-2 ml-8">Kalau dimatikan, petugas bisa login di luar jam kerja. Admin Utama tidak akan terkena auto-logout.</p>

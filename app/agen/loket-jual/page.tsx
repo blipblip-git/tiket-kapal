@@ -986,7 +986,7 @@ function LoketJualAgenContent() {
                         </p>
                         {p.balita.map((namaBalita, bIdx) => (
                           <div key={bIdx} className="flex items-center gap-2">
-                            <input
+                            <input name="nama-bayi"
                               aria-label={`Nama bayi ${bIdx + 1}`}
                               type="text"
                               className="block w-full px-3 py-2 border border-orange-300 rounded-md shadow-sm text-gray-900 focus:ring-orange-500 focus:border-orange-500 text-sm"
@@ -1028,7 +1028,7 @@ function LoketJualAgenContent() {
                           return (
                             <div key={aIdx} className="space-y-1">
                               <div className="flex items-center gap-2">
-                                <input
+                                <input name="nama-anak"
                                   aria-label={`Nama anak ${aIdx + 1}`}
                                   type="text"
                                   className="block w-full px-3 py-2 border border-aqua rounded-md shadow-sm text-gray-900 focus:ring-aqua-tua focus:border-aqua-tua text-sm"

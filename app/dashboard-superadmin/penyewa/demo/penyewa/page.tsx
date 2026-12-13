@@ -375,7 +375,7 @@ export default function DaftarPenyewaDemoPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
                 <span className="text-xs font-bold text-gray-300">Nama Pemilik *</span>
-                <input
+                <input name="nama"
                   type="text"
                   value={form.nama}
                   onChange={(e) => setForm({ ...form, nama: keJudul(e.target.value) })}
@@ -386,7 +386,7 @@ export default function DaftarPenyewaDemoPage() {
               </label>
               <label className="block">
                 <span className="text-xs font-bold text-gray-300">Nama Perusahaan</span>
-                <input
+                <input name="nama-perusahaan"
                   type="text"
                   value={form.nama_perusahaan}
                   onChange={(e) => setForm({ ...form, nama_perusahaan: keJudul(e.target.value) })}
@@ -396,7 +396,7 @@ export default function DaftarPenyewaDemoPage() {
               </label>
               <label className="block">
                 <span className="text-xs font-bold text-gray-300">Email Login *</span>
-                <input
+                <input name="email"
                   type="email"
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -408,7 +408,7 @@ export default function DaftarPenyewaDemoPage() {
               </label>
               <label className="block">
                 <span className="text-xs font-bold text-gray-300">Nomor HP / WA</span>
-                <input
+                <input name="nomor-hp"
                   type="tel"
                   value={form.nomor_hp}
                   onChange={(e) => setForm({ ...form, nomor_hp: e.target.value })}
@@ -418,7 +418,7 @@ export default function DaftarPenyewaDemoPage() {
               </label>
               <label className="block">
                 <span className="text-xs font-bold text-gray-300">Fee Online (Rp / tiket dewasa)</span>
-                <input
+                <input name="fee-online"
                   type="number"
                   min={0}
                   step={500}
@@ -433,7 +433,7 @@ export default function DaftarPenyewaDemoPage() {
               </label>
               <label className="block">
                 <span className="text-xs font-bold text-gray-300">Fee Offline (Rp / tiket dewasa)</span>
-                <input
+                <input name="fee-offline"
                   type="number"
                   min={0}
                   step={500}
@@ -448,7 +448,7 @@ export default function DaftarPenyewaDemoPage() {
               </label>
               <label className="block sm:col-span-2">
                 <span className="text-xs font-bold text-gray-300">Password Demo *</span>
-                <input
+                <input name="password"
                   type="text"
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
@@ -619,7 +619,7 @@ export default function DaftarPenyewaDemoPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="text-xs font-bold text-gray-300">Nama Pemilik *</span>
-                  <input
+                  <input name="nama"
                     type="text"
                     required
                     value={editForm.nama}
@@ -629,7 +629,7 @@ export default function DaftarPenyewaDemoPage() {
                 </label>
                 <label className="block">
                   <span className="text-xs font-bold text-gray-300">Nama Perusahaan</span>
-                  <input
+                  <input name="nama-perusahaan"
                     type="text"
                     value={editForm.nama_perusahaan}
                     onChange={(e) => setEditForm({ ...editForm, nama_perusahaan: keJudul(e.target.value) })}
@@ -638,7 +638,7 @@ export default function DaftarPenyewaDemoPage() {
                 </label>
                 <label className="block">
                   <span className="text-xs font-bold text-gray-300">Email Login *</span>
-                  <input
+                  <input name="email"
                     type="email"
                     required
                     value={editForm.email}
@@ -649,7 +649,7 @@ export default function DaftarPenyewaDemoPage() {
                 </label>
                 <label className="block">
                   <span className="text-xs font-bold text-gray-300">Nomor HP / WA</span>
-                  <input
+                  <input name="nomor-hp"
                     type="tel"
                     value={editForm.nomor_hp}
                     onChange={(e) => setEditForm({ ...editForm, nomor_hp: e.target.value })}
@@ -659,7 +659,7 @@ export default function DaftarPenyewaDemoPage() {
                 </label>
                 <label className="block">
                   <span className="text-xs font-bold text-gray-300">Fee Online (Rp / tiket dewasa)</span>
-                  <input
+                  <input name="fee-online"
                     type="number"
                     min={0}
                     step={500}
@@ -674,7 +674,7 @@ export default function DaftarPenyewaDemoPage() {
                 </label>
                 <label className="block">
                   <span className="text-xs font-bold text-gray-300">Fee Offline (Rp / tiket dewasa)</span>
-                  <input
+                  <input name="fee-offline"
                     type="number"
                     min={0}
                     step={500}
@@ -689,7 +689,7 @@ export default function DaftarPenyewaDemoPage() {
                 </label>
                 <label className="block">
                   <span className="text-xs font-bold text-gray-300">Password Baru (opsional)</span>
-                  <input
+                  <input name="password"
                     type="text"
                     value={editForm.password}
                     onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
@@ -701,7 +701,7 @@ export default function DaftarPenyewaDemoPage() {
                 </label>
                 <label className="block">
                   <span className="text-xs font-bold text-gray-300">Status Akun</span>
-                  <select
+                  <select name="aktif"
                     value={editForm.aktif ? 'aktif' : 'nonaktif'}
                     onChange={(e) => setEditForm({ ...editForm, aktif: e.target.value === 'aktif' })}
                     className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"

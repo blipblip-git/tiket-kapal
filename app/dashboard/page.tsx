@@ -331,7 +331,7 @@ function DashboardAdminContent() {
               </button>
 
               <div className="relative h-7 w-8 md:h-8 md:w-9">
-                <input
+                <input name="tanggal"
                   ref={inputTanggalRef}
                   type="date"
                   value={tanggal}

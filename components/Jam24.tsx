@@ -36,7 +36,7 @@ export default function Jam24({ value, onChange, required, disabled, ariaLabel }
 
   return (
     <div className="flex items-center gap-1">
-      <select
+      <select name="jam"
         value={jam}
         onChange={(e) => ubahJam(e.target.value)}
         required={required}
@@ -54,7 +54,7 @@ export default function Jam24({ value, onChange, required, disabled, ariaLabel }
 
       <span className="font-bold text-gray-700">:</span>
 
-      <select
+      <select name="menit"
         value={menit}
         onChange={(e) => ubahMenit(e.target.value)}
         disabled={disabled || !jam}

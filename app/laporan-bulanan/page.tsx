@@ -362,7 +362,7 @@ function LaporanBulananContent() {
               <option key={nama} value={idx + 1}>{nama}</option>
             ))}
           </select>
-          <select aria-label="Pilih tahun" value={tahunAktif} onChange={(e) => handleGantiBulan(nomorBulanAktif, Number(e.target.value))} className="border rounded px-2 py-1 text-[10px] md:text-sm text-gray-900 bg-white">
+          <select name="tahun-aktif" aria-label="Pilih tahun" value={tahunAktif} onChange={(e) => handleGantiBulan(nomorBulanAktif, Number(e.target.value))} className="border rounded px-2 py-1 text-[10px] md:text-sm text-gray-900 bg-white">
             {daftarTahun.map((tahun) => (
               <option key={tahun} value={tahun}>{tahun}</option>
             ))}

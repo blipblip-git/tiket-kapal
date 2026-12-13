@@ -280,7 +280,7 @@ export default function WadahKapalPage() {
         <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 mb-4 flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1">
             <span className="text-[11px] uppercase text-gray-400">Dari</span>
-            <input
+            <input name="dari"
               type="date"
               value={dari}
               onChange={(e) => setDari(e.target.value)}
@@ -289,7 +289,7 @@ export default function WadahKapalPage() {
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-[11px] uppercase text-gray-400">Sampai</span>
-            <input
+            <input name="sampai"
               type="date"
               value={sampai}
               onChange={(e) => setSampai(e.target.value)}

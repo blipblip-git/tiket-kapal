@@ -330,7 +330,7 @@ export default function TransferPemilikPage() {
         <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 mb-4 flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1">
             <span className="text-[11px] uppercase text-gray-400">Periode dari</span>
-            <input
+            <input name="dari"
               type="date"
               value={dari}
               onChange={(e) => setDari(e.target.value)}
@@ -339,7 +339,7 @@ export default function TransferPemilikPage() {
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-[11px] uppercase text-gray-400">Sampai</span>
-            <input
+            <input name="sampai"
               type="date"
               value={sampai}
               onChange={(e) => setSampai(e.target.value)}
@@ -597,7 +597,7 @@ export default function TransferPemilikPage() {
             <div className="p-4 space-y-3">
               <label className="block">
                 <span className="text-[11px] uppercase text-gray-400">Status</span>
-                <select
+                <select name="status"
                   value={formStatus}
                   onChange={(e) => setFormStatus(e.target.value)}
                   className="mt-1 w-full bg-gray-900 border border-gray-600 text-white rounded px-2 py-1.5 text-sm"
@@ -611,7 +611,7 @@ export default function TransferPemilikPage() {
 
               <label className="block">
                 <span className="text-[11px] uppercase text-gray-400">Bukti transfer (URL)</span>
-                <input
+                <input name="bukti"
                   type="url"
                   value={formBukti}
                   onChange={(e) => setFormBukti(e.target.value)}
@@ -622,7 +622,7 @@ export default function TransferPemilikPage() {
 
               <label className="block">
                 <span className="text-[11px] uppercase text-gray-400">Nomor referensi bank</span>
-                <input
+                <input name="referensi"
                   type="text"
                   value={formRef}
                   onChange={(e) => setFormRef(e.target.value)}
@@ -633,7 +633,7 @@ export default function TransferPemilikPage() {
 
               <label className="block">
                 <span className="text-[11px] uppercase text-gray-400">Catatan</span>
-                <textarea
+                <textarea name="catatan"
                   value={formCatatan}
                   onChange={(e) => setFormCatatan(e.target.value)}
                   rows={2}

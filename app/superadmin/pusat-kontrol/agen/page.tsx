@@ -126,7 +126,7 @@ export default function EditTeksAgenPage() {
           <div className="flex justify-between items-start">
             <div className="flex-1">
               {isEditMode ? (
-                <input 
+                <input name="judul-dashboard" 
                   type="text"
                   value={teks.judul_dashboard}
                   onChange={(e) => setTeks({...teks, judul_dashboard: e.target.value})}
@@ -150,7 +150,7 @@ export default function EditTeksAgenPage() {
           <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex items-center gap-4">
             <div className="text-3xl bg-green-50 w-14 h-14 flex items-center justify-center rounded-lg">💵</div>
             {isEditMode ? (
-              <input 
+              <input name="menu-jual" 
                 type="text"
                 value={teks.menu_jual}
                 onChange={(e) => setTeks({...teks, menu_jual: e.target.value})}
@@ -171,7 +171,7 @@ export default function EditTeksAgenPage() {
           <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex items-center gap-4">
             <div className="text-3xl bg-purple-50 w-14 h-14 flex items-center justify-center rounded-lg">📊</div>
             {isEditMode ? (
-              <input 
+              <input name="menu-laporan" 
                 type="text"
                 value={teks.menu_laporan}
                 onChange={(e) => setTeks({...teks, menu_laporan: e.target.value})}
@@ -192,7 +192,7 @@ export default function EditTeksAgenPage() {
           <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex items-center gap-4">
             <div className="text-3xl bg-orange-50 w-14 h-14 flex items-center justify-center rounded-lg">🖨️</div>
             {isEditMode ? (
-              <input 
+              <input name="menu-cetak" 
                 type="text"
                 value={teks.menu_cetak}
                 onChange={(e) => setTeks({...teks, menu_cetak: e.target.value})}

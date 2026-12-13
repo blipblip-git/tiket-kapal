@@ -317,14 +317,14 @@ export default function AdminPetugasKolektorPage() {
                       Edit kolektor {idx + 1}. {p.nama}
                     </p>
                     <div className="grid grid-cols-2 gap-1.5">
-                      <input aria-label="Nama petugas"
+                      <input name="edit-nama" aria-label="Nama petugas"
                         type="text"
                         value={editNama}
                         onChange={(e) => setEditNama(e.target.value)}
                         placeholder="Nama"
                         className="col-span-2 border rounded px-2 py-1 text-[12px] text-gray-900"
                       />
-                      <select aria-label="Lokasi tugas"
+                      <select name="edit-lokasi" aria-label="Lokasi tugas"
                         value={editLokasi}
                         onChange={(e) => setEditLokasi(e.target.value)}
                         className="border rounded px-1 py-1 text-[12px] text-gray-900"
@@ -333,14 +333,14 @@ export default function AdminPetugasKolektorPage() {
                           <option key={lok} value={lok}>{lok}</option>
                         ))}
                       </select>
-                      <input aria-label="Nomor HP"
+                      <input name="edit-hp" aria-label="Nomor HP"
                         type="tel"
                         value={editHp}
                         onChange={(e) => setEditHp(e.target.value)}
                         placeholder="No HP"
                         className="border rounded px-2 py-1 text-[12px] text-gray-900"
                       />
-                      <input aria-label="Password baru (opsional)"
+                      <input name="edit-pass" aria-label="Password baru (opsional)"
                         type="text"
                         value={editPass}
                         onChange={(e) => setEditPass(e.target.value)}
@@ -409,15 +409,15 @@ export default function AdminPetugasKolektorPage() {
                       return (
                         <tr key={p.id} className="bg-yellow-50 border-t border-yellow-200">
                           <td className="px-4 py-2 text-center font-bold">{idx + 1}</td>
-                          <td className="px-4 py-2"><input aria-label="Nama petugas" type="text" value={editNama} onChange={(e) => setEditNama(e.target.value)} className="border rounded px-2 py-1 w-full text-gray-900" /></td>
+                          <td className="px-4 py-2"><input name="edit-nama" aria-label="Nama petugas" type="text" value={editNama} onChange={(e) => setEditNama(e.target.value)} className="border rounded px-2 py-1 w-full text-gray-900" /></td>
                           <td className="px-4 py-2">
-                            <select aria-label="Lokasi tugas" value={editLokasi} onChange={(e) => setEditLokasi(e.target.value)} className="border rounded px-2 py-1 text-gray-900 w-full">
+                            <select name="edit-lokasi" aria-label="Lokasi tugas" value={editLokasi} onChange={(e) => setEditLokasi(e.target.value)} className="border rounded px-2 py-1 text-gray-900 w-full">
                               {pilihanLokasi(lokasiList, editLokasi).map((lok) => <option key={lok} value={lok}>{lok}</option>)}
                             </select>
                           </td>
                           <td className="px-4 py-2 space-y-1">
-                            <input aria-label="Nomor HP" type="tel" value={editHp} onChange={(e) => setEditHp(e.target.value)} className="border rounded px-2 py-1 w-full text-gray-900" />
-                            <input aria-label="Password baru (opsional)" type="text" value={editPass} onChange={(e) => setEditPass(e.target.value)} className="border rounded px-2 py-1 w-full text-gray-900" placeholder="Kosongkan jika tidak ganti password" />
+                            <input name="edit-hp" aria-label="Nomor HP" type="tel" value={editHp} onChange={(e) => setEditHp(e.target.value)} className="border rounded px-2 py-1 w-full text-gray-900" />
+                            <input name="edit-pass" aria-label="Password baru (opsional)" type="text" value={editPass} onChange={(e) => setEditPass(e.target.value)} className="border rounded px-2 py-1 w-full text-gray-900" placeholder="Kosongkan jika tidak ganti password" />
                           </td>
                           <td className="px-4 py-2 text-center text-gray-400">—</td>
                           <td className="px-4 py-2 text-center space-x-1 whitespace-nowrap">

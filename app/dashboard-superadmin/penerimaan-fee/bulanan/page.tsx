@@ -122,7 +122,7 @@ function FeePlatformBulananContent() {
               <option key={nama} value={idx + 1}>{nama}</option>
             ))}
           </select>
-          <select aria-label="Pilih tahun" value={tahunAktif} onChange={(e) => gantiBulan(nomorBulanAktif, Number(e.target.value))} className="border border-gray-600 bg-gray-900 text-white rounded px-2 py-1 text-sm">
+          <select name="tahun-aktif" aria-label="Pilih tahun" value={tahunAktif} onChange={(e) => gantiBulan(nomorBulanAktif, Number(e.target.value))} className="border border-gray-600 bg-gray-900 text-white rounded px-2 py-1 text-sm">
             {daftarTahun.map((tahun) => (
               <option key={tahun} value={tahun}>{tahun}</option>
             ))}

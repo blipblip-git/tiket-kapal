@@ -231,7 +231,7 @@ function PenerimaanFeeContent() {
 
                     <label className="text-[11px] text-gray-400">
                       Offline
-                      <input
+                      <input name="offline"
                         type="number"
                         min={0}
                         step={500}
@@ -243,7 +243,7 @@ function PenerimaanFeeContent() {
 
                     <label className="text-[11px] text-gray-400">
                       Online
-                      <input
+                      <input name="online"
                         type="number"
                         min={0}
                         step={500}
