@@ -119,11 +119,11 @@ async function cariProfil(
   return { profiles: [], adaKolomHash: false, error: errorTerakhir }
 }
 
-// Kandidat login syahbandar: SEMUA akun ber-role syahbandar (aktif maupun
-// tidak, supaya akun nonaktif tetap dapat pesan yang jelas). Login syahbandar
-// tidak membawa nomor HP/email, jadi password-lah yang menyaring akun. Kalau
-// beberapa akun memakai password yang sama, klien mengirim `akunId` hasil
-// pemilihan nama oleh pengguna.
+// Kandidat login syahbandar tanpa nomor HP (jalur kompatibilitas): SEMUA akun
+// ber-role syahbandar (aktif maupun tidak, supaya akun nonaktif tetap dapat
+// pesan yang jelas). Password-lah yang menyaring akun. Kalau beberapa akun
+// memakai password yang sama, klien mengirim `akunId` hasil pemilihan nama.
+// Jalur utama sekarang memakai No. HP (cariKandidatSyahbandarHp di bawah).
 async function cariKandidatSyahbandar(
   admin: SupabaseClient
 ): Promise<{ profiles: ProfilLogin[]; adaKolomHash: boolean; error: string | null }> {
