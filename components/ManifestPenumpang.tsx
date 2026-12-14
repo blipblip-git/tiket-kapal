@@ -258,6 +258,7 @@ export function BlokCetakManifest({
   jumlahHalaman,
   mulaiNo,
   tampilkanNik = false,
+  ttd = null,
 }: {
   kepala: KepalaManifest
   halaman: BarisManifest[]
@@ -277,6 +278,13 @@ export function BlokCetakManifest({
    * pemilik. Yang dicetak selalu versi tersamar dari database, bukan NIK utuh.
    */
   tampilkanNik?: boolean
+  /**
+   * Tanda tangan digital petugas Syahbandar (PNG data URL dari
+   * components/TandaTanganPad.tsx). Dicetak di atas garis
+   * "Diperiksa / Diketahui Oleh" halaman terakhir; kosong = garis kosong
+   * seperti sebelumnya.
+   */
+  ttd?: { gambar: string; nama?: string | null; jabatan?: string | null } | null
 }) {
   const jumlahKolom = tampilkanNik ? 7 : 6
   const barisTerakhir = nomorHalaman === jumlahHalaman
@@ -285,6 +293,10 @@ export function BlokCetakManifest({
   const daerah = String(kepala.daerah || '').trim() || kepala.pelabuhan_asal || '-'
   const namaKapten = String(kepala.nama_kapten || '').trim()
   const kaptenTampil = namaKapten && namaKapten !== '-' ? namaKapten : '................................'
+  // Tanda tangan digital (bila petugas sudah menandatangani manifest ini).
+  const gambarTtd = String(ttd?.gambar || '').trim()
+  const namaTtd = String(ttd?.nama || '').trim()
+  const jabatanTtd = String(ttd?.jabatan || '').trim() || JABATAN_TTD
 
   return (
     <>
@@ -424,9 +436,33 @@ export function BlokCetakManifest({
             </div>
           </div>
           <div style={{ paddingTop: '34px' }}>
-            <div style={{ display: 'inline-block' }}>
+            <div style={{ display: 'inline-block', position: 'relative' }}>
+              {/* Tanda tangan digital (bila ada) menempel di atas garis. */}
+              {gambarTtd && (
+                <img
+                  src={gambarTtd}
+                  alt=""
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    // Tepat di atas garis; tingginya ≤ ruang 34 px di atas garis
+                    // supaya tidak menimpa teks "Diperiksa / Diketahui Oleh".
+                    bottom: '100%',
+                    height: '32px',
+                    width: 'auto',
+                    objectFit: 'contain',
+                  }}
+                />
+              )}
               <div style={{ borderTop: '1px solid #111827' }} />
-              <div style={{ paddingTop: '2px', whiteSpace: 'nowrap' }}>{JABATAN_TTD}</div>
+              {namaTtd ? (
+                <>
+                  <div style={{ paddingTop: '2px', whiteSpace: 'nowrap' }}>{namaTtd}</div>
+                  <div style={{ paddingTop: '1px', whiteSpace: 'nowrap', fontSize: '10px' }}>{jabatanTtd}</div>
+                </>
+              ) : (
+                <div style={{ paddingTop: '2px', whiteSpace: 'nowrap' }}>{jabatanTtd}</div>
+              )}
             </div>
           </div>
         </div>

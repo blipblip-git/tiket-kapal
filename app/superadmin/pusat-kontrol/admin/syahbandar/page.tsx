@@ -16,7 +16,7 @@ import { useRouter } from 'next/navigation'
 import { supabase, type Profile } from '@/lib/supabase'
 import { fieldPasswordBaru } from '@/lib/password'
 import { validasiNomorHpUnik, pesanGagalSimpanAkun } from '@/lib/validasiAkun'
-import { normalisasiNomorHp } from '@/lib/nomorHp'
+import { normalisasiNomorHp, nomorHpValid } from '@/lib/nomorHp'
 import { pilihanLokasi, useLokasiOperasional } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
@@ -158,15 +158,20 @@ export default function AdminSyahbandarPage() {
   async function handleTambah(e: React.FormEvent) {
     e.preventDefault()
     setPesan(null)
-    // Nomor HP opsional: login Syahbandar hanya memakai password, nomor HP
-    // cuma dipakai untuk tombol WA/kontak.
+    // Nomor HP = identitas login petugas (dipakai di tab Syahbandar /login
+    // bersama password), jadi wajib diisi saat membuat akun.
     if (!inputDaerah.trim()) {
       setPesan({ tipe: 'err', teks: 'Daerah/pos wajib dipilih. Satu akun hanya membuka manifest daerah itu.' })
       return
     }
 
     if (!inputNama.trim() || !inputUnit.trim() || !inputPass) {
-      setPesan({ tipe: 'err', teks: 'Nama, instansi, dan password wajib diisi. Nomor HP boleh dikosongkan.' })
+      setPesan({ tipe: 'err', teks: 'Nama, instansi, dan password wajib diisi.' })
+      return
+    }
+
+    if (!nomorHpValid(inputHp)) {
+      setPesan({ tipe: 'err', teks: 'Nomor HP petugas wajib diisi dengan benar (contoh 0810xxxxxxxx). Nomor ini dipakai untuk login.' })
       return
     }
 
@@ -177,19 +182,17 @@ export default function AdminSyahbandarPage() {
 
     setModalLoading(true)
 
-    if (inputHp.trim()) {
-      const cekNomor = await validasiNomorHpUnik(inputHp)
-      if (!cekNomor.ok) {
-        setModalLoading(false)
-        setPesan({ tipe: 'err', teks: cekNomor.pesan })
-        return
-      }
+    const cekNomor = await validasiNomorHpUnik(inputHp)
+    if (!cekNomor.ok) {
+      setModalLoading(false)
+      setPesan({ tipe: 'err', teks: cekNomor.pesan })
+      return
     }
 
     const { error } = await supabase.from('profiles').insert({
       id: crypto.randomUUID(),
       email: null,
-      nomor_hp: inputHp.trim() ? normalisasiNomorHp(inputHp) : null,
+      nomor_hp: normalisasiNomorHp(inputHp),
       nama: inputNama.trim(),
       role: 'syahbandar',
       // Daerah tugas = kunci tampilan manifest di /syahbandar.
@@ -206,9 +209,9 @@ export default function AdminSyahbandarPage() {
       return
     }
 
-    // Akun lain di daerah yang sama boleh, tetapi password WAJIB berbeda:
-    // login Syahbandar hanya memakai password, jadi password kembar membuat
-    // sistem harus menanyakan "pilih nama Anda".
+    // Akun lain di daerah yang sama boleh. Login sekarang memakai No. HP +
+    // password, jadi nomor HP tiap akun harus berbeda (dijaga
+    // validasiNomorHpUnik); password boleh sama.
     const seDaerah = akun.filter(
       (a) => (a.lokasi || '').trim().toLowerCase() === inputDaerah.trim().toLowerCase() && a.aktif
     )
@@ -217,8 +220,9 @@ export default function AdminSyahbandarPage() {
       tipe: 'ok',
       teks:
         `Akun syahbandar ${inputNama} (${inputDaerah.trim()}) berhasil dibuat.` +
+        ` Login petugas: No. HP ${normalisasiNomorHp(inputHp)} + password.` +
         (seDaerah.length > 0
-          ? ` Catatan: sudah ada akun aktif di daerah ini (${seDaerah.map((a) => a.nama).join(', ')}). Pastikan password tiap akun berbeda supaya login tidak ambigu.`
+          ? ` Catatan: sudah ada akun aktif di daerah ini (${seDaerah.map((a) => a.nama).join(', ')}).`
           : '')
     })
     setModalTambah(false)
@@ -243,19 +247,22 @@ export default function AdminSyahbandarPage() {
     }
 
     if (!editNama.trim() || !editUnit.trim()) {
-      setPesan({ tipe: 'err', teks: 'Nama dan instansi wajib diisi. Nomor HP boleh dikosongkan.' })
+      setPesan({ tipe: 'err', teks: 'Nama dan instansi wajib diisi.' })
+      return
+    }
+
+    if (!nomorHpValid(editHp)) {
+      setPesan({ tipe: 'err', teks: 'Nomor HP petugas wajib diisi dengan benar (contoh 0810xxxxxxxx). Nomor ini dipakai untuk login.' })
       return
     }
 
     setEditLoading(true)
 
-    if (editHp.trim()) {
-      const cekNomor = await validasiNomorHpUnik(editHp, id)
-      if (!cekNomor.ok) {
-        setEditLoading(false)
-        setPesan({ tipe: 'err', teks: cekNomor.pesan })
-        return
-      }
+    const cekNomor = await validasiNomorHpUnik(editHp, id)
+    if (!cekNomor.ok) {
+      setEditLoading(false)
+      setPesan({ tipe: 'err', teks: cekNomor.pesan })
+      return
     }
 
     if (editPass) {
@@ -268,7 +275,7 @@ export default function AdminSyahbandarPage() {
 
     const updateData: Record<string, unknown> = {
       nama: editNama.trim(),
-      nomor_hp: editHp.trim() ? normalisasiNomorHp(editHp) : null,
+      nomor_hp: normalisasiNomorHp(editHp),
       unit: editUnit.trim(),
       email: null,
       lokasi: editDaerah.trim(),
@@ -302,7 +309,7 @@ export default function AdminSyahbandarPage() {
     if (!p.nomor_hp) {
       setPesan({
         tipe: 'err',
-        teks: `Akun ${p.nama} belum punya nomor HP. Isi lewat Edit kalau perlu kirim info login lewat WA.`
+        teks: `Akun ${p.nama} belum punya nomor HP, jadi petugas belum bisa login. Isi lewat Edit dulu.`
       })
       return
     }
@@ -311,7 +318,7 @@ export default function AdminSyahbandarPage() {
     if (noHpMurni.startsWith('0')) noHpMurni = '62' + noHpMurni.slice(1)
 
     // Password TIDAK pernah dikirim lewat chat. Sampaikan langsung/lisan.
-    const isi = `Halo ${p.nama}, ini pesan dari Admin.\n\nAkun Syahbandar Anda sudah siap.\nBuka: ${URL_LOGIN}\nDaerah: ${p.lokasi || '-'}\nInstansi: ${p.unit || '-'}\n\nCukup masukkan PASSWORD akun Syahbandar Anda (tanpa nomor HP/email). Password TIDAK dikirim lewat chat demi keamanan — minta Admin mereset bila lupa.`
+    const isi = `Halo ${p.nama}, ini pesan dari Admin.\n\nAkun Syahbandar Anda sudah siap.\nBuka: ${URL_LOGIN}\nDaerah: ${p.lokasi || '-'}\nInstansi: ${p.unit || '-'}\n\nMasuk dengan No. HP petugas: ${p.nomor_hp || '(belum diisi — minta Admin)'} lalu isi password akun Syahbandar Anda. Password TIDAK dikirim lewat chat demi keamanan — minta Admin mereset bila lupa.`
     window.open(`https://wa.me/${noHpMurni}?text=${encodeURIComponent(isi)}`, '_blank')
   }
 
@@ -331,7 +338,7 @@ export default function AdminSyahbandarPage() {
               </span>
             </h1>
             <p className="text-sm text-gray-500 mt-1">
-              Satu akun = satu daerah/pos (Syahbandar Tarakan, Syahbandar Tanjung Selor, Syahbandar Nunukan, …). Akun hanya bisa membuka manifest daerahnya sendiri. Login lewat halaman Login (tab Syahbandar) hanya dengan password — tanpa nomor HP/email.
+              Satu akun = satu petugas/daerah (No. HP petugas + password). Akun hanya bisa membuka manifest daerahnya sendiri. Login lewat halaman Login (tab Syahbandar) dengan nomor HP yang didaftarkan di sini + password.
             </p>
           </div>
           <div className="flex gap-2 w-full md:w-auto">
@@ -392,7 +399,7 @@ export default function AdminSyahbandarPage() {
                           <input name="edit-unit" aria-label="Instansi / unit" type="text" value={editUnit} onChange={(e) => setEditUnit(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="KSOP Tarakan" />
                         </td>
                         <td className="px-4 py-2 space-y-1">
-                          <input name="edit-hp" aria-label="Nomor HP (opsional)" type="tel" value={editHp} onChange={(e) => setEditHp(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="No HP opsional" />
+                          <input name="edit-hp" aria-label="Nomor HP petugas (dipakai login)" type="tel" value={editHp} onChange={(e) => setEditHp(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="0810xxxxxxxx (wajib)" />
                           <input name="edit-pass" aria-label="Password baru (opsional)" type="text" value={editPass} onChange={(e) => setEditPass(e.target.value)} className="w-full border rounded px-2 py-1 text-gray-900" placeholder="Kosongkan jika tidak reset password" />
                         </td>
                         <td className="px-4 py-2 text-center text-gray-400">—</td>
@@ -500,16 +507,16 @@ export default function AdminSyahbandarPage() {
               <label htmlFor="input-nama" className="block text-sm font-medium text-gray-700 mb-1">Nama Akun</label>
               <input id="input-nama" type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="Syahbandar Tarakan" required />
 
-              <label htmlFor="input-hp" className="block text-sm font-medium text-gray-700 mb-1">Nomor HP (opsional)</label>
-              <input id="input-hp" type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-1 text-gray-900" placeholder="0823... (boleh dikosongkan)" />
-              <p className="text-[11px] text-gray-500 mb-3">Hanya untuk tombol WA/kontak — login Syahbandar tetap memakai password.</p>
+              <label htmlFor="input-hp" className="block text-sm font-medium text-gray-700 mb-1">No. HP Petugas (dipakai untuk login)</label>
+              <input id="input-hp" type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-1 text-gray-900" placeholder="0810xxxxxxxx" required />
+              <p className="text-[11px] text-gray-500 mb-3">Nomor ini menjadi identitas login petugas di tab Syahbandar (bersama password). Harus unik — 1 nomor HP untuk 1 akun.</p>
 
               <label htmlFor="input-unit" className="block text-sm font-medium text-gray-700 mb-1">Instansi</label>
               <input id="input-unit" type="text" value={inputUnit} onChange={(e) => setInputUnit(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="Contoh: KSOP Tarakan" required />
 
               <label htmlFor="input-pass" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
               <input id="input-pass" type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border rounded px-3 py-2 mb-1 text-gray-900" required />
-              <p className="text-[11px] text-gray-500 mb-4">Login Syahbandar hanya memakai password. Minimal 8 karakter — kalau dua akun memakai password sama, saat login akan diminta memilih nama. Catat dan serahkan langsung ke petugas syahbandar.</p>
+              <p className="text-[11px] text-gray-500 mb-4">Password akun Syahbandar (minimal 8 karakter). Login petugas: No. HP di atas + password ini. Catat dan serahkan langsung ke petugas syahbandar — password tidak dikirim lewat chat.</p>
 
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setModalTambah(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded">Batal</button>

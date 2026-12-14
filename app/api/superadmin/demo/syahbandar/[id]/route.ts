@@ -89,28 +89,26 @@ export async function PATCH(request: Request, konteks: KonteksRute) {
     let nomorHpBersih: string | null = target.nomor_hp
     if (nomor_hp !== undefined) {
       const teksHp = String(nomor_hp || '').trim()
-      if (!teksHp) {
-        nomorHpBersih = null
-      } else {
-        if (!nomorHpValid(teksHp)) {
-          return NextResponse.json({
-            error: 'Nomor HP tidak valid. Gunakan format 08xxxxxxxxxx.'
-          }, { status: 400 })
-        }
-        nomorHpBersih = normalisasiNomorHp(teksHp)
+      // Nomor HP tidak boleh dikosongkan: sejak login Syahbandar memakai
+      // No. HP + password, akun tanpa nomor HP tidak bisa dipakai petugas.
+      if (!nomorHpValid(teksHp)) {
+        return NextResponse.json({
+          error: 'Nomor HP petugas wajib diisi dengan benar (contoh 0810xxxxxxxx) — dipakai untuk login.'
+        }, { status: 400 })
+      }
+      nomorHpBersih = normalisasiNomorHp(teksHp)
 
-        const { data: pemakai } = await demo
-          .from('profiles')
-          .select('id, nama')
-          .eq('nomor_hp', nomorHpBersih)
-          .neq('id', id)
-          .maybeSingle()
+      const { data: pemakai } = await demo
+        .from('profiles')
+        .select('id, nama')
+        .eq('nomor_hp', nomorHpBersih)
+        .neq('id', id)
+        .maybeSingle()
 
-        if (pemakai) {
-          return NextResponse.json({
-            error: `Nomor HP ${nomorHpBersih} sudah dipakai akun ${pemakai.nama || 'lain'} di database demo.`
-          }, { status: 409 })
-        }
+      if (pemakai) {
+        return NextResponse.json({
+          error: `Nomor HP ${nomorHpBersih} sudah dipakai akun ${pemakai.nama || 'lain'} di database demo.`
+        }, { status: 409 })
       }
     }
 

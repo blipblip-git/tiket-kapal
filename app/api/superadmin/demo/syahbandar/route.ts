@@ -111,27 +111,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Password minimal 8 karakter' }, { status: 400 })
     }
 
-    // Nomor HP opsional (hanya untuk kontak/WA). Kalau diisi harus valid & unik.
-    let nomorHpBersih: string | null = null
-    if (nomor_hp && String(nomor_hp).trim()) {
-      if (!nomorHpValid(nomor_hp)) {
-        return NextResponse.json({
-          error: 'Nomor HP tidak valid. Gunakan format 08xxxxxxxxxx.'
-        }, { status: 400 })
-      }
-      nomorHpBersih = normalisasiNomorHp(nomor_hp)
+    // Nomor HP = identitas login petugas di tab Syahbandar (/login), jadi wajib
+    // diisi dan harus unik. Password tetap diperiksa seperti biasa.
+    if (!nomorHpValid(nomor_hp)) {
+      return NextResponse.json({
+        error: 'Nomor HP petugas wajib diisi dengan format 08xxxxxxxxxx (dipakai untuk login).'
+      }, { status: 400 })
+    }
 
-      const { data: pemakai } = await demo
-        .from('profiles')
-        .select('id, nama')
-        .eq('nomor_hp', nomorHpBersih)
-        .maybeSingle()
+    const nomorHpBersih = normalisasiNomorHp(nomor_hp)
 
-      if (pemakai) {
-        return NextResponse.json({
-          error: `Nomor HP ${nomorHpBersih} sudah dipakai akun ${pemakai.nama || 'lain'} di database demo.`
-        }, { status: 409 })
-      }
+    const { data: pemakai } = await demo
+      .from('profiles')
+      .select('id, nama')
+      .eq('nomor_hp', nomorHpBersih)
+      .maybeSingle()
+
+    if (pemakai) {
+      return NextResponse.json({
+        error: `Nomor HP ${nomorHpBersih} sudah dipakai akun ${pemakai.nama || 'lain'} di database demo.`
+      }, { status: 409 })
     }
 
     const profilDasar = {

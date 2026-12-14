@@ -17,6 +17,7 @@ import {
 import { ambilManifestJadwal, keDaftarManifest, petaNamaOperator } from '@/lib/manifest'
 import { useApakahSuperadmin } from '@/lib/useSuperadmin'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import TandaTanganPad from '@/components/TandaTanganPad'
 
 // Satu baris manifest = satu keberangkatan (jam + kapal + rute).
 // Dulu hanya jam yang jadi kunci, sehingga dua kapal pada jam yang sama
@@ -33,6 +34,20 @@ type LaporanPerJam = {
   nama_abk: string[]
   pelabuhan_asal: string
   pelabuhan_tujuan: string
+  /**
+   * id baris `jadwal` (null untuk jam dari template yang belum punya jadwal).
+   * Tanda tangan digital disimpan per jadwal + tanggal, jadi baris template
+   * belum bisa ditandatangani.
+   */
+  jadwal_id: string | null
+}
+
+/** Tanda tangan digital petugas untuk satu manifest (jadwal + tanggal). */
+type TtdManifest = {
+  gambar: string
+  nama: string | null
+  jabatan: string | null
+  diperbarui: string | null
 }
 
 type DaerahManifest = {
@@ -83,6 +98,19 @@ function SyahbandarContent() {
   const [versiMuat, setVersiMuat] = useState(0)
   const diamRef = useRef(false)
 
+  // Identitas petugas dari profil login (dipakai sebagai nama penanda tangan).
+  // Daerah tugas tetap diambil dari profiles.lokasi — bukan parameter URL.
+  const [profilAktif, setProfilAktif] = useState<{ id: string; nama: string; unit: string | null } | null>(null)
+
+  // Tanda tangan digital manifest yang sedang dibuka.
+  const [ttd, setTtd] = useState<TtdManifest | null>(null)
+  const [statusTtd, setStatusTtd] = useState<'memuat' | 'siap' | 'belum-tabel'>('memuat')
+  const [errorTtd, setErrorTtd] = useState('')
+  const [bukaPadTtd, setBukaPadTtd] = useState(false)
+  const [sedangSimpanTtd, setSedangSimpanTtd] = useState(false)
+  /** Kunci manifest yang tanda tangannya sudah dimuat (cegah kedip saat auto-refresh). */
+  const kunciTtdRef = useRef('')
+
   // Portal Syahbandar WAJIB login (diperiksa GerbangSesi di bawah). Selain itu,
   // daerah tugas dibaca dari PROFIL lewat sesi Supabase Auth — bukan dari
   // localStorage `petugas_session` yang bisa diubah pengguna di browser.
@@ -92,6 +120,13 @@ function SyahbandarContent() {
     getProfile({ utamakanAuth: true })
       .then((profil) => {
         if (batal) return
+        if (profil?.id) {
+          setProfilAktif({
+            id: String(profil.id),
+            nama: String(profil.nama || 'Petugas Syahbandar'),
+            unit: profil.unit || null
+          })
+        }
         const pos = String(profil?.lokasi || '').trim()
         // Hanya akun syahbandar yang punya daerah tugas. Akun lain (mis.
         // Superadmin membuka halaman ini) tetap bebas memilih semua daerah.
@@ -303,6 +338,7 @@ function SyahbandarContent() {
         const rincian = keDaftarManifest(pesananPerJadwal.get(j.id) || [])
         return {
           kunci: `jadwal-${j.id}`,
+          jadwal_id: j.id || null,
           jam: String(j.jam_berangkat).substring(0, 5),
           total_terjual: rincian.length,
           rincian,
@@ -328,6 +364,7 @@ function SyahbandarContent() {
         const dataKapal = kapalMap.get(t.kapal_id)
         hasil.push({
           kunci: `template-${jam}-${t.rute_tujuan || '-'}`,
+          jadwal_id: null,
           jam,
           total_terjual: 0,
           rincian: [],
@@ -366,6 +403,70 @@ function SyahbandarContent() {
   }, [])
 
   const handlePrint = () => { setTimeout(() => window.print(), 100) }
+
+  // Muat tanda tangan digital untuk manifest yang sedang dibuka. Disimpan per
+  // (jadwal_id, tanggal) di tabel `manifest_ttd` — lihat supabase/ttd-manifest.sql.
+  useEffect(() => {
+    const aktif = expandedKunci ? laporan.find((l) => l.kunci === expandedKunci) : null
+    const jadwalId = aktif?.jadwal_id || ''
+    const kunciBaru = `${jadwalId}|${tanggal}`
+    // Auto-refresh manifest tiap 20 detik tidak boleh menghapus tanda tangan
+    // yang sedang ditampilkan (kedip) dan tidak perlu menonaktifkan tombol
+    // hanya karena data manifest ditarik ulang. Status "memuat" dipakai saat
+    // manifest benar-benar berganti (jadwal/tanggal lain dibuka).
+    const gantiManifest = kunciTtdRef.current !== kunciBaru
+    if (gantiManifest) {
+      kunciTtdRef.current = kunciBaru
+      setTtd(null)
+      setErrorTtd('')
+      setStatusTtd('memuat')
+    }
+
+    if (!jadwalId) {
+      setStatusTtd('siap')
+      return
+    }
+
+    let batal = false
+
+    supabase
+      .from('manifest_ttd')
+      .select('gambar, nama_petugas, jabatan, diperbarui')
+      .eq('jadwal_id', jadwalId)
+      .eq('tanggal', tanggal)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (batal) return
+        if (error) {
+          // Tabel belum dibuat: beri tahu petugas dengan jelas, jangan diam.
+          if (/manifest_ttd|does not exist|schema cache|Could not find the table/i.test(error.message || '')) {
+            setStatusTtd('belum-tabel')
+            setErrorTtd('Tanda tangan digital belum aktif di database ini (jalankan supabase/ttd-manifest.sql di SQL Editor).')
+          } else {
+            setStatusTtd('siap')
+            setErrorTtd('Gagal memuat tanda tangan: ' + error.message)
+          }
+          return
+        }
+        setStatusTtd('siap')
+        if (data?.gambar) {
+          setTtd({
+            gambar: String(data.gambar),
+            nama: data.nama_petugas ? String(data.nama_petugas) : null,
+            jabatan: data.jabatan ? String(data.jabatan) : null,
+            diperbarui: data.diperbarui ? String(data.diperbarui) : null
+          })
+        } else {
+          // Tanda tangan dihapus petugas lain: layar ini ikut bersih setelah
+          // tarikan otomatis berikutnya.
+          setTtd(null)
+        }
+      })
+
+    return () => {
+      batal = true
+    }
+  }, [expandedKunci, laporan, tanggal])
 
   // Tunggu daerah tugas selesai dibaca: akun terkunci tidak boleh sempat
   // melihat layar "pilih daerah" atau menarik manifest daerah lain.
@@ -419,6 +520,69 @@ function SyahbandarContent() {
         daerah: lokasi || rincianAktif.pelabuhan_asal,
       }
     : null
+
+  // ---- Tanda tangan digital manifest ---------------------------------------
+  // Disimpan per (jadwal_id, tanggal) sehingga cetak ulang di perangkat lain
+  // tetap membawa tanda tangan yang sama.
+  const bolehTandaTangan = Boolean(rincianAktif?.jadwal_id)
+  const waktuTtd = ttd?.diperbarui
+    ? new Date(ttd.diperbarui).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : ''
+
+  async function simpanTandaTangan(gambar: string) {
+    const jadwalId = rincianAktif?.jadwal_id || ''
+    if (!jadwalId) {
+      setErrorTtd('Jadwal ini belum tersimpan di database (masih template), jadi belum bisa ditandatangani.')
+      return
+    }
+
+    setSedangSimpanTtd(true)
+    setErrorTtd('')
+    const namaPetugas = profilAktif?.nama || 'Petugas Syahbandar'
+    const jabatan = profilAktif?.unit || 'Petugas Syahbandar / KSOP'
+    const { error } = await supabase
+      .from('manifest_ttd')
+      .upsert(
+        {
+          jadwal_id: jadwalId,
+          tanggal,
+          daerah: lokasi || null,
+          nama_petugas: namaPetugas,
+          jabatan,
+          gambar,
+          profil_id: profilAktif?.id || null,
+          diperbarui: new Date().toISOString()
+        },
+        { onConflict: 'jadwal_id,tanggal' }
+      )
+    setSedangSimpanTtd(false)
+
+    if (error) {
+      setErrorTtd('Gagal menyimpan tanda tangan: ' + error.message)
+      return
+    }
+
+    setTtd({ gambar, nama: namaPetugas, jabatan, diperbarui: new Date().toISOString() })
+    setBukaPadTtd(false)
+  }
+
+  async function hapusTandaTangan() {
+    const jadwalId = rincianAktif?.jadwal_id || ''
+    if (!jadwalId) return
+    if (!window.confirm('Hapus tanda tangan digital manifest ini?')) return
+
+    const { error } = await supabase
+      .from('manifest_ttd')
+      .delete()
+      .eq('jadwal_id', jadwalId)
+      .eq('tanggal', tanggal)
+
+    if (error) {
+      setErrorTtd('Gagal menghapus tanda tangan: ' + error.message)
+      return
+    }
+    setTtd(null)
+  }
 
   return (
     <>
@@ -537,9 +701,27 @@ function SyahbandarContent() {
                     <h1 className="text-xl font-bold text-gray-900 leading-tight">Manifest {lokasi}{tujuan ? ` → ${tujuan}` : ''}</h1>
                     <p className="text-sm text-gray-600 mt-0.5">{tanggalFormatHeader}</p>
                   </div>
-                  <button onClick={() => router.push(`/syahbandar${operatorId ? `?operator=${encodeURIComponent(operatorId)}` : ''}`)} className="text-xs text-blue-600 hover:underline bg-gray-50 px-2 py-1.5 rounded border border-gray-200 mt-1">
-                    &larr; Kembali
-                  </button>
+                  <div className="mt-1 flex gap-1.5">
+                    {statusDaerah === 'terkunci' ? (
+                      // Akun terkunci ke satu daerah: tidak ada "beranda pilih
+                      // daerah" untuk dituju, jadi tombol ini mengakhiri sesi
+                      // dan kembali ke halaman login.
+                      <button
+                        onClick={() => logoutOperator()}
+                        title="Keluar dan kembali ke halaman login"
+                        className="text-xs text-blue-600 hover:underline bg-gray-50 px-2 py-1.5 rounded border border-gray-200"
+                      >
+                        &larr; Keluar
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => pilihLokasi('')}
+                        className="text-xs text-blue-600 hover:underline bg-gray-50 px-2 py-1.5 rounded border border-gray-200"
+                      >
+                        &larr; Kembali
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div>
                   <label htmlFor="daerah" className="block text-xs font-bold text-gray-700 mb-1">Daerah</label>
@@ -680,6 +862,65 @@ function SyahbandarContent() {
             <div className="flex-1 overflow-y-auto w-full">
               <div className="max-w-md mx-auto">
                 <TabelManifestLayar baris={dataUrut} bolehLihatNik={bolehLihatNik} />
+
+                {/* Tanda tangan digital: dicetak di atas garis "Diperiksa /
+                    Diketahui Oleh" halaman terakhir manifest. */}
+                <div className="m-3 rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-gray-800">✍️ Tanda Tangan Digital</p>
+                      <p className="text-[10px] text-gray-500">
+                        Diperiksa / Diketahui Oleh — {profilAktif?.unit || 'Petugas Syahbandar / KSOP'}
+                      </p>
+                    </div>
+                    {ttd && (
+                      <button
+                        type="button"
+                        onClick={() => void hapusTandaTangan()}
+                        className="rounded border border-red-200 bg-red-50 px-2 py-1 text-[10px] font-bold text-red-600 hover:bg-red-100"
+                      >
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+
+                  {ttd ? (
+                    <div className="mt-2">
+                      <img src={ttd.gambar} alt="Tanda tangan petugas" className="h-20 w-auto max-w-full rounded border border-gray-100 bg-white" />
+                      <p className="mt-1 text-[11px] font-bold text-gray-900">{ttd.nama || profilAktif?.nama || 'Petugas Syahbandar'}</p>
+                      <p className="text-[10px] text-gray-500">{ttd.jabatan || profilAktif?.unit || 'Petugas Syahbandar / KSOP'}</p>
+                      {waktuTtd && <p className="text-[10px] text-gray-400">Ditandatangani {waktuTtd}</p>}
+                      <button
+                        type="button"
+                        onClick={() => setBukaPadTtd(true)}
+                        className="mt-2 w-full rounded-lg border border-blue-300 bg-blue-50 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
+                      >
+                        Ganti Tanda Tangan
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-2">
+                      <p className="text-[11px] text-gray-600">
+                        Belum ditandatangani. Tanda tangan ini ikut tercetak di manifest PDF.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setBukaPadTtd(true)}
+                        disabled={!bolehTandaTangan || statusTtd === 'belum-tabel' || statusTtd === 'memuat'}
+                        className="mt-2 w-full rounded-lg bg-blue-600 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:bg-gray-400"
+                      >
+                        {statusTtd === 'memuat' ? 'Memuat tanda tangan…' : 'Tanda Tangani Manifest'}
+                      </button>
+                      {!bolehTandaTangan && (
+                        <p className="mt-1 text-[10px] text-gray-500">
+                          Jadwal ini belum punya baris jadwal di database (masih template), jadi belum bisa ditandatangani.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {errorTtd && <p className="mt-2 text-[10px] font-medium text-red-600">{errorTtd}</p>}
+                </div>
               </div>
             </div>
 
@@ -693,6 +934,16 @@ function SyahbandarContent() {
           </>
         )}
       </div>
+
+      {bukaPadTtd && (
+        <TandaTanganPad
+          judul={`Tanda Tangan Manifest Jam ${rincianAktif?.jam || ''}`}
+          onSimpan={(dataUrl) => { void simpanTandaTangan(dataUrl) }}
+          onBatal={() => setBukaPadTtd(false)}
+          sedangSimpan={sedangSimpanTtd}
+          pesanError={errorTtd}
+        />
+      )}
 
       {rincianAktif && kepalaAktif && (
         <div className="hidden print:block w-full">
@@ -711,6 +962,7 @@ function SyahbandarContent() {
                 jumlahHalaman={halamanData.length}
                 mulaiNo={pageIdx * barisPerHalaman + 1}
                 tampilkanNik
+                ttd={ttd ? { gambar: ttd.gambar, nama: ttd.nama, jabatan: ttd.jabatan } : null}
               />
             </div>
           ))}

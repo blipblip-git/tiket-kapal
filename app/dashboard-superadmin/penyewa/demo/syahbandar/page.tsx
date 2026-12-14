@@ -16,6 +16,7 @@ import { pilihanLokasi, useLokasiOperasional } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import { keJudul } from '@/lib/teks'
+import { nomorHpValid } from '@/lib/nomorHp'
 
 type AkunSyahbandarDemo = {
   id: string
@@ -121,7 +122,12 @@ export default function SyahbandarDemoPage() {
       return
     }
     if (!form.nama.trim() || !form.unit.trim() || !form.password) {
-      setPesanGagal('Nama akun, instansi, dan password wajib diisi. Nomor HP boleh dikosongkan.')
+      setPesanGagal('Nama akun, instansi, dan password wajib diisi.')
+      return
+    }
+    // Nomor HP = identitas login petugas (tab Syahbandar), jadi wajib diisi.
+    if (!nomorHpValid(form.nomor_hp)) {
+      setPesanGagal('Nomor HP petugas wajib diisi dengan benar (contoh 0810xxxxxxxx). Nomor ini dipakai untuk login.')
       return
     }
     if (form.password.length < 8) {
@@ -177,7 +183,11 @@ export default function SyahbandarDemoPage() {
       return
     }
     if (!editForm.nama.trim() || !editForm.unit.trim()) {
-      setEditGagal('Nama akun dan instansi wajib diisi. Nomor HP boleh dikosongkan.')
+      setEditGagal('Nama akun dan instansi wajib diisi.')
+      return
+    }
+    if (!nomorHpValid(editForm.nomor_hp)) {
+      setEditGagal('Nomor HP petugas wajib diisi dengan benar (contoh 0810xxxxxxxx). Nomor ini dipakai untuk login.')
       return
     }
     if (editForm.password && editForm.password.length < 8) {
@@ -363,15 +373,16 @@ export default function SyahbandarDemoPage() {
               </label>
 
               <label className="block">
-                <span className="text-xs font-bold text-gray-300">Nomor HP (opsional)</span>
+                <span className="text-xs font-bold text-gray-300">No. HP Petugas (dipakai login) *</span>
                 <input name="nomor-hp"
                   type="tel"
                   value={form.nomor_hp}
                   onChange={(e) => setForm({ ...form, nomor_hp: e.target.value })}
-                  placeholder="08xxxxxxxxxx (boleh dikosongkan)"
+                  required
+                  placeholder="0810xxxxxxxx"
                   className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-green-600 focus:outline-none"
                 />
-                <span className="mt-1 block text-xs text-gray-500">Hanya untuk kontak/WA, bukan untuk login.</span>
+                <span className="mt-1 block text-xs text-gray-500">Identitas login petugas di tab Syahbandar (No. HP + password). Harus unik.</span>
               </label>
 
               <label className="block sm:col-span-2">
@@ -387,8 +398,7 @@ export default function SyahbandarDemoPage() {
                   className="mt-1 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-green-600 focus:outline-none"
                 />
                 <span className="mt-1 block text-xs text-gray-500">
-                  Login Syahbandar hanya memakai password. Kalau dua akun memakai password sama, saat login
-                  akan diminta memilih nama — pastikan tiap akun beda password.
+                  Login petugas: No. HP di atas + password ini. Password tidak dikirim lewat chat — serahkan langsung.
                 </span>
               </label>
             </div>
@@ -568,9 +578,10 @@ export default function SyahbandarDemoPage() {
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs font-bold text-gray-300">Nomor HP (opsional)</span>
+                  <span className="text-xs font-bold text-gray-300">No. HP Petugas (dipakai login) *</span>
                   <input name="nomor-hp"
                     type="tel"
+                    required
                     value={editForm.nomor_hp}
                     onChange={(e) => setEditForm({ ...editForm, nomor_hp: e.target.value })}
                     placeholder="08xxxxxxxxxx"

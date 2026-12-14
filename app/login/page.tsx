@@ -42,7 +42,14 @@ function LoginContent() {
   const [pilihanAkun, setPilihanAkun] = useState<{ id: string; nama: string; lokasi?: string | null }[]>([])
 
   async function prosesLogin(akunId?: string) {
-    // Tab Syahbandar hanya memakai password — tidak ada nomor HP/email.
+    // Tab Syahbandar: nomor HP petugas (didaftarkan Pimpinan Syahbandar
+    // daerahnya di Pusat Kontrol → Akun Syahbandar) + password. Nomor HP
+    // menentukan akun & daerah tugas, jadi petugas langsung masuk beranda
+    // daerahnya tanpa memilih daerah lagi.
+    if (tab === 'syahbandar' && !noHp.trim() && !akunId) {
+      setPesan('No. HP petugas wajib diisi.')
+      return
+    }
     if (tab === 'syahbandar' && !password) {
       setPesan('Password wajib diisi.')
       return
@@ -59,11 +66,12 @@ function LoginContent() {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        // Syahbandar: server mencari akun dari password (mode 'syahbandar').
-        // Petugas/agen: tetap nomor HP/email + password.
+        // Syahbandar: server mencocokkan nomor HP petugas (bentuk 08/62/+62
+        // semuanya diterima) lalu memeriksa password akun itu. Mode lain
+        // (petugas/agen/admin) tetap nomor HP/email + password.
         body: JSON.stringify(
           tab === 'syahbandar'
-            ? { mode: 'syahbandar', password, ...(akunId ? { akunId } : {}) }
+            ? { mode: 'syahbandar', identifier: inputLogin, password, ...(akunId ? { akunId } : {}) }
             : { identifier: inputLogin, password }
         )
       })
@@ -187,10 +195,18 @@ function LoginContent() {
           </div>
 
           <form onSubmit={handleLogin} className="p-6" autoComplete="off">
-            {tab === 'operator' && (
+            {tab === 'operator' ? (
               <>
                 <label htmlFor="login-hp" className="block mb-2 text-sm font-medium text-gray-900">Nomor HP / Email</label>
                 <input id="login-hp" type="text" name="operator_hp_no_autofill" value={noHp} onChange={(e) => setNoHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-4 text-gray-900 focus:ring-blue-500 focus:border-blue-500" required autoComplete="off" />
+              </>
+            ) : (
+              <>
+                <label htmlFor="login-hp-syahbandar" className="block mb-2 text-sm font-medium text-gray-900">No. HP Petugas Syahbandar</label>
+                <input id="login-hp-syahbandar" type="tel" inputMode="tel" name="syahbandar_hp_no_autofill" value={noHp} onChange={(e) => setNoHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-1 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="0810xxxxxxxx" required autoComplete="off" />
+                <p className="mb-3 text-[11px] leading-snug text-gray-500">
+                  Pakai nomor HP yang didaftarkan Pimpinan Syahbandar daerah Anda — daerah tugas langsung terbuka otomatis.
+                </p>
               </>
             )}
 
@@ -204,7 +220,7 @@ function LoginContent() {
 
             {tab === 'syahbandar' && (
               <p className="mb-4 text-[11px] leading-snug text-gray-500">
-                Masuk hanya dengan password akun Syahbandar (tanpa nomor HP/email). Password tidak dikirim lewat chat — minta reset ke Admin bila lupa.
+                Masuk dengan No. HP petugas + password akun Syahbandar. Password tidak dikirim lewat chat — minta reset ke Admin bila lupa.
               </p>
             )}
 

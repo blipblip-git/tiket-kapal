@@ -3,10 +3,13 @@
 // - password dicek terhadap hash (password_plain lama dimigrasi otomatis saat login)
 // - browser tidak lagi membaca kolom password dari tabel profiles
 //
-// Mode 'syahbandar' (portal manifest): TANPA nomor HP/email — password akun itu
-// sendiri yang menjadi kunci masuk. Password boleh sama antar akun; kalau ada
-// lebih dari satu akun dengan password yang cocok, pengguna diminta memilih
-// namanya (lihat kode 'pilih_akun'). Percobaan login dibatasi per IP.
+// Mode 'syahbandar' (portal manifest): No. HP petugas (didaftarkan Pimpinan
+// Syahbandar untuk daerahnya) + password. Nomor HP menentukan akun & daerah
+// tugas, jadi petugas langsung masuk beranda daerahnya. Jalur password-saja
+// tetap ada di server hanya untuk kompatibilitas klien lama/akun yang belum
+// diisi nomor HP (halaman /login sekarang mewajibkan nomor HP). Bila beberapa
+// akun memakai password sama, pengguna diminta memilih namanya (kode
+// 'pilih_akun'). Percobaan login dibatasi per IP + nomor HP.
 
 import { NextResponse } from 'next/server'
 import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
@@ -16,7 +19,7 @@ import { hashPasswordServer, kolomPasswordHashBelumAda, verifyPassword } from '@
 import { buatTokenSesi } from '@/lib/sessionToken'
 import { buatTokenPerangkat, nilaiSesiBaru } from '@/lib/sesiPerangkatServer'
 import { ROLE_KOLEKTOR, adalahKolektor } from '@/lib/kolektor'
-import { normalisasiNomorHp, nomorHpValid } from '@/lib/nomorHp'
+import { normalisasiNomorHp, nomorHpValid, varianNomorHp } from '@/lib/nomorHp'
 import { diLuarJamKerja, JAM_MULAI_DEFAULT, JAM_SELESAI_DEFAULT, rentangJamKerja } from '@/lib/jamKerja'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -157,6 +160,47 @@ async function cariKandidatSyahbandar(
   return { profiles: [], adaKolomHash: false, error: errorTerakhir }
 }
 
+// Kandidat login syahbandar lewat No. HP: hanya akun ber-role syahbandar yang
+// nomor HP-nya cocok. Nomor dicoba dalam beberapa varian (08..., 62...)
+// supaya data lama yang tersimpan beda format tetap ketemu.
+async function cariKandidatSyahbandarHp(
+  admin: SupabaseClient,
+  varian: string[]
+): Promise<{ profiles: ProfilLogin[]; adaKolomHash: boolean; error: string | null }> {
+  const pilihanKolom = [KOLOM_LENGKAP, KOLOM_TANPA_HASH, KOLOM_TANPA_PLAIN, KOLOM_DASAR]
+  let errorTerakhir: string | null = null
+
+  for (const pilihan of pilihanKolom) {
+    const { data, error } = await admin
+      .from('profiles')
+      .select(pilihan)
+      .eq('role', 'syahbandar')
+      .in('nomor_hp', varian)
+      .limit(50)
+
+    if (!error) {
+      return {
+        profiles: (data as unknown as ProfilLogin[] | null) ?? [],
+        adaKolomHash: pilihan.includes('password_hash'),
+        error: null
+      }
+    }
+
+    const masalahKolom =
+      kolomPasswordHashBelumAda(error) ||
+      /password_plain/i.test(error.message || '') ||
+      /does not exist/i.test(error.message || '')
+
+    if (!masalahKolom) {
+      return { profiles: [], adaKolomHash: false, error: error.message }
+    }
+
+    errorTerakhir = error.message
+  }
+
+  return { profiles: [], adaKolomHash: false, error: errorTerakhir }
+}
+
 export async function POST(request: Request) {
   const admin = buatClientAdmin()
   if (!admin) return pesanServiceKeyKosong()
@@ -168,17 +212,29 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Format permintaan tidak valid.' }, { status: 400 })
   }
 
-  // mode 'syahbandar' = portal syahbandar hanya memakai PASSWORD (tanpa nomor
-  // HP/email). Mode lain (petugas/agen/admin) tetap nomor HP/email + password.
+  // mode 'syahbandar' = portal syahbandar: No. HP petugas + password. Kalau
+  // nomor HP dikosongkan (klien lama / akun yang belum diisi Admin), jalur
+  // password-saja tetap dilayani supaya tidak ada petugas yang terkunci saat
+  // transisi. Mode lain (petugas/agen/admin) tetap nomor HP/email + password.
   const mode = String(body.mode ?? '').trim().toLowerCase()
   const loginSyahbandar = mode === 'syahbandar'
 
-  const identifier = loginSyahbandar ? '' : String(body.identifier ?? body.login ?? '').trim()
+  const identifier = String(body.identifier ?? body.login ?? '').trim()
   const password = String(body.password ?? '')
+  // Nomor HP petugas syahbandar dalam bentuk baku 08... (input +62/62 diterima).
+  const hpSyahbandar = loginSyahbandar && identifier && !identifier.includes('@')
+    ? normalisasiNomorHp(identifier)
+    : ''
 
   if (loginSyahbandar) {
     if (!password) {
       return NextResponse.json({ error: 'Password Syahbandar wajib diisi.' }, { status: 400 })
+    }
+    if (identifier && !hpSyahbandar) {
+      return NextResponse.json({ error: 'Nomor HP petugas tidak valid. Tulis seperti 0810xxxxxxxx.' }, { status: 400 })
+    }
+    if (identifier.length > 30) {
+      return NextResponse.json({ error: 'Nomor HP tidak valid.' }, { status: 400 })
     }
     if (password.length < 6) {
       return NextResponse.json({ error: 'Password minimal 6 karakter.' }, { status: 400 })
@@ -196,12 +252,10 @@ export async function POST(request: Request) {
     }
   }
 
-  // Tanpa nomor HP, kunci pembatas percobaan hanya IP (tetap dibatasi supaya
-  // password tidak bisa ditebak berulang-ulang).
-  //
-  // Dua lapis: memori (hanya kegagalan) + database bersama (semua percobaan,
-  // supaya tidak bisa dilewati dengan berpindah instance server).
-  const kunci = kunciPercobaan(request, loginSyahbandar ? 'syahbandar' : identifier)
+  // Kunci pembatas percobaan memakai No. HP petugas; jalur password-saja hanya
+  // memakai IP. Dua lapis: memori (hanya kegagalan) + database bersama (semua
+  // percobaan, supaya tidak bisa dilewati dengan berpindah instance server).
+  const kunci = kunciPercobaan(request, loginSyahbandar ? (hpSyahbandar || 'syahbandar') : identifier)
   if (kenaLimit(kunci)) {
     return NextResponse.json({
       error: 'Terlalu banyak percobaan login. Tunggu 10 menit lalu coba lagi.'
@@ -220,7 +274,11 @@ export async function POST(request: Request) {
     let adaKolomHash = false
 
     if (loginSyahbandar) {
-      const hasilSyahbandar = await cariKandidatSyahbandar(admin)
+      // Dua jalur: lewat No. HP petugas (jalur utama, akun per daerah) atau
+      // password saja (klien lama / akun yang nomor HP-nya belum diisi Admin).
+      const hasilSyahbandar = hpSyahbandar
+        ? await cariKandidatSyahbandarHp(admin, varianNomorHp(identifier).length > 0 ? varianNomorHp(identifier) : [identifier])
+        : await cariKandidatSyahbandar(admin)
 
       if (hasilSyahbandar.error) {
         return NextResponse.json({
@@ -231,7 +289,10 @@ export async function POST(request: Request) {
       if (hasilSyahbandar.profiles.length === 0) {
         catatGagal(kunci)
         return NextResponse.json({
-          error: 'Belum ada akun Syahbandar. Minta Admin membuatkannya di Pusat Kontrol → Akun Syahbandar.'
+          error: hpSyahbandar
+            ? 'Nomor HP petugas ini belum terdaftar sebagai akun Syahbandar. Minta Pimpinan Syahbandar/Admin mendaftarkannya di Pusat Kontrol → Akun Syahbandar.'
+            : 'Belum ada akun Syahbandar. Minta Admin membuatkannya di Pusat Kontrol → Akun Syahbandar.',
+          kode: 'akun_tidak_ditemukan'
         }, { status: 401 })
       }
 
@@ -246,7 +307,9 @@ export async function POST(request: Request) {
 
       if (cocokSyahbandar.length === 0) {
         catatGagal(kunci)
-        return NextResponse.json({ error: 'Password Syahbandar salah.' }, { status: 401 })
+        return NextResponse.json({
+          error: hpSyahbandar ? 'Nomor HP atau password Syahbandar salah.' : 'Password Syahbandar salah.'
+        }, { status: 401 })
       }
 
       // Lebih dari satu akun memakai password yang sama: minta pengguna memilih

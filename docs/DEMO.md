@@ -236,21 +236,22 @@ tidak bisa diubah/dihapus dari halaman ini.
 
 Manifest syahbandar ikut diuji di demo, jadi akun syahbandarnya pun dibuat dari
 REAL: **Data Penyewa → Daftar Penyewa Demo → kartu Akun Syahbandar**
-(`/dashboard-superadmin/penyewa/demo/syahbandar`). Satu akun = satu daerah/pos,
-sama seperti di REAL; petugas login di `<demo>/login` tab **Syahbandar** hanya
-dengan password (tanpa nomor HP/email).
+(`/dashboard-superadmin/penyewa/demo/syahbandar`). Satu akun = satu petugas/pos,
+sama seperti di REAL; petugas login di `<demo>/login` tab **Syahbandar** dengan
+**No. HP petugas yang didaftarkan + password**. Nomor HP wajib dan harus unik
+(1 nomor = 1 akun); password boleh sama.
 
 - `GET /api/superadmin/demo/syahbandar` membaca `profiles` demo
   (`role='syahbandar'`) dan hanya mengembalikan kolom yang tidak sensitif
   (`id, nama, lokasi, unit, nomor_hp, aktif, created_at`).
 - `POST` membuat profil demo langsung (tanpa akun Auth; akun Auth demo baru
   dibuat GoTrue saat petugas login pertama kali, pola yang sama dengan akun
-  staf REAL) dan menyimpan `password_hash` PBKDF2. Nomor HP opsional; kalau
-  diisi harus valid dan belum dipakai akun demo lain (409).
+  staf REAL) dan menyimpan `password_hash` PBKDF2. Nomor HP **wajib** (400 bila
+  kosong/tidak valid) dan belum dipakai akun demo lain (409).
 - `PATCH` mengubah nama/daerah/instansi/HP/status dan mereset password bila
-  kolom password diisi. Mengirim `{ "aktif": false }` saja (tombol
-  Nonaktifkan) tidak menimpa identitas akun — akun lama yang belum punya
-  daerah tetap bisa dinonaktifkan.
+  kolom password diisi. Nomor HP tidak boleh dikosongkan. Mengirim
+  `{ "aktif": false }` saja (tombol Nonaktifkan) tidak menimpa identitas akun —
+  akun lama yang belum punya daerah tetap bisa dinonaktifkan.
 - `DELETE` menghapus profil demo; kalau akun Auth demo-nya sudah pernah dibuat,
   akun login itu ikut dihapus supaya tidak jadi akun yatim. Konfirmasinya juga
   popup **Ya / Batal** (`{ "konfirmasi": "YA" }`); nama akun tetap diterima
