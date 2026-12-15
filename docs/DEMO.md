@@ -236,10 +236,14 @@ tidak bisa diubah/dihapus dari halaman ini.
 
 Manifest syahbandar ikut diuji di demo, jadi akun syahbandarnya pun dibuat dari
 REAL: **Data Penyewa → Daftar Penyewa Demo → kartu Akun Syahbandar**
-(`/dashboard-superadmin/penyewa/demo/syahbandar`). Satu akun = satu petugas/pos,
-sama seperti di REAL; petugas login di `<demo>/login` tab **Syahbandar** dengan
-**No. HP petugas yang didaftarkan + password**. Nomor HP wajib dan harus unik
-(1 nomor = 1 akun); password boleh sama.
+(`/dashboard-superadmin/penyewa/demo/syahbandar`, dua kartu: **1. Akun
+Syahbandar Demo** di `/akun` dan **2. Setting Jam Kerja Syahbandar** di
+`/jam-kerja`). Satu akun = satu petugas/pos, sama seperti di REAL; petugas login
+di `<demo>/login` tab **Syahbandar** dengan **No. HP petugas yang didaftarkan +
+password**. Nomor HP wajib dan harus unik (1 nomor = 1 akun); password boleh
+sama. Setting Jam Kerja Syahbandar ditulis ke baris PLATFORM `pengaturan_sistem`
+(`operator_id NULL`) database DEMO lewat `/api/superadmin/demo/syahbandar/jam-kerja`
+dan hanya bisa diubah Superadmin; halaman `/pengaturan` penyewa tidak mengubahnya.
 
 - `GET /api/superadmin/demo/syahbandar` membaca `profiles` demo
   (`role='syahbandar'`) dan hanya mengembalikan kolom yang tidak sensitif

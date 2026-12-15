@@ -13,7 +13,7 @@ function pesanDariQuery(kode: string | null): string {
     return 'Sesi login berakhir. Silakan login ulang untuk melanjutkan.'
   }
   if (kode === 'jam_kerja_selesai') {
-    return 'Jam kerja sudah berakhir. Sesi ditutup. Hubungi Admin Utama jika jam operasional perlu diubah.'
+    return 'Jam kerja sudah berakhir. Sesi ditutup. Hubungi Admin Utama (staf penyewa) atau Superadmin (syahbandar) jika jam operasional perlu diubah.'
   }
   if (kode === 'perangkat_lain') {
     return 'Akun ini baru dipakai login di perangkat lain, jadi sesi di perangkat ini ditutup. Satu akun hanya boleh dipakai di satu perangkat. Kalau bukan Anda, segera ganti password.'
@@ -42,8 +42,8 @@ function LoginContent() {
   const [pilihanAkun, setPilihanAkun] = useState<{ id: string; nama: string; lokasi?: string | null }[]>([])
 
   async function prosesLogin(akunId?: string) {
-    // Tab Syahbandar: nomor HP petugas (didaftarkan Pimpinan Syahbandar
-    // daerahnya di Pusat Kontrol → Akun Syahbandar) + password. Nomor HP
+    // Tab Syahbandar: nomor HP petugas (didaftarkan Superadmin di Data Penyewa
+    // → Daftar Syahbandar → Akun Syahbandar) + password. Nomor HP
     // menentukan akun & daerah tugas, jadi petugas langsung masuk beranda
     // daerahnya tanpa memilih daerah lagi.
     if (tab === 'syahbandar' && !noHp.trim() && !akunId) {

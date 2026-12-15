@@ -10,15 +10,14 @@ import SaklarToggle from '@/components/SaklarToggle'
 
 // Pusat Kontrol = "mother file" untuk SEMUA kamar penyewa (khusus Superadmin).
 // Semua kartu di sini hanya mengubah tulisan/tampilan atau data global.
-// TIDAK ada pengelolaan akun petugas di sini: akun petugas adalah milik
-// penyewa dan dibuat Admin Utama masing-masing. Satu-satunya kartu akun
-// adalah Syahbandar (akun platform, lintas penyewa).
+// TIDAK ada pengelolaan akun di sini: akun petugas milik penyewa (dibuat Admin
+// Utama masing-masing) dan akun syahbandar dikelola di Data Penyewa ->
+// Daftar Penyewa Real -> Daftar Syahbandar.
 type Kartu = {
   path: string
   ikon: string
   judul: string
   ket: string
-  jenis: 'teks' | 'akun'
 }
 
 const KARTU: Kartu[] = [
@@ -27,42 +26,30 @@ const KARTU: Kartu[] = [
     ikon: '📍',
     judul: 'Master Rute (Daerah)',
     ket: 'Daftar daerah tujuan untuk semua penyewa + singkatan cetak.',
-    jenis: 'teks',
   },
   {
     path: '/superadmin/pusat-kontrol/admin',
     ikon: '👨‍💼',
     judul: 'Teks: Admin Utama',
     ket: 'Atur judul, tombol, dan nama menu di dashboard Admin Utama.',
-    jenis: 'teks',
   },
   {
     path: '/superadmin/pusat-kontrol/petugas',
     ikon: '📷',
     judul: 'Teks: Petugas',
     ket: 'Judul dashboard dan nama menu untuk semua Petugas Keberangkatan.',
-    jenis: 'teks',
   },
   {
     path: '/superadmin/pusat-kontrol/agen',
     ikon: '🤝',
     judul: 'Teks: Agen',
     ket: 'Atur judul, ikon, dan nama menu dashboard Agen.',
-    jenis: 'teks',
   },
   {
     path: '/superadmin/pusat-kontrol/petugas/akun',
     ikon: '📝',
     judul: 'Teks: Akun Petugas',
     ket: 'Tulisan halaman Akun Petugas (judul, keterangan, 3 kartu: Keberangkatan, Kolektor, Asisten Admin). Hanya teks, bukan pembuatan akun.',
-    jenis: 'teks',
-  },
-  {
-    path: '/superadmin/pusat-kontrol/admin/syahbandar',
-    ikon: '⚓',
-    judul: 'Akun Syahbandar',
-    ket: 'Akun login manifest syahbandar (password-only). Satu akun berlaku untuk semua daerah.',
-    jenis: 'akun',
   },
 ]
 
@@ -169,8 +156,8 @@ export default function PusatKontrolPage() {
               <div className="text-4xl mb-3 group-hover:scale-110 transition">{k.ikon}</div>
               <h2 className="text-lg font-bold text-white mb-1">{k.judul}</h2>
               <p className="text-xs text-gray-400">{k.ket}</p>
-              <span className={`mt-2 text-[10px] font-bold px-2 py-0.5 rounded-full border ${k.jenis === 'teks' ? 'bg-blue-900/60 text-blue-200 border-blue-700' : 'bg-emerald-900/60 text-emerald-200 border-emerald-700'}`}>
-                {k.jenis === 'teks' ? 'Editor Teks' : 'Kelola Akun'}
+              <span className="mt-2 text-[10px] font-bold px-2 py-0.5 rounded-full border bg-blue-900/60 text-blue-200 border-blue-700">
+                Editor Teks
               </span>
             </button>
           ))}
@@ -178,7 +165,7 @@ export default function PusatKontrolPage() {
         </div>
 
         <p className="text-xs text-gray-500 mt-6">
-          Catatan: kartu <b>Editor Teks</b> hanya mengubah tulisan. Kartu <b>Kelola Akun</b> hanya untuk akun <b>Syahbandar</b> (akun platform). Akun petugas dibuat oleh Admin Utama masing-masing penyewa.
+          Catatan: semua kartu di sini hanya mengubah tulisan/tampilan. Akun syahbandar + jam kerjanya dikelola di <b>Data Penyewa → Daftar Penyewa Real → Daftar Syahbandar</b>. Akun petugas dibuat oleh Admin Utama masing-masing penyewa.
         </p>
       </div>
     </div>

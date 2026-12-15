@@ -204,7 +204,7 @@ export default function PengaturanPage() {
                   <Jam24 value={jamSelesai} onChange={setJamSelesai} ariaLabel="Jam selesai kerja" />
                 </div>
               </div>
-              <p className="text-xs text-gray-500 mt-2">Di luar jam mulai-selesai, petugas/agen/kolektor tidak bisa login dan sesi yang masih berjalan otomatis logout. Hanya Admin Utama yang dapat mengubah jam ini.</p>
+              <p className="text-xs text-gray-500 mt-2">Di luar jam mulai-selesai, petugas/agen/kolektor tidak bisa login dan sesi yang masih berjalan otomatis logout. Hanya Admin Utama yang dapat mengubah jam ini. Jam kerja akun Syahbandar TIDAK memakai setelan ini — diatur Superadmin di Data Penyewa → Daftar Syahbandar → Setting Jam Kerja Syahbandar.</p>
             </div>
 
             <div className="mb-6">

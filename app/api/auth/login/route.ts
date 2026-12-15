@@ -420,18 +420,21 @@ export async function POST(request: Request) {
       }
     }
 
-    // Jam operasional dari Admin Utama wajib dipatuhi. Admin Utama sendiri
-    // dikecualikan. Kalau Admin Utama mematikan auto-logout, pembatasan ikut mati.
+    // Jam operasional wajib dipatuhi. Admin Utama sendiri dikecualikan. Kalau
+    // setelan auto-logout dimatikan, pembatasan ikut mati.
     //
-    // Syahbandar tidak terikat satu penyewa (operator_id kosong), jadi jam
-    // kerjanya memakai setelan PLATFORM — baris pengaturan_sistem dengan
-    // operator_id NULL yang diatur Superadmin. Tanpa cabang ini, pencarian
-    // setelan memakai id profil syahbandar dan hasilnya kosong, sehingga
-    // login mereka lolos tanpa batas jam sama sekali.
+    // Staf/agen/kolektor penyewa mengikuti setelan penyewanya (diatur Admin
+    // Utama di /pengaturan). Syahbandar tidak terikat satu penyewa
+    // (operator_id kosong), jadi jam kerjanya memakai setelan PLATFORM — baris
+    // pengaturan_sistem dengan operator_id NULL yang HANYA diatur Superadmin
+    // di Data Penyewa -> Daftar Syahbandar -> Setting Jam Kerja Syahbandar.
+    // Tanpa cabang ini, pencarian setelan memakai id profil syahbandar dan
+    // hasilnya kosong, sehingga login mereka lolos tanpa batas jam sama sekali.
     const roleLogin = adalahKolektor(profil) ? ROLE_KOLEKTOR : (profil.role || '')
     if (roleLogin !== 'admin_utama' && roleLogin !== 'superadmin') {
       const pakaiJamPlatform = roleLogin === 'syahbandar'
       const operatorId = profil.operator_id || profil.id
+      const pihakPengatur = pakaiJamPlatform ? 'Superadmin' : 'Admin Utama'
 
       const kueriSetelan = admin
         .from('pengaturan_sistem')
@@ -462,7 +465,7 @@ export async function POST(request: Request) {
 
         if (diLuarJamKerja(new Date(), jamMulai, jamSelesai)) {
           return NextResponse.json({
-            error: `Login ditolak. Sekarang di luar jam operasional (${rentangJamKerja(jamMulai, jamSelesai)}). Hubungi Admin Utama jika jam kerja perlu diubah.`,
+            error: `Login ditolak. Sekarang di luar jam operasional (${rentangJamKerja(jamMulai, jamSelesai)}). Hubungi ${pihakPengatur} jika jam kerja perlu diubah.`,
             kode: 'di_luar_jam_kerja'
           }, { status: 403 })
         }
