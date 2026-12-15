@@ -56,6 +56,12 @@ export type Profile = {
   sesi_aktif?: string | null
   api_token?: string | null
   auth_user_id?: string | null
+  /**
+   * Akun Syahbandar: NULL = Pimpinan daerah (dibuat Superadmin di Pusat Kontrol),
+   * terisi id pimpinan = akun PETUGAS yang dibuat pimpinan daerah itu.
+   * Lihat supabase/syahbandar-petugas.sql.
+   */
+  dibuat_oleh?: string | null
 }
 
 // ==================== ROLE ASISTEN (HANYA BACA) ====================

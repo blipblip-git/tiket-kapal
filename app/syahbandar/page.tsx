@@ -18,6 +18,7 @@ import { ambilManifestJadwal, keDaftarManifest, petaNamaOperator } from '@/lib/m
 import { useApakahSuperadmin } from '@/lib/useSuperadmin'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import TandaTanganPad from '@/components/TandaTanganPad'
+import AkunPetugasSyahbandar from '@/components/AkunPetugasSyahbandar'
 
 // Satu baris manifest = satu keberangkatan (jam + kapal + rute).
 // Dulu hanya jam yang jadi kunci, sehingga dua kapal pada jam yang sama
@@ -78,6 +79,15 @@ function SyahbandarContent() {
   const [statusDaerah, setStatusDaerah] = useState<'memuat' | 'terkunci' | 'bebas'>('memuat')
   const lokasi = daerahTugas || lokasiParam
 
+  // Layar akun terkunci (Pimpinan / Petugas Syahbandar):
+  //   beranda -> pilih kartu "Manifest {daerah}" atau "Akun Petugas"
+  //   manifest -> tampilan manifest seperti sebelumnya
+  //   petugas  -> panel kelola akun petugas (khusus Pimpinan)
+  const [tampilan, setTampilan] = useState<'beranda' | 'manifest' | 'petugas'>('manifest')
+  // Pimpinan = akun syahbandar dibuat Superadmin (profiles.dibuat_oleh NULL).
+  // Petugas = akun syahbandar buatan pimpinan (dibuat_oleh terisi).
+  const [adalahPimpinan, setAdalahPimpinan] = useState(false)
+
   const [loading, setLoading] = useState(true)
   const [laporan, setLaporan] = useState<LaporanPerJam[]>([])
   const [daftarDaerah, setDaftarDaerah] = useState<DaerahManifest[]>([])
@@ -133,6 +143,8 @@ function SyahbandarContent() {
         if (profil?.role === 'syahbandar' && pos) {
           setDaerahTugas(pos)
           setStatusDaerah('terkunci')
+          setAdalahPimpinan(!profil.dibuat_oleh)
+          setTampilan('beranda')
         } else {
           setStatusDaerah('bebas')
         }
@@ -471,6 +483,73 @@ function SyahbandarContent() {
   // Tunggu daerah tugas selesai dibaca: akun terkunci tidak boleh sempat
   // melihat layar "pilih daerah" atau menarik manifest daerah lain.
   if (statusDaerah === 'memuat') return <MemuatPenuh teks="Memeriksa daerah tugas…" />
+
+  // Beranda akun terkunci (Pimpinan & Petugas Syahbandar). Kartu Manifest
+  // selalu ada; kartu "Akun Petugas" hanya muncul untuk Pimpinan daerah.
+  if (tampilan === 'beranda' && lokasi) {
+    return (
+      <div className="h-[100dvh] w-full bg-gray-50 flex flex-col overflow-hidden">
+        <div className="max-w-md w-full mx-auto p-4 flex-1 flex flex-col">
+          <div className="bg-white p-4 rounded-xl shadow-md border border-gray-100 mb-4 flex-shrink-0">
+            <div className="flex justify-between items-start">
+              <div>
+                <h1 className="text-lg md:text-xl font-bold text-gray-900 leading-tight">Portal Syahbandar</h1>
+                <p className="text-sm text-gray-600 mt-1 font-medium">
+                  {lokasi} - {profilAktif?.nama || 'Petugas Syahbandar'}
+                </p>
+              </div>
+              <button
+                onClick={() => logoutOperator()}
+                title="Keluar dan kembali ke halaman login"
+                className="text-xs text-blue-600 hover:underline bg-gray-50 px-2 py-1.5 rounded border border-gray-200 mt-1"
+              >
+                &larr; Keluar
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 flex flex-col gap-3 justify-center pb-4">
+            <button
+              onClick={() => setTampilan('manifest')}
+              className="bg-white p-4 rounded-xl shadow-sm hover:shadow-md transition border border-gray-200 text-left flex items-center gap-4"
+            >
+              <div className="text-3xl bg-orange-50 w-14 h-14 flex items-center justify-center rounded-lg">📋</div>
+              <div>
+                <h2 className="text-base font-bold text-gray-900">Laporan Manifest {lokasi}</h2>
+                <p className="text-xs text-gray-500 mt-0.5">Lihat, tanda tangani, dan cetak manifest penumpang.</p>
+              </div>
+            </button>
+
+            {adalahPimpinan && (
+              <button
+                onClick={() => setTampilan('petugas')}
+                className="bg-white p-4 rounded-xl shadow-sm hover:shadow-md transition border border-gray-200 text-left flex items-center gap-4"
+              >
+                <div className="text-3xl bg-blue-50 w-14 h-14 flex items-center justify-center rounded-lg">👤</div>
+                <div>
+                  <h2 className="text-base font-bold text-gray-900">Akun Petugas</h2>
+                  <p className="text-xs text-gray-500 mt-0.5">Tambah dan kelola akun petugas daerah {lokasi}.</p>
+                </div>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // Panel kelola akun petugas — khusus Pimpinan daerah.
+  if (tampilan === 'petugas' && lokasi && adalahPimpinan) {
+    return (
+      <AkunPetugasSyahbandar
+        lokasi={lokasi}
+        unitDefault={profilAktif?.unit || `KSOP ${lokasi}`}
+        namaPimpinan={profilAktif?.nama || 'Pimpinan Syahbandar'}
+        onKembali={() => setTampilan('beranda')}
+      />
+    )
+  }
+
   if (loading) return <MemuatPenuh />
 
   const now = new Date()
@@ -703,15 +782,15 @@ function SyahbandarContent() {
                   </div>
                   <div className="mt-1 flex gap-1.5">
                     {statusDaerah === 'terkunci' ? (
-                      // Akun terkunci ke satu daerah: tidak ada "beranda pilih
-                      // daerah" untuk dituju, jadi tombol ini mengakhiri sesi
-                      // dan kembali ke halaman login.
+                      // Akun terkunci ke satu daerah: kembali ke beranda akun
+                      // (kartu Manifest / Akun Petugas). Tombol Keluar ada di
+                      // beranda.
                       <button
-                        onClick={() => logoutOperator()}
-                        title="Keluar dan kembali ke halaman login"
+                        onClick={() => setTampilan('beranda')}
+                        title="Kembali ke beranda"
                         className="text-xs text-blue-600 hover:underline bg-gray-50 px-2 py-1.5 rounded border border-gray-200"
                       >
-                        &larr; Keluar
+                        &larr; Beranda
                       </button>
                     ) : (
                       <button
