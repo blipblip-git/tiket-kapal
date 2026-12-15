@@ -45,6 +45,13 @@ export default function AkunPetugasSyahbandar({ lokasi, unitDefault, namaPimpina
   const [unit, setUnit] = useState(unitDefault)
   const [password, setPassword] = useState('')
 
+  // Form edit (inline) untuk satu petugas.
+  const [editId, setEditId] = useState('')
+  const [editNama, setEditNama] = useState('')
+  const [editNomorHp, setEditNomorHp] = useState('')
+  const [editUnit, setEditUnit] = useState('')
+  const [editPassword, setEditPassword] = useState('')
+
   async function ambilToken(): Promise<string> {
     const { data } = await supabase.auth.getSession()
     return data.session?.access_token || ''
@@ -134,7 +141,11 @@ export default function AkunPetugasSyahbandar({ lokasi, unitDefault, namaPimpina
     setSedangSimpan(false)
   }
 
-  async function ubahPetugas(id: string, body: Record<string, unknown>, kunci: string) {
+  async function ubahPetugas(
+    id: string,
+    body: Record<string, unknown>,
+    kunci: string
+  ): Promise<boolean> {
     setError('')
     setPesanSukses('')
     setSedangProses(kunci)
@@ -142,8 +153,9 @@ export default function AkunPetugasSyahbandar({ lokasi, unitDefault, namaPimpina
     if (!token) {
       setError('Sesi login tidak ditemukan. Silakan login ulang.')
       setSedangProses('')
-      return
+      return false
     }
+    let sukses = false
     try {
       const res = await fetch(`/api/syahbandar/petugas/${id}`, {
         method: 'PATCH',
@@ -152,14 +164,74 @@ export default function AkunPetugasSyahbandar({ lokasi, unitDefault, namaPimpina
       })
       const hasil = await res.json().catch(() => ({}))
       if (!res.ok) {
+        if (res.status === 503) setButuhSql(true)
         setError(hasil?.error || 'Gagal mengubah akun petugas.')
       } else {
+        sukses = true
         await muat()
       }
     } catch (err) {
       setError('Gagal mengubah akun petugas: ' + (err instanceof Error ? err.message : 'koneksi bermasalah'))
     }
     setSedangProses('')
+    return sukses
+  }
+
+  function mulaiEdit(akun: AkunPetugas) {
+    setError('')
+    setPesanSukses('')
+    if (editId === akun.id) {
+      batalEdit()
+      return
+    }
+    setEditId(akun.id)
+    setEditNama(akun.nama || '')
+    setEditNomorHp(akun.nomor_hp || '')
+    setEditUnit(akun.unit || '')
+    setEditPassword('')
+  }
+
+  function batalEdit() {
+    setEditId('')
+    setEditNama('')
+    setEditNomorHp('')
+    setEditUnit('')
+    setEditPassword('')
+  }
+
+  async function simpanEdit(e: FormEvent, akun: AkunPetugas) {
+    e.preventDefault()
+    setError('')
+    setPesanSukses('')
+
+    if (!editNama.trim()) {
+      setError('Nama petugas wajib diisi.')
+      return
+    }
+    if (!editNomorHp.trim()) {
+      setError('Nomor HP petugas wajib diisi dengan format 08xxxxxxxxxx (dipakai untuk login).')
+      return
+    }
+    if (editPassword && editPassword.length < 8) {
+      setError('Password minimal 8 karakter.')
+      return
+    }
+
+    const body: Record<string, unknown> = {
+      nama: editNama.trim(),
+      nomor_hp: editNomorHp.trim(),
+      unit: editUnit.trim()
+    }
+    if (editPassword) body.password = editPassword
+
+    const ok = await ubahPetugas(akun.id, body, `edit-${akun.id}`)
+    if (ok) {
+      setPesanSukses(
+        `Akun petugas ${editNama.trim()} berhasil diperbarui.` +
+          (editPassword ? ' Password login juga sudah diganti.' : '')
+      )
+      batalEdit()
+    }
   }
 
   async function hapusPetugas(akun: AkunPetugas) {
@@ -337,6 +409,14 @@ export default function AkunPetugasSyahbandar({ lokasi, unitDefault, namaPimpina
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         <button
                           type="button"
+                          disabled={sedangProses === `edit-${akun.id}`}
+                          onClick={() => mulaiEdit(akun)}
+                          className="text-[11px] font-bold px-2 py-1 rounded border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 disabled:opacity-50"
+                        >
+                          {editId === akun.id ? 'Tutup' : 'Edit'}
+                        </button>
+                        <button
+                          type="button"
                           disabled={sedangProses === `aktif-${akun.id}`}
                           onClick={() =>
                             void ubahPetugas(akun.id, { aktif: !aktif }, `aktif-${akun.id}`)
@@ -362,6 +442,93 @@ export default function AkunPetugasSyahbandar({ lokasi, unitDefault, namaPimpina
                           Hapus
                         </button>
                       </div>
+
+                      {editId === akun.id && (
+                        <form
+                          onSubmit={(e) => void simpanEdit(e, akun)}
+                          className="mt-2 rounded-md border border-amber-200 bg-amber-50/40 p-3"
+                        >
+                          <p className="text-[11px] font-bold text-gray-800 mb-2">Edit Akun Petugas</p>
+
+                          <label
+                            htmlFor={`edit-nama-${akun.id}`}
+                            className="block text-xs font-bold text-gray-700 mb-1"
+                          >
+                            Nama Petugas
+                          </label>
+                          <input
+                            id={`edit-nama-${akun.id}`}
+                            type="text"
+                            value={editNama}
+                            onChange={(e) => setEditNama(e.target.value)}
+                            placeholder="Nama lengkap petugas"
+                            className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm mb-2 focus:ring-blue-500 focus:border-blue-500"
+                          />
+
+                          <label
+                            htmlFor={`edit-hp-${akun.id}`}
+                            className="block text-xs font-bold text-gray-700 mb-1"
+                          >
+                            No. HP Petugas (untuk login)
+                          </label>
+                          <input
+                            id={`edit-hp-${akun.id}`}
+                            type="tel"
+                            inputMode="numeric"
+                            value={editNomorHp}
+                            onChange={(e) => setEditNomorHp(e.target.value)}
+                            placeholder="08xxxxxxxxxx"
+                            className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm mb-2 focus:ring-blue-500 focus:border-blue-500"
+                          />
+
+                          <label
+                            htmlFor={`edit-unit-${akun.id}`}
+                            className="block text-xs font-bold text-gray-700 mb-1"
+                          >
+                            Instansi / Jabatan
+                          </label>
+                          <input
+                            id={`edit-unit-${akun.id}`}
+                            type="text"
+                            value={editUnit}
+                            onChange={(e) => setEditUnit(e.target.value)}
+                            placeholder={`KSOP ${lokasi}`}
+                            className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm mb-2 focus:ring-blue-500 focus:border-blue-500"
+                          />
+
+                          <label
+                            htmlFor={`edit-sandi-${akun.id}`}
+                            className="block text-xs font-bold text-gray-700 mb-1"
+                          >
+                            Password Baru (opsional, minimal 8 karakter)
+                          </label>
+                          <input
+                            id={`edit-sandi-${akun.id}`}
+                            type="text"
+                            value={editPassword}
+                            onChange={(e) => setEditPassword(e.target.value)}
+                            placeholder="Kosongkan bila password tidak diganti"
+                            className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm mb-2 focus:ring-blue-500 focus:border-blue-500"
+                          />
+
+                          <div className="flex gap-2">
+                            <button
+                              type="submit"
+                              disabled={sedangProses === `edit-${akun.id}`}
+                              className="flex-1 rounded-md bg-blue-600 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:bg-gray-400"
+                            >
+                              {sedangProses === `edit-${akun.id}` ? 'Menyimpan…' : 'Simpan Perubahan'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={batalEdit}
+                              className="rounded-md border border-gray-300 bg-white px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-100"
+                            >
+                              Batal
+                            </button>
+                          </div>
+                        </form>
+                      )}
                     </li>
                   )
                 })}

@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { pesanError } from '@/lib/demoServer'
 import { hapusAkunAuthProfil } from '@/lib/akunAuth'
 import { hashPasswordServer, kolomPasswordHashBelumAda } from '@/lib/passwordServer'
+import { normalisasiNomorHp, nomorHpValid, varianNomorHp } from '@/lib/nomorHp'
 import { keJudul } from '@/lib/teks'
 import { uuidValid } from '@/lib/serverAuth'
 import { kolomDibuatOlehBelumAda, PESAN_SQL_PETUGAS, wajibPimpinanSyahbandar } from '@/lib/syahbandarAuth'
@@ -10,7 +11,8 @@ import { kolomDibuatOlehBelumAda, PESAN_SQL_PETUGAS, wajibPimpinanSyahbandar } f
 /**
  * KELOLA satu akun PETUGAS Syahbandar (dari Pimpinan daerahnya).
  *
- * PATCH  : aktif/nonaktif, reset password.
+ * PATCH  : edit identitas (nama, No. HP, unit/instansi), reset password,
+ *          aktif/nonaktif.
  * DELETE : hapus permanen (termasuk akun Supabase Auth kalau sudah pernah login).
  *
  * Hanya akun `role='syahbandar'` di daerah si pimpinan DAN `dibuat_oleh` terisi
@@ -95,6 +97,41 @@ export async function PATCH(request: Request, konteks: KonteksRute) {
       update.nama = keJudul(String(body.nama).trim())
     }
 
+    if (body?.unit !== undefined) {
+      const unitBersih = String(body.unit || '').trim()
+      update.unit = keJudul(
+        unitBersih || String(profile.unit || '').trim() || `KSOP ${lokasi}`
+      )
+    }
+
+    // Nomor HP = identitas login. Bila diubah: wajib valid dan belum dipakai akun lain.
+    if (body?.nomor_hp !== undefined) {
+      const nomorHpBersih = normalisasiNomorHp(body.nomor_hp)
+      if (!nomorHpValid(body.nomor_hp)) {
+        return NextResponse.json(
+          { error: 'Nomor HP petugas wajib diisi dengan format 08xxxxxxxxxx (dipakai untuk login).' },
+          { status: 400 }
+        )
+      }
+
+      const { data: pemakai } = await admin
+        .from('profiles')
+        .select('id, nama')
+        .in('nomor_hp', varianNomorHp(nomorHpBersih))
+        .neq('id', id)
+        .limit(1)
+        .maybeSingle()
+
+      if (pemakai) {
+        return NextResponse.json(
+          { error: `Nomor HP ${nomorHpBersih} sudah dipakai akun ${pemakai.nama || 'lain'}.` },
+          { status: 409 }
+        )
+      }
+
+      update.nomor_hp = nomorHpBersih
+    }
+
     const passwordBaru = body?.password === undefined ? '' : String(body.password || '')
     if (passwordBaru) {
       if (passwordBaru.length < 8) {
@@ -128,6 +165,17 @@ export async function PATCH(request: Request, konteks: KonteksRute) {
         .update({ aktif: update.aktif })
         .eq('id', id)
       errorUbah = errorUlang
+    }
+
+    if (
+      errorUbah &&
+      (errorUbah.code === '23505' ||
+        /duplicate key|profiles_nomor_hp_unik/i.test(errorUbah.message || ''))
+    ) {
+      return NextResponse.json(
+        { error: 'Nomor HP sudah dipakai akun lain. Satu nomor HP hanya untuk satu login.' },
+        { status: 409 }
+      )
     }
 
     if (errorUbah) {
