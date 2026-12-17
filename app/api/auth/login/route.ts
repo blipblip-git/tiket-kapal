@@ -55,6 +55,38 @@ function catatGagal(kunci: string) {
   data.jumlah += 1
 }
 
+function ipPemanggil(request: Request): string {
+  return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'tanpa-ip'
+}
+
+// Jejak audit login (best-effort): percobaan gagal / diblokir / berhasil dicatat
+// ke audit_log supaya brute force bisa ditelusuri (halaman /audit untuk
+// superadmin, atau langsung di tabel). Tidak pernah menggagalkan proses login.
+// Password TIDAK ikut dicatat — hanya identitas, IP, dan alasan.
+async function catatAuditLogin(
+  admin: SupabaseClient,
+  data: {
+    profilId?: string | null
+    operatorId?: string | null
+    identitas: string
+    aksi: 'login_gagal' | 'login_berhasil' | 'login_diblokir'
+    detail: Record<string, unknown>
+  }
+): Promise<void> {
+  try {
+    const { error } = await admin.from('audit_log').insert({
+      petugas_id: data.profilId || null,
+      petugas_email: data.identitas,
+      aksi: data.aksi,
+      detail: data.detail,
+      operator_id: data.operatorId || null
+    })
+    if (error) console.error('Gagal catat audit login:', error.message)
+  } catch (err) {
+    console.error('Gagal catat audit login:', err instanceof Error ? err.message : err)
+  }
+}
+
 const KOLOM_DASAR =
   'id, email, nama, role, lokasi, unit, nomor_hp, operator_id, nama_perusahaan, aktif, sesi_aktif'
 const KOLOM_LENGKAP = `${KOLOM_DASAR}, password_plain, password_hash`
@@ -255,7 +287,8 @@ export async function POST(request: Request) {
   // Kunci pembatas percobaan memakai No. HP petugas; jalur password-saja hanya
   // memakai IP. Dua lapis: memori (hanya kegagalan) + database bersama (semua
   // percobaan, supaya tidak bisa dilewati dengan berpindah instance server).
-  const kunci = kunciPercobaan(request, loginSyahbandar ? (hpSyahbandar || 'syahbandar') : identifier)
+  const identitasAudit = loginSyahbandar ? (hpSyahbandar || 'syahbandar') : identifier
+  const kunci = kunciPercobaan(request, identitasAudit)
   if (kenaLimit(kunci)) {
     return NextResponse.json({
       error: 'Terlalu banyak percobaan login. Tunggu 10 menit lalu coba lagi.'
@@ -281,13 +314,20 @@ export async function POST(request: Request) {
         : await cariKandidatSyahbandar(admin)
 
       if (hasilSyahbandar.error) {
+        // Detail error database hanya untuk log server (jangan dibocorkan ke browser).
+        console.error('Gagal memeriksa akun Syahbandar:', hasilSyahbandar.error)
         return NextResponse.json({
-          error: 'Gagal memeriksa akun Syahbandar: ' + hasilSyahbandar.error
+          error: 'Gagal memeriksa akun Syahbandar. Coba lagi beberapa saat lagi.'
         }, { status: 500 })
       }
 
       if (hasilSyahbandar.profiles.length === 0) {
         catatGagal(kunci)
+        await catatAuditLogin(admin, {
+          identitas: identitasAudit,
+          aksi: 'login_gagal',
+          detail: { mode: 'syahbandar', alasan: 'akun_tidak_ditemukan', ip: ipPemanggil(request) }
+        })
         return NextResponse.json({
           error: hpSyahbandar
             ? 'Nomor HP petugas ini belum terdaftar sebagai akun Syahbandar. Minta Pimpinan Syahbandar/Admin mendaftarkannya di Pusat Kontrol → Akun Syahbandar.'
@@ -307,6 +347,11 @@ export async function POST(request: Request) {
 
       if (cocokSyahbandar.length === 0) {
         catatGagal(kunci)
+        await catatAuditLogin(admin, {
+          identitas: identitasAudit,
+          aksi: 'login_gagal',
+          detail: { mode: 'syahbandar', alasan: 'password_salah', ip: ipPemanggil(request) }
+        })
         return NextResponse.json({
           error: hpSyahbandar ? 'Nomor HP atau password Syahbandar salah.' : 'Password Syahbandar salah.'
         }, { status: 401 })
@@ -335,6 +380,11 @@ export async function POST(request: Request) {
         const dipilih = cocokSyahbandar.find((p) => p.id === akunId)
         if (!dipilih) {
           catatGagal(kunci)
+          await catatAuditLogin(admin, {
+            identitas: identitasAudit,
+            aksi: 'login_gagal',
+            detail: { mode: 'syahbandar', alasan: 'akun_pilihan_tidak_cocok', ip: ipPemanggil(request) }
+          })
           return NextResponse.json({ error: 'Akun yang dipilih tidak cocok dengan password.' }, { status: 401 })
         }
 
@@ -359,7 +409,9 @@ export async function POST(request: Request) {
       }
 
       if (hasil.error) {
-        return NextResponse.json({ error: 'Gagal memeriksa akun: ' + hasil.error }, { status: 500 })
+        // Detail error database cukup di log server, jangan dikirim ke browser.
+        console.error('Gagal memeriksa akun:', hasil.error)
+        return NextResponse.json({ error: 'Gagal memeriksa akun. Coba lagi beberapa saat lagi.' }, { status: 500 })
       }
 
       // Cocokkan password ke semua kandidat. Kalau ada lebih dari satu akun yang
@@ -373,6 +425,11 @@ export async function POST(request: Request) {
 
       if (cocokPassword.length === 0) {
         catatGagal(kunci)
+        await catatAuditLogin(admin, {
+          identitas: identitasAudit,
+          aksi: 'login_gagal',
+          detail: { mode: 'umum', alasan: 'password_atau_akun_salah', ip: ipPemanggil(request) }
+        })
         return NextResponse.json({ error: 'Nomor HP/Email atau password salah.' }, { status: 401 })
       }
 
@@ -410,7 +467,8 @@ export async function POST(request: Request) {
         .maybeSingle()
 
       if (errorInduk) {
-        return NextResponse.json({ error: 'Gagal memeriksa perusahaan penyewa: ' + errorInduk.message }, { status: 500 })
+        console.error('Gagal memeriksa perusahaan penyewa:', errorInduk.message)
+        return NextResponse.json({ error: 'Gagal memeriksa perusahaan penyewa. Coba lagi beberapa saat lagi.' }, { status: 500 })
       }
 
       if (!induk || induk.aktif === false) {
@@ -449,8 +507,9 @@ export async function POST(request: Request) {
         .maybeSingle()
 
       if (errorSetelan) {
+        console.error('Gagal memeriksa jam operasional:', errorSetelan.message)
         return NextResponse.json({
-          error: 'Gagal memeriksa jam operasional: ' + errorSetelan.message
+          error: 'Gagal memeriksa jam operasional. Coba lagi beberapa saat lagi.'
         }, { status: 500 })
       }
 
@@ -519,6 +578,16 @@ export async function POST(request: Request) {
 
     catatanPercobaan.delete(kunci)
 
+    // Jejak audit: login berhasil dicatat (tanpa password) supaya ada riwayat
+    // siapa masuk, dari IP mana, dan sebagai role apa.
+    await catatAuditLogin(admin, {
+      profilId: profil.id,
+      operatorId: profil.operator_id || (profil.role === 'admin_utama' ? profil.id : null),
+      identitas: profil.email || profil.nomor_hp || profil.nama || identitasAudit,
+      aksi: 'login_berhasil',
+      detail: { role: profil.role || null, lokasi: profil.lokasi || null, ip: ipPemanggil(request) }
+    })
+
     // Sesi Supabase Auth: dipakai database (RLS) untuk mengenali staf ini.
     // Tanpa sesi ini, staf tetap bisa login aplikasi tetapi tidak bisa menulis
     // data setelah SQL pengamanan tahap 2 dijalankan.
@@ -585,7 +654,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Error login:', error)
     return NextResponse.json({
-      error: 'Server Error: ' + (error instanceof Error ? error.message : 'Terjadi kesalahan')
+      error: 'Terjadi kesalahan di server. Coba lagi beberapa saat lagi.'
     }, { status: 500 })
   }
 }
