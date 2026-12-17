@@ -21,6 +21,12 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
 import { buatTokenPerangkat, nilaiSesiBaru } from '@/lib/sesiPerangkatServer'
 import {
+  COOKIE_SESI_PERANGKAT,
+  bacaCookie,
+  hapusCookieSesi,
+  pasangCookiePerangkat
+} from '@/lib/sesiCookie'
+import {
   JEDA_HEARTBEAT_MS,
   sesiPerangkatKosong,
   tokenSesiCocok,
@@ -87,7 +93,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: 'gagal', error: 'Aksi tidak dikenal.' }, { status: 400 })
   }
 
-  const tokenPerangkat = typeof body.token === 'string' ? body.token.trim() : ''
+  // Token perangkat sekarang disimpan di cookie HttpOnly (diatur saat login).
+  // body.token tetap dibaca untuk kompatibilitas sesi lama yang masih
+  // menyimpannya di localStorage; saat cocok, nilainya diadopsi ke cookie.
+  const tokenDariBody = typeof body.token === 'string' ? body.token.trim() : ''
+  const tokenDariCookie = bacaCookie(request, COOKIE_SESI_PERANGKAT)
+  // Cookie (sesi baru) diutamakan; body hanya dipakai kalau belum ada cookie
+  // (sesi lama yang tokennya masih tersimpan di localStorage).
+  const tokenPerangkat = tokenDariCookie || tokenDariBody
 
   try {
     const { data: userData, error: errorUser } = await admin.auth.getUser(tokenAkses)
@@ -134,7 +147,10 @@ export async function POST(request: Request) {
         if (error) console.error('Gagal menutup sesi perangkat:', error.message)
       }
 
-      return NextResponse.json({ status: 'keluar' })
+      // Cookie HttpOnly ikut dihapus supaya perangkat ini benar-benar bersih.
+      const balasan = NextResponse.json({ status: 'keluar' })
+      hapusCookieSesi(balasan)
+      return balasan
     }
 
     // --- Adopsi sesi versi lama --------------------------------------------
@@ -149,7 +165,9 @@ export async function POST(request: Request) {
         if (error) {
           return NextResponse.json({ status: 'gagal', error: error.message }, { status: 500 })
         }
-        return NextResponse.json({ status: 'diambil', token: tokenBaru })
+        const balasan = NextResponse.json({ status: 'diambil', token: tokenBaru })
+        pasangCookiePerangkat(balasan, tokenBaru)
+        return balasan
       }
 
       // Sudah ada token perangkat / sesi sudah ditutup: perlakukan seperti 'cek'.
@@ -183,7 +201,11 @@ export async function POST(request: Request) {
       if (error) console.error('Gagal memperbarui heartbeat sesi:', error.message)
     }
 
-    return NextResponse.json({ status: 'ok' })
+    const balasan = NextResponse.json({ status: 'ok' })
+    // Sesi lama (token masih di localStorage) diadopsi ke cookie HttpOnly
+    // begitu tokennya terbukti cocok — pengguna tidak perlu login ulang.
+    if (!tokenDariCookie && tokenPerangkat) pasangCookiePerangkat(balasan, tokenPerangkat)
+    return balasan
   } catch (error) {
     console.error('Error pemeriksaan sesi:', error)
     return NextResponse.json({

@@ -40,8 +40,16 @@ function LoginContent() {
   // Password Syahbandar boleh sama di beberapa akun. Kalau itu terjadi, server
   // mengembalikan kode 'pilih_akun' + daftar nama, lalu pengguna memilih.
   const [pilihanAkun, setPilihanAkun] = useState<{ id: string; nama: string; lokasi?: string | null }[]>([])
+  // 2FA (TOTP): akun yang mengaktifkan 2FA diminta kode 6 digit setelah
+  // password benar. Kode dikirim bersama password pada permintaan berikutnya.
+  const [mfaPerlu, setMfaPerlu] = useState(false)
+  const [kodeMfa, setKodeMfa] = useState('')
+  // Akun Syahbandar yang sudah dipilih saat password dipakai beberapa akun —
+  // diingat supaya permintaan ulang (mis. setelah mengisi kode 2FA) tetap
+  // mengarah ke akun yang sama.
+  const [akunDipilih, setAkunDipilih] = useState<string | undefined>(undefined)
 
-  async function prosesLogin(akunId?: string) {
+  async function prosesLogin(akunId?: string, kode?: string) {
     // Tab Syahbandar: nomor HP petugas (didaftarkan Superadmin di Data Penyewa
     // → Daftar Syahbandar → Akun Syahbandar) + password. Nomor HP
     // menentukan akun & daerah tugas, jadi petugas langsung masuk beranda
@@ -60,6 +68,8 @@ function LoginContent() {
     setPilihanAkun([])
 
     const inputLogin = noHp.trim()
+    const akunIdKirim = akunId || akunDipilih
+    if (akunId) setAkunDipilih(akunId)
     
     // Login diproses di server (/api/auth/login) — password dicek ke hash di server.
     try {
@@ -71,8 +81,14 @@ function LoginContent() {
         // (petugas/agen/admin) tetap nomor HP/email + password.
         body: JSON.stringify(
           tab === 'syahbandar'
-            ? { mode: 'syahbandar', identifier: inputLogin, password, ...(akunId ? { akunId } : {}) }
-            : { identifier: inputLogin, password }
+            ? {
+                mode: 'syahbandar',
+                identifier: inputLogin,
+                password,
+                ...(akunIdKirim ? { akunId: akunIdKirim } : {}),
+                ...(kode ? { kode } : {})
+              }
+            : { identifier: inputLogin, password, ...(kode ? { kode } : {}) }
         )
       })
 
@@ -92,6 +108,16 @@ function LoginContent() {
               }))
           )
           setPesan(hasil.error || 'Pilih nama Anda.')
+          setLoading(false)
+          return
+        }
+
+        // 2FA aktif: password sudah benar, akun meminta kode 6 digit dari
+        // aplikasi authenticator (atau kode cadangan).
+        if (hasil?.kode === 'mfa_diperlukan' || hasil?.kode === 'mfa_salah') {
+          setMfaPerlu(true)
+          setPilihanAkun([])
+          setPesan(hasil.error || 'Masukkan kode 6 digit dari aplikasi authenticator.')
           setLoading(false)
           return
         }
@@ -131,19 +157,23 @@ function LoginContent() {
         return
       }
 
+      // Identitas saja — TANPA token rahasia. Token perangkat & token kolektor
+      // sudah dipasang server di cookie HttpOnly (tidak terbaca JavaScript).
       localStorage.setItem('petugas_session', JSON.stringify({
         id: data.id, nama: data.nama, role: data.role, lokasi: data.lokasi, unit: data.unit,
         email: data.email, nomor_hp: data.nomor_hp,
         operator_id: data.operator_id || null,
-        nama_perusahaan: data.nama_perusahaan || null,
-        api_token: hasil.api_token || null
+        nama_perusahaan: data.nama_perusahaan || null
       }))
 
       // Aturan 1 akun = 1 gadget: server baru saja mendaftarkan perangkat ini
-      // sebagai pemilik sesi (dan membatalkan perangkat sebelumnya). Simpan
-      // tokennya; SessionGuard akan memakainya untuk heartbeat + deteksi
-      // "akun dipakai di perangkat lain".
-      if (hasil.sesi_token) simpanTokenSesiPerangkat(String(hasil.sesi_token))
+      // sebagai pemilik sesi (dan membatalkan perangkat sebelumnya). Tokennya
+      // ada di cookie HttpOnly; sisa token lama di localStorage dibersihkan.
+      simpanTokenSesiPerangkat(null)
+
+      setMfaPerlu(false)
+      setKodeMfa('')
+      setAkunDipilih(undefined)
 
       setPesan('Login berhasil, mengalihkan...');
       setTimeout(() => {
@@ -175,6 +205,11 @@ function LoginContent() {
 
   function handleLogin(e: React.FormEvent) {
     e.preventDefault()
+    // Kalau 2FA sedang diminta, tombol/Enter pada form ikut mengirim kodenya.
+    if (mfaPerlu) {
+      void prosesLogin(undefined, kodeMfa.trim())
+      return
+    }
     void prosesLogin()
   }
 
@@ -230,6 +265,37 @@ function LoginContent() {
 
             {pesan && (
               <p className={`mt-4 text-sm text-center break-words font-medium ${pesan.includes('berhasil') ? 'text-green-600' : 'text-red-600'}`}>{pesan}</p>
+            )}
+
+            {mfaPerlu && (
+              <div className="mt-4 rounded border border-blue-200 bg-blue-50 p-3">
+                <label htmlFor="login-kode-mfa" className="mb-1 block text-sm font-medium text-gray-900">
+                  Kode 2FA
+                </label>
+                <p className="mb-2 text-[11px] leading-snug text-gray-600">
+                  Buka aplikasi authenticator (Google Authenticator / Authy), lalu ketik kode 6 digit untuk akun ini. Bisa juga memakai salah satu kode cadangan.
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    id="login-kode-mfa"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={kodeMfa}
+                    onChange={(e) => setKodeMfa(e.target.value)}
+                    className="w-full border rounded px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="123456"
+                  />
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => void prosesLogin(undefined, kodeMfa.trim())}
+                    className="whitespace-nowrap rounded bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:bg-gray-400"
+                  >
+                    Kirim
+                  </button>
+                </div>
+              </div>
             )}
 
             {pilihanAkun.length > 0 && (

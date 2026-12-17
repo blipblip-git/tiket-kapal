@@ -18,6 +18,8 @@ import { kenaBatasBersama } from '@/lib/rateLimit'
 import { hashPasswordServer, kolomPasswordHashBelumAda, verifyPassword } from '@/lib/passwordServer'
 import { buatTokenSesi } from '@/lib/sessionToken'
 import { buatTokenPerangkat, nilaiSesiBaru } from '@/lib/sesiPerangkatServer'
+import { pasangCookieSesi } from '@/lib/sesiCookie'
+import { PESAN_TABEL_MFA, ambilMfa, periksaKodeMfa, tandaiMfaDipakai } from '@/lib/mfaServer'
 import { ROLE_KOLEKTOR, adalahKolektor } from '@/lib/kolektor'
 import { normalisasiNomorHp, nomorHpValid, varianNomorHp } from '@/lib/nomorHp'
 import { diLuarJamKerja, JAM_MULAI_DEFAULT, JAM_SELESAI_DEFAULT, rentangJamKerja } from '@/lib/jamKerja'
@@ -237,7 +239,7 @@ export async function POST(request: Request) {
   const admin = buatClientAdmin()
   if (!admin) return pesanServiceKeyKosong()
 
-  let body: { identifier?: unknown; login?: unknown; password?: unknown; mode?: unknown; akunId?: unknown; cekSaja?: unknown }
+  let body: { identifier?: unknown; login?: unknown; password?: unknown; mode?: unknown; akunId?: unknown; cekSaja?: unknown; kode?: unknown }
   try {
     body = await request.json()
   } catch {
@@ -531,6 +533,56 @@ export async function POST(request: Request) {
       }
     }
 
+    // 2FA (TOTP) --------------------------------------------------------------
+    // Akun yang sudah mengaktifkan 2FA wajib mengirim kode 6 digit (atau kode
+    // cadangan) bersama password. Tanpa kode, server menjawab kode
+    // 'mfa_diperlukan' dan TIDAK membuat sesi / merotasi token perangkat.
+    // Halaman /ganti-password memakai body.cekSaja (hanya menguji password),
+    // jadi tidak melewati 2FA karena tidak membuat sesi apa pun.
+    let metodeMfa: string | null = null
+    if (body.cekSaja !== true) {
+      const hasilMfa = await ambilMfa(admin, profil.id)
+
+      if (hasilMfa.error === PESAN_TABEL_MFA) {
+        // SQL mfa-totp.sql belum dijalankan: belum ada akun yang bisa punya 2FA.
+      } else if (hasilMfa.error) {
+        console.error('Gagal memeriksa pengaturan 2FA:', hasilMfa.error)
+        return NextResponse.json(
+          { error: 'Gagal memeriksa pengaturan 2FA. Coba lagi beberapa saat lagi.' },
+          { status: 500 }
+        )
+      } else if (hasilMfa.data?.aktif) {
+        const kode = String(body.kode ?? '').replace(/\s+/g, '')
+
+        if (!kode) {
+          return NextResponse.json({
+            error: 'Masukkan kode 6 digit dari aplikasi authenticator (atau kode cadangan).',
+            kode: 'mfa_diperlukan'
+          }, { status: 401 })
+        }
+
+        const cekKode = periksaKodeMfa(hasilMfa.data, kode)
+        if (!cekKode) {
+          catatGagal(kunci)
+          await catatAuditLogin(admin, {
+            profilId: profil.id,
+            operatorId: profil.operator_id || null,
+            identitas: identitasAudit,
+            aksi: 'login_gagal',
+            detail: { mode: loginSyahbandar ? 'syahbandar' : 'umum', alasan: 'mfa_salah', ip: ipPemanggil(request) }
+          })
+          return NextResponse.json({
+            error: 'Kode 2FA salah atau sudah kedaluwarsa.',
+            kode: 'mfa_salah'
+          }, { status: 401 })
+        }
+
+        // Kode cadangan langsung dihanguskan (sekali pakai).
+        await tandaiMfaDipakai(admin, profil.id, cekKode.cadanganBaru)
+        metodeMfa = cekKode.jenis
+      }
+    }
+
     // ATURAN 1 AKUN = 1 GADGET ------------------------------------------------
     // Setiap login berhasil membuat token perangkat BARU dan menimpa token
     // sebelumnya di profiles.sesi_aktif. Perangkat lama kehilangan haknya dan
@@ -585,7 +637,7 @@ export async function POST(request: Request) {
       operatorId: profil.operator_id || (profil.role === 'admin_utama' ? profil.id : null),
       identitas: profil.email || profil.nomor_hp || profil.nama || identitasAudit,
       aksi: 'login_berhasil',
-      detail: { role: profil.role || null, lokasi: profil.lokasi || null, ip: ipPemanggil(request) }
+      detail: { role: profil.role || null, lokasi: profil.lokasi || null, ip: ipPemanggil(request), mfa: metodeMfa }
     })
 
     // Sesi Supabase Auth: dipakai database (RLS) untuk mengenali staf ini.
@@ -625,8 +677,9 @@ export async function POST(request: Request) {
     // Keduanya dikirim ke browser sebagai role 'kolektor'.
     const kolektor = adalahKolektor(profil)
     const roleProfil = kolektor ? ROLE_KOLEKTOR : (profil.role || '')
+    const tokenKolektor = kolektor ? buatTokenSesi(profil.id) : null
 
-    return NextResponse.json({
+    const balasan = NextResponse.json({
       success: true,
       profile: {
         id: profil.id,
@@ -641,16 +694,23 @@ export async function POST(request: Request) {
       },
       // Token khusus kolektor untuk memanggil API laporan (read-only, terkunci
       // ke lokasi + operator akun tersebut). Role lain tidak butuh token ini.
-      api_token: kolektor ? buatTokenSesi(profil.id) : null,
-      // Token perangkat (aturan 1 akun = 1 gadget). Halaman /login menyimpannya
-      // di localStorage; SessionGuard memakainya untuk heartbeat & deteksi
-      // "akun ini dipakai di perangkat lain".
+      api_token: tokenKolektor,
+      // Token perangkat (aturan 1 akun = 1 gadget). Disimpan di cookie HttpOnly
+      // oleh server (lihat pasangCookieSesi di bawah); field ini hanya untuk
+      // kompatibilitas klien lama.
       sesi_token: tokenPerangkat,
       // Sesi Supabase Auth (access + refresh token) dipasang di browser oleh
       // halaman /login supaya database mengenali staf ini (RLS per penyewa).
       session: sesiAuth,
       peringatan: peringatanSesi
     })
+
+    // Token rahasia (perangkat + kolektor) masuk cookie HttpOnly: browser
+    // mengirimnya otomatis ke API, tetapi JavaScript (termasuk XSS) tidak bisa
+    // membacanya, jadi tidak lagi disimpan di localStorage.
+    pasangCookieSesi(balasan, { tokenPerangkat, tokenKolektor })
+
+    return balasan
   } catch (error) {
     console.error('Error login:', error)
     return NextResponse.json({

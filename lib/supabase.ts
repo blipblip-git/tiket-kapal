@@ -232,15 +232,23 @@ export type StatusSesiPerangkat =
   | 'gangguan'
 
 export function simpanTokenSesiPerangkat(token: string | null | undefined) {
+  // Sejak revisi keamanan, token perangkat disimpan SERVER di cookie HttpOnly
+  // (lintasair_sesi) — tidak bisa dibaca JavaScript. Fungsi ini dipertahankan
+  // agar pemanggil lama tidak rusak: token tidak lagi ditulis ke localStorage,
+  // hanya sisa token lama yang dibersihkan.
   if (typeof window === 'undefined') return
   try {
-    if (token) localStorage.setItem(KUNCI_TOKEN_SESI, token)
-    else localStorage.removeItem(KUNCI_TOKEN_SESI)
+    if (!token) localStorage.removeItem(KUNCI_TOKEN_SESI)
   } catch {
     // localStorage bisa diblokir (mode privat) — abaikan.
   }
 }
 
+/**
+ * Sisa token perangkat versi lama (localStorage). Sesi baru tidak punya nilai
+ * di sini: token dikirim otomatis lewat cookie HttpOnly. Nilai lama tetap
+ * dikirim ke server supaya bisa diadopsi ke cookie tanpa login ulang.
+ */
 export function ambilTokenSesiPerangkat(): string | null {
   if (typeof window === 'undefined') return null
   try {

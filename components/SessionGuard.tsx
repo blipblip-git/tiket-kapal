@@ -52,6 +52,7 @@ export default function SessionGuard() {
       '/cetak-ulang',
       '/ganti-password',
       '/kapal',
+      '/keamanan',
       '/laporan',
       '/pengaturan',
       '/pilih-mode',

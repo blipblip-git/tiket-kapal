@@ -167,7 +167,14 @@ export default function GantiPasswordPage() {
             </p>
           )}
 
-          <div className="mt-6 text-center border-t border-gray-200 pt-4">
+          <div className="mt-6 border-t border-gray-200 pt-4 text-center">
+            <button
+              type="button"
+              onClick={() => router.push('/keamanan')}
+              className="mb-2 block w-full text-sm font-medium text-blue-600 hover:underline"
+            >
+              Keamanan Akun (aktifkan 2FA)
+            </button>
             <button 
               type="button" 
               onClick={() => router.push('/dashboard')}

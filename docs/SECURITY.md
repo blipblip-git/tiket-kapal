@@ -98,7 +98,27 @@ Lalu buka Supabase → Advisors untuk project yang akan dipakai.
 | `publik_tiket_hp(p_hp, p_nik4)` bisa dipanggil `anon` | Sedang — nomor HP bisa ditebak, tetapi tiket baru terbuka kalau 4 digit terakhir NIK **juga** cocok (10.000 kemungkinan per HP) | Pindah ke `/api/publik/tiket-hp` + rate limit + **wajib kode tiket** untuk membuka e-tiket lengkap |
 | `profiles.password_plain` (warisan) | Sedang — password teks biasa | Login sudah otomatis migrasi ke hash; hapus kolom setelah semua akun pernah login |
 | Rate limit di `lib/rateLimit.ts` disimpan di memori proses | Rendah — reset saat cold start / pindah instance | Cukup untuk anti-spam; kalau nanti ramai, pasang rate limit di Vercel Firewall / Cloudflare |
-| **2FA / TOTP belum ada** | Sedang — akun hanya dilindungi password (hash PBKDF2-SHA256) + batas percobaan 8/10 menit (memori) & 20/10 menit (database) + aturan 1 akun = 1 gadget | Bahan sudah ada di Supabase Auth (`mfa.enroll`); tambah halaman daftar perangkat TOTP bila diminta pemilik |
-| Sesi staf disimpan di `localStorage` (`petugas_session`, token sesi perangkat, token Supabase Auth) | Sedang — bisa dibaca skrip bila ada XSS; sudah diredam CSP tanpa `unsafe-eval` dan tanpa sumber skrip luar selain CDN OCR | Pindah ke cookie `HttpOnly` + `Secure` + `SameSite=Lax` (perlu ubah semua pembaca sesi di klien) |
+| **2FA (TOTP) sudah tersedia, opsional per akun** | — | Aktifkan di halaman `/keamanan` (QR + rahasia manual + 8 kode cadangan sekali pakai). Rahasia disimpan terenkripsi AES-256-GCM di tabel `mfa_pengguna` (`supabase/mfa-totp.sql`); login meminta kode 6 digit setelah password benar. Belum diwajibkan untuk semua akun |
+| Token rahasia (token perangkat "1 akun = 1 gadget" + token API kolektor) kini di cookie `HttpOnly` + `Secure` + `SameSite=Lax` (`lintasair_sesi`, `lintasair_kolektor`) | Sisa: `petugas_session` (identitas saja, tanpa token) dan sesi Supabase Auth masih di `localStorage` karena klien Supabase membutuhkannya untuk RLS | Token lama di localStorage diadopsi otomatis ke cookie; CSP tetap tanpa `unsafe-eval`. Memindahkan sesi Supabase Auth perlu proxy server-side (belum perlu) |
 | Sebagian endpoint admin mengembalikan pesan error database apa adanya | Rendah — hanya untuk pengguna yang sudah login; `/api/auth/login` (tanpa login) sudah dibersihkan | Bungkus pesan asli dengan `console.error` di server, kirim pesan umum ke browser saat menyentuh berkasnya |
 | **Login sudah meninggalkan jejak audit** (`audit_log`, aksi `login_berhasil` / `login_gagal` + IP; tanpa password) | — | Belum ada notifikasi otomatis (email/WA) ke pemilik; pantau lewat tabel `audit_log` atau halaman `/audit` superadmin |
+
+## 6. 2FA & cookie HttpOnly (revisi terbaru)
+
+- **SQL baru**: `supabase/mfa-totp.sql` — jalankan sekali di SQL Editor (REAL & DEMO).
+  Tabel `mfa_pengguna` (RLS aktif tanpa policy; hanya service role yang bisa akses).
+- **Halaman `/keamanan`** (tautan juga di `/ganti-password`): aktivasi 2FA TOTP
+  (6 digit / 30 detik, QR + rahasia manual), 8 kode cadangan sekali pakai,
+  matikan 2FA, buat kode cadangan baru. Rahasia disimpan terenkripsi AES-256-GCM.
+- **Login** (`/api/auth/login`): setelah password benar, akun ber-2FA diminta kode
+  6 digit / kode cadangan (`kode: 'mfa_diperlukan'`). Kode salah dihitung sebagai
+  percobaan gagal + audit `login_gagal` (`alasan: mfa_salah`). `cekSaja`
+  (ganti-password) sengaja tidak melewati 2FA karena tidak membuat sesi.
+- **API `/api/mfa`**: wajib Bearer access token Supabase Auth; percobaan kode
+  dibatasi 10 per 10 menit per akun; `mfa_diaktifkan` / `mfa_dimatikan` masuk
+  `audit_log`.
+- **Cookie HttpOnly** (`lib/sesiCookie.ts`): `lintasair_sesi` (token perangkat
+  "1 akun = 1 gadget") dan `lintasair_kolektor` (token API laporan) tidak lagi
+  ditulis ke `localStorage`; sesi lama diadopsi otomatis ke cookie. Sisa di
+  `localStorage`: identitas `petugas_session` + sesi Supabase Auth (wajib untuk RLS).
+

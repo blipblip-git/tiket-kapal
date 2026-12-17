@@ -170,15 +170,11 @@ function LaporanContent() {
       if (isKolektor) {
         // KOLEKTOR: data diambil lewat API server. Server hanya mengirim penjualan
         // dari agen/petugas di lokasi kolektor (operator sama), jadi lokasi tidak
-        // bisa diganti lewat URL dari browser.
-        const token = getOperatorSession()?.api_token || ''
-        if (!token) {
-          setError('Sesi kolektor tidak ditemukan. Silakan login ulang.')
-          return
-        }
-
+        // bisa diganti lewat URL dari browser. Token kolektor ada di cookie
+        // HttpOnly (tidak terbaca JavaScript), jadi cukup kirim cookie yang sama.
         const response = await fetch(`/api/kolektor/laporan?tanggal=${encodeURIComponent(tanggal)}`, {
-          headers: { Authorization: `Bearer ${token}` }
+          credentials: 'same-origin',
+          cache: 'no-store'
         })
         const hasil = await response.json()
 

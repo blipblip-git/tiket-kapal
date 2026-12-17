@@ -13,6 +13,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { buatClientAdmin, buatClientAnon, pesanServiceKeyKosong } from '@/lib/serverAuth'
 import { verifikasiTokenSesi } from '@/lib/sessionToken'
 import { adalahKolektor } from '@/lib/kolektor'
+import { COOKIE_KOLEKTOR, bacaCookie } from '@/lib/sesiCookie'
 
 const ROLE_PENJUAL = ['agen', 'terminal_keberangkatan', 'petugas_loket', 'petugas_mobile']
 const KOLOM_PROFIL = 'id, nama, role, lokasi, unit, operator_id, aktif'
@@ -95,7 +96,10 @@ export async function GET(request: Request) {
   if (!klien) return pesanServiceKeyKosong()
 
   const header = request.headers.get('authorization') || ''
-  const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : ''
+  const tokenHeader = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : ''
+  // Token kolektor sekarang disimpan di cookie HttpOnly (tidak terbaca
+  // JavaScript); header Bearer tetap diterima untuk kompatibilitas klien lama.
+  const token = tokenHeader || bacaCookie(request, COOKIE_KOLEKTOR)
   const sesi = verifikasiTokenSesi(token)
   if (!sesi) {
     return NextResponse.json(
