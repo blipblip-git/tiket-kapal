@@ -19,6 +19,10 @@ import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
 import { catatPermintaan, kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
 
+// Region fungsi diatur di vercel.json -> "regions": ["sin1"] (Singapura, satu
+// region dengan database) supaya query berurutan di bawah tidak menunggu
+// lintas benua.
+
 const BATAS = 40
 const JENDELA = 10 * 60 * 1000
 /** Tiket `pending` hanya dianggap aktif selama masa bayar online. */

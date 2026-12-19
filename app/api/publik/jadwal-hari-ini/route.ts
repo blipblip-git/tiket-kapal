@@ -19,6 +19,10 @@ import { asalDiizinkan } from '@/lib/publikGuard'
 import { petaFeeOnline } from '@/lib/feePenyewa'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
+// Region fungsi diatur di vercel.json -> "regions": ["sin1"] (Singapura, satu
+// region dengan database) supaya tiap query cukup milidetik, bukan ratusan
+// milidetik lintas benua. `preferredRegion` sudah deprecated di Next 16.
+
 const BATAS = 120
 const JENDELA = 10 * 60 * 1000
 
@@ -110,10 +114,17 @@ export async function GET(request: Request) {
 
   try {
     // 1. Semua template aktif, lalu saring yang beroperasi hari ini.
-    const { data: templateData, error: errTemplate } = await admin
-      .from('template_jadwal')
-      .select('kapal_id, rute_asal, rute_tujuan, jam_berangkat, harga, hari_operasi, operator_id')
-      .eq('aktif', true)
+    //    Template & jadwal diambil BERSAMAAN (dua request database sekaligus,
+    //    bukan dua kali menunggu) supaya jawaban API lebih cepat.
+    const [templateRes, jadwalAwal] = await Promise.all([
+      admin
+        .from('template_jadwal')
+        .select('kapal_id, rute_asal, rute_tujuan, jam_berangkat, harga, hari_operasi, operator_id')
+        .eq('aktif', true),
+      ambilJadwal(admin, tanggal)
+    ])
+
+    const { data: templateData, error: errTemplate } = templateRes
 
     if (errTemplate) throw new Error('Gagal membaca template jadwal: ' + errTemplate.message)
 
@@ -155,7 +166,7 @@ export async function GET(request: Request) {
     const hanyaBertemplate = (rows: BarisJadwal[]) =>
       rows.filter((j) => kunciTemplate.has(kunciRuteJadwal(j)))
 
-    let baris = hanyaBertemplate(await ambilJadwal(admin, tanggal))
+    let baris = hanyaBertemplate(jadwalAwal)
 
     // 3. Lengkapi jadwal yang belum dibuat (tanpa kursi).
     const kunciAda = new Set(baris.map((j) => kunciRuteJadwal(j)))
@@ -192,22 +203,27 @@ export async function GET(request: Request) {
       }
     }
 
-    // 4. Nama kapal.
+    // 4 & 5. Nama kapal + biaya admin online per penyewa diambil BERSAMAAN
+    // (sama dengan yang ditagih /pilih-jadwal & /api/publik/pesan):
+    // harga tampil = harga tiket + fee online penyewa.
     const kapalIds = [...new Set(baris.map((j) => j.kapal_id).filter(Boolean) as string[])]
     const kapalMap = new Map<string, string>()
-    if (kapalIds.length > 0) {
-      const { data: kapalData } = await admin.from('kapal').select('id, nama').in('id', kapalIds)
-      ;(kapalData || []).forEach((k: { id?: string | null; nama?: string | null }) => {
-        kapalMap.set(String(k.id), String(k.nama || '').trim() || '-')
-      })
-    }
-
-    // 5. Biaya admin online per penyewa (sama dengan yang ditagih /pilih-jadwal
-    //    & /api/publik/pesan): harga tampil = harga tiket + fee online penyewa.
-    const petaFee = await petaFeeOnline(
-      baris.map((j) => j.operator_id),
-      admin
-    )
+    const [kapalData, petaFee] = await Promise.all([
+      kapalIds.length > 0
+        ? admin
+            .from('kapal')
+            .select('id, nama')
+            .in('id', kapalIds)
+            .then((r) => (r.data || []) as { id?: string | null; nama?: string | null }[])
+        : Promise.resolve([] as { id?: string | null; nama?: string | null }[]),
+      petaFeeOnline(
+        baris.map((j) => j.operator_id),
+        admin
+      )
+    ])
+    kapalData.forEach((k) => {
+      kapalMap.set(String(k.id), String(k.nama || '').trim() || '-')
+    })
 
     // 6. Kelompokkan per arah rute, buang duplikat kapal+jam.
     const peta = new Map<string, RuteRingkas>()

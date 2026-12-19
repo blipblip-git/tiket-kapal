@@ -65,7 +65,9 @@ function PilihJadwalContent() {
       }
 
       try {
-        // 1. AMBIL TEMPLATE
+        // 1 & 2. AMBIL TEMPLATE + JADWAL BERSAMAAN
+        // Dulu berurutan (template → jadwal → API → jadwal lagi → fee → kapal):
+        // 7 kali menunggu jaringan. Sekarang dua query pertama jalan sekaligus.
         let queryTemplate = supabase
           .from('template_jadwal')
           .select(`*, kapal:kapal_id(kapasitas)`)
@@ -76,13 +78,6 @@ function PilihJadwalContent() {
         if (operatorId) {
           queryTemplate = queryTemplate.eq('operator_id', operatorId)
         }
-
-        const { data: templates, error: errTemplate } = await queryTemplate
-
-        // Hanya template yang beroperasi pada hari dari tanggal yang dipilih.
-        // Contoh: kapal jalan Senin/Rabu/Jumat → Sabtu tidak dibuatkan jadwal.
-        const templatesOperasi = (templates || []).filter((t: any) => beroperasiPada(tanggal, t.hari_operasi))
-        setInfoKosong(null)
 
         // 2. AMBIL JADWAL YANG UDAH ADA
         let queryJadwal = supabase
@@ -97,10 +92,29 @@ function PilihJadwalContent() {
           queryJadwal = queryJadwal.eq('operator_id', operatorId)
         }
 
-        let { data: jadwalData } = await queryJadwal
+        const [{ data: templates, error: errTemplate }, { data: jadwalAwal }] = await Promise.all([
+          queryTemplate,
+          queryJadwal
+        ])
+        let jadwalData = jadwalAwal
+
+        // Hanya template yang beroperasi pada hari dari tanggal yang dipilih.
+        // Contoh: kapal jalan Senin/Rabu/Jumat → Sabtu tidak dibuatkan jadwal.
+        const templatesOperasi = (templates || []).filter((t: any) => beroperasiPada(tanggal, t.hari_operasi))
+        setInfoKosong(null)
 
         // 3. AUTO-GENERATE JADWAL (diproses SERVER — browser tidak punya hak tulis)
-        if (templatesOperasi.length > 0) {
+        // Hanya dipanggil kalau memang ada template berharga yang belum punya
+        // baris jadwal. Kondisi normal (jadwal hari itu sudah ada) = tidak ada
+        // panggilan API sama sekali, jadi layar tidak menunggu server.
+        const kunciJadwalAda = new Set(
+          ((jadwalData || []) as any[]).map((j) => kunciRuteJadwal(j))
+        )
+        const perluDisiapkan = templatesOperasi.some(
+          (t: any) => Number(t.harga) > 0 && !kunciJadwalAda.has(kunciRuteJadwal(t))
+        )
+
+        if (perluDisiapkan) {
           try {
             await fetchPublik('/api/publik/siapkan-jadwal', {
               method: 'POST',
@@ -147,9 +161,11 @@ function PilihJadwalContent() {
         // 5. TAMPILKAN DATA
         // Harga yang dilihat pembeli online = harga tiket + fee online penyewa
         // pemilik jadwal. Ditampilkan SATU ANGKA, tanpa rincian biaya admin.
-        const feeMap = await petaFeeOnline((jadwalData || []).map((j: any) => j.operator_id))
-
-        const { data: kapalData } = await supabase.from('kapal').select('id, nama')
+        const [feeMap, kapalRes] = await Promise.all([
+          petaFeeOnline((jadwalData || []).map((j: any) => j.operator_id)),
+          supabase.from('kapal').select('id, nama')
+        ])
+        const kapalData = kapalRes.data
         const kapalMap = new Map(kapalData?.map((k) => [k.id, k]) || [])
 
         const now = new Date()
@@ -190,7 +206,10 @@ function PilihJadwalContent() {
   }, [asal, tujuan, tanggal, operatorId, router])
 
   const handlePilihJadwal = (jadwalId: string) => {
-    router.push(`/kursi?jadwal=${jadwalId}`)
+    // replace (bukan push): langkah berikutnya menggantikan langkah ini di
+    // riwayat browser, sehingga tombol "kembali"/swipe-back dari e-tiket
+    // langsung ke beranda — tidak tersangkut di halaman langkah sebelumnya.
+    router.replace(`/kursi?jadwal=${jadwalId}`)
   }
 
   if (loading) {

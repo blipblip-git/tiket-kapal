@@ -10,6 +10,9 @@ import { kunciRuteJadwal } from '@/lib/jadwalHarian'
 import { catatPermintaan, kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
 
+// Region fungsi diatur di vercel.json -> "regions": ["sin1"] (Singapura, satu
+// region dengan database) supaya tiap query cukup milidetik.
+
 const BATAS = 60
 const JENDELA = 10 * 60 * 1000
 
@@ -58,14 +61,6 @@ export async function POST(request: Request) {
 
     if (operatorId) qTemplate = qTemplate.eq('operator_id', operatorId)
 
-    const { data: templates, error: errTemplate } = await qTemplate
-    if (errTemplate) throw new Error('Gagal membaca template: ' + errTemplate.message)
-
-    const templatesOperasi = (templates || []).filter((t: any) => beroperasiPada(tanggal, t.hari_operasi))
-    if (templatesOperasi.length === 0) {
-      return NextResponse.json({ success: true, dibuat: 0 })
-    }
-
     let qJadwal = admin
       .from('jadwal')
       .select('id, jam_berangkat, harga, kapal_id, status_jadwal')
@@ -76,7 +71,18 @@ export async function POST(request: Request) {
 
     if (operatorId) qJadwal = qJadwal.eq('operator_id', operatorId)
 
-    const { data: jadwalAwal } = await qJadwal
+    // Template & jadwal diambil BERSAMAAN: satu kali menunggu, bukan dua.
+    const [{ data: templates, error: errTemplate }, { data: jadwalAwal }] = await Promise.all([
+      qTemplate,
+      qJadwal
+    ])
+    if (errTemplate) throw new Error('Gagal membaca template: ' + errTemplate.message)
+
+    const templatesOperasi = (templates || []).filter((t: any) => beroperasiPada(tanggal, t.hari_operasi))
+    if (templatesOperasi.length === 0) {
+      return NextResponse.json({ success: true, dibuat: 0 })
+    }
+
     let jadwalData = (jadwalAwal || []) as any[]
 
     const baru: any[] = []
@@ -116,28 +122,60 @@ export async function POST(request: Request) {
     }
 
     // Buat kursi untuk jadwal yang belum punya kursi sama sekali.
+    // Dulu: 1 query `kursi` + 1 query `kapal` PER jadwal. Sekarang: 1 query
+    // gabungan untuk semua jadwal + 1 query kapal, jadi jumlah perjalanan
+    // jaringan tidak lagi bertambah mengikuti banyaknya jadwal.
     const kursiBaru: any[] = []
-    for (const j of jadwalData) {
-      const { data: adaKursi } = await admin.from('kursi').select('id').eq('jadwal_id', j.id).limit(1)
-      if (adaKursi && adaKursi.length > 0) continue
 
-      const t = (templatesOperasi as any[]).find(
-        (x) => kunciRuteJadwal(x) === kunciRuteJadwal(j)
+    if (jadwalData.length > 0) {
+      const idJadwal = jadwalData.map((j) => String(j.id))
+      const { data: punyaKursi } = await admin
+        .from('kursi')
+        .select('jadwal_id')
+        .in('jadwal_id', idJadwal)
+      const sudahAdaKursi = new Set(
+        ((punyaKursi || []) as { jadwal_id?: string | null }[]).map((k) => String(k.jadwal_id))
       )
-      let kapasitas = Number(t?.kapal?.kapasitas || 0)
-      if (!kapasitas) {
-        const { data: kapal } = await admin.from('kapal').select('kapasitas').eq('id', j.kapal_id).maybeSingle()
-        kapasitas = Number((kapal as any)?.kapasitas || 0)
-      }
-      if (kapasitas <= 0) continue
 
-      for (let i = 1; i <= Math.min(kapasitas, 500); i++) {
-        kursiBaru.push({ jadwal_id: j.id, nomor_kursi: String(i), status: 'kosong' })
+      const kapasitasKapal = new Map<string, number>()
+      for (const t of templatesOperasi as any[]) {
+        const kap = Number(t?.kapal?.kapasitas || 0)
+        if (kap > 0 && t?.kapal_id) kapasitasKapal.set(String(t.kapal_id), kap)
+      }
+
+      const perluKapasitas = [
+        ...new Set(
+          jadwalData
+            .filter((j) => !sudahAdaKursi.has(String(j.id)))
+            .map((j) => String(j.kapal_id || ''))
+            .filter((id) => id && !kapasitasKapal.has(id))
+        )
+      ]
+      if (perluKapasitas.length > 0) {
+        const { data: kapalData } = await admin
+          .from('kapal')
+          .select('id, kapasitas')
+          .in('id', perluKapasitas)
+        ;((kapalData || []) as { id?: string | null; kapasitas?: number | null }[]).forEach((k) => {
+          const kap = Number(k?.kapasitas || 0)
+          if (kap > 0 && k?.id) kapasitasKapal.set(String(k.id), kap)
+        })
+      }
+
+      for (const j of jadwalData) {
+        if (sudahAdaKursi.has(String(j.id))) continue
+        const kapasitas = kapasitasKapal.get(String(j.kapal_id || '')) || 0
+        if (kapasitas <= 0) continue
+
+        for (let i = 1; i <= Math.min(kapasitas, 500); i++) {
+          kursiBaru.push({ jadwal_id: j.id, nomor_kursi: String(i), status: 'kosong' })
+        }
       }
     }
 
-    if (kursiBaru.length > 0) {
-      const { error: errKursi } = await admin.from('kursi').insert(kursiBaru)
+    // Insert dipecah per 500 baris supaya isi permintaan tetap kecil.
+    for (let mulai = 0; mulai < kursiBaru.length; mulai += 500) {
+      const { error: errKursi } = await admin.from('kursi').insert(kursiBaru.slice(mulai, mulai + 500))
       if (errKursi) console.error('Gagal membuat kursi:', errKursi.message)
     }
 

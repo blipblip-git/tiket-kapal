@@ -188,11 +188,13 @@ function PembayaranContent() {
       return
     }
 
+    // replace supaya halaman pembayaran yang sudah dibatalkan tidak tersisa
+    // di riwayat (swipe-back tidak kembali ke pembayaran).
     const sesi = getOperatorSession()
     if (sesi) {
-      router.push('/dashboard/loket')
+      router.replace('/dashboard/loket')
     } else {
-      router.push('/')
+      router.replace('/')
     }
   }
 

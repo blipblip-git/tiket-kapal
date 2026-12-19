@@ -429,7 +429,9 @@ function FormContent() {
         return
       }
 
-      router.push(urlPembayaran)
+      // replace (bukan push): halaman form digantikan halaman pembayaran di
+      // riwayat browser, jadi swipe-back dari e-tiket tidak balik ke form.
+      router.replace(urlPembayaran)
 
     } catch (err: any) {
       console.error('Error saat insert:', err)
@@ -932,7 +934,9 @@ function FormContent() {
               type="button"
               onClick={() => {
                 setPeringatan([])
-                if (urlLanjut) router.push(urlLanjut)
+                // Sama seperti di atas: replace supaya form tidak tertinggal
+                // di riwayat browser.
+                if (urlLanjut) router.replace(urlLanjut)
               }}
               className="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-md text-sm font-bold"
             >

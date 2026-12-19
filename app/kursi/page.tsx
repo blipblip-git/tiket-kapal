@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, Suspense } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, bersihkanPesananExpired } from '@/lib/supabase'
 import { nomorKursiTerpakai } from '@/lib/segmen'
 import { fetchPublik } from '@/lib/publikFetch'
@@ -25,6 +25,7 @@ function jamTampil(jam: string): string {
 
 function KursiContent() {
   const searchParams = useSearchParams()
+  const router = useRouter()
   const jadwalId = searchParams.get('jadwal')
 
   const [kursi, setKursi] = useState<Kursi[]>([])
@@ -404,7 +405,15 @@ function KursiContent() {
                 : 'bg-gray-200 text-gray-400 cursor-not-allowed'
             }`}
             onClick={(e) => {
-              if (dipilih.length === 0) e.preventDefault();
+              if (dipilih.length === 0) {
+                e.preventDefault()
+                return
+              }
+              // Ganti (replace) halaman kursi dengan halaman form di riwayat
+              // browser, bukan menumpuknya. Tujuannya: setelah pembayaran,
+              // tombol kembali / swipe-back dari e-tiket langsung ke beranda.
+              e.preventDefault()
+              router.replace(`/form?jadwal=${jadwalId}&kursi=${dipilih.join(',')}`)
             }}
           >
             Lanjut Isi Data Penumpang →
