@@ -331,8 +331,7 @@ export default function JadwalKapalPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [sekarang, setSekarang] = useState(0)
-  // Arah rute yang sedang diputar. Disimpan di halaman (bukan di kartu) supaya
-  // tombol Reset di kanan atas bisa mengembalikan SEMUA kartu ke arah awal.
+  // Arah rute yang sedang diputar (satu kartu bisa diputar sendiri-sendiri).
   const [dibalik, setDibalik] = useState<Record<string, boolean>>({})
 
   // Ambil data mentah (tanpa setState) supaya bisa dipakai effect & tombol.
@@ -396,16 +395,6 @@ export default function JadwalKapalPage() {
 
   const grup = buatGrup(rute)
 
-  // Tombol kanan atas: kembalikan tampilan ke kondisi awal (semua arah rute
-  // seperti pertama dibuka), lalu ambil data terbaru dan gulir ke atas.
-  const resetTampilan = useCallback(() => {
-    setDibalik({})
-    muat()
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    }
-  }, [muat])
-
   const putarArah = (kunci: string) =>
     setDibalik((peta) => ({ ...peta, [kunci]: !peta[kunci] }))
 
@@ -446,42 +435,20 @@ export default function JadwalKapalPage() {
       />
       <div className="w-full max-w-xl mx-auto">
 
-        <div className="flex items-start justify-between gap-3 mb-5">
-          <div className="min-w-0">
-            <button
-              type="button"
-              onClick={() => router.push('/')}
-              className="text-gray-900/80 hover:text-gray-900 text-xs font-medium"
-            >
-              &larr; Beranda
-            </button>
-            <h1 className="text-gray-900 text-xl sm:text-2xl font-bold mt-1">
-              Jadwal Kapal Hari ini
-            </h1>
-            <p className="text-gray-900/75 text-xs sm:text-sm mt-0.5">
-              {tanggal ? formatTanggalPanjang(tanggal) : 'Memuat tanggal…'}
-            </p>
-          </div>
-
-          {/* Tombol Reset tampilan (ilustrasi kapal di header dihapus atas
-              permintaan pemilik). */}
+        <div className="mb-5">
           <button
             type="button"
-            onClick={resetTampilan}
-            title="Kembalikan semua rute ke arah awal"
-            aria-label="Kembalikan semua rute ke arah awal"
-            className="shrink-0 flex items-center gap-1 rounded-full bg-gray-900/10 border border-gray-900/30 pl-2 pr-2.5 py-1 text-[11px] font-semibold text-gray-900 hover:bg-gray-900/20 transition-colors"
+            onClick={() => router.push('/')}
+            className="text-gray-900/80 hover:text-gray-900 text-xs font-medium"
           >
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 8h13m0 0l-3.5-3.5M17 8l-3.5 3.5M20 16H7m0 0l3.5-3.5M7 16l3.5 3.5"
-              />
-            </svg>
-            Reset
+            &larr; Beranda
           </button>
+          <h1 className="text-gray-900 text-xl sm:text-2xl font-bold mt-1">
+            Jadwal Kapal Hari ini
+          </h1>
+          <p className="text-gray-900/75 text-xs sm:text-sm mt-0.5">
+            {tanggal ? formatTanggalPanjang(tanggal) : 'Memuat tanggal…'}
+          </p>
         </div>
 
         {loading ? (
