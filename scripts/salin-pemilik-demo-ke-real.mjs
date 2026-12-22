@@ -25,7 +25,11 @@
  * Penyesuaian saat menyalin profiles:
  *   - auth_user_id = NULL  → akun Supabase Auth dibuat ulang saat login di REAL
  *     (`lib/akunAuth.ts`, pastikanSesiStaf)
- *   - sesi_aktif = false   → tidak ada sesi menggantung
+ *   - sesi_aktif = NULL    → tidak ada sesi/perangkat menggantung. Kolomnya
+ *     bertipe TEXT berisi token perangkat `1.<token>.<epoch>`; NULL = semua
+ *     perangkat keluar (lihat docs/SESI-1-PERANGKAT.md). JANGAN diisi `false`
+ *     karena akan tersimpan sebagai teks "false" (nilai lama yang bikin
+ *     pemeriksaan sesi menganggapnya sesi versi lama).
  *   - password_plain = NULL; password_hash ikut disalin → password sama dengan DEMO
  *
  * Env yang dibaca (tidak pernah dicetak):
@@ -222,7 +226,9 @@ async function main() {
       ...p,
       // Akun Auth REAL belum punya user ini; dibuat ulang saat login pertama.
       auth_user_id: null,
-      sesi_aktif: false,
+      // Kolom TEXT: NULL = tidak ada perangkat yang menggantung. (Jangan `false`
+      // — PostgREST menyimpannya jadi teks "false".)
+      sesi_aktif: null,
       password_plain: null
     }))
 
