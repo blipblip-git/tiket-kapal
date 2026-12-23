@@ -12,12 +12,57 @@ import { NextResponse } from 'next/server'
 import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
 import { catatPermintaan, kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
-import { ambilMetodeAktif } from '@/lib/payment/layanan'
+import { ambilMetodeAktif, ambilTarifMetode } from '@/lib/payment/layanan'
 import { biayaAdminPenyewa } from '@/lib/payment/biayaAdmin'
-import { kodeTermurah, ringkasMetodePublik } from '@/lib/payment/tarif'
+import { kodeTermurah, ringkasMetodePublik, rincianTagihan } from '@/lib/payment/tarif'
+import { daftarKanalMidtrans } from '@/lib/payment/kanal'
+import { checkoutPublikTerbuka, gatewaySiap } from '@/lib/payment/gerbang'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 const BATAS = 120
 const JENDELA = 10 * 60 * 1000
+
+/** Satu baris kanal gateway untuk layar pembayaran (tanpa rahasia apa pun). */
+type KanalPublik = {
+  kode: string
+  nama: string
+  tipe: string
+  /** 'active' = bisa dipilih sekarang, 'coming_soon' = tampil tapi mati. */
+  status: 'active' | 'coming_soon'
+  urutan: number
+  /** Bentuk jawaban Midtrans (va / permata / echannel / qr / deeplink). */
+  bentuk: string
+  biayaLayanan: number
+  total: number
+  manual: boolean
+  catatan: string | null
+}
+
+/**
+ * Semua kanal Midtrans (aktif + segera hadir) beserta biaya layanannya.
+ * Tarif diambil dari `metode_bayar` per kode kanal (mis. 'bni_va'), bukan dari
+ * baris kategori lama, supaya harga di layar = harga yang ditagihkan
+ * catatPembayaran saat tagihan dibuat.
+ */
+async function daftarKanal(admin: SupabaseClient, dasar: number): Promise<KanalPublik[]> {
+  const semua = daftarKanalMidtrans()
+  const tarif = await Promise.all(semua.map((k) => ambilTarifMetode(admin, k.kode)))
+  return semua.map((k, i) => {
+    const rincian = rincianTagihan(dasar, tarif[i])
+    return {
+      kode: k.kode,
+      nama: k.nama,
+      tipe: k.tipe,
+      status: k.status,
+      urutan: k.urutan,
+      bentuk: k.midtrans.bentuk,
+      biayaLayanan: rincian.biayaLayanan,
+      total: rincian.total,
+      manual: false,
+      catatan: k.catatan || null,
+    }
+  })
+}
 
 function ambilIds(param: string | null): string[] {
   const ids = String(param || '')
@@ -88,6 +133,16 @@ export async function GET(request: Request) {
   // pembeli, lihat lib/payment/tarif.ts).
   const metode = ringkasMetodePublik(dasar, tarif)
 
+  // GERBANG NYATA. gatewaySiap() = provider + server key + bukan DEMO.
+  // - mode 'gateway'  -> halaman memakai `kanal` (Midtrans) dan membuat tagihan
+  //                      nyata lewat POST /api/publik/tagihan.
+  // - mode 'simulasi' -> perilaku lama: pilih metode lalu "Saya Sudah Bayar".
+  // perluPratinjau = checkout publik masih dikunci (ENABLE_PUBLIC_CHECKOUT
+  // bukan 'true'); tester harus memasukkan CHECKOUT_PREVIEW_KEY di halaman.
+  const gateway = gatewaySiap()
+  const kanal = gateway ? await daftarKanal(admin, dasar) : []
+  const kanalBisa = kanal.filter((k) => k.status === 'active')
+
   catatPermintaan(kunci, JENDELA)
 
   // CACHE 60 DETIK: daftar metode bayar + biaya admin jarang berubah dalam satu
@@ -104,7 +159,13 @@ export async function GET(request: Request) {
       sumberBiayaAdmin: adminFee.sumber,
       jumlahDewasa: dewasa,
       jumlahTiket: daftar.length,
-      termurah: kodeTermurah(metode),
+      /** 'gateway' = bayar nyata lewat Midtrans; 'simulasi' = mode lama. */
+      mode: gateway ? 'gateway' : 'simulasi',
+      gatewaySiap: gateway,
+      /** true = pembeli butuh kunci pratinjau untuk membuat tagihan nyata. */
+      perluPratinjau: gateway && !checkoutPublikTerbuka(),
+      termurah: gateway ? kodeTermurah(kanalBisa) : kodeTermurah(metode),
+      kanal,
       metode,
     },
     { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } }

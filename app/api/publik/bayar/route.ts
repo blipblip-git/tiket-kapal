@@ -13,6 +13,7 @@ import { catatPermintaan, kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
 import { ambilPetaKode, kodeTiketCocok } from '@/lib/publikKode'
 import { biayaAdminPenyewa } from '@/lib/payment/biayaAdmin'
+import { gatewaySiap } from '@/lib/payment/gerbang'
 
 const BATAS = 30
 const JENDELA = 10 * 60 * 1000
@@ -56,10 +57,20 @@ export async function POST(request: Request) {
   // Bukti pemilik tiket: kode tiket wajib cocok dengan yang tersimpan.
   const petaKode = ambilPetaKode(body)
 
-  const { data: rows, error: errRows } = await admin
+  const kolomDasar = 'id, status, waktu_expired, jadwal_id, kursi_id, is_balita, kanal, kode_tiket'
+  const baca = await admin
     .from('pesanan')
-    .select('id, status, waktu_expired, jadwal_id, kursi_id, is_balita, kanal, kode_tiket')
+    .select(`${kolomDasar}, tagihan_id`)
     .in('id', ids)
+
+  let rows: any[] | null = baca.data as any
+  let errRows: any = baca.error
+  if (errRows && /tagihan_id/i.test(errRows.message || '')) {
+    // Database lama (DEMO) belum punya kolom tagihan_id -> baca tanpa kolom itu.
+    const ulang = await admin.from('pesanan').select(kolomDasar).in('id', ids)
+    rows = ulang.data as any
+    errRows = ulang.error
+  }
 
   if (errRows) {
     return NextResponse.json({ error: 'Gagal membaca pesanan: ' + errRows.message }, { status: 500 })
@@ -75,6 +86,23 @@ export async function POST(request: Request) {
   }
   if (rows.some((r: any) => r.status === 'refund')) {
     return NextResponse.json({ error: 'Pesanan ini sudah direfund.' }, { status: 400 })
+  }
+
+  // KUNCI SIMULASI: begitu gateway pembayaran AKTIF di server ini, atau pesanan
+  // sudah punya tagihan nyata (kolom tagihan_id), jalur "Saya Sudah Bayar" tanpa
+  // uang ditutup. Tanpa penjagaan ini siapa pun bisa membuat tiket lunas tanpa
+  // membayar ke Midtrans. Mode DEMO tidak terpengaruh: di sana
+  // gatewaySiap() = false dan tagihan_id selalu kosong.
+  const adaTagihanNyata = (rows as any[]).some((r) => String(r.tagihan_id || '') !== '')
+  if (gatewaySiap() || adaTagihanNyata) {
+    return NextResponse.json(
+      {
+        error:
+          'Pembayaran online sekarang diproses lewat gateway. Muat ulang halaman pembayaran untuk melanjutkan.',
+        mode: 'gateway',
+      },
+      { status: 409 }
+    )
   }
 
   const belumBayar = (rows as any[]).filter((r) => r.status !== 'paid')

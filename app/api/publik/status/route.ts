@@ -18,8 +18,8 @@ import { buatClientAdmin, pesanServiceKeyKosong } from '@/lib/serverAuth'
 import { catatPermintaan, kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
 import { kodeTiketCocok } from '@/lib/publikKode'
-import { ambilKanalMidtrans } from '@/lib/payment/kanal'
 import { gatewaySiap } from '@/lib/payment/gerbang'
+import { infoTagihanPublik } from '@/lib/payment/infoPublik'
 import { ambilPaymentProvider } from '@/lib/payment'
 import { terapkanStatusTagihan } from '@/lib/payment/notifikasi'
 
@@ -178,35 +178,8 @@ export async function GET(request: Request) {
   else if (semuaBatal) status = 'batal'
   else if (kedaluwarsa) status = 'expired'
 
-  const kanal = tagihan ? ambilKanalMidtrans(String(tagihan.pg_channel || '')) : null
-
-  const infoTagihan = tagihan
-    ? {
-        id: tagihan.id,
-        kode_bayar: tagihan.kode_bayar,
-        status: tagihan.status,
-        pg_provider: tagihan.pg_provider,
-        is_test: Boolean(tagihan.is_test),
-        metode_kode: tagihan.metode_kode,
-        kanal: tagihan.pg_channel || null,
-        nama_kanal: kanal?.nama || null,
-        tipe_kanal: kanal?.tipe || null,
-        payment_type: tagihan.payment_type || null,
-        va_bank: tagihan.va_bank || null,
-        va_nomor: tagihan.va_nomor || null,
-        bill_key: tagihan.bill_key || null,
-        biller_code: tagihan.biller_code || null,
-        qr_string: tagihan.qr_string || null,
-        qr_url: tagihan.qr_url || null,
-        deeplink_url: tagihan.deeplink_url || null,
-        instruksi: tagihan.instruksi || null,
-        dasar: Number(tagihan.dasar || 0),
-        biaya_layanan: Number(tagihan.biaya_layanan || 0),
-        total_tagih: Number(tagihan.total_tagih || 0),
-        expired_at: tagihan.expired_at || null,
-        paid_at: tagihan.paid_at || null,
-      }
-    : null
+  // Bentuk yang sama dengan jawaban POST /api/publik/tagihan (lib/payment/infoPublik.ts).
+  const infoTagihan = infoTagihanPublik(tagihan)
 
   catatPermintaan(kunci, JENDELA)
 

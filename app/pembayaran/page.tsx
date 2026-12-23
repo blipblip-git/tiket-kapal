@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useState, Suspense } from 'react'
+import { useEffect, useRef, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
+import QRCode from 'qrcode'
 import { supabase, getOperatorSession } from '@/lib/supabase'
 import { fetchPublik } from '@/lib/publikFetch'
 import { ambilPesananPublik, type PesananPublik } from '@/lib/publikPesanan'
@@ -28,9 +29,85 @@ type MetodeBayar = {
   biayaLayanan: number
   total: number
   manual: boolean
+  /** Hanya ada di mode gateway: 'active' bisa dipilih, 'coming_soon' mati. */
+  status?: 'active' | 'coming_soon'
+  urutan?: number
+  bentuk?: string
+  catatan?: string | null
+}
+
+/** Tagihan nyata (Midtrans) — bentuk sama dari /tagihan dan /status. */
+type InfoTagihan = {
+  id: string
+  kode_bayar: string
+  status: string
+  pg_provider: string | null
+  is_test: boolean
+  metode_kode: string | null
+  kanal: string | null
+  nama_kanal: string | null
+  tipe_kanal: string | null
+  payment_type: string | null
+  va_bank: string | null
+  va_nomor: string | null
+  bill_key: string | null
+  biller_code: string | null
+  qr_string: string | null
+  qr_url: string | null
+  deeplink_url: string | null
+  instruksi: string | null
+  dasar: number
+  biaya_layanan: number
+  total_tagih: number
+  expired_at: string | null
+  paid_at: string | null
 }
 
 const rp = (nilai: number) => 'Rp ' + Math.max(0, Math.round(nilai)).toLocaleString('id-ID')
+
+/** 05:00 — hitung mundur batas waktu tagihan. */
+function hitungMundur(detik: number): string {
+  const menit = Math.floor(Math.max(0, detik) / 60)
+  const sisa = Math.max(0, detik) % 60
+  return `${menit}:${String(sisa).padStart(2, '0')}`
+}
+
+/** Kabar akhir tagihan (dari /api/publik/status) yang perlu ditampilkan. */
+const PESAN_AKHIR: Record<string, string> = {
+  expired: 'Waktu pembayaran habis. Tagihan sudah kedaluwarsa.',
+  gagal: 'Pembayaran gagal atau dibatalkan di gateway.',
+  batal: 'Pesanan dibatalkan karena tagihan kedaluwarsa.',
+  refund: 'Pembayaran sudah dikembalikan (refund).',
+}
+
+/** Rincian biaya satu kanal: biaya layanan, harga etiket, total. */
+function RincianKanal({ m }: { m: MetodeBayar }) {
+  // Etiket = harga tiket murni (tanpa biaya layanan).
+  // m.total dari server sudah = etiket + biaya layanan.
+  const etiket = m.total - m.biayaLayanan
+  return (
+    <span className="mt-1.5 block border-t border-dashed border-gray-200 pt-1.5 space-y-0.5">
+      <span className="flex items-center justify-between gap-2 text-[11px] md:text-xs">
+        <span className="text-gray-600">Biaya Pelayanan</span>
+        <span
+          className={`tabular-nums font-medium ${
+            m.biayaLayanan > 0 ? 'text-orange-600' : 'text-green-600'
+          }`}
+        >
+          {m.biayaLayanan > 0 ? rp(m.biayaLayanan) : 'Gratis'}
+        </span>
+      </span>
+      <span className="flex items-center justify-between gap-2 text-[11px] md:text-xs">
+        <span className="text-gray-600">Etiket</span>
+        <span className="tabular-nums font-medium">{rp(etiket)}</span>
+      </span>
+      <span className="flex items-center justify-between gap-2 border-t border-gray-100 pt-1 text-[11px] md:text-xs font-bold">
+        <span>Total</span>
+        <span className="tabular-nums">{rp(m.total)}</span>
+      </span>
+    </span>
+  )
+}
 
 /**
  * Tulisan layar pembayaran mengikuti kanal yang dipilih pembeli. Tanpa gateway
@@ -70,7 +147,22 @@ function PembayaranContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [sedangBayar, setSedangBayar] = useState(false)
-  const [step, setStep] = useState<'pilih' | 'qris'>('pilih')
+  const [step, setStep] = useState<'pilih' | 'qris' | 'tagihan'>('pilih')
+
+  // MODE PEMBAYARAN (ditentukan server lewat /api/publik/metode):
+  // - 'simulasi' = mode lama, "Saya Sudah Bayar" dicatat server (DEMO / belum ada
+  //   gateway).
+  // - 'gateway'  = bayar nyata lewat Midtrans: pilih kanal -> tagihan nyata
+  //   (VA / bill key / QR / deeplink) -> halaman memantau status otomatis.
+  const [mode, setMode] = useState<'simulasi' | 'gateway'>('simulasi')
+  const [perluPratinjau, setPerluPratinjau] = useState(false)
+  const [kunciPratinjau, setKunciPratinjau] = useState('')
+  const [kanalGateway, setKanalGateway] = useState<MetodeBayar[]>([])
+  const [tagihan, setTagihan] = useState<InfoTagihan | null>(null)
+  const [qrDataUrl, setQrDataUrl] = useState('')
+  const [sisaDetik, setSisaDetik] = useState(0)
+  const [statusAkhir, setStatusAkhir] = useState('')
+  const sudahPulih = useRef(false)
 
   // Biaya layanan per metode (dari server) + metode yang sedang dikonfirmasi.
   const [metode, setMetode] = useState<MetodeBayar[]>([])
@@ -153,6 +245,12 @@ function PembayaranContent() {
         if (Array.isArray(hasil?.metode) && hasil.metode.length > 0) {
           setMetode(hasil.metode as MetodeBayar[])
         }
+        // Mode gateway: server sudah memastikan provider + server key ada dan
+        // bukan DEMO. `kanal` = kanal Midtrans (aktif + segera hadir).
+        const pakaiGateway = hasil?.mode === 'gateway'
+        setMode(pakaiGateway ? 'gateway' : 'simulasi')
+        setPerluPratinjau(Boolean(hasil?.perluPratinjau))
+        setKanalGateway(pakaiGateway && Array.isArray(hasil?.kanal) ? (hasil.kanal as MetodeBayar[]) : [])
         // Biaya admin penyewa (per tiket dewasa) — 0 kalau saklar mati/gratis.
         setBiayaAdmin(Math.max(0, Math.round(Number(hasil?.biayaAdmin) || 0)))
       })
@@ -229,6 +327,134 @@ function PembayaranContent() {
     }
   }
 
+  /**
+   * Mode GATEWAY: minta server membuat tagihan NYATA untuk kanal terpilih.
+   * Nominal dihitung server dari database; browser hanya mengirim id pesanan +
+   * kode tiket (bukti pemilik) + kode kanal.
+   */
+  async function handleBuatTagihan(pilihan: MetodeBayar) {
+    if (pesananList.length === 0 || sedangBayar) return
+    setSedangBayar(true)
+    setError('')
+    setStatusAkhir('')
+    const ids = pesananList.map((p) => p.id)
+    const kode = Object.fromEntries(pesananList.map((p) => [p.id, p.kode_tiket]))
+    const kunci = kunciPratinjau.trim()
+    try {
+      const res = await fetchPublik('/api/publik/tagihan', {
+        method: 'POST',
+        headers: kunci ? { 'x-checkout-preview': kunci } : undefined,
+        body: JSON.stringify({ ids, kode, metode: pilihan.kode }),
+      })
+      const hasil = await res.json()
+      // 409 = masih ada tagihan pending di kanal lain: tagihannya tetap tampil.
+      if (hasil?.tagihan) {
+        setTagihan(hasil.tagihan as InfoTagihan)
+        setStep('tagihan')
+      }
+      if (!res.ok) throw new Error(hasil?.error || 'Gagal membuat tagihan pembayaran.')
+    } catch (err: any) {
+      setError(err?.message || 'Gagal membuat tagihan pembayaran.')
+    } finally {
+      setSedangBayar(false)
+    }
+  }
+
+  /** Tombol "Lanjut Bayar" di popup konfirmasi: beda jalur per mode. */
+  function lanjutBayar() {
+    if (!metodePilih) return
+    setKonfirmasi(false)
+    if (mode === 'gateway') {
+      void handleBuatTagihan(metodePilih)
+      return
+    }
+    setStep('qris')
+  }
+
+  // Hitung mundur batas waktu tagihan (dari expired_at server).
+  useEffect(() => {
+    if (step !== 'tagihan' || !tagihan?.expired_at) {
+      setSisaDetik(0)
+      return
+    }
+    const target = new Date(tagihan.expired_at).getTime()
+    const hitung = () => setSisaDetik(Math.max(0, Math.floor((target - Date.now()) / 1000)))
+    hitung()
+    const timer = setInterval(hitung, 1000)
+    return () => clearInterval(timer)
+  }, [step, tagihan?.expired_at])
+
+  // QR dari qr_string Midtrans (dipakai kalau gateway tidak mengirim URL gambar).
+  useEffect(() => {
+    const isi = tagihan?.qr_string || ''
+    if (step !== 'tagihan' || !isi || tagihan?.qr_url) {
+      setQrDataUrl('')
+      return
+    }
+    let batal = false
+    QRCode.toDataURL(isi, { width: 480, margin: 1 })
+      .then((url) => {
+        if (!batal) setQrDataUrl(url)
+      })
+      .catch(() => {
+        // Gambar QR gagal dibuat: pembeli masih bisa memakai instruksi teks.
+      })
+    return () => {
+      batal = true
+    }
+  }, [step, tagihan?.qr_string, tagihan?.qr_url])
+
+  // Pemantau status di mode gateway: poll /api/publik/status tiap 5 detik
+  // (database saja). Sesekali `cek=1` supaya tester tanpa webhook publik tetap
+  // melihat lunas. Saat lunas -> pindah ke e-tiket.
+  useEffect(() => {
+    if (mode !== 'gateway' || pesananList.length === 0) return
+    const utama = pesananList[0]
+    let batal = false
+    let putaran = 0
+
+    async function cekStatus() {
+      putaran += 1
+      try {
+        const cekGateway = putaran % 3 === 0
+        const res = await fetchPublik(
+          `/api/publik/status?pesanan=${encodeURIComponent(utama.id)}&kode=${encodeURIComponent(
+            utama.kode_tiket
+          )}${cekGateway ? '&cek=1' : ''}`
+        )
+        const hasil = await res.json()
+        if (batal || !res.ok) return
+
+        const t = hasil?.tagihan
+        if (t && String(t.pg_provider || '') === 'midtrans') {
+          setTagihan(t as InfoTagihan)
+          // Pulihkan layar tagihan kalau pembeli menutup lalu membuka lagi
+          // halaman ini (sekali saja; setelah itu pembeli bebas memilih kanal).
+          if (!sudahPulih.current) {
+            sudahPulih.current = true
+            if (String(t.status || '') === 'pending') setStep('tagihan')
+          }
+        }
+
+        const st = String(hasil?.status || '')
+        if (st === 'paid') {
+          router.replace(`/etiket?pesanan=${pesananList.map((p) => p.id).join(',')}`)
+          return
+        }
+        if (PESAN_AKHIR[st]) setStatusAkhir(st)
+      } catch {
+        // Jaringan putus sesaat: putaran berikutnya mencoba lagi.
+      }
+    }
+
+    cekStatus()
+    const timer = setInterval(cekStatus, 5000)
+    return () => {
+      batal = true
+      clearInterval(timer)
+    }
+  }, [mode, pesananList, router])
+
   if (loading) return <LayarMemuat teks="Menyiapkan pembayaran..." />
   if (error && !detail) return <p className="p-6 text-center text-red-600 font-bold mt-10">Error: {error}</p>
   if (pesananList.length === 0 || !detail) return <p className="p-6 text-center text-gray-900 mt-10">Data pesanan tidak lengkap.</p>
@@ -237,8 +463,14 @@ function PembayaranContent() {
   // menempel di tiket orang tuanya, jadi tidak dihitung di sini.
   const jumlahTiket = pesananList.filter(p => !p.is_balita).length
   const totalHarga = detail.harga * jumlahTiket
-  // Teks instruksi mengikuti kanal yang dipilih (semua masih simulasi).
+  // Teks instruksi mengikuti kanal yang dipilih (mode simulasi).
   const kanal = labelKanal(metodePilih?.tipe || '')
+  // Kanal gateway: yang aktif bisa dipilih, sisanya tampil "Segera hadir".
+  const kanalAktif = kanalGateway.filter((k) => k.status !== 'coming_soon')
+  const kanalSegera = kanalGateway.filter((k) => k.status === 'coming_soon')
+  // Tagihan nyata masih hidup: pesanan tidak boleh dibatalkan diam-diam
+  // (uangnya bisa sudah ditransfer padahal tiketnya dihapus).
+  const tagihanHidup = Boolean(tagihan && String(tagihan.status) === 'pending' && !statusAkhir)
 
   return (
     <div className="h-[100dvh] w-full bg-gray-100 flex flex-col overflow-hidden">
@@ -306,7 +538,9 @@ function PembayaranContent() {
 
           {step === 'pilih' && (
             <div className="bg-white p-4 md:p-5 rounded-lg shadow-sm border border-gray-200">
-              <h2 className="font-bold text-gray-900 text-sm md:text-base">Pilih Metode Pembayaran</h2>
+              <h2 className="font-bold text-gray-900 text-sm md:text-base">
+                {mode === 'gateway' ? 'Pilih Kanal Pembayaran' : 'Pilih Metode Pembayaran'}
+              </h2>
               <div className="mt-3">
 
                 {memuatMetode && (
@@ -315,50 +549,104 @@ function PembayaranContent() {
                   </div>
                 )}
 
-                {!memuatMetode && metode.length > 0 && (
-                  <div className="space-y-2">
-                    {metode.map((m) => {
-                      // Etiket = harga tiket murni (tanpa biaya layanan).
-                      // m.total dari server sudah = etiket + biaya layanan.
-                      const etiket = m.total - m.biayaLayanan
-                      return (
-                        <button
-                          key={m.kode}
-                          onClick={() => { setMetodePilih(m); setKonfirmasi(true) }}
-                          className="w-full text-left px-3 py-2.5 md:py-3 rounded-lg border border-gray-200 transition-colors bg-white text-gray-900 hover:border-blue-400 hover:bg-blue-50"
-                        >
-                          <span className="block text-xs md:text-sm font-semibold">
-                            {m.nama}
-                          </span>
+                {/* MODE GATEWAY: kanal Midtrans yang benar-benar aktif + yang
+                    belum siap (tombol mati, alasannya ditulis). */}
+                {!memuatMetode && mode === 'gateway' && (
+                  <>
+                    {perluPratinjau && (
+                      <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
+                        <p className="text-[11px] md:text-xs font-semibold text-amber-900">
+                          Pratinjau (checkout publik belum dibuka)
+                        </p>
+                        <p className="mt-0.5 text-[10px] md:text-xs text-amber-800">
+                          Masukkan kunci pratinjau dari admin untuk bisa membuat tagihan.
+                        </p>
+                        <input
+                          value={kunciPratinjau}
+                          onChange={(e) => setKunciPratinjau(e.target.value)}
+                          placeholder="Kunci pratinjau"
+                          autoComplete="off"
+                          className="mt-2 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs md:text-sm text-gray-900 outline-none focus:border-blue-500"
+                        />
+                      </div>
+                    )}
 
-                          {/* Rincian per kanal: biaya layanan, harga etiket, total. */}
-                          <span className="mt-1.5 block border-t border-dashed border-gray-200 pt-1.5 space-y-0.5">
-                            <span className="flex items-center justify-between gap-2 text-[11px] md:text-xs">
-                              <span className="text-gray-600">Biaya Pelayanan</span>
-                              <span
-                                className={`tabular-nums font-medium ${
-                                  m.biayaLayanan > 0 ? 'text-orange-600' : 'text-green-600'
-                                }`}
-                              >
-                                {m.biayaLayanan > 0 ? rp(m.biayaLayanan) : 'Gratis'}
+                    {kanalAktif.length === 0 && (
+                      <p className="py-3 text-center text-xs md:text-sm text-gray-600">
+                        Belum ada kanal pembayaran yang aktif. Hubungi admin.
+                      </p>
+                    )}
+
+                    <div className="space-y-2">
+                      {kanalAktif.map((k) => (
+                        <button
+                          key={k.kode}
+                          onClick={() => { setMetodePilih(k); setKonfirmasi(true) }}
+                          disabled={sedangBayar}
+                          className="w-full text-left px-3 py-2.5 md:py-3 rounded-lg border border-gray-200 transition-colors bg-white text-gray-900 hover:border-blue-400 hover:bg-blue-50 disabled:opacity-60"
+                        >
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="text-xs md:text-sm font-semibold">{k.nama}</span>
+                            {k.bentuk && (
+                              <span className="text-[9px] md:text-[10px] uppercase tracking-wide text-gray-500 whitespace-nowrap">
+                                {k.bentuk}
                               </span>
-                            </span>
-                            <span className="flex items-center justify-between gap-2 text-[11px] md:text-xs">
-                              <span className="text-gray-600">Etiket</span>
-                              <span className="tabular-nums font-medium">{rp(etiket)}</span>
-                            </span>
-                            <span className="flex items-center justify-between gap-2 border-t border-gray-100 pt-1 text-[11px] md:text-xs font-bold">
-                              <span>Total</span>
-                              <span className="tabular-nums">{rp(m.total)}</span>
-                            </span>
+                            )}
                           </span>
+                          <RincianKanal m={k} />
                         </button>
-                      )
-                    })}
+                      ))}
+                    </div>
+
+                    {kanalSegera.length > 0 && (
+                      <div className="mt-3">
+                        <p className="mb-1.5 text-[10px] md:text-xs font-semibold uppercase tracking-wide text-gray-500">
+                          Segera hadir
+                        </p>
+                        <div className="space-y-2">
+                          {kanalSegera.map((k) => (
+                            <div
+                              key={k.kode}
+                              className="w-full rounded-lg border border-dashed border-gray-200 bg-gray-50 px-3 py-2 text-gray-500"
+                            >
+                              <span className="flex items-center justify-between gap-2">
+                                <span className="text-xs md:text-sm font-medium">{k.nama}</span>
+                                <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[9px] font-bold uppercase text-gray-600 whitespace-nowrap">
+                                  Segera hadir
+                                </span>
+                              </span>
+                              {k.catatan && (
+                                <span className="mt-1 block text-[10px] md:text-xs text-gray-500">
+                                  {k.catatan}
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* MODE SIMULASI: daftar metode lokal (tanpa gateway). */}
+                {!memuatMetode && mode !== 'gateway' && metode.length > 0 && (
+                  <div className="space-y-2">
+                    {metode.map((m) => (
+                      <button
+                        key={m.kode}
+                        onClick={() => { setMetodePilih(m); setKonfirmasi(true) }}
+                        className="w-full text-left px-3 py-2.5 md:py-3 rounded-lg border border-gray-200 transition-colors bg-white text-gray-900 hover:border-blue-400 hover:bg-blue-50"
+                      >
+                        <span className="block text-xs md:text-sm font-semibold">
+                          {m.nama}
+                        </span>
+                        <RincianKanal m={m} />
+                      </button>
+                    ))}
                   </div>
                 )}
 
-                {!memuatMetode && metode.length === 0 && (
+                {!memuatMetode && mode !== 'gateway' && metode.length === 0 && (
                   <button
                     onClick={() => setStep('qris')}
                     className="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 font-medium text-left px-4 transition-colors shadow-sm"
@@ -370,6 +658,121 @@ function PembayaranContent() {
                   </button>
                 )}
               </div>
+            </div>
+          )}
+
+          {step === 'tagihan' && tagihan && (
+            <div className="bg-white p-4 md:p-5 rounded-lg shadow-sm border border-gray-200 text-gray-900">
+              <h2 className="font-bold text-sm md:text-base">
+                {tagihan.nama_kanal || 'Instruksi Pembayaran'}
+              </h2>
+              {tagihan.is_test && (
+                <p className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                  Mode uji (Sandbox) — jangan transfer uang sungguhan
+                </p>
+              )}
+
+              <div className="mt-3 space-y-2 text-[11px] md:text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="text-gray-600">Kode tagihan</span>
+                  <span className="font-mono font-semibold break-all text-right">{tagihan.kode_bayar}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-gray-600">Total bayar</span>
+                  <span className="font-bold text-blue-600 tabular-nums">{rp(tagihan.total_tagih)}</span>
+                </div>
+              </div>
+
+              <hr className="my-3 border-gray-200" />
+
+              {/* Nomor VA (bank / e-wallet) */}
+              {tagihan.va_nomor && (
+                <div className="text-center">
+                  <p className="text-[11px] md:text-xs text-gray-600">
+                    Nomor Virtual Account{tagihan.va_bank ? ` ${tagihan.va_bank}` : ''}
+                  </p>
+                  <p className="mt-1 font-mono text-lg md:text-2xl font-bold tracking-wider break-all">
+                    {tagihan.va_nomor}
+                  </p>
+                  <button
+                    onClick={() => void navigator.clipboard?.writeText(tagihan.va_nomor || '').catch(() => {})}
+                    className="mt-1 text-[11px] md:text-xs font-semibold text-blue-600 hover:underline"
+                  >
+                    Salin nomor
+                  </button>
+                </div>
+              )}
+
+              {/* Mandiri Bill: bill_key + biller_code */}
+              {tagihan.bill_key && (
+                <div className="text-center space-y-1">
+                  <p className="text-[11px] md:text-xs text-gray-600">Kode Biller</p>
+                  <p className="font-mono text-base md:text-xl font-bold tracking-wider">{tagihan.biller_code}</p>
+                  <p className="text-[11px] md:text-xs text-gray-600">Bill Key</p>
+                  <p className="font-mono text-lg md:text-2xl font-bold tracking-wider break-all">{tagihan.bill_key}</p>
+                </div>
+              )}
+
+              {/* QR (QRIS / QR gateway) */}
+              {(tagihan.qr_url || qrDataUrl || tagihan.qr_string) && (
+                <div className="text-center">
+                  <p className="mb-2 text-[11px] md:text-xs text-gray-600">Scan QR berikut untuk membayar</p>
+                  {tagihan.qr_url || qrDataUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={tagihan.qr_url || qrDataUrl}
+                      alt="QR pembayaran"
+                      className="mx-auto w-40 h-40 md:w-52 md:h-52 object-contain rounded-lg border border-gray-200 bg-white"
+                    />
+                  ) : (
+                    <p className="break-all rounded-lg bg-gray-50 p-2 font-mono text-[10px] text-gray-600">
+                      {tagihan.qr_string}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* GoPay / e-wallet: deeplink (di HP langsung buka aplikasi) */}
+              {tagihan.deeplink_url && (
+                <div className="mt-3 text-center">
+                  <a
+                    href={tagihan.deeplink_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block w-full rounded-lg bg-green-600 px-4 py-3 text-sm font-bold text-white hover:bg-green-700"
+                  >
+                    Buka Aplikasi Pembayaran
+                  </a>
+                  <p className="mt-1 break-all text-[10px] text-gray-500">{tagihan.deeplink_url}</p>
+                </div>
+              )}
+
+              {tagihan.instruksi && (
+                <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-gray-50 p-3 text-[11px] md:text-xs text-gray-700 font-sans">
+                  {tagihan.instruksi}
+                </pre>
+              )}
+
+              <div className="mt-3 text-center">
+                {sisaDetik > 0 ? (
+                  <p className="inline-block rounded-full bg-red-50 px-3 py-1 text-[10px] md:text-xs font-bold text-red-600">
+                    ⏳ Sisa waktu {hitungMundur(sisaDetik)}
+                  </p>
+                ) : (
+                  <p className="inline-block rounded-full bg-gray-100 px-3 py-1 text-[10px] md:text-xs font-bold text-gray-600">
+                    Batas waktu pembayaran berakhir
+                  </p>
+                )}
+                <p className="mt-2 text-[10px] md:text-xs text-gray-500">
+                  Halaman ini memeriksa status pembayaran otomatis. E-tiket terbit setelah lunas.
+                </p>
+              </div>
+
+              {statusAkhir && (
+                <p className="mt-3 rounded-lg bg-red-50 py-2 text-center text-[11px] md:text-xs font-bold text-red-600">
+                  {PESAN_AKHIR[statusAkhir]}
+                </p>
+              )}
             </div>
           )}
 
@@ -426,12 +829,36 @@ function PembayaranContent() {
             </>
           )}
 
-          <button
-            onClick={handleBatal}
-            className="w-full text-red-600 py-2 text-xs md:text-sm font-bold hover:underline"
-          >
-            ✕ Batalkan Pesanan
-          </button>
+          {step === 'tagihan' && (
+            <>
+              {statusAkhir ? (
+                <button
+                  onClick={() => { setStep('pilih'); setStatusAkhir(''); setError('') }}
+                  className="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 font-bold text-sm md:text-base shadow-md transition-colors"
+                >
+                  Pilih Kanal Pembayaran Lain
+                </button>
+              ) : (
+                <button
+                  onClick={() => { setStep('pilih'); setError('') }}
+                  className="w-full text-gray-600 py-2 text-xs md:text-sm hover:underline font-medium"
+                >
+                  ← Pilih kanal pembayaran lain
+                </button>
+              )}
+            </>
+          )}
+
+          {/* Tagihan nyata masih hidup: jangan biarkan pesanan dihapus diam-diam
+              (pembeli bisa sudah transfer padahal tiketnya dibatalkan). */}
+          {!tagihanHidup && (
+            <button
+              onClick={handleBatal}
+              className="w-full text-red-600 py-2 text-xs md:text-sm font-bold hover:underline"
+            >
+              ✕ Batalkan Pesanan
+            </button>
+          )}
 
         </div>
       </div>
@@ -463,11 +890,21 @@ function PembayaranContent() {
               </div>
             </div>
 
+            {mode === 'gateway' && (
+              <p className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-[10px] md:text-xs text-blue-900">
+                Tagihan nyata akan dibuat lewat {metodePilih.nama}. Selesaikan pembayaran
+                sebelum batas waktunya, e-tiket terbit otomatis setelah lunas.
+              </p>
+            )}
+
             <button
-              onClick={() => { setStep('qris'); setKonfirmasi(false) }}
-              className="w-full mt-4 bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 font-bold text-sm md:text-base shadow-sm transition-colors"
+              onClick={lanjutBayar}
+              disabled={sedangBayar}
+              className="w-full mt-4 bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 font-bold text-sm md:text-base shadow-sm transition-colors"
             >
-              Lanjut Bayar {rp(metodePilih.total)}
+              {sedangBayar
+                ? <SpinTombol teks="Membuat tagihan..." />
+                : `Lanjut Bayar ${rp(metodePilih.total)}`}
             </button>
             <button
               onClick={() => setKonfirmasi(false)}

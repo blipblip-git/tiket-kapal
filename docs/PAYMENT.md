@@ -401,3 +401,27 @@ Yang harus terlihat: `webhook_event` bertambah (`hasil = ok: tandai_lunas (paid)
 tiket dewasa dengan `metode = online_<kanal>`. Kirim ulang perintah yang sama →
 jawaban `{ duplikat: true }` dan tidak ada baris baru.
 
+### 13.2 Langkah 3 — tagihan nyata + halaman pembayaran (23 Des 2026)
+
+| Berkas | Isi |
+|---|---|
+| `app/api/publik/tagihan/route.ts` | `POST { ids, kode:{id:kode_tiket}, metode }` → tagihan Midtrans nyata. Urutan penjaga: asal → service key → rate limit `publik-tagihan` (30/10 menit) → `gatewaySiap()` (503 `{mode:'simulasi'}`) → `bolehBuatTagihan(x-checkout-preview)` (403 `{perluPratinjau:true}`) → UUID ketat 1–20 → kanal `active` saja → `kodeTiketCocok()` → tolak `paid`/`refund`/non-`pending` → wajib tepat 1 `jadwal_id` → sisa kunci < 3 menit ditolak → **idempoten** (tagihan pending sama kanal → 200 tagihan itu, beda kanal → 409 + tagihan lama) → `dasar = (harga + biaya admin penyewa) × dewasa`, `penerima` = pemilik + platform → `catatPembayaran({ providerKode: 'midtrans', ... })` → balas `{ success, tagihan }` bentuk `lib/payment/infoPublik.ts` |
+| `lib/payment/infoPublik.ts` | Bentuk tunggal `tagihan` yang boleh dibaca pembeli (dipakai `/publik/tagihan` **dan** `/publik/status`), `kode_tiket` tidak pernah ikut |
+| `app/api/publik/bayar/route.ts` | Jalur simulasi "Saya Sudah Bayar" **dikunci**: `gatewaySiap()` atau pesanan sudah punya `tagihan_id` → 409 `{ mode:'gateway' }`. DB lama tanpa kolom `tagihan_id` dibaca ulang tanpa kolom itu |
+| `app/api/publik/metode/route.ts` | Tambah `mode` (`gateway`/`simulasi`), `perluPratinjau`, `kanal[]` (semua kanal Midtrans × tarif `metode_bayar` + rincian, tanpa rahasia) dan `termurah` versi gateway. Endpoint TETAP di-cache 60 detik |
+| `app/pembayaran/page.tsx` | Mode gateway: input kunci pratinjau (kalau `perluPratinjau`) → daftar `kanal` aktif + "Segera hadir" (mati) → konfirmasi → `POST /api/publik/tagihan` → layar tagihan (VA / `bill_key`+`biller_code` / QR dari `qr_url` atau `qr_string` via paket `qrcode` / deeplink GoPay / `instruksi`), hitung mundur dari `expired_at`, polling `/api/publik/status` 5 detik (tiap 3 putaran `cek=1`), lunas → `/etiket`. Mode simulasi tidak berubah |
+
+Catatan operasional:
+
+- Satu tagihan = satu jadwal (satu kapal) supaya wadah `closing_kapal` tidak
+  mencampur kapal; pesanan lintas jadwal ditolak 400.
+- Tagihan tidak pernah hidup lebih lama dari kunci kursi pembeli
+  (`expiredMenit` = sisa `waktu_expired`, dijepit 5–60 menit).
+- Selama tagihan `pending`, tombol "Batalkan Pesanan" disembunyikan (uang bisa
+  sudah ditransfer padahal tiketnya dihapus).
+- `gatewaySiap()` selalu false di DEMO → semua uji gateway wajib di REAL.
+
+Urutan langkah berikutnya: buka `ENABLE_PUBLIC_CHECKOUT=true` setelah uji
+Sandbox ujung-ke-ujung lolos (pesan → tagihan → bayar → webhook → e-tiket),
+lalu `PAYMENT_MODE=production`.
+

@@ -101,6 +101,12 @@ export async function ambilMetodeAktif(admin: SupabaseClient | null): Promise<Ta
 }
 
 export type OpsiCatatPembayaran = {
+  /**
+   * Provider yang dipakai (lib/payment/index.ts). Kosong = env PAYMENT_PROVIDER.
+   * Penjualan online lewat Midtrans mengirim 'midtrans' supaya tidak bergantung
+   * pada env yang bisa saja belum diisi.
+   */
+  providerKode?: string | null
   operatorId?: string | null
   metodeKode: string
   /** Tiket yang dicakup satu tagihan (boleh lebih dari satu). */
@@ -153,7 +159,7 @@ export async function catatPembayaran(
     )
   }
 
-  const provider = ambilPaymentProvider()
+  const provider = ambilPaymentProvider(opsi.providerKode)
   // Awalan kode bayar = kode kapal, jadi dana tidak mungkin "nyasar" tanpa
   // jejak: dari mutasi bank langsung kelihatan kapal pemiliknya.
   const kodeBayar = await kodeBayarBebas(admin, opsi.kodeKapal || opsi.namaKapal)
