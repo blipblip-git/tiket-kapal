@@ -327,3 +327,41 @@ yang sudah ada. Semuanya idempoten (aman dijalankan ulang).
   `transfer_pemilik`, `transfer_pemilik_item`, `rekening_penerima`, `metode_bayar`.
 - Biaya layanan **bukan** pendapatan platform: catat sebagai pass-through
   (masuk dan keluar dengan nominal sama), supaya laba tidak terlihat menggelembung.
+
+## 13. Midtrans (gateway sungguhan) — persiapan
+
+Keputusan yang dipakai (23 Des 2026):
+
+| Hal | Keputusan |
+|---|---|
+| Saklar mode | `PAYMENT_MODE` (`sandbox` \| `production`) — satu-satunya sumber. `MIDTRANS_IS_PRODUCTION` **tidak** dipakai. |
+| Saklar provider | `PAYMENT_PROVIDER=midtrans` (bawaan `manual`) |
+| Gerbang publik | `ENABLE_PUBLIC_CHECKOUT` (env, bawaan mati) |
+| Tester internal | header `x-checkout-preview` = `CHECKOUT_PREVIEW_KEY` |
+| Etalase | saklar DB `pengaturan_platform.online_aktif` tetap jadi tirai toko |
+| DEMO | `DEMO_MODE=true` → gateway **selalu mati** (`lib/payment/gerbang.ts`) |
+| API | Midtrans **Core API** `POST /v2/charge` (bukan Snap) |
+| Tabel | pakai `pesanan` + `tagihan` yang sudah ada; tambahan hanya `webhook_event` |
+
+Berkas persiapan langkah 1:
+
+| Berkas | Isi |
+|---|---|
+| `lib/payment/kanal.ts` | Daftar kanal Midtrans + status `active`/`coming_soon` + pemetaan `payment_type`/`bank` + bentuk jawaban (`va_numbers[]`, `permata_va_number`, `bill_key`+`biller_code`, `qr_string`, `actions[]`) |
+| `lib/payment/gerbang.ts` | Semua saklar "boleh menagih uang nyata atau belum" (khusus server, `timingSafeEqual`) |
+| `supabase/midtrans-online.sql` | Kolom Midtrans di `tagihan`, tabel `webhook_event`, seed 11 kanal `metode_bayar` (`aktif = false`) |
+
+Status kanal (dashboard Midtrans, environment Production):
+
+- **active:** Danamon, CIMB Niaga, BNI, BRI, Mandiri Bill (`echannel`), PermataBank, GoPay
+- **coming_soon:** QRIS (GoPay Dynamic), BSI, OVO, DANA — tampil tapi tidak bisa dipilih
+- **tidak dipakai:** retail (Alfamart/Indomaret) dan ShopeePay
+
+Menyalakan kanal yang menunggu aktivasi = ubah `status` di `lib/payment/kanal.ts`
+**dan** `aktif = true` di baris `metode_bayar` yang sama. Tarif di seed masih
+perkiraan publikasi Midtrans — cocokkan dengan kontrak sebelum dibebankan.
+
+Urutan langkah berikutnya: provider `lib/payment/providers/midtrans.ts` →
+`/api/publik/tagihan` + `/api/webhook/midtrans` + `/api/publik/status` →
+kunci `/api/publik/bayar` (mode simulasi) → halaman `/pembayaran`.
+

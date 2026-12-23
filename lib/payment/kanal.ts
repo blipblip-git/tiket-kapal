@@ -1,0 +1,178 @@
+// lib/payment/kanal.ts
+// DAFTAR KANAL PEMBAYARAN MIDTRANS — satu file untuk menyalakan/mematikan kanal.
+//
+// Kenapa dipisah dari tabel `metode_bayar`: tabel itu menyimpan TARIF (diatur
+// Superadmin di DB), sedangkan file ini menyimpan STATUS kanal
+// (active / coming_soon) + pemetaan ke `payment_type` Midtrans Core API.
+// Dengan begitu menyalakan QRIS nanti cukup mengubah `status` satu baris di
+// sini, tanpa menyentuh UI, route, maupun webhook (lihat docs/PAYMENT.md).
+//
+// Status per 23 Des 2026 (dashboard Midtrans, environment Production):
+//   aktif  : Danamon, CIMB Niaga, BNI, BRI, Mandiri Bill (echannel),
+//            PermataBank, GoPay
+//   proses : GoPay Dynamic QRIS, BSI, OVO, DANA  -> tampil "Segera hadir"
+//            (disabled, tidak bisa dipilih)
+//
+// Catatan: jalur NON-gateway (`transfer_manual`, diverifikasi admin) tidak ada
+// di sini. Kanal itu hidup di tabel `metode_bayar` dan tidak pernah memanggil
+// Midtrans.
+//
+// PENTING: file ini murni (tanpa I/O, tanpa env) supaya aman dipakai halaman
+// checkout (client) maupun route server.
+
+export type TipeKanal = 'va' | 'ewallet' | 'qris' | 'retail'
+
+export type StatusKanal = 'active' | 'coming_soon'
+
+/** Bentuk jawaban Midtrans Core API yang harus dibaca UI. */
+export type BentukJawaban =
+  | 'va' // va_numbers[].va_number  (bank_transfer)
+  | 'permata' // permata_va_number
+  | 'echannel' // bill_key + biller_code (Mandiri)
+  | 'qr' // qr_string / actions[].url (QRIS, GoPay QR)
+  | 'deeplink' // actions[].url (GoPay deeplink)
+
+export type KanalMidtrans = {
+  /** Kode internal; dipakai sebagai `tagihan.pg_channel` dan kunci tarif `metode_bayar`. */
+  kode: string
+  nama: string
+  tipe: TipeKanal
+  status: StatusKanal
+  /** Urutan tampil di halaman pembayaran. */
+  urutan: number
+  /** Pemetaan ke `POST /v2/charge` (Midtrans Core API). */
+  midtrans: {
+    payment_type: 'bank_transfer' | 'echannel' | 'permata' | 'gopay' | 'qris' | 'ovo' | 'dana'
+    /** `bank` hanya dipakai untuk payment_type 'bank_transfer'. */
+    bank?: string
+    bentuk: BentukJawaban
+  }
+  /** Alasan masih coming_soon (ditampilkan kecil di UI). */
+  catatan?: string
+}
+
+export const KANAL_MIDTRANS: KanalMidtrans[] = [
+  // ---------- AKTIF (sudah menyala di dashboard Midtrans) ----------
+  {
+    kode: 'danamon_va',
+    nama: 'Danamon',
+    tipe: 'va',
+    status: 'active',
+    urutan: 1,
+    midtrans: { payment_type: 'bank_transfer', bank: 'danamon', bentuk: 'va' },
+  },
+  {
+    kode: 'cimb_va',
+    nama: 'CIMB Niaga',
+    tipe: 'va',
+    status: 'active',
+    urutan: 2,
+    midtrans: { payment_type: 'bank_transfer', bank: 'cimb', bentuk: 'va' },
+  },
+  {
+    kode: 'bni_va',
+    nama: 'BNI',
+    tipe: 'va',
+    status: 'active',
+    urutan: 3,
+    midtrans: { payment_type: 'bank_transfer', bank: 'bni', bentuk: 'va' },
+  },
+  {
+    kode: 'bri_va',
+    nama: 'BRI',
+    tipe: 'va',
+    status: 'active',
+    urutan: 4,
+    midtrans: { payment_type: 'bank_transfer', bank: 'bri', bentuk: 'va' },
+  },
+  {
+    kode: 'mandiri_echannel',
+    nama: 'Bank Mandiri (Mandiri Bill)',
+    tipe: 'va',
+    status: 'active',
+    urutan: 5,
+    midtrans: { payment_type: 'echannel', bentuk: 'echannel' },
+  },
+  {
+    kode: 'permata_va',
+    nama: 'PermataBank',
+    tipe: 'va',
+    status: 'active',
+    urutan: 6,
+    midtrans: { payment_type: 'permata', bentuk: 'permata' },
+  },
+  {
+    kode: 'gopay',
+    nama: 'GoPay',
+    tipe: 'ewallet',
+    status: 'active',
+    urutan: 7,
+    midtrans: { payment_type: 'gopay', bentuk: 'deeplink' },
+  },
+
+  // ---------- COMING SOON (permintaan aktivasi masih diproses Midtrans) ----------
+  {
+    kode: 'qris',
+    nama: 'QRIS',
+    tipe: 'qris',
+    status: 'coming_soon',
+    urutan: 8,
+    midtrans: { payment_type: 'qris', bentuk: 'qr' },
+    catatan: 'Aktivasi GoPay Dynamic QRIS masih diproses Midtrans.',
+  },
+  {
+    kode: 'bsi_va',
+    nama: 'BSI',
+    tipe: 'va',
+    status: 'coming_soon',
+    urutan: 9,
+    midtrans: { payment_type: 'bank_transfer', bank: 'bsi', bentuk: 'va' },
+    catatan: 'Aktivasi BSI Virtual Account masih diproses Midtrans.',
+  },
+  {
+    kode: 'ovo',
+    nama: 'OVO',
+    tipe: 'ewallet',
+    status: 'coming_soon',
+    urutan: 10,
+    midtrans: { payment_type: 'ovo', bentuk: 'deeplink' },
+    catatan: 'Aktivasi OVO masih diproses Midtrans.',
+  },
+  {
+    kode: 'dana',
+    nama: 'DANA',
+    tipe: 'ewallet',
+    status: 'coming_soon',
+    urutan: 11,
+    midtrans: { payment_type: 'dana', bentuk: 'deeplink' },
+    catatan: 'Aktivasi DANA masih diproses Midtrans.',
+  },
+]
+
+/** Semua kanal Midtrans, urut seperti di halaman pembayaran. */
+export function daftarKanalMidtrans(): KanalMidtrans[] {
+  return [...KANAL_MIDTRANS].sort((a, b) => a.urutan - b.urutan)
+}
+
+/** Kanal yang boleh dipakai pembeli sekarang. */
+export function kanalAktif(): KanalMidtrans[] {
+  return daftarKanalMidtrans().filter((k) => k.status === 'active')
+}
+
+/** Kanal yang tampil tapi belum bisa dipilih ("Segera hadir"). */
+export function kanalSegeraHadir(): KanalMidtrans[] {
+  return daftarKanalMidtrans().filter((k) => k.status === 'coming_soon')
+}
+
+/** Cari kanal berdasarkan kode (mis. 'bni_va'); null kalau tidak terdaftar. */
+export function ambilKanalMidtrans(kode: string | null | undefined): KanalMidtrans | null {
+  const dicari = String(kode || '').trim().toLowerCase()
+  if (!dicari) return null
+  return KANAL_MIDTRANS.find((k) => k.kode === dicari) || null
+}
+
+/** true hanya kalau kanal terdaftar DAN statusnya active (bukan coming_soon). */
+export function kanalBolehDipakai(kode: string | null | undefined): boolean {
+  const kanal = ambilKanalMidtrans(kode)
+  return !!kanal && kanal.status === 'active'
+}
