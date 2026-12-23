@@ -78,6 +78,10 @@ grant all on public.webhook_event to service_role;
 --
 --    aktif = false  -> BELUM tampil di checkout. Nyalakan nanti (langkah UI)
 --                      bersamaan dengan `status` di `lib/payment/kanal.ts`.
+--    CATATAN: kode `qris` sudah ada sejak `tagihan-online.sql` (tarif iPaymu),
+--    jadi baris itu TIDAK ditimpa (`on conflict do nothing`) — hasil seed = 10
+--    baris baru. Saat QRIS Midtrans diaktifkan nanti, UPDATE baris `qris` itu
+--    (pg_provider, tarif, aktif) jangan INSERT baru.
 --    Tarif = PERKIRAAN publikasi Midtrans; cocokkan dengan kontrak/dashboard
 --    sebelum dibebankan ke pembeli:
 --      QRIS (GoPay Dynamic) : 0,7%
@@ -103,7 +107,7 @@ on conflict (kode) do nothing;
 
 -- ------------------------------------------------------------
 -- 4) Cek hasil: kolom_baru = 10, tabel_webhook = webhook_event,
---    kanal_midtrans = 11, kanal_midtrans_aktif = 0
+--    kanal_midtrans = 10, kanal_midtrans_aktif = 0
 -- ------------------------------------------------------------
 select
   (select count(*) from information_schema.columns
