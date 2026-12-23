@@ -15,6 +15,7 @@ import { bersihkanNik, nikTersamar, pesanNikTidakValid, pesanNomorHpWajib } from
 import { simpanNikUtuh } from '@/lib/nikSimpan'
 import { pilihKursiAnak } from '@/lib/kursiAnak'
 import { operatorEfektif, pesanTolakLintasPenyewa } from '@/lib/tenant'
+import { sudahBerangkat } from '@/lib/hariIni'
 
 type ProfileAgen = Profile & {
   nomor_hp?: string
@@ -93,6 +94,56 @@ function LoketJualAgenContent() {
   const [showQrisModal, setShowQrisModal] = useState(false)
   const [showCashModal, setShowCashModal] = useState(false)
 
+  /**
+   * Ambil denah kursi + status kunci per potongan jalan (segmen).
+   * Dipakai saat halaman dibuka, tepat SEBELUM uang diterima, dan setelah
+   * kunci kursi ditolak server: kursi bisa saja sudah dijual dari perangkat
+   * lain (mis. transaksi agen sebelumnya) sejak halaman ini dibuka — kalau
+   * tidak disegarkan, tiket kedua gagal di tengah jalan padahal kursinya
+   * sudah tidak ada.
+   */
+  async function ambilDenahKursi(
+    jadwalIdX: string,
+    j: {
+      kapal_id: string
+      tanggal: string
+      jam_berangkat: string
+      rute_asal: string
+      rute_tujuan: string
+    }
+  ): Promise<{ daftar: KursiInfo[]; galat: string }> {
+    const { data: kursiData, error: errK } = await supabase
+      .from('kursi')
+      .select('id, nomor_kursi, status')
+      .eq('jadwal_id', jadwalIdX)
+
+    if (errK) return { daftar: [], galat: errK.message }
+
+    // Status kursi per POTONGAN JALAN (segmen). Tabel kursi_pakai belum ada
+    // → tetap pakai status lama (mode legacy).
+    let terpakai: Set<string> | null = null
+    const hasilSegmen = await nomorKursiTerpakai(supabase, {
+      kapal_id: j.kapal_id,
+      tanggal: j.tanggal,
+      jam_berangkat: j.jam_berangkat,
+      rute_asal: j.rute_asal,
+      rute_tujuan: j.rute_tujuan,
+    })
+    if (hasilSegmen.aktif) terpakai = hasilSegmen.nomor
+
+    const daftar = (kursiData || [])
+      .map((k: any) => {
+        if (terpakai) {
+          const dipakai = terpakai.has(String(k.nomor_kursi)) || k.status === 'terisi'
+          return { ...k, status: dipakai ? 'terisi' : 'kosong' }
+        }
+        return k
+      })
+      .sort((a: any, b: any) => parseInt(a.nomor_kursi, 10) - parseInt(b.nomor_kursi, 10))
+
+    return { daftar, galat: '' }
+  }
+
   useEffect(() => {
     async function init() {
       setKursiDipilih([])
@@ -136,6 +187,16 @@ function LoketJualAgenContent() {
         return
       }
 
+      // Sama seperti /loket-jual: status_jadwal bisa masih 'open' padahal jam
+      // berangkat sudah lewat (tab agen dibiarkan terbuka / lewat tengah malam).
+      if (sudahBerangkat(j.tanggal, j.jam_berangkat)) {
+        setError(
+          'Keberangkatan ini sudah lewat — tiket tidak bisa dijual lagi. Muat ulang halaman untuk jadwal terbaru.'
+        )
+        setLoading(false)
+        return
+      }
+
       const { data: kap } = await supabase
         .from('kapal')
         .select('nama, kapasitas, layout_kursi, operator_id')
@@ -168,44 +229,14 @@ function LoketJualAgenContent() {
         kapasitas: kap?.kapasitas || 0,
       })
 
-      const { data: kursiData, error: errK } = await supabase
-        .from('kursi')
-        .select('id, nomor_kursi, status')
-        .eq('jadwal_id', jadwalId)
-
-      if (errK) {
-        setError('Gagal ambil kursi: ' + errK.message)
+      const denah = await ambilDenahKursi(jadwalId, j)
+      if (denah.galat) {
+        setError('Gagal ambil kursi: ' + denah.galat)
         setLoading(false)
         return
       }
 
-      // Status kursi per POTONGAN JALAN (segmen). Tabel kursi_pakai belum ada
-      // → tetap pakai status lama (mode legacy).
-      let terpakai: Set<string> | null = null
-      const hasilSegmen = await nomorKursiTerpakai(supabase, {
-        kapal_id: j.kapal_id,
-        tanggal: j.tanggal,
-        jam_berangkat: j.jam_berangkat,
-        rute_asal: j.rute_asal,
-        rute_tujuan: j.rute_tujuan,
-      })
-      if (hasilSegmen.aktif) terpakai = hasilSegmen.nomor
-
-      const sortedKursi = (kursiData || [])
-        .map((k: any) => {
-          if (terpakai) {
-            const dipakai = terpakai.has(String(k.nomor_kursi)) || k.status === 'terisi'
-            return { ...k, status: dipakai ? 'terisi' : 'kosong' }
-          }
-          return k
-        })
-        .sort((a: any, b: any) => {
-          const numA = parseInt(a.nomor_kursi, 10)
-          const numB = parseInt(b.nomor_kursi, 10)
-          return numA - numB
-        })
-
-      setKursiList(sortedKursi)
+      setKursiList(denah.daftar)
       setLoading(false)
     }
 
@@ -427,7 +458,7 @@ function LoketJualAgenContent() {
     return `${hh}:${mm}:${ss}`
   }
 
-  function handleTombolBayar(e: React.FormEvent) {
+  async function handleTombolBayar(e: React.FormEvent) {
     e.preventDefault()
     
     for (let i = 0; i < penumpangList.length; i++) {
@@ -484,6 +515,42 @@ function LoketJualAgenContent() {
     setError('')
     setPeringatan(null)
 
+    // Penjaga terakhir sebelum uang diterima: jam keberangkatan bisa sudah
+    // lewat (tab agen menganggur / lewat tengah malam) dan kursi yang dipilih
+    // bisa sudah terjual dari perangkat lain (mis. transaksi sebelumnya).
+    if (jadwal) {
+      if (sudahBerangkat(jadwal.tanggal, jadwal.jam_berangkat)) {
+        setError('Keberangkatan ini sudah lewat — transaksi dibatalkan. Pilih jadwal lain.')
+        return
+      }
+
+      const segar = await ambilDenahKursi(jadwal.id, jadwal)
+      if (segar.galat) {
+        setError('Gagal memeriksa kursi: ' + segar.galat)
+        return
+      }
+      setKursiList(segar.daftar)
+
+      const petaKursi = new Map(segar.daftar.map((k) => [k.id, k]))
+      const bentrok = kursiDipilih.find((id) => {
+        const k = petaKursi.get(id)
+        return !k || k.status !== 'kosong'
+      })
+      if (bentrok) {
+        const nomor = petaKursi.get(bentrok)?.nomor_kursi || '-'
+        // Kursi yang sudah terisi dikeluarkan dari pilihan; agen harus pilih
+        // kursi lain lalu mengisi ulang data penumpang (form dikosongkan agar
+        // tidak ada nama yang menempel ke kursi yang salah).
+        setKursiDipilih(kursiDipilih.filter((id) => id !== bentrok))
+        setPenumpangList([])
+        setStep('pilih-kursi')
+        setError(
+          `Kursi ${nomor} sudah terisi. Pilih kursi lain, lalu isi ulang data penumpang.`
+        )
+        return
+      }
+    }
+
     if (metodeBayar === 'qris') {
       setShowQrisModal(true)
     } else {
@@ -496,6 +563,21 @@ function LoketJualAgenContent() {
     setError('')
     
     setLoadingSubmit(true)
+
+    // Penjaga terakhir sebelum uang benar-benar diterima.
+    if (sudahBerangkat(jadwal.tanggal, jadwal.jam_berangkat)) {
+      setError('Keberangkatan ini sudah lewat — transaksi dibatalkan. Pilih jadwal lain.')
+      setLoadingSubmit(false)
+      setShowQrisModal(false)
+      setShowCashModal(false)
+      return
+    }
+
+    // Ditulis di luar `try` supaya `catch` bisa MELEPAS kunci kursi yang sudah
+    // terlanjur tersimpan di DB ketika pesanan gagal disimpan — kalau tidak,
+    // kursi tetap terkunci dan memblokir penjualan berikutnya.
+    const kunciList: { nomor_kursi: string; pesanan_id: string }[] = []
+    let kunciTerpasang = false
 
     try {
       const sekarang = new Date()
@@ -510,7 +592,6 @@ function LoketJualAgenContent() {
       const feeSnapshot = await snapshotFee(profile, 'agen', jadwal?.operator_id || null)
 
       const pesananData: any[] = []
-      const kunciList: { nomor_kursi: string; pesanan_id: string }[] = []
       // NIK utuh (16 digit) ditulis ke tabel tertutup pesanan_nik setelah baris
       // pesanan tersimpan. Kolom pesanan.nik tetap versi TERSAMAR.
       const nikList: { id: string; nik: string }[] = []
@@ -631,12 +712,27 @@ function LoketJualAgenContent() {
       })
 
       if (!kunci.ok) {
-        setError(kunci.pesan)
+        setError(
+          `${kunci.pesan} Denah kursi sudah dimuat ulang; data penumpang perlu diisi ulang.`
+        )
         setLoadingSubmit(false)
         setShowCashModal(false)
         setShowQrisModal(false)
+        // Kunci ditolak (kursi keburu terisi) → denah disegarkan supaya agen
+        // langsung melihat kursi yang sudah terisi, bukan mencoba kursi sama lagi.
+        const segar = await ambilDenahKursi(jadwal.id, jadwal)
+        if (!segar.galat) {
+          setKursiList(segar.daftar)
+          const terisi = new Set(
+            segar.daftar.filter((k) => k.status !== 'kosong').map((k) => k.id)
+          )
+          setKursiDipilih((prev) => prev.filter((id) => !terisi.has(id)))
+        }
+        setPenumpangList([])
+        setStep('pilih-kursi')
         return
       }
+      kunciTerpasang = true
 
       const { data: inserted, error: errInsert } = await supabase
         .from('pesanan')
@@ -695,11 +791,23 @@ function LoketJualAgenContent() {
       router.push(`/etiket?pesanan=${ids}&dari=agen`)
       
     } catch (err: any) {
+      // Kunci kursi sudah tertulis tetapi pesanan gagal tersimpan → lepas lagi
+      // supaya kursi tidak "nyangkut" dan memblokir penjualan berikutnya.
+      if (kunciTerpasang) {
+        await lepasKunciKursi(supabase, kunciList.map((k) => k.pesanan_id))
+      }
       setError(
         pesanTolakLintasPenyewa(err?.message) ||
           err.message ||
           'Terjadi kesalahan saat memproses pembayaran.'
       )
+      // Jejak kegagalan penjualan ke audit_log: tanpa ini kegagalan hanya
+      // terlihat di layar agen dan tidak bisa ditelusuri dari server.
+      await catatAudit(profile as any, 'jual_langsung_agen_gagal', {
+        mode: 'agen',
+        jadwal_id: jadwal.id,
+        pesan: String(err?.message || '').slice(0, 300),
+      })
       setLoadingSubmit(false)
       setShowQrisModal(false)
       setShowCashModal(false)
