@@ -7,12 +7,15 @@
 
 import type { PaymentProvider, PayoutProvider } from './types'
 import { paymentManual } from './providers/manual'
+import { paymentMidtrans } from './providers/midtrans'
 import { payoutManual } from './providers/manual-payout'
 
 const daftarPayment: Record<string, PaymentProvider> = {
   manual: paymentManual,
+  // Core API Midtrans (lib/payment/providers/midtrans.ts). Dipakai hanya kalau
+  // PAYMENT_PROVIDER=midtrans DAN lib/payment/gerbang.ts mengizinkan.
+  midtrans: paymentMidtrans,
   // ipaymu: paymentIpaymu,     <- aktifkan setelah kontrak & kredensial ada
-  // midtrans: paymentMidtrans,
 }
 
 const daftarPayout: Record<string, PayoutProvider> = {

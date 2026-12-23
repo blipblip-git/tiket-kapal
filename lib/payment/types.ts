@@ -57,6 +57,23 @@ export type Tagihan = {
   /** URL halaman pembayaran gateway (redirect). */
   redirectUrl?: string | null
   pgRef?: string | null
+  /** Kode kanal gateway (lib/payment/kanal.ts), mis. 'bni_va'. Disimpan ke tagihan.pg_channel. */
+  kanal?: string | null
+  /** payment_type Midtrans yang dipakai (bank_transfer | echannel | permata | gopay | qris). */
+  paymentType?: string | null
+  /** Bank Virtual Account (danamon | cimb | bni | bri | permata | bsi). */
+  vaBank?: string | null
+  /** Mandiri echannel: bill_key (8 digit) + biller_code (mis. 70012). */
+  billKey?: string | null
+  billerCode?: string | null
+  /** URL gambar QR dari gateway (kalau ada, mis. GoPay). */
+  qrUrl?: string | null
+  /** GoPay/OVO/DANA: tautan bayar (actions[deeplink-redirect]). */
+  deeplinkUrl?: string | null
+  /** true = transaksi uji gateway (sandbox / tester internal). */
+  isTest?: boolean
+  /** Waktu kedaluwarsa yang diminta ke gateway (custom_expiry). */
+  expiredAt?: string | null
   raw?: unknown
 }
 

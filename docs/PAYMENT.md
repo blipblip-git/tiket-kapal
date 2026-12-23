@@ -365,3 +365,39 @@ Urutan langkah berikutnya: provider `lib/payment/providers/midtrans.ts` →
 `/api/publik/tagihan` + `/api/webhook/midtrans` + `/api/publik/status` →
 kunci `/api/publik/bayar` (mode simulasi) → halaman `/pembayaran`.
 
+### 13.1 Langkah 2 — provider, webhook, status (sudah ada di kode, 23 Des 2026)
+
+| Berkas | Isi |
+|---|---|
+| `lib/payment/providers/midtrans.ts` | Core API `POST /v2/charge` + `GET /v2/{order_id}/status` (Basic auth server key, `fetch` biasa — tanpa paket `midtrans-client`). Membaca 5 bentuk jawaban (`va_numbers[]`, `permata_va_number`, `bill_key`+`biller_code`, `qr_string`, `actions[]`) ke kolom `tagihan`. Juga `statusMidtrans()` (`capture` lunas hanya kalau `fraud_status=accept`), `tandaTanganSah()` (sha512 + `timingSafeEqual`), `idEventMidtrans()` (sha256) |
+| `lib/payment/notifikasi.ts` | `terapkanStatusTagihan()` — satu pintu paid/expired/gagal/refund untuk webhook & cek-status |
+| `lib/payment/layanan.ts` | `catatPembayaran()` ikut menyimpan kolom kanal (VA/bill/QR/deeplink); `tandaiLunasTagihan()` / `batalkanTagihan()` memanggil RPC atomik |
+| `app/api/webhook/midtrans/route.ts` | Notifikasi Midtrans: idempotency `webhook_event` → cek signature → cocokkan nominal → RPC → balas 200 |
+| `app/api/publik/status/route.ts` | `GET ?pesanan=<uuid>&kode=<kode_tiket>[&cek=1]` — polling dari DB; `cek=1` menanyakan `cekStatus` ke gateway |
+| `scripts/uji-signature-midtrans.mjs` | Kirim notifikasi Midtrans tiruan bertanda tangan server key (uji webhook dari laptop) |
+| `supabase/midtrans-langkah2.sql` | RPC `tandai_lunas_tagihan()` + `batalkan_tagihan()` (`for update`, idempoten, anti-downgrade `paid`) — sudah jalan di REAL |
+
+**Webhook URL (wajib persis):** `https://www.lintasair.com/api/webhook/midtrans`.
+Pakai `www`: apex `lintasair.com` dialihkan Vercel (308) ke www dan redirect di
+tengah POST berisiko membuang body notifikasi. `/api` memang dikecualikan dari
+redirect `tiket-kapal.vercel.app` (`next.config.ts`), tapi untuk dashboard
+Midtrans pakai domain `www` saja.
+
+Env REAL (Vercel → Settings → Environment Variables): `PAYMENT_PROVIDER=midtrans`,
+`PAYMENT_MODE=sandbox`, `MIDTRANS_SERVER_KEY=SB-Mid-server-...` (isi langsung di
+Vercel, jangan ditempel di chat), `CHECKOUT_PREVIEW_KEY=<acak 32+ karakter>`,
+`ENABLE_PUBLIC_CHECKOUT=false`. `MIDTRANS_CLIENT_KEY` belum perlu (tanpa Snap.js).
+
+Uji webhook dari laptop (server lokal memakai `.env.production.local` yang
+menunjuk REAL):
+
+```bash
+MIDTRANS_SERVER_KEY=SB-Mid-server-xxx node scripts/uji-signature-midtrans.mjs \
+  --kode <kode_bayar> --total <total_tagih> --status settlement
+```
+
+Yang harus terlihat: `webhook_event` bertambah (`hasil = ok: tandai_lunas (paid)`),
+`tagihan.status = paid`, `pesanan.status = paid`, `pembayaran` bertambah 1 baris per
+tiket dewasa dengan `metode = online_<kanal>`. Kirim ulang perintah yang sama →
+jawaban `{ duplikat: true }` dan tidak ada baris baru.
+

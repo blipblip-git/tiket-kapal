@@ -178,6 +178,21 @@ export async function catatPembayaran(
     metadata: opsi.metadata,
   })
 
+  // Kolom kanal gateway (VA / bill_key / QR / deeplink) — lihat
+  // supabase/midtrans-online.sql. Hanya dikirim kalau provider mengisinya,
+  // supaya database yang belum menjalankan SQL itu (DEMO) tetap bisa dipakai.
+  const kolomKanal: Record<string, unknown> = {}
+  if (tagihan.isTest !== undefined) kolomKanal.is_test = tagihan.isTest
+  if (tagihan.kanal) kolomKanal.pg_channel = tagihan.kanal
+  if (tagihan.paymentType) kolomKanal.payment_type = tagihan.paymentType
+  if (tagihan.vaBank) kolomKanal.va_bank = tagihan.vaBank
+  if (tagihan.vaNomor) kolomKanal.va_nomor = tagihan.vaNomor
+  if (tagihan.billKey) kolomKanal.bill_key = tagihan.billKey
+  if (tagihan.billerCode) kolomKanal.biller_code = tagihan.billerCode
+  if (tagihan.qrString) kolomKanal.qr_string = tagihan.qrString
+  if (tagihan.qrUrl) kolomKanal.qr_url = tagihan.qrUrl
+  if (tagihan.deeplinkUrl) kolomKanal.deeplink_url = tagihan.deeplinkUrl
+
   const { data: pembayaran, error } = await admin
     .from('tagihan')
     .insert({
@@ -203,6 +218,7 @@ export async function catatPembayaran(
       pg_payload: (tagihan.raw ?? null) as never,
       instruksi: tagihan.instruksi || null,
       expired_at: expiredAt,
+      ...kolomKanal,
     })
     .select('*')
     .single()
@@ -300,6 +316,86 @@ export async function tandaiLunas(
     .eq('status', 'menunggu')
 
   return diperbarui as Record<string, unknown>
+}
+
+export type HasilStatusTagihan = {
+  ok: boolean
+  status?: string
+  duplikat?: boolean
+  dilewati?: boolean
+  alasan?: string
+  kode_bayar?: string
+  pesanan_diperbarui?: number
+  pesanan_dibatalkan?: number
+  kursi_diperbarui?: number
+  kursi_dikosongkan?: number
+  kunci_dilepas?: number
+  pembayaran_dicatat?: number
+}
+
+/** RPC belum ada (supabase/midtrans-langkah2.sql belum dijalankan). */
+function rpcBelumAda(error: { message?: string } | null): boolean {
+  return /tandai_lunas_tagihan|batalkan_tagihan|could not find the function|schema cache|PGRST202/i.test(
+    error?.message || ''
+  )
+}
+
+/**
+ * Tandai tagihan LUNAS + pesanan `paid` + kursi `terisi` + catat `pembayaran`
+ * dalam SATU transaksi database (RPC `tandai_lunas_tagihan`, lihat
+ * supabase/midtrans-langkah2.sql). Aman dipanggil berulang: tagihan yang sudah
+ * `paid` langsung dijawab `duplikat` tanpa menimpa apa pun.
+ *
+ * Dipakai webhook gateway dan rekonsiliasi `cekStatus`.
+ */
+export async function tandaiLunasTagihan(
+  admin: SupabaseClient,
+  kodeBayar: string,
+  opsi?: { pgRef?: string | null; mdrAktual?: number | null; paidAt?: string | null }
+): Promise<HasilStatusTagihan> {
+  const { data, error } = await admin.rpc('tandai_lunas_tagihan', {
+    p_kode_bayar: kodeBayar,
+    p_pg_ref: opsi?.pgRef || null,
+    p_mdr_aktual: opsi?.mdrAktual ?? null,
+    p_paid_at: opsi?.paidAt || null,
+  })
+
+  if (!error && data) return data as HasilStatusTagihan
+
+  // SQL langkah 2 belum dijalankan: minimal tagihan ditandai lunas (pesanan
+  // ikut ditandai oleh pemanggil/admin). Dicatat supaya ketahuan di log.
+  if (error && rpcBelumAda(error)) {
+    console.warn('tandai_lunas_tagihan belum ada di database; memakai tandaiLunas():', error.message)
+    await tandaiLunas(admin, kodeBayar, opsi)
+    return { ok: true, status: 'paid', duplikat: false, alasan: 'rpc_belum_ada', kode_bayar: kodeBayar }
+  }
+
+  throw new Error(`Gagal menandai lunas: ${error?.message || 'data kosong'}`)
+}
+
+/**
+ * Batalkan tagihan yang masih `pending` (expired / gagal bayar) + pesanan
+ * `batal` + lepas kunci kursi. RPC `batalkan_tagihan` punya penjaga
+ * anti-downgrade: tagihan `paid`/`refund` TIDAK pernah diturunkan statusnya.
+ */
+export async function batalkanTagihan(
+  admin: SupabaseClient,
+  kodeBayar: string,
+  status: 'expired' | 'gagal' = 'expired'
+): Promise<HasilStatusTagihan> {
+  const { data, error } = await admin.rpc('batalkan_tagihan', {
+    p_kode_bayar: kodeBayar,
+    p_status: status,
+  })
+
+  if (!error && data) return data as HasilStatusTagihan
+
+  if (error && rpcBelumAda(error)) {
+    console.warn('batalkan_tagihan belum ada di database; status tagihan tidak diubah:', error.message)
+    return { ok: false, alasan: 'rpc_belum_ada', kode_bayar: kodeBayar }
+  }
+
+  throw new Error(`Gagal membatalkan tagihan: ${error?.message || 'data kosong'}`)
 }
 
 /** Cairkan satu baris pembagian dana lewat adapter payout. */
