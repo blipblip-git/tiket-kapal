@@ -16,7 +16,7 @@ import { ambilMetodeAktif, ambilTarifMetode } from '@/lib/payment/layanan'
 import { biayaAdminPenyewa } from '@/lib/payment/biayaAdmin'
 import { kodeTermurah, ringkasMetodePublik, rincianTagihan } from '@/lib/payment/tarif'
 import { daftarKanalMidtrans } from '@/lib/payment/kanal'
-import { checkoutPublikTerbuka, gatewaySiap } from '@/lib/payment/gerbang'
+import { checkoutPublikTerbuka, gatewaySiap, modeSandbox } from '@/lib/payment/gerbang'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 const BATAS = 120
@@ -137,8 +137,11 @@ export async function GET(request: Request) {
   // - mode 'gateway'  -> halaman memakai `kanal` (Midtrans) dan membuat tagihan
   //                      nyata lewat POST /api/publik/tagihan.
   // - mode 'simulasi' -> perilaku lama: pilih metode lalu "Saya Sudah Bayar".
-  // perluPratinjau = checkout publik masih dikunci (ENABLE_PUBLIC_CHECKOUT
-  // bukan 'true'); tester harus memasukkan CHECKOUT_PREVIEW_KEY di halaman.
+  // perluPratinjau = checkout publik masih dikunci (ENABLE_PUBLIC_CHECKOUT dan
+  // ENABLE_SANDBOX_CHECKOUT bukan 'true'); tester harus memasukkan
+  // CHECKOUT_PREVIEW_KEY di halaman. Di mode sandbox dengan
+  // ENABLE_SANDBOX_CHECKOUT=true nilainya false: pembeli umum boleh mencoba
+  // alur VA/QRIS sandbox tanpa kunci.
   const gateway = gatewaySiap()
   const kanal = gateway ? await daftarKanal(admin, dasar) : []
   const kanalBisa = kanal.filter((k) => k.status === 'active')
@@ -164,6 +167,8 @@ export async function GET(request: Request) {
       gatewaySiap: gateway,
       /** true = pembeli butuh kunci pratinjau untuk membuat tagihan nyata. */
       perluPratinjau: gateway && !checkoutPublikTerbuka(),
+      /** true = gateway masih SANDBOX (uji coba, uang tidak ditarik). */
+      sandbox: modeSandbox(),
       termurah: gateway ? kodeTermurah(kanalBisa) : kodeTermurah(metode),
       kanal,
       metode,

@@ -157,6 +157,9 @@ function PembayaranContent() {
   const [mode, setMode] = useState<'simulasi' | 'gateway'>('simulasi')
   const [perluPratinjau, setPerluPratinjau] = useState(false)
   const [kunciPratinjau, setKunciPratinjau] = useState('')
+  // true = gateway masih SANDBOX (uji coba): uang tidak ditarik, tagihan
+  // ditandai is_test. Dipakai untuk menampilkan pemberitahuan uji coba.
+  const [sandbox, setSandbox] = useState(false)
   const [kanalGateway, setKanalGateway] = useState<MetodeBayar[]>([])
   const [tagihan, setTagihan] = useState<InfoTagihan | null>(null)
   const [qrDataUrl, setQrDataUrl] = useState('')
@@ -250,6 +253,7 @@ function PembayaranContent() {
         const pakaiGateway = hasil?.mode === 'gateway'
         setMode(pakaiGateway ? 'gateway' : 'simulasi')
         setPerluPratinjau(Boolean(hasil?.perluPratinjau))
+        setSandbox(Boolean(hasil?.sandbox))
         setKanalGateway(pakaiGateway && Array.isArray(hasil?.kanal) ? (hasil.kanal as MetodeBayar[]) : [])
         // Biaya admin penyewa (per tiket dewasa) — 0 kalau saklar mati/gratis.
         setBiayaAdmin(Math.max(0, Math.round(Number(hasil?.biayaAdmin) || 0)))
@@ -334,12 +338,18 @@ function PembayaranContent() {
    */
   async function handleBuatTagihan(pilihan: MetodeBayar) {
     if (pesananList.length === 0 || sedangBayar) return
+    const kunci = kunciPratinjau.trim()
+    // Checkout publik masih dikunci dan kunci uji coba belum diisi: hentikan di
+    // sini supaya pembeli tidak menunggu balasan 403 {perluPratinjau:true}.
+    if (perluPratinjau && !kunci) {
+      setError('Pembayaran online masih uji coba. Isi kunci uji coba di atas untuk mencoba alur ini.')
+      return
+    }
     setSedangBayar(true)
     setError('')
     setStatusAkhir('')
     const ids = pesananList.map((p) => p.id)
     const kode = Object.fromEntries(pesananList.map((p) => [p.id, p.kode_tiket]))
-    const kunci = kunciPratinjau.trim()
     try {
       const res = await fetchPublik('/api/publik/tagihan', {
         method: 'POST',
@@ -468,10 +478,11 @@ function PembayaranContent() {
   // Kanal gateway: yang aktif bisa dipilih, sisanya tampil "Segera hadir".
   const kanalAktif = kanalGateway.filter((k) => k.status !== 'coming_soon')
   const kanalSegera = kanalGateway.filter((k) => k.status === 'coming_soon')
-  // Checkout publik belum dibuka (ENABLE_PUBLIC_CHECKOUT belum 'true') dan
-  // pembeli belum memasukkan kunci pratinjau → jangan tampilkan daftar kanal
-  // yang pasti ditolak 403 {perluPratinjau:true}.
-  const terkunciPratinjau = perluPratinjau && kunciPratinjau.trim().length === 0
+  // Checkout publik masih dikunci (ENABLE_PUBLIC_CHECKOUT dan
+  // ENABLE_SANDBOX_CHECKOUT belum 'true') → daftar kanal TETAP ditampilkan dan
+  // petugas cukup mengisi kunci uji coba. Kalau mode sandbox +
+  // ENABLE_SANDBOX_CHECKOUT=true, perluPratinjau sudah false sehingga pembeli
+  // bisa langsung mencoba alur VA/QRIS sandbox tanpa kunci.
   // Tagihan nyata masih hidup: pesanan tidak boleh dibatalkan diam-diam
   // (uangnya bisa sudah ditransfer padahal tiketnya dihapus).
   const tagihanHidup = Boolean(tagihan && String(tagihan.status) === 'pending' && !statusAkhir)
@@ -557,89 +568,97 @@ function PembayaranContent() {
                     belum siap (tombol mati, alasannya ditulis). */}
                 {!memuatMetode && mode === 'gateway' && (
                   <>
+                    {/* Checkout publik masih dikunci: jangan menyembunyikan kanal,
+                        cukup jelaskan + sediakan kotak kunci uji coba. */}
                     {perluPratinjau && (
                       <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
                         <p className="text-[11px] md:text-xs font-semibold text-amber-900">
-                          Pembayaran online belum dibuka
+                          Pembayaran online masih uji coba
                         </p>
                         <p className="mt-0.5 text-[10px] md:text-xs text-amber-800">
-                          Untuk saat ini tiket dibayar langsung di loket / kasir kapal. Simpan
-                          kode pesanan Anda lalu tunjukkan ke petugas.
+                          Daftar kanal di bawah sudah aktif, tapi untuk mencobanya perlu kunci uji
+                          coba dari petugas. Pembeli umum: simpan kode pesanan lalu bayar di loket
+                          / kasir kapal.
                         </p>
-                        {/* Kunci pratinjau hanya untuk petugas/admin yang menguji
-                            gateway; pembeli biasa tidak perlu melihatnya. */}
-                        <details className="mt-2">
-                          <summary className="cursor-pointer text-[10px] md:text-xs font-semibold text-amber-900 underline">
-                            Saya petugas / admin (uji coba)
-                          </summary>
-                          <input
-                            value={kunciPratinjau}
-                            onChange={(e) => setKunciPratinjau(e.target.value)}
-                            placeholder="Kunci pratinjau"
-                            autoComplete="off"
-                            className="mt-2 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs md:text-sm text-gray-900 outline-none focus:border-blue-500"
-                          />
-                        </details>
+                        <label className="mt-2 block text-[10px] md:text-xs font-semibold text-amber-900">
+                          Kunci uji coba (petugas)
+                        </label>
+                        <input
+                          value={kunciPratinjau}
+                          onChange={(e) => setKunciPratinjau(e.target.value)}
+                          placeholder="Kunci uji coba"
+                          autoComplete="off"
+                          className="mt-1 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs md:text-sm text-gray-900 outline-none focus:border-blue-500"
+                        />
                       </div>
                     )}
 
-                    {!terkunciPratinjau && kanalAktif.length === 0 && (
+                    {/* Mode sandbox tanpa kunci: pembeli berhak tahu uangnya aman. */}
+                    {!perluPratinjau && sandbox && (
+                      <div className="mb-3 rounded-lg border border-blue-300 bg-blue-50 p-3">
+                        <p className="text-[11px] md:text-xs font-semibold text-blue-900">
+                          Mode uji coba (Sandbox)
+                        </p>
+                        <p className="mt-0.5 text-[10px] md:text-xs text-blue-800">
+                          Pembayaran ini tidak menarik uang sungguhan. Tagihan dan tiket dari
+                          transaksi uji ditandai sebagai data uji coba.
+                        </p>
+                      </div>
+                    )}
+
+                    {kanalAktif.length === 0 && (
                       <p className="py-3 text-center text-xs md:text-sm text-gray-600">
                         Belum ada kanal pembayaran yang aktif. Hubungi admin.
                       </p>
                     )}
 
-                    {!terkunciPratinjau && (
-                      <>
+                    <div className="space-y-2">
+                      {kanalAktif.map((k) => (
+                        <button
+                          key={k.kode}
+                          onClick={() => { setMetodePilih(k); setKonfirmasi(true) }}
+                          disabled={sedangBayar}
+                          className="w-full text-left px-3 py-2.5 md:py-3 rounded-lg border border-gray-200 transition-colors bg-white text-gray-900 hover:border-blue-400 hover:bg-blue-50 disabled:opacity-60"
+                        >
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="text-xs md:text-sm font-semibold">{k.nama}</span>
+                            {k.bentuk && (
+                              <span className="text-[9px] md:text-[10px] uppercase tracking-wide text-gray-500 whitespace-nowrap">
+                                {k.bentuk}
+                              </span>
+                            )}
+                          </span>
+                          <RincianKanal m={k} />
+                        </button>
+                      ))}
+                    </div>
+
+                    {kanalSegera.length > 0 && (
+                      <div className="mt-3">
+                        <p className="mb-1.5 text-[10px] md:text-xs font-semibold uppercase tracking-wide text-gray-500">
+                          Segera hadir
+                        </p>
                         <div className="space-y-2">
-                          {kanalAktif.map((k) => (
-                            <button
+                          {kanalSegera.map((k) => (
+                            <div
                               key={k.kode}
-                              onClick={() => { setMetodePilih(k); setKonfirmasi(true) }}
-                              disabled={sedangBayar}
-                              className="w-full text-left px-3 py-2.5 md:py-3 rounded-lg border border-gray-200 transition-colors bg-white text-gray-900 hover:border-blue-400 hover:bg-blue-50 disabled:opacity-60"
+                              className="w-full rounded-lg border border-dashed border-gray-200 bg-gray-50 px-3 py-2 text-gray-500"
                             >
                               <span className="flex items-center justify-between gap-2">
-                                <span className="text-xs md:text-sm font-semibold">{k.nama}</span>
-                                {k.bentuk && (
-                                  <span className="text-[9px] md:text-[10px] uppercase tracking-wide text-gray-500 whitespace-nowrap">
-                                    {k.bentuk}
-                                  </span>
-                                )}
+                                <span className="text-xs md:text-sm font-medium">{k.nama}</span>
+                                <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[9px] font-bold uppercase text-gray-600 whitespace-nowrap">
+                                  Segera hadir
+                                </span>
                               </span>
-                              <RincianKanal m={k} />
-                            </button>
+                              {k.catatan && (
+                                <span className="mt-1 block text-[10px] md:text-xs text-gray-500">
+                                  {k.catatan}
+                                </span>
+                              )}
+                            </div>
                           ))}
                         </div>
-
-                        {kanalSegera.length > 0 && (
-                          <div className="mt-3">
-                            <p className="mb-1.5 text-[10px] md:text-xs font-semibold uppercase tracking-wide text-gray-500">
-                              Segera hadir
-                            </p>
-                            <div className="space-y-2">
-                              {kanalSegera.map((k) => (
-                                <div
-                                  key={k.kode}
-                                  className="w-full rounded-lg border border-dashed border-gray-200 bg-gray-50 px-3 py-2 text-gray-500"
-                                >
-                                  <span className="flex items-center justify-between gap-2">
-                                    <span className="text-xs md:text-sm font-medium">{k.nama}</span>
-                                    <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[9px] font-bold uppercase text-gray-600 whitespace-nowrap">
-                                      Segera hadir
-                                    </span>
-                                  </span>
-                                  {k.catatan && (
-                                    <span className="mt-1 block text-[10px] md:text-xs text-gray-500">
-                                      {k.catatan}
-                                    </span>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </>
+                      </div>
                     )}
                   </>
                 )}

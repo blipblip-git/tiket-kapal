@@ -102,7 +102,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          'Checkout publik masih ditutup. Masukkan kunci pratinjau yang benar untuk mencoba pembayaran nyata.',
+          'Pembayaran online masih uji coba. Kunci uji coba belum diisi atau tidak cocok.',
         perluPratinjau: true,
       },
       { status: 403 }

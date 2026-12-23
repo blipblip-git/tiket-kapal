@@ -337,6 +337,7 @@ Keputusan yang dipakai (23 Des 2026):
 | Saklar mode | `PAYMENT_MODE` (`sandbox` \| `production`) — satu-satunya sumber. `MIDTRANS_IS_PRODUCTION` **tidak** dipakai. |
 | Saklar provider | `PAYMENT_PROVIDER=midtrans` (bawaan `manual`) |
 | Gerbang publik | `ENABLE_PUBLIC_CHECKOUT` (env, bawaan mati) |
+| Gerbang uji coba | `ENABLE_SANDBOX_CHECKOUT=true` → checkout publik dibuka **hanya selama** `PAYMENT_MODE=sandbox` (uang tidak ditarik, tagihan `is_test`). Di `production` saklar ini tidak berlaku. |
 | Tester internal | header `x-checkout-preview` = `CHECKOUT_PREVIEW_KEY` |
 | Etalase | saklar DB `pengaturan_platform.online_aktif` tetap jadi tirai toko |
 | DEMO | `DEMO_MODE=true` → gateway **selalu mati** (`lib/payment/gerbang.ts`) |
@@ -386,7 +387,9 @@ Midtrans pakai domain `www` saja.
 Env REAL (Vercel → Settings → Environment Variables): `PAYMENT_PROVIDER=midtrans`,
 `PAYMENT_MODE=sandbox`, `MIDTRANS_SERVER_KEY=SB-Mid-server-...` (isi langsung di
 Vercel, jangan ditempel di chat), `CHECKOUT_PREVIEW_KEY=<acak 32+ karakter>`,
-`ENABLE_PUBLIC_CHECKOUT=false`. `MIDTRANS_CLIENT_KEY` belum perlu (tanpa Snap.js).
+`ENABLE_PUBLIC_CHECKOUT=false`, `ENABLE_SANDBOX_CHECKOUT=true` (supaya alur
+VA/QRIS sandbox bisa diuji ujung-ke-ujung tanpa kunci; matikan saat
+`PAYMENT_MODE=production`). `MIDTRANS_CLIENT_KEY` belum perlu (tanpa Snap.js).
 
 Uji webhook dari laptop (server lokal memakai `.env.production.local` yang
 menunjuk REAL):
@@ -409,7 +412,7 @@ jawaban `{ duplikat: true }` dan tidak ada baris baru.
 | `lib/payment/infoPublik.ts` | Bentuk tunggal `tagihan` yang boleh dibaca pembeli (dipakai `/publik/tagihan` **dan** `/publik/status`), `kode_tiket` tidak pernah ikut |
 | `app/api/publik/bayar/route.ts` | Jalur simulasi "Saya Sudah Bayar" **dikunci**: `gatewaySiap()` atau pesanan sudah punya `tagihan_id` → 409 `{ mode:'gateway' }`. DB lama tanpa kolom `tagihan_id` dibaca ulang tanpa kolom itu |
 | `app/api/publik/metode/route.ts` | Tambah `mode` (`gateway`/`simulasi`), `perluPratinjau`, `kanal[]` (semua kanal Midtrans × tarif `metode_bayar` + rincian, tanpa rahasia) dan `termurah` versi gateway. Endpoint TETAP di-cache 60 detik |
-| `app/pembayaran/page.tsx` | Mode gateway: input kunci pratinjau (kalau `perluPratinjau`) → daftar `kanal` aktif + "Segera hadir" (mati) → konfirmasi → `POST /api/publik/tagihan` → layar tagihan (VA / `bill_key`+`biller_code` / QR dari `qr_url` atau `qr_string` via paket `qrcode` / deeplink GoPay / `instruksi`), hitung mundur dari `expired_at`, polling `/api/publik/status` 5 detik (tiap 3 putaran `cek=1`), lunas → `/etiket`. Mode simulasi tidak berubah |
+| `app/pembayaran/page.tsx` | Mode gateway: banner uji coba (`Mode uji coba (Sandbox)` saat `sandbox`) / kotak kunci uji coba terbuka (kalau `perluPratinjau`) → daftar `kanal` aktif + "Segera hadir" (mati) → konfirmasi → `POST /api/publik/tagihan` → layar tagihan (VA / `bill_key`+`biller_code` / QR dari `qr_url` atau `qr_string` via paket `qrcode` / deeplink GoPay / `instruksi`), hitung mundur dari `expired_at`, polling `/api/publik/status` 5 detik (tiap 3 putaran `cek=1`), lunas → `/etiket`. Daftar kanal **selalu** ditampilkan (tidak lagi disembunyikan saat kunci kosong); kalau kunci kosong, tombol bayar berhenti di pesan "Pembayaran online masih uji coba. Isi kunci uji coba…". Mode simulasi tidak berubah |
 
 Catatan operasional:
 
@@ -420,8 +423,14 @@ Catatan operasional:
 - Selama tagihan `pending`, tombol "Batalkan Pesanan" disembunyikan (uang bisa
   sudah ditransfer padahal tiketnya dihapus).
 - `gatewaySiap()` selalu false di DEMO → semua uji gateway wajib di REAL.
+- **Uji coba tanpa kunci:** `PAYMENT_MODE=sandbox` + `ENABLE_SANDBOX_CHECKOUT=true`
+  → `checkoutPublikTerbuka()` true → `perluPratinjau` false → pembeli/pemilik
+  bisa menjalankan alur VA sandbox → `/etiket` tanpa `CHECKOUT_PREVIEW_KEY`.
+  Karena `pengaturan_platform.online_aktif` bisa `true`, siapa pun yang membuka
+  web ikut bisa membuat tiket uji (bertanda `is_test`); itulah sebabnya saklar
+  ini **mati sendiri** begitu `PAYMENT_MODE=production`.
 
 Urutan langkah berikutnya: buka `ENABLE_PUBLIC_CHECKOUT=true` setelah uji
 Sandbox ujung-ke-ujung lolos (pesan → tagihan → bayar → webhook → e-tiket),
-lalu `PAYMENT_MODE=production`.
+lalu `PAYMENT_MODE=production` (dan matikan `ENABLE_SANDBOX_CHECKOUT`).
 

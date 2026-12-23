@@ -11,8 +11,12 @@
 //      mode; env `MIDTRANS_IS_PRODUCTION` sengaja TIDAK dipakai (kalau diisi beda,
 //      hanya muncul peringatan dari `peringatanEnv()`).
 //   4. ENABLE_PUBLIC_CHECKOUT -> 'true' = pembeli umum boleh membuat tagihan
-//      NYATA. Selain 'true' (bawaan kalau kosong): hanya tester internal lewat
-//      `CHECKOUT_PREVIEW_KEY`, atau admin yang login.
+//      NYATA di mode apa pun. Selain 'true' (bawaan kalau kosong): hanya tester
+//      internal lewat `CHECKOUT_PREVIEW_KEY`, atau admin yang login.
+//   5. ENABLE_SANDBOX_CHECKOUT -> 'true' = khusus UJI COBA: checkout publik
+//      dibuka selama PAYMENT_MODE=sandbox (uang tidak ditarik, tagihan
+//      ditandai is_test). Begitu PAYMENT_MODE=production saklar ini tidak
+//      berlaku lagi, jadi lupa mematikannya tidak membuka penagihan nyata.
 //
 // Catatan: saklar DB `pengaturan_platform.online_aktif` (Pusat Kendali
 // Lintasair) tetap menjadi tirai etalase: kalau MATI, /api/publik/pesan sudah
@@ -63,9 +67,21 @@ export function gatewaySiap(): boolean {
   return serverKeyMidtrans() !== ''
 }
 
-/** true = pengunjung umum boleh membuat tagihan NYATA. */
+/** true = gateway sedang berjalan di mode UJI COBA (sandbox). */
+export function modeSandbox(): boolean {
+  return gatewaySiap() && modePembayaran() === 'sandbox'
+}
+
+/**
+ * true = pengunjung umum boleh membuat tagihan NYATA.
+ * Dua jalan: `ENABLE_PUBLIC_CHECKOUT=true` (etalase dibuka penuh), ATAU
+ * `ENABLE_SANDBOX_CHECKOUT=true` selama mode sandbox (uji coba: VA/QRIS
+ * sandbox, uang tidak ditarik, tagihan ditandai `is_test`).
+ */
 export function checkoutPublikTerbuka(): boolean {
-  return gatewaySiap() && envBenar('ENABLE_PUBLIC_CHECKOUT')
+  if (!gatewaySiap()) return false
+  if (envBenar('ENABLE_PUBLIC_CHECKOUT')) return true
+  return modePembayaran() === 'sandbox' && envBenar('ENABLE_SANDBOX_CHECKOUT')
 }
 
 /**
