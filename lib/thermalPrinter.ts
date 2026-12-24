@@ -4,6 +4,25 @@ import { labelMetodeBayar } from '@/lib/metodeBayar'
 
 const LEBAR_BARIS_THERMAL = 32
 
+/**
+ * Feed kertas SEBELUM potong (satuan dot, 1 dot = 0,125 mm), dikirim sebagai
+ * `ESC J n` lalu `GS V 0`.
+ *
+ * Sisa kertas di bawah baris terakhir = jarak print head ke pisau (~85 dot
+ * = 10,6 mm) - FEED_SEBELUM_POTONG.
+ *   72 dot (9 mm)  -> sisa bawah ± 13 dot  (± 1,5 mm)  <- setelan lama
+ *   48 dot (6 mm)  -> sisa bawah ± 37 dot  (± 4,6 mm)  <- SEKARANG
+ *   40 dot (5 mm)  -> sisa bawah ± 45 dot  (± 5,6 mm)
+ * Makin KECIL angkanya, isi tiket berhenti makin tinggi di atas tepi potongan.
+ * JANGAN lebih besar dari 72 dot: baris terakhir bisa lewat pisau -> terpotong.
+ */
+const FEED_SEBELUM_POTONG = 48
+
+/** `ESC J n` (feed) + `GS V 0` (potong penuh) dalam satu tulisan pendek. */
+function perintahPotong(): string {
+  return `\x1B\x4A${String.fromCharCode(FEED_SEBELUM_POTONG)}\x1D\x56\x00`
+}
+
 function barisTeks(nilai: string): string {
   const isi = String(nilai || '-').trim() || '-'
   const kata = isi.split(/\s+/)
@@ -210,13 +229,12 @@ export async function cetakTiketThermal(tiket: any) {
       await sendData(encoder.encode(teksBawah))
       await new Promise((r) => setTimeout(r, 1500))
 
-      // === MOBILE: FEED 72 DOTS + POTONG (ANGKA FINAL, JANGAN DIUBAH) ===
-      // ESC J 72 (\x1B\x4A\x48) = 72 dot ~ 9 mm, hasil uji di printer fisik.
+      // === MOBILE: FEED (FEED_SEBELUM_POTONG) + POTONG ===
       // Kalau dikirim beruntun tepat setelah data, printer yang buffer-nya
       // masih penuh akan membuang byte terakhir -> potongan tidak jalan.
-      // Jadi: tunggu printer selesai, lalu kirim ESC J 72 + GS V 0 dalam SATU
+      // Jadi: tunggu printer selesai, lalu kirim ESC J n + GS V 0 dalam SATU
       // tulisan pendek.
-      await sendData(encoder.encode('\x1B\x4A\x48\x1D\x56\x00'))
+      await sendData(encoder.encode(perintahPotong()))
       await new Promise((r) => setTimeout(r, 600)) // beri waktu potong selesai
 
       device.gatt.disconnect()
@@ -293,9 +311,8 @@ export async function cetakTiketThermal(tiket: any) {
 
       await writer.write(encoder.encode(teksBawah))
 
-      // === LAPTOP: FEED SEBELUM CUT 72 DOTS ===
-      // \x1B\x4A\x48 = ESC J 72
-      const endData = '\x1B\x4A\x48\x1D\x56\x00' 
+      // === LAPTOP: FEED SEBELUM POTONG (sama dengan jalur Bluetooth) ===
+      const endData = perintahPotong()
       await writer.write(encoder.encode(endData))
     } finally {
       // Writer & port WAJIB dilepas walau penulisan gagal di tengah jalan.
