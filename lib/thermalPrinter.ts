@@ -5,6 +5,15 @@ import { labelMetodeBayar } from '@/lib/metodeBayar'
 const LEBAR_BARIS_THERMAL = 32
 
 /**
+ * Lebar maksimum baris yang dicetak = 31 kolom (BUKAN 32).
+ * Baris berisi tepat 32 karakter + '\n' bikin printer auto-wrap: karakter ke-32
+ * memenuhi buffer, lalu '\n' maju 1-2 baris lagi -> kertas jadi ± 9 mm lebih
+ * panjang (kasus 24 Des 2026: garis pemisah 32 '-' bikin tiket 8 cm -> 9 cm).
+ * Jadi garis pemisah & baris Total (rata kanan) dibatasi 31 kolom.
+ */
+const LEBAR_BARIS_MAKS = LEBAR_BARIS_THERMAL - 1
+
+/**
  * Lebar gambar QR (px = dot printer, 1 dot = 0,125 mm).
  * 200 px (± 25 mm) = ukuran yang dipakai lagi sejak 24 Des 2026 (115 px
  * terlalu kecil, 250 px bikin tiket kepanjangan).
@@ -27,12 +36,12 @@ function barisRincian(label: string, isi: string, kanan = ''): string {
   const kiri = `${label.padEnd(8)}: ${isi}`
   const ka = String(kanan || '').trim()
   if (!ka) return `${kiri}\n`
-  const spasi = Math.max(1, LEBAR_BARIS_THERMAL - kiri.length - ka.length)
+  const spasi = Math.max(1, LEBAR_BARIS_MAKS - kiri.length - ka.length)
   return `${kiri}${' '.repeat(spasi)}${ka}\n`
 }
 
-/** Garis pemisah penuh 32 kolom (di bawah baris Total). */
-const GARIS_PEMISAH = '-'.repeat(LEBAR_BARIS_THERMAL)
+/** Garis pemisah selebar kertas (di bawah baris Total). */
+const GARIS_PEMISAH = '-'.repeat(LEBAR_BARIS_MAKS)
 
 /**
  * Feed kertas SEBELUM potong (satuan dot, 1 dot = 0,125 mm), dikirim sebagai
@@ -79,7 +88,7 @@ function barisTeks(nilai: string): string {
   for (const k of kata) {
     if (!baris) {
       baris = k
-    } else if (`${baris} ${k}`.length <= LEBAR_BARIS_THERMAL) {
+    } else if (`${baris} ${k}`.length <= LEBAR_BARIS_MAKS) {
       baris += ` ${k}`
     } else {
       hasil.push(baris)
