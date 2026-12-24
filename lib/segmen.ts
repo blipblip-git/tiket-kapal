@@ -707,6 +707,9 @@ export async function lepasKunciKursi(
   }
 }
 
+/** Masa bayar pesanan online (menit) — sama dengan `pesanan.waktu_expired`. */
+const MENIT_BAYAR_ONLINE = 15
+
 /**
  * Lepas kunci kursi dari pesanan ONLINE yang sudah lewat masa bayar (15 menit).
  * Dipanggil dari route server (service role) sebelum membuat pesanan baru, supaya
@@ -715,20 +718,48 @@ export async function lepasKunciKursi(
  * kasir sehingga kuncinya TIDAK boleh dilepas otomatis.
  */
 export async function lepasKunciKedaluwarsa(sb: SupabaseClient, batas = 300): Promise<number> {
-  const { data, error } = await sb
-    .from('pesanan')
-    .select('id')
-    .eq('status', 'pending')
-    .eq('kanal', 'online')
-    .lt('waktu_expired', new Date().toISOString())
-    .limit(batas)
+  const sekarang = new Date()
+  const batasPesan = new Date(sekarang.getTime() - MENIT_BAYAR_ONLINE * 60 * 1000).toISOString()
 
-  if (error || !data || data.length === 0) return 0
-
-  const ids = data.map((d) => String((d as { id?: string }).id))
-  const { error: errHapus } = await sb.from('kursi_pakai').delete().in('pesanan_id', ids)
-  if (errHapus && !galatTabelHilang(errHapus)) {
-    console.warn('lepasKunciKedaluwarsa:', errHapus.message)
+  // Data lama bisa belum punya `waktu_expired` (NULL): pakai waktu_pesan + 15 menit.
+  const ambilKandidat = async (pakaiExpired: boolean): Promise<string[]> => {
+    let q = sb.from('pesanan').select('id').eq('status', 'pending').eq('kanal', 'online')
+    q = pakaiExpired
+      ? q.lt('waktu_expired', sekarang.toISOString())
+      : q.is('waktu_expired', null).lt('waktu_pesan', batasPesan)
+    const { data, error } = await q.limit(batas)
+    if (error) {
+      if (!galatTabelHilang(error)) console.warn('lepasKunciKedaluwarsa:', error.message)
+      return []
+    }
+    return (data || []).map((d) => String((d as { id?: string }).id)).filter(Boolean)
   }
-  return ids.length
+
+  /** Hapus kunci milik id pesanan; false = gagal (tabel/izin), hentikan putaran. */
+  const hapusKunci = async (ids: string[]): Promise<boolean> => {
+    const { error: errHapus } = await sb.from('kursi_pakai').delete().in('pesanan_id', ids)
+    if (errHapus && !galatTabelHilang(errHapus)) {
+      console.warn('lepasKunciKedaluwarsa:', errHapus.message)
+      return false
+    }
+    return true
+  }
+
+  let total = 0
+  // Beberapa putaran: tumpukan kunci kedaluwarsa (mis. situs sepi semalaman)
+  // dibersihkan sekaligus, tidak berhenti di `batas` baris pertama.
+  for (let putaran = 0; putaran < 5; putaran++) {
+    const ids = await ambilKandidat(true)
+    if (ids.length === 0) break
+    if (!(await hapusKunci(ids))) break
+    total += ids.length
+    if (ids.length < batas) break
+  }
+
+  if (total === 0) {
+    const idsLama = await ambilKandidat(false)
+    if (idsLama.length > 0 && (await hapusKunci(idsLama))) total += idsLama.length
+  }
+
+  return total
 }

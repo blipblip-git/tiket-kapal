@@ -513,3 +513,17 @@ Penyebab dulu tidak bisa kembali: batas keras **10 menit** (bukan 15) di `app/ap
 -- file lengkap: supabase/cek-tiket-15menit.sql
 ```
 
+### 13.6 Kunci kursi: pelepasan otomatis setelah 15 menit (24 Des 2026)
+
+Pesanan online mengunci kursi di `kursi_pakai` walaupun belum dibayar; kuncinya wajib lepas begitu `pesanan.waktu_expired` (15 menit) lewat.
+
+| Titik | Perilaku sekarang |
+|---|---|
+| `GET /api/publik/kursi?jadwal=<uuid>` (`app/api/publik/kursi/route.ts`) | service role: `lepasKunciKedaluwarsa()` **dulu**, baru `nomorKursiTerpakai()`; balasan `{ aktif, terpakai[], dilepas }`. Dipakai halaman `/kursi`. |
+| `app/api/publik/pesan/route.ts` | `lepasKunciKedaluwarsa(admin)` dipanggil **sebelum** pemeriksaan ketersediaan (dulu sesudah → pembeli ditolak "Kursi N sudah terisi" sehingga pembersihan tak pernah jalan = deadlock). |
+| `lib/segmen.ts:lepasKunciKedaluwarsa()` | `MENIT_BAYAR_ONLINE = 15`; `status='pending' AND kanal='online' AND waktu_expired < now()` (cadangan: `waktu_expired IS NULL AND waktu_pesan < now() - 15m`); maks 5 putaran × 300 baris. |
+| `app/kursi/page.tsx` | `bersihkanPesananExpired()` dihapus — dulu jalan di browser sebagai anon dan selalu ditolak RLS (`kursi_pakai` untuk anon hanya `select`), jadi kursi "terisi" bertahan sampai cron `bersih_harian` 01:30 WITA. |
+| `supabase/bersih-harian.sql` | tetap ada sebagai jaring terakhir (lepas kunci kedaluwarsa + tandai `batal` setelah 1 hari). |
+
+Catatan: pesanan `pending` yang masa bayarnya lewat **tidak** dihapus/ditandai `batal` saat kunci dilepas — statusnya dibiarkan agar pembayaran terlambat / webhook Midtrans tetap tercatat; cron harian yang menutupnya setelah 1 hari.
+

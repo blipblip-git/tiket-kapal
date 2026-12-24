@@ -284,6 +284,12 @@ export async function POST(request: Request) {
     // Ketersediaan dicek PER POTONGAN JALAN. Kalau tabel kursi_pakai aktif,
     // kursi yang dipakai penumpang rute lain pada keberangkatan yang sama tetap
     // boleh dijual asal intervalnya tidak beririsan. Constraint DB jadi penjaga akhir.
+    //
+    // PENTING — bersihkan kunci kedaluwarsa SEBELUM memeriksa ketersediaan.
+    // Dulu urutannya terbalik (pembersihan baru di bawah, sebelum kunciKursi):
+    // pembeli yang memilih kursi bekas pesanan kedaluwarsa ditolak "sudah
+    // terisi" lebih dulu, sehingga pembersihan tidak pernah tercapai dan kursi
+    // itu terkunci terus sampai cron harian 01:30 WITA.
     const segmenJadwal = {
       kapal_id: String((jadwal as any).kapal_id || ''),
       tanggal: String((jadwal as any).tanggal || ''),
@@ -291,6 +297,7 @@ export async function POST(request: Request) {
       rute_asal: String((jadwal as any).rute_asal || ''),
       rute_tujuan: String((jadwal as any).rute_tujuan || ''),
     }
+    await lepasKunciKedaluwarsa(admin)
     const segmen = await nomorKursiTerpakai(admin, segmenJadwal)
 
     for (const id of kursiDewasa) {
@@ -505,7 +512,6 @@ export async function POST(request: Request) {
 
     // Kunci kursi per potongan jalan SEBELUM pesanan disimpan.
     // Online: kursi langsung terkunci walau belum dibayar (expired → dilepas otomatis).
-    await lepasKunciKedaluwarsa(admin)
     let susunan = bangunBaris(susunKursi(segmen))
     let hasilKunci = await kunciKursi(admin, {
       jadwal: segmenJadwal,

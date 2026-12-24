@@ -2,7 +2,7 @@
 
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
-import { supabase, bersihkanPesananExpired } from '@/lib/supabase'
+import { supabase } from '@/lib/supabase'
 import { nomorKursiTerpakai } from '@/lib/segmen'
 import { fetchPublik } from '@/lib/publikFetch'
 import { formatTanggalPanjang } from '@/lib/hari'
@@ -69,14 +69,33 @@ function KursiContent() {
     // lain (mis. lanjutan Tg Batu → Berau) tetap hijau.
     let terpakai: Set<string> | null = null
     if (info?.kapal_id && info?.tanggal && info?.jam_berangkat) {
-      const hasil = await nomorKursiTerpakai(supabase, {
-        kapal_id: info.kapal_id,
-        tanggal: info.tanggal,
-        jam_berangkat: info.jam_berangkat,
-        rute_asal: info.rute_asal || '',
-        rute_tujuan: info.rute_tujuan || '',
-      })
-      if (hasil.aktif) terpakai = hasil.nomor
+      // Server: lepas kunci pesanan online yang sudah lewat 15 menit DULU, baru
+      // hitung kursi terpakai. Dulu pembersihan jalan di browser sebagai anon
+      // (ditolak RLS) sehingga kursi yang ditinggal pembeli tetap tampak terisi
+      // sampai cron harian 01:30 WITA.
+      try {
+        const res = await fetchPublik('/api/publik/kursi?jadwal=' + encodeURIComponent(String(jadwalId)))
+        if (res.ok) {
+          const data = (await res.json()) as { aktif?: boolean; terpakai?: string[] }
+          if (data?.aktif && Array.isArray(data.terpakai)) {
+            terpakai = new Set(data.terpakai.map((n) => String(n)))
+          }
+        }
+      } catch (err) {
+        console.warn('Peta kursi lewat server gagal, pakai baca langsung:', err)
+      }
+
+      // Cadangan (kalau API publik gagal): baca langsung seperti sebelumnya.
+      if (terpakai === null) {
+        const hasil = await nomorKursiTerpakai(supabase, {
+          kapal_id: info.kapal_id,
+          tanggal: info.tanggal,
+          jam_berangkat: info.jam_berangkat,
+          rute_asal: info.rute_asal || '',
+          rute_tujuan: info.rute_tujuan || '',
+        })
+        if (hasil.aktif) terpakai = hasil.nomor
+      }
     }
 
     // === FILTER UNIQUE BERDASARKAN NOMOR KURSI ===
@@ -115,8 +134,6 @@ function KursiContent() {
         setLoading(false)
         return
       }
-
-      await bersihkanPesananExpired()
 
       const { data: j } = await supabase
         .from('jadwal')

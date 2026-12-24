@@ -1,6 +1,5 @@
 // lib/supabase.ts
 import { createClient } from '@supabase/supabase-js'
-import { lepasKunciKursi } from './segmen'
 import { diLuarJamKerja, JAM_MULAI_DEFAULT, JAM_SELESAI_DEFAULT } from './jamKerja'
 import { pastikanBukanDatabaseReal } from './demoGuard'
 import { KUNCI_TOKEN_SESI } from './sesiPerangkat'
@@ -596,37 +595,15 @@ export async function cekAutoLogout(profile: Profile): Promise<boolean> {
   )
 }
 
-// ==================== FUNGSI PEMBERSIH PESANAN EXPIRED (10 MENIT) ====================
-export async function bersihkanPesananExpired() {
-  try {
-    // Waktu 10 menit yang lalu
-    const batasWaktu = new Date(Date.now() - 10 * 60 * 1000).toISOString()
-
-    // 1. Cari pesanan yang statusnya pending dan sudah lewat 10 menit
-    const { data: expiredOrders } = await supabase
-      .from('pesanan')
-      .select('id, kursi_id')
-      .eq('status', 'pending')
-      .lt('waktu_pesan', batasWaktu)
-
-    if (expiredOrders && expiredOrders.length > 0) {
-      const orderIds = expiredOrders.map(o => o.id)
-      const kursiIds = expiredOrders.map(o => o.kursi_id).filter(Boolean)
-
-      // 2. Hapus pesanannya
-      await supabase.from('pesanan').delete().in('id', orderIds)
-
-      // 2b. Lepas kunci kursi per potongan jalan (kalau tabel kursi_pakai ada)
-      await lepasKunciKursi(supabase, orderIds)
-
-      // 3. Kosongkan kursinya
-      if (kursiIds.length > 0) {
-        await supabase.from('kursi').update({ status: 'kosong' }).in('id', kursiIds)
-      }
-      
-      console.log('Berhasil membersihkan ' + expiredOrders.length + ' pesanan expired')
-    }
-  } catch (err) {
-    console.error('Gagal membersihkan pesanan expired:', err)
-  }
-}
+// ==================== PEMBERSIH PESANAN EXPIRED ====================
+// DIPINDAH KE SERVER. Fungsi lama `bersihkanPesananExpired()` di sini berjalan di
+// browser dengan kunci anon: `select/delete` ke `pesanan` + `delete` ke
+// `kursi_pakai` ditolak RLS (anon hanya boleh BACA `kursi_pakai`), jadi gagal
+// diam-diam — kursi pending yang sudah lewat masa bayar tetap "terisi" sampai
+// cron harian 01:30 WITA. Batas 10 menitnya pun sudah tidak sesuai
+// `pesanan.waktu_expired` (15 menit), dan ia MENGHAPUS baris pesanan (jejak
+// audit hilang).
+//
+// Pengganti: GET /api/publik/kursi?jadwal=<id> (service role) →
+// lib/segmen.ts:lepasKunciKedaluwarsa() melepas kunci pending online yang lewat
+// 15 menit SEBELUM peta kursi dihitung. Dipakai halaman /kursi.
