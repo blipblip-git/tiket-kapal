@@ -1,5 +1,10 @@
 -- =====================================================================
 -- PENGAMANAN TAHAP 3 — TIKET KAPAL
+--
+-- PERINGATAN: bagian publik_tiket_hp di file ini versi LAMA (batas bayar
+-- 10 menit, tanpa kolom waktu_expired). JANGAN dijalankan ulang --
+-- yang berlaku sekarang: supabase/cek-tiket-15menit.sql.
+--
 -- Tujuan:
 --   1. Anon TIDAK BISA lagi membaca SEMUA pesanan lunas semua tenant
 --      (dulu policy: status = 'paid'). Sekarang hanya bisa:

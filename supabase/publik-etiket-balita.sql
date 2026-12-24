@@ -1,5 +1,10 @@
 -- =====================================================================
 -- E-TIKET PUBLIK + BALITA
+--
+-- PERINGATAN: bagian publik_tiket_hp di file ini versi LAMA (batas bayar
+-- 10 menit, tanpa kolom waktu_expired). JANGAN dijalankan ulang --
+-- yang berlaku sekarang: supabase/cek-tiket-15menit.sql.
+--
 -- Tujuan:
 --   1. /etiket (pembeli online) dan /cek-tiket bisa tahu mana baris balita
 --      dan siapa induknya, supaya boarding pass balita menempel ke tiket

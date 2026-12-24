@@ -1,6 +1,10 @@
 -- =====================================================================
 -- MANIFEST DETAIL PENUMPANG + JENIS KELAMIN + NOMOR VOY + PELABUHAN
 --
+-- PERINGATAN: bagian publik_tiket_hp di file ini versi LAMA (batas bayar
+-- 10 menit, tanpa kolom waktu_expired). JANGAN dijalankan ulang --
+-- yang berlaku sekarang: supabase/cek-tiket-15menit.sql.
+--
 -- Jalankan di Supabase SQL Editor SETELAH:
 --   1. security-tahap3-publik.sql
 --   2. publik-etiket-balita.sql

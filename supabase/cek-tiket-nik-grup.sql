@@ -1,6 +1,11 @@
 -- =====================================================================
 -- /cek-tiket: NIK 4 digit terakhir + SELURUH TIKET SATU GRUP
 --
+-- PERINGATAN: ini versi LAMA dari RPC publik_tiket_hp (batas bayar masih
+-- 10 menit, hasil tanpa kolom waktu_expired). JANGAN dijalankan ulang --
+-- yang berlaku sekarang: supabase/cek-tiket-15menit.sql (15 menit +
+-- urutan "BELUM BAYAR paling atas").
+--
 -- MASALAH YANG DIPERBAIKI
 --   Sejak NIK disamarkan untuk layar/cetak (supabase/nik-aman.sql, format
 --   4-4-4-4 `2123XXXX2314XXXX`), fungsi publik_tiket_hp memeriksa

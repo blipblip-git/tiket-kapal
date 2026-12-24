@@ -1,6 +1,10 @@
 -- =====================================================================
 -- KATEGORI PENUMPANG: BAYI (< 3 th) & ANAK (> 3 th)
 --
+-- PERINGATAN: bagian publik_tiket_hp di file ini versi LAMA (batas bayar
+-- 10 menit, tanpa kolom waktu_expired). JANGAN dijalankan ulang --
+-- yang berlaku sekarang: supabase/cek-tiket-15menit.sql.
+--
 -- Latar belakang aturan bisnis:
 --   - BAYI  (< 3 th) : GRATIS, dipangku, TIDAK dapat kursi, menempel di
 --                      e-tiket orang tuanya.  -> sudah ada sebagai
