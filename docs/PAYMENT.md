@@ -506,6 +506,8 @@ Halaman `Nomor VA` tertutup (mis. PWA dibuka ulang → mendarat di beranda) seme
 
 Penyebab dulu tidak bisa kembali: batas keras **10 menit** (bukan 15) di `app/api/publik/cek-tiket/route.ts` (`MENIT_BAYAR`), `app/cek-tiket/page.tsx` (`selisihMenit <= 10`), dan RPC `publik_tiket_hp` (`interval '10 minutes'`). Sekarang ketiganya memakai `pesanan.waktu_expired` (15 menit dari `/api/publik/pesan`), dengan cadangan `waktu_pesan + 15 menit`.
 
+**Urutan hasil** (24 Des 2026): kartu **BELUM BAYAR paling atas**, lalu pesanan **terbaru**; di dalam satu pemesanan: dewasa → balita → anak. Dulu urutannya `waktu_pesan` naik tanpa melihat status, jadi tiket pending yang baru dibuat muncul paling bawah di antara tiket LUNAS lama. Tidak ada batas "10/20 tiket": API membaca maks 80 baris kandidat milik nomor HP itu, RPC limit 50; yang menyaring hanya status (`paid` semua, `pending` hanya selama 15 menit).
+
 ```sql
 -- supaya jalur cadangan RPC ikut 15 menit (jalankan di SQL Editor REAL & DEMO)
 -- file lengkap: supabase/cek-tiket-15menit.sql

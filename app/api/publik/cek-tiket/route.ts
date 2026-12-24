@@ -224,10 +224,27 @@ export async function GET(request: Request) {
     }
   }
 
+  // 5. Urutan kartu di /cek-tiket: BELUM BAYAR (pending) selalu paling atas,
+  //    baru LUNAS; di dalamnya pesanan TERBARU dulu (pakai waktu pesan paling
+  //    akhir milik grup transaksi, supaya dewasa/balita/anak satu grup tetap
+  //    berdempetan). Dulu urutannya waktu_pesan NAIK dan tidak melihat status,
+  //    jadi tiket pending yang baru dibuat tenggelam di bawah tumpukan tiket
+  //    lunas lama — pembeli mengira tiketnya tidak ada.
+  const waktuGrup = new Map<string, number>()
+  for (const b of hasil) {
+    const w = Date.parse(String(b.waktu_pesan || ''))
+    if (!Number.isFinite(w)) continue
+    const kunciG = kunciGrup(b)
+    waktuGrup.set(kunciG, Math.max(waktuGrup.get(kunciG) || 0, w))
+  }
+  const waktuGrupDari = (b: BarisPesanan) => waktuGrup.get(kunciGrup(b)) || 0
+
   const data = hasil
     .slice()
     .sort(
       (a, b) =>
+        Number(a.status === 'paid') - Number(b.status === 'paid') ||
+        waktuGrupDari(b) - waktuGrupDari(a) ||
         Number(Boolean(a.is_anak)) - Number(Boolean(b.is_anak)) ||
         String(a.induk_id || a.id).localeCompare(String(b.induk_id || b.id)) ||
         Number(Boolean(a.is_balita)) - Number(Boolean(b.is_balita)) ||

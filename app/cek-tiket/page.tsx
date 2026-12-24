@@ -94,6 +94,33 @@ function susunKartu(daftar: Tiket[]): KartuTiket[] {
   return [...kartu, ...sisa.map((b) => ({ utama: b, balita: [] as Tiket[] }))]
 }
 
+/**
+ * Urutan kartu hasil pencarian: BELUM BAYAR (pending) dulu, lalu tiket TERBARU
+ * di atas (pakai waktu pesan paling akhir milik grup transaksi supaya
+ * dewasa/balita/anak satu pemesanan tetap berdempetan).
+ * Sama dengan urutan /api/publik/cek-tiket; diulang di sini supaya jalur RPC
+ * (cadangan) juga menampilkan tiket yang baru dibuat paling atas.
+ */
+function urutkanTiket(daftar: Tiket[]): Tiket[] {
+  const waktuGrup = new Map<string, number>()
+  for (const t of daftar) {
+    const w = Date.parse(String(t.waktu_pesan || ''))
+    if (!Number.isFinite(w)) continue
+    const kunci = t.grup_transaksi_id || t.id
+    waktuGrup.set(kunci, Math.max(waktuGrup.get(kunci) || 0, w))
+  }
+  const waktuDari = (t: Tiket) => waktuGrup.get(t.grup_transaksi_id || t.id) || 0
+  return daftar.slice().sort(
+    (a, b) =>
+      Number(a.status === 'paid') - Number(b.status === 'paid') ||
+      waktuDari(b) - waktuDari(a) ||
+      Number(Boolean(a.is_anak)) - Number(Boolean(b.is_anak)) ||
+      String(a.induk_id || a.id).localeCompare(String(b.induk_id || b.id)) ||
+      Number(Boolean(a.is_balita)) - Number(Boolean(b.is_balita)) ||
+      String(a.waktu_pesan || '').localeCompare(String(b.waktu_pesan || ''))
+  )
+}
+
 function CekTiketContent() {
   const router = useRouter()
   const [noHp, setNoHp] = useState('')
@@ -150,7 +177,7 @@ function CekTiketContent() {
         // pembeli tetap bisa menekan "Lanjutkan Pembayaran" / melihat VA-nya.
         return batasBayarMs(t) > sekarang
       })
-      setHasil(validTiket as unknown as Tiket[])
+      setHasil(urutkanTiket(validTiket as unknown as Tiket[]))
     }
     
     setLoading(false)
@@ -243,6 +270,10 @@ function CekTiketContent() {
       {hasil.length > 0 && (
         <div className="w-full max-w-md space-y-3">
           <h2 className="font-bold text-gray-900 px-1">Hasil Pencarian:</h2>
+          <p className="text-[11px] text-gray-500 px-1">
+            BELUM BAYAR di urutan paling atas, lalu tiket terbaru. Tiket yang batas
+            bayarnya (15 menit) sudah lewat tidak ditampilkan.
+          </p>
           {kartu.map(({ utama, balita }) => {
             const semuaLunas = utama.status === 'paid' && balita.every((b) => b.status === 'paid')
             const jumlahOrang = 1 + balita.length

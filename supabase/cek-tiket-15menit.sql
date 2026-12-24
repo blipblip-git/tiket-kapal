@@ -19,7 +19,9 @@
 --
 -- AMAN dijalankan berulang. Jalankan di Supabase SQL Editor (REAL & DEMO).
 -- Isi fungsi = versi supabase/cek-tiket-nik-grup.sql + 15 menit + kolom
--- waktu_expired.
+-- waktu_expired + URUTAN BARU: BELUM BAYAR (pending) paling atas, lalu
+-- pesanan terbaru (dulu urutannya waktu_pesan naik sehingga tiket pending
+-- yang baru dibuat tenggelam di bawah tiket lunas lama).
 -- =====================================================================
 
 drop function if exists public.publik_tiket_hp(text, text);
@@ -158,6 +160,12 @@ language sql stable security definer set search_path = public as $$
       )
   )
 
+  -- 4) Waktu pesan terakhir per grup transaksi -> pesanan TERBARU di atas.
+  final as (
+    select t.*, max(t.waktu_pesan) over (partition by t.kunci_grup) as waktu_grup
+    from terverifikasi t
+  )
+
   select
     t.id,
     t.nama_penumpang,
@@ -176,10 +184,17 @@ language sql stable security definer set search_path = public as $$
     j.rute_tujuan::text,
     j.tanggal::text,
     j.jam_berangkat::text
-  from terverifikasi t
+  from final t
   left join public.jadwal j on j.id = t.jadwal_id
-  -- Tiket orang tua lebih dulu, lalu bayi yang menempel, lalu tiket anak.
-  order by t.is_anak, coalesce(t.induk_id, t.id), t.is_balita, t.waktu_pesan
+  -- BELUM BAYAR (pending) paling atas, lalu pesanan terbaru; di dalam satu
+  -- grup: tiket orang tua, lalu bayi yang menempel, lalu tiket anak.
+  order by
+    (t.status = 'paid'),
+    t.waktu_grup desc,
+    t.is_anak,
+    coalesce(t.induk_id, t.id),
+    t.is_balita,
+    t.waktu_pesan
   limit 50
 $$;
 
