@@ -153,11 +153,17 @@ export async function cetakTiketThermal(tiket: any) {
   // tanpa catatan metode memakai kanal sebagai cadangan.
   const labelBayar = labelMetodeBayar(tiket.metode_bayar) || (tiket.kanal === 'online' ? 'Qris' : '')
   
-  // Footer: baris perintah + baris agen. teks_loket dari halaman cetak
-  // berbentuk "Petugas : NAMA - KOTA" (atau "Online" / "Loket"); label
-  // "Petugas :" diganti "Agen :" sesuai permintaan.
-  const isiAgen = String(tiket.teks_loket || '').replace(/^\s*Petugas\s*:\s*/i, '').trim() || '-'
-  const teksFooter = `Tunjukkan e-tiket pada petugas\nAgen : ${isiAgen}\n`
+  // Footer: baris perintah + baris agen.
+  // teks_loket dari halaman cetak SUDAH berlabel:
+  //   "Petugas : NAMA - KOTA" (penjual role petugas)
+  //   "Agen : NAMA - KOTA"    (penjual role agen)  <-- ini yang dulu jadi dobel
+  //   "Online" / "Loket" / "-" (tanpa label)
+  // Jadi label lama dibuang dulu, lalu label yang dipakai selalu "Agen :".
+  const loketMentah = String(tiket.teks_loket || '').trim()
+  const loketBerlabel = /^(petugas|agen)\s*:/i.test(loketMentah)
+  const isiAgen = loketMentah.replace(/^(petugas|agen)\s*:\s*/i, '').trim() || '-'
+  const barisAgen = loketBerlabel ? `Agen : ${isiAgen}` : isiAgen
+  const teksFooter = `Tunjukkan e-tiket pada petugas\n${barisAgen}\n`
 
   // =========================================================
   // MODE HP: WEB BLUETOOTH
