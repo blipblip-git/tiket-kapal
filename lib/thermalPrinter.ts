@@ -5,11 +5,12 @@ import { labelMetodeBayar } from '@/lib/metodeBayar'
 const LEBAR_BARIS_THERMAL = 32
 
 /**
- * Lebar gambar QR (px = dot printer). Dulu 200 px (± 26 mm tinggi) sehingga
- * potongan kertas jadi 94 mm. 115 px -> QR ± 14 mm, potongan ± 79,5 mm.
- * Modul QR jadi 5 dot (0,6 mm) -> masih mudah di-scan HP. Jangan < 92 px.
+ * Lebar gambar QR (px = dot printer, 1 dot = 0,125 mm).
+ * Riwayat ukur fisik: 200 px -> potongan 94 mm; 115 px (terlalu kecil) ->
+ * 85 mm. Sekarang 250 px (± 31 mm) sesuai permintaan, dan panjang potongan
+ * dijaga 80 mm lewat FEED_SEBELUM_POTONG (lihat komentarnya).
  */
-const QR_WIDTH_PX = 115
+const QR_WIDTH_PX = 250
 
 /**
  * Label baris rincian: nama kolom + titik dua sejajar di kolom ke-10, supaya
@@ -25,22 +26,34 @@ function barisRincian(label: string, isi: string): string {
 
 /**
  * Feed kertas SEBELUM potong (satuan dot, 1 dot = 0,125 mm), dikirim sebagai
- * `ESC J n` lalu `GS V 0`. Range n = 0-255.
+ * `ESC J n` lalu `GS V 0`.
  *
- * Makin BESAR angkanya, kertas makin "nendang" keluar saat berhenti, tapi sisa
- * kertas di bawah baris terakhir makin tipis:
- * jarak print head ke pisau (~85 dot = 10,6 mm) - FEED_SEBELUM_POTONG.
- *   48 dot (6 mm)   -> sisa ± 37 dot (± 4,6 mm)
- *   72 dot (9 mm)   -> sisa ± 13 dot (± 1,6 mm)  <- SEKARANG (potongan ± 79,5 mm)
- *   80 dot (10 mm)  -> sisa ± 5 dot  (± 0,6 mm)
- *   88 dot (11 mm)  -> sisa 0, baris terakhir mulai kena pisau
- *   96 dot (12 mm)  -> baris terakhir mulai terpotong, dst.
+ * Sisa kertas di bawah baris terakhir = (jarak print head ke pisau) - feed.
+ * Diukur fisik 24 Des 2026 (printer RPP02N ini): feed 72 dot (9 mm) -> sisa
+ * bawah 25 mm, jadi jarak head->pisau ± 272 dot (± 34 mm). Jauh lebih jauh
+ * dari perkiraan 85 dot, jadi feed masih bisa dinaikkan banyak.
+ *   feed  72 dot ( 9,0 mm) -> sisa ± 25,0 mm, potongan 85 mm  (QR 115 px)
+ *   feed 247 dot (30,9 mm) -> sisa ±  3,1 mm, potongan 80 mm  <- SEKARANG (QR 250 px)
+ * Batas: feed >= 272 dot -> baris terakhir kena pisau. Jangan lewat 255 dot
+ * (lihat perintahPotong: dipecah per <= 127 dot).
  */
-const FEED_SEBELUM_POTONG = 72
+const FEED_SEBELUM_POTONG = 247
 
-/** `ESC J n` (feed) + `GS V 0` (potong penuh) dalam satu tulisan pendek. */
+/**
+ * `ESC J n` (feed) + `GS V 0` (potong penuh).
+ * n = 0..255, TAPI jalur kirim memakai TextEncoder (UTF-8): byte > 127 akan
+ * jadi 2 byte sehingga perintah rusak. Karena itu feed dipecah per <= 127 dot
+ * (mis. 247 = 127 + 120); printer menjumlahkan feed-nya.
+ */
 function perintahPotong(): string {
-  return `\x1B\x4A${String.fromCharCode(FEED_SEBELUM_POTONG)}\x1D\x56\x00`
+  let perintah = ''
+  let sisa = FEED_SEBELUM_POTONG
+  while (sisa > 0) {
+    const n = Math.min(127, sisa)
+    perintah += `\x1B\x4A${String.fromCharCode(n)}`
+    sisa -= n
+  }
+  return `${perintah}\x1D\x56\x00`
 }
 
 function barisTeks(nilai: string): string {
@@ -220,7 +233,7 @@ export async function cetakTiketThermal(tiket: any) {
         }
       }
 
-      // Raster QR (115x115 px) = ~1,5 KB, dikirim jauh lebih cepat daripada
+      // Raster QR (250x250 px) = ~8 KB, dikirim jauh lebih cepat daripada
       // kecepatan cetak printer (9600 baud ~ 960 byte/detik). Tanpa jeda
       // napas, buffer printer penuh dan byte paling belakang dibuang.
       const kirimRaster = async (data: Uint8Array) => {
