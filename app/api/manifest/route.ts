@@ -11,9 +11,9 @@ export async function GET(request: Request) {
     // `scope` tetap "/" agar setelah login pengguna tetap berada di jendela
     // aplikasi saat berpindah ke /syahbandar atau dashboard.
     id: isLoginPage ? "/login" : "/",
-    name: isLoginPage ? "Login Petugas/Agen dan Syahbandar" : "LintasAir - Tiket Kapal Kaltara",
+    name: isLoginPage ? "Login" : "LintasAir - Tiket Kapal Kaltara",
     short_name: isLoginPage ? "Login" : "LintasAir",
-    description: isLoginPage ? "Halaman masuk petugas/agen dan syahbandar." : "Sistem Pembelian Tiket Kapal Kaltara",
+    description: isLoginPage ? "Halaman masuk petugas." : "Sistem Pembelian Tiket Kapal Kaltara",
     lang: "id",
     dir: "ltr",
     start_url: isLoginPage ? "/login" : "/",

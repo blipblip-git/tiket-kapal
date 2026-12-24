@@ -29,9 +29,12 @@ function pesanDariQuery(kode: string | null): string {
 
 function LoginContent() {
   const searchParams = useSearchParams()
-  const initialTab = (searchParams.get('tab') as 'operator' | 'syahbandar') || 'operator'
+  // Tampilan formulir login SATU untuk semua petugas (agen, syahbandar, admin):
+  // cukup judul "Login" tanpa pilihan tab. Tautan lama `/login?tab=syahbandar`
+  // (dibagikan Superadmin ke petugas Syahbandar) tetap dilayani: mode itulah
+  // yang dikirim ke server, tampilannya tetap sama.
+  const modeSyahbandar = searchParams.get('tab') === 'syahbandar'
 
-  const [tab, setTab] = useState<'operator' | 'syahbandar'>(initialTab)
   const [noHp, setNoHp] = useState('')
   const [password, setPassword] = useState('')
   const [pesan, setPesan] = useState(() => pesanDariQuery(searchParams.get('pesan')))
@@ -50,15 +53,14 @@ function LoginContent() {
   const [akunDipilih, setAkunDipilih] = useState<string | undefined>(undefined)
 
   async function prosesLogin(akunId?: string, kode?: string) {
-    // Tab Syahbandar: nomor HP petugas (didaftarkan Superadmin di Data Penyewa
-    // → Daftar Syahbandar → Akun Syahbandar) + password. Nomor HP
-    // menentukan akun & daerah tugas, jadi petugas langsung masuk beranda
-    // daerahnya tanpa memilih daerah lagi.
-    if (tab === 'syahbandar' && !noHp.trim() && !akunId) {
-      setPesan('No. HP petugas wajib diisi.')
+    // Nomor HP petugas Syahbandar didaftarkan Superadmin di Data Penyewa →
+    // Daftar Syahbandar → Akun Syahbandar. Nomor HP menentukan akun & daerah
+    // tugas, jadi petugas langsung masuk beranda daerahnya.
+    if (!noHp.trim() && !akunId) {
+      setPesan('Nomor HP / Email wajib diisi.')
       return
     }
-    if (tab === 'syahbandar' && !password) {
+    if (!password) {
       setPesan('Password wajib diisi.')
       return
     }
@@ -79,17 +81,16 @@ function LoginContent() {
         // Syahbandar: server mencocokkan nomor HP petugas (bentuk 08/62/+62
         // semuanya diterima) lalu memeriksa password akun itu. Mode lain
         // (petugas/agen/admin) tetap nomor HP/email + password.
-        body: JSON.stringify(
-          tab === 'syahbandar'
-            ? {
-                mode: 'syahbandar',
-                identifier: inputLogin,
-                password,
-                ...(akunIdKirim ? { akunId: akunIdKirim } : {}),
-                ...(kode ? { kode } : {})
-              }
-            : { identifier: inputLogin, password, ...(kode ? { kode } : {}) }
-        )
+        body: JSON.stringify({
+          // Mode 'syahbandar' hanya dipakai kalau datang dari tautan lama
+          // `/login?tab=syahbandar`; formulir biasa memakai jalur umum yang
+          // mengenali semua peran (petugas, agen, admin, syahbandar).
+          ...(modeSyahbandar ? { mode: 'syahbandar' } : {}),
+          identifier: inputLogin,
+          password,
+          ...(akunIdKirim ? { akunId: akunIdKirim } : {}),
+          ...(kode ? { kode } : {})
+        })
       })
 
       const hasil = await response.json()
@@ -213,37 +214,18 @@ function LoginContent() {
     void prosesLogin()
   }
 
-  // Tab Syahbandar tidak memakai nomor HP/email: cukup password akun.
-
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
       <div className="w-full max-w-sm transition-all duration-300">
 
         <h1 className="mb-4 text-center text-xl font-bold leading-snug text-gray-900">
-          Login Petugas/Agen dan Syahbandar
+          Login
         </h1>
 
         <div className="bg-white rounded shadow-md overflow-hidden">
-          <div className="flex border-b">
-            <button onClick={() => { setTab('operator'); setPesan(''); setPilihanAkun([]) }} className={`flex-1 py-3 text-sm font-medium transition ${tab === 'operator' ? 'bg-blue-50 text-blue-700 border-b-2 border-blue-600' : 'text-gray-500 hover:bg-gray-50'}`}>Petugas / Agen</button>
-            <button onClick={() => { setTab('syahbandar'); setPesan(''); setPilihanAkun([]) }} className={`flex-1 py-3 text-sm font-medium transition ${tab === 'syahbandar' ? 'bg-blue-50 text-blue-700 border-b-2 border-blue-600' : 'text-gray-500 hover:bg-gray-50'}`}>Syahbandar</button>
-          </div>
-
           <form onSubmit={handleLogin} className="p-6" autoComplete="off">
-            {tab === 'operator' ? (
-              <>
-                <label htmlFor="login-hp" className="block mb-2 text-sm font-medium text-gray-900">Nomor HP / Email</label>
-                <input id="login-hp" type="text" name="operator_hp_no_autofill" value={noHp} onChange={(e) => setNoHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-4 text-gray-900 focus:ring-blue-500 focus:border-blue-500" required autoComplete="off" />
-              </>
-            ) : (
-              <>
-                <label htmlFor="login-hp-syahbandar" className="block mb-2 text-sm font-medium text-gray-900">No. HP Petugas Syahbandar</label>
-                <input id="login-hp-syahbandar" type="tel" inputMode="tel" name="syahbandar_hp_no_autofill" value={noHp} onChange={(e) => setNoHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-1 text-gray-900 focus:ring-blue-500 focus:border-blue-500" placeholder="0810xxxxxxxx" required autoComplete="off" />
-                <p className="mb-3 text-[11px] leading-snug text-gray-500">
-                  Pakai nomor HP yang didaftarkan Pimpinan Syahbandar daerah Anda — daerah tugas langsung terbuka otomatis.
-                </p>
-              </>
-            )}
+            <label htmlFor="login-hp" className="block mb-2 text-sm font-medium text-gray-900">Nomor HP / Email</label>
+            <input id="login-hp" type="text" name="operator_hp_no_autofill" value={noHp} onChange={(e) => setNoHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-4 text-gray-900 focus:ring-blue-500 focus:border-blue-500" required autoComplete="off" />
 
             <label htmlFor="login-password" className="block mb-2 text-sm font-medium text-gray-900">Password</label>
             <div className="relative mb-4">
@@ -253,14 +235,8 @@ function LoginContent() {
               </button>
             </div>
 
-            {tab === 'syahbandar' && (
-              <p className="mb-4 text-[11px] leading-snug text-gray-500">
-                Masuk dengan No. HP petugas + password akun Syahbandar. Password tidak dikirim lewat chat — minta reset ke Admin bila lupa.
-              </p>
-            )}
-
             <button type="submit" disabled={loading} className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 disabled:bg-gray-400 font-medium">
-              {loading ? <SpinTombol teks="Memproses..." /> : tab === 'syahbandar' ? 'Masuk Syahbandar' : 'Login'}
+              {loading ? <SpinTombol teks="Memproses..." /> : 'Login'}
             </button>
 
             {pesan && (

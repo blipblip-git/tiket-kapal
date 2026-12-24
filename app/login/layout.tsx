@@ -10,8 +10,10 @@ import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 
 export const metadata: Metadata = {
-  title: 'Login Petugas/Agen dan Syahbandar',
-  description: 'Halaman masuk petugas, agen, dan syahbandar.',
+  // Judul cukup "Login" — satu pintu untuk semua petugas (agen, syahbandar,
+  // admin), tanpa menyebut peran di judul.
+  title: 'Login',
+  description: 'Halaman masuk petugas.',
   // Label ikon di HP (Android memakai short_name manifest, iOS memakai ini).
   appleWebApp: {
     capable: true,

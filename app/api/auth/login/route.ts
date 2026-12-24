@@ -396,18 +396,20 @@ export async function POST(request: Request) {
       }
     } else {
       // Nomor HP disimpan dalam bentuk baku 08..., tetapi input pengguna boleh
-      // memakai +62/62/spasi. Query tetap dicoba dengan bentuk asli untuk data lama.
-      const identifierHp = !identifier.includes('@') && nomorHpValid(identifier)
-        ? normalisasiNomorHp(identifier)
-        : ''
-
+      // memakai +62/62/spasi. Semua varian dicoba (varianNomorHp) supaya data
+      // lama — termasuk akun Syahbandar yang nomornya tersimpan 62... — tetap
+      // bisa masuk lewat formulir Login yang satu ini.
       // Cari berdasarkan email dulu, lalu nomor HP (tanpa menyisipkan input ke filter PostgREST).
       let hasil = await cariProfil(admin, 'email', identifier)
       if (hasil.profiles.length === 0 && !hasil.error) {
         hasil = await cariProfil(admin, 'nomor_hp', identifier)
       }
-      if (hasil.profiles.length === 0 && !hasil.error && identifierHp && identifierHp !== identifier) {
-        hasil = await cariProfil(admin, 'nomor_hp', identifierHp)
+      if (hasil.profiles.length === 0 && !hasil.error && !identifier.includes('@') && nomorHpValid(identifier)) {
+        for (const varian of varianNomorHp(identifier)) {
+          if (varian === identifier) continue
+          hasil = await cariProfil(admin, 'nomor_hp', varian)
+          if (hasil.profiles.length > 0 || hasil.error) break
+        }
       }
 
       if (hasil.error) {
