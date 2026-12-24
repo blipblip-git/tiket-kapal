@@ -469,3 +469,31 @@ Cara membaca hasil:
 MIDTRANS_SERVER_KEY=SB-Mid-server-xxx node scripts/cek-kunci-midtrans.mjs --charge --kanal permata_va
 ```
 
+### 13.4 Langkah 5 — charge 201 tetapi nomor VA kosong (24 Des 2026)
+
+Gejala: tagihan kanal **Danamon** berhasil dibuat (layar menampilkan
+`Mode uji (Sandbox)` + kode bayar), tetapi `Nomor VA: -` — pembeli tidak punya
+nomor untuk dibayar.
+
+Sebab: VA **Danamon** (juga BSI/SeaBank/Saqu) tidak dilayani Core API lama
+`POST /v2/charge`. Docs Midtrans: *"Danamon Virtual Account (only via BI-SNAP
+version of Core API)"* → endpoint `/v1.0/transfer-va/create-va` + header
+`X-SIGNATURE` (butuh private key & `partnerServiceId` dari onboarding BI-SNAP).
+Charge lewat `/v2/charge` tetap dijawab `201` (transaksi tercatat `pending`)
+tetapi **tanpa** `va_numbers`, jadi kolom `va_nomor` kosong.
+
+| Berkas | Isi |
+|---|---|
+| `lib/payment/kanal.ts` | `danamon_va` → `coming_soon` (catatan: BI-SNAP); catatan `bsi_va` diperbaiki. Kanal `active` = CIMB, BNI, BRI, Mandiri Bill, Permata, GoPay |
+| `lib/payment/providers/midtrans.ts` | `nomorVa()` membaca `va_numbers[0].va_number` → `va_number` → `permata_va_number` → `virtual_account_number`; `nomorKanalAda()` memastikan nomor benar-benar ada; kalau kosong → `galatNomorKosong()` (log `midtrans: charge tanpa nomor kanal` + pesan jelas ke pembeli) dan tagihan TIDAK disimpan |
+| `scripts/cek-kunci-midtrans.mjs` | `--kanal cimb_va\|danamon_va`; arti baru: 201 tanpa nomor = kanal belum didukung `/v2/charge` |
+
+Cek jawaban mentah Midtrans untuk tagihan yang sudah ada (REAL, SQL Editor):
+
+```sql
+select kode_bayar, va_bank, va_nomor, pg_payload
+from tagihan
+where kode_bayar = 'SBM-261224-XXDD';
+```
+
+

@@ -95,6 +95,10 @@ if (mauCharge) {
   const petaKanal = {
     bni_va: { payment_type: 'bank_transfer', bank_transfer: { bank: 'bni' } },
     bri_va: { payment_type: 'bank_transfer', bank_transfer: { bank: 'bri' } },
+    cimb_va: { payment_type: 'bank_transfer', bank_transfer: { bank: 'cimb' } },
+    // Danamon: di /v2/charge dijawab 201 TAPI tanpa va_numbers (VA Danamon hanya
+    // lewat Core API BI-SNAP /v1.0/transfer-va/create-va) -> terbukti lewat uji ini.
+    danamon_va: { payment_type: 'bank_transfer', bank_transfer: { bank: 'danamon' } },
     permata_va: { payment_type: 'permata' },
     mandiri_bill: { payment_type: 'echannel', echannel: { bill_info1: 'Pembayaran', bill_info2: 'Uji kunci' } },
     gopay: { payment_type: 'gopay' },
@@ -119,8 +123,10 @@ if (mauCharge) {
     console.log('    arti: izin tulis / kanal belum aktif -> Dashboard → Access Keys (Core API: Write) & Payment Channels.')
   } else if (charge.http === 401) {
     console.log('    arti: kunci salah.')
-  } else if (charge.teks.includes('"201"')) {
+  } else if (charge.teks.includes('"201"') && /va_number|bill_key|qr_string|deeplink-redirect/.test(charge.teks)) {
     console.log('    arti: BERHASIL. Kunci + kanal siap dipakai. order_id:', orderId)
+  } else if (charge.teks.includes('"201"')) {
+    console.log('    arti: charge DITERIMA tapi TANPA nomor pembayaran -> kanal belum didukung /v2/charge (mis. Danamon/BSI perlu BI-SNAP).')
   }
 }
 

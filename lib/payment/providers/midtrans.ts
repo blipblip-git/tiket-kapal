@@ -16,7 +16,7 @@
 //   deeplink -> actions[deeplink-redirect]       (GoPay/OVO/DANA)
 
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { ambilKanalMidtrans, type KanalMidtrans } from '../kanal'
+import { ambilKanalMidtrans, type BentukJawaban, type KanalMidtrans } from '../kanal'
 import { gatewaySiap, modePembayaran, serverKeyMidtrans } from '../gerbang'
 import {
   labelKunciMidtrans,
@@ -240,6 +240,68 @@ function instruksiBayar(kanal: KanalMidtrans, tagihan: Tagihan): string {
   return baris.join('\n')
 }
 
+/**
+ * Nomor VA bisa datang dengan nama berbeda tergantung kanal:
+ *   va_numbers[0].va_number  -> bca / bni / bri / cimb
+ *   permata_va_number        -> permata
+ *   va_number                -> balasan gaya lama
+ * Kalau salah satu terlewat, nomor VA hilang dan layar menampilkan "Nomor VA: -".
+ */
+function nomorVa(jawaban: Record<string, any>, va: Record<string, any> | null): string | null {
+  for (const kandidat of [
+    va?.va_number,
+    jawaban?.va_number,
+    jawaban?.permata_va_number,
+    jawaban?.virtual_account_number,
+  ]) {
+    const teks = String(kandidat ?? '').trim()
+    if (teks) return teks
+  }
+  return null
+}
+
+/** true kalau nomor yang dibutuhkan pembeli sudah terbaca dari jawaban charge. */
+function nomorKanalAda(bentuk: BentukJawaban, hasil: Tagihan): boolean {
+  if (bentuk === 'va' || bentuk === 'permata') return !!String(hasil.vaNomor || '').trim()
+  if (bentuk === 'echannel') return !!String(hasil.billKey || '').trim() && !!String(hasil.billerCode || '').trim()
+  if (bentuk === 'qr') return !!String(hasil.qrString || '').trim() || !!String(hasil.qrUrl || '').trim()
+  if (bentuk === 'deeplink') return !!String(hasil.deeplinkUrl || '').trim()
+  return true
+}
+
+/**
+ * Charge 201 tetapi nomor kanal kosong = pembeli tidak punya apa pun untuk dibayar.
+ * Jangan sampai tersimpan sebagai tagihan dengan "Nomor VA: -": catat jawaban
+ * Midtrans (tanpa kunci) lalu gagalkan dengan pesan yang menyebut sebabnya.
+ */
+function galatNomorKosong(kanal: KanalMidtrans, jawaban: Record<string, any>): Error {
+  console.error(
+    'midtrans: charge tanpa nomor kanal',
+    JSON.stringify({
+      kanal: kanal.kode,
+      payment_type: kanal.midtrans.payment_type,
+      bank: kanal.midtrans.bank ?? null,
+      bentuk: kanal.midtrans.bentuk,
+      status_code: jawaban?.status_code ?? null,
+      status_message: jawaban?.status_message ?? null,
+      kolom_jawaban: Object.keys(jawaban || {}),
+      mentah: JSON.stringify(jawaban ?? {}).slice(0, 400),
+    })
+  )
+
+  const belumDidukung =
+    kanal.midtrans.payment_type === 'bank_transfer'
+      ? ' VA Danamon/BSI/SeaBank/Saqu hanya bisa lewat Core API BI-SNAP (/v1.0/transfer-va/create-va), bukan /v2/charge.'
+      : ''
+  return new Error(
+    `Midtrans menerima tagihan (${jawaban?.status_code || '?'}) tetapi tidak mengirim nomor pembayaran ` +
+      `untuk kanal ${kanal.nama}.` +
+      (jawaban?.status_message ? ` Pesan Midtrans: ${jawaban.status_message}.` : '') +
+      belumDidukung +
+      ' Pilih kanal lain dulu.'
+  )
+}
+
 /** Baca jawaban charge sesuai bentuk kanal -> kolom tagihan. */
 function bacaTagihan(
   kanal: KanalMidtrans,
@@ -268,7 +330,7 @@ function bacaTagihan(
   switch (kanal.midtrans.bentuk) {
     case 'va':
       hasil.vaBank = String(va?.bank || kanal.midtrans.bank || '').toLowerCase() || null
-      hasil.vaNomor = String(va?.va_number || '').trim() || null
+      hasil.vaNomor = nomorVa(jawaban, va)
       break
     case 'permata':
       hasil.vaBank = 'permata'
@@ -384,7 +446,9 @@ export const paymentMidtrans: PaymentProvider = {
       )
     }
 
-    return bacaTagihan(kanal, jawaban, permintaan.kodeBayar, total)
+    const hasil = bacaTagihan(kanal, jawaban, permintaan.kodeBayar, total)
+    if (!nomorKanalAda(kanal.midtrans.bentuk, hasil)) throw galatNomorKosong(kanal, jawaban)
+    return hasil
   },
 
   async cekStatus(kodeBayar: string): Promise<HasilCekStatus> {

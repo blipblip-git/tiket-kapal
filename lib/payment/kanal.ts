@@ -7,11 +7,13 @@
 // Dengan begitu menyalakan QRIS nanti cukup mengubah `status` satu baris di
 // sini, tanpa menyentuh UI, route, maupun webhook (lihat docs/PAYMENT.md).
 //
-// Status per 23 Des 2026 (dashboard Midtrans, environment Production):
-//   aktif  : Danamon, CIMB Niaga, BNI, BRI, Mandiri Bill (echannel),
-//            PermataBank, GoPay
-//   proses : GoPay Dynamic QRIS, BSI, OVO, DANA  -> tampil "Segera hadir"
-//            (disabled, tidak bisa dipilih)
+// Status per 24 Des 2026 (dashboard Midtrans + uji charge sandbox 24 Des 2026):
+//   aktif  : CIMB Niaga, BNI, BRI, Mandiri Bill (echannel), PermataBank, GoPay
+//            -> semuanya didukung Core API lama `POST /v2/charge`
+//   proses : Danamon, BSI (VA-nya HANYA lewat Core API BI-SNAP
+//            `/v1.0/transfer-va/create-va`; di `/v2/charge` charge dijawab 201
+//            tapi TANPA nomor VA), GoPay Dynamic QRIS, OVO, DANA
+//            -> tampil "Segera hadir" (disabled, tidak bisa dipilih)
 //
 // Catatan: jalur NON-gateway (`transfer_manual`, diverifikasi admin) tidak ada
 // di sini. Kanal itu hidup di tabel `metode_bayar` dan tidak pernah memanggil
@@ -52,15 +54,7 @@ export type KanalMidtrans = {
 }
 
 export const KANAL_MIDTRANS: KanalMidtrans[] = [
-  // ---------- AKTIF (sudah menyala di dashboard Midtrans) ----------
-  {
-    kode: 'danamon_va',
-    nama: 'Danamon',
-    tipe: 'va',
-    status: 'active',
-    urutan: 1,
-    midtrans: { payment_type: 'bank_transfer', bank: 'danamon', bentuk: 'va' },
-  },
+  // ---------- AKTIF (didukung /v2/charge + sudah menyala di dashboard) ----------
   {
     kode: 'cimb_va',
     nama: 'CIMB Niaga',
@@ -110,7 +104,16 @@ export const KANAL_MIDTRANS: KanalMidtrans[] = [
     midtrans: { payment_type: 'gopay', bentuk: 'deeplink' },
   },
 
-  // ---------- COMING SOON (permintaan aktivasi masih diproses Midtrans) ----------
+  // ---------- COMING SOON (permintaan aktivasi / integrasi belum siap) ----------
+  {
+    kode: 'danamon_va',
+    nama: 'Danamon',
+    tipe: 'va',
+    status: 'coming_soon',
+    urutan: 12,
+    midtrans: { payment_type: 'bank_transfer', bank: 'danamon', bentuk: 'va' },
+    catatan: 'VA Danamon hanya lewat Core API BI-SNAP (/v1.0/transfer-va/create-va), belum didukung /v2/charge.',
+  },
   {
     kode: 'qris',
     nama: 'QRIS',
@@ -127,7 +130,7 @@ export const KANAL_MIDTRANS: KanalMidtrans[] = [
     status: 'coming_soon',
     urutan: 9,
     midtrans: { payment_type: 'bank_transfer', bank: 'bsi', bentuk: 'va' },
-    catatan: 'Aktivasi BSI Virtual Account masih diproses Midtrans.',
+    catatan: 'VA BSI hanya lewat Core API BI-SNAP (/v1.0/transfer-va/create-va), belum didukung /v2/charge.',
   },
   {
     kode: 'ovo',
