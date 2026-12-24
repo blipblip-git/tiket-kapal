@@ -11,13 +11,13 @@ const LEBAR_BARIS_THERMAL = 32
  * Makin BESAR angkanya, kertas makin "nendang" keluar saat berhenti, tapi sisa
  * kertas di bawah baris terakhir makin tipis:
  * jarak print head ke pisau (~85 dot = 10,6 mm) - FEED_SEBELUM_POTONG.
- *   48 dot (6 mm)   -> sisa ± 37 dot (± 4,6 mm)  kertas berhenti terlalu awal
- *   72 dot (9 mm)   -> sisa ± 13 dot (± 1,6 mm)  <- SEKARANG (format awal)
+ *   48 dot (6 mm)   -> sisa ± 37 dot (± 4,6 mm)  <- SEKARANG (pilihan user)
+ *   72 dot (9 mm)   -> sisa ± 13 dot (± 1,6 mm)  format awal
  *   80 dot (10 mm)  -> sisa ± 5 dot  (± 0,6 mm)
  *   88 dot (11 mm)  -> sisa 0, baris terakhir mulai kena pisau
  *   96 dot (12 mm)  -> baris terakhir mulai terpotong, dst.
  */
-const FEED_SEBELUM_POTONG = 72
+const FEED_SEBELUM_POTONG = 48
 
 /** `ESC J n` (feed) + `GS V 0` (potong penuh) dalam satu tulisan pendek. */
 function perintahPotong(): string {
@@ -85,17 +85,20 @@ function susunTeksTiket(tiket: any, labelBayar: string, teksFooter: string) {
   let bawah = ''
   bawah += '\x1B\x61\x00'
   bawah += '--------------------------------\n'
-  bawah += `Nama / Kursi : ${namaBerkode(tiket.nama_penumpang, tiket)} / ${tiket.kursi}\n`
+  // Urutan baris rincian: Nama -> (Kategori anak) -> (Bayi) -> Tgl -> Kursi.
+  bawah += `Nama        : ${namaBerkode(tiket.nama_penumpang, tiket)}\n`
   // ANAK (> 3 th): bayar penuh & punya kursi sendiri, jadi dicetak tegas
   // supaya tidak dikira bayi yang dipangku.
   if (tiket.is_anak) {
-    bawah += 'Kategori     : ANAK (> 3 th)\n'
+    bawah += 'Kategori    : ANAK (> 3 th)\n'
   }
+  // Baris Bayi hanya dicetak kalau memang membawa bayi (nama_balita terisi).
   if (tiket.nama_balita && tiket.nama_balita.length > 0) {
-    bawah += `Nama Bayi    : ${daftarBalitaBerkode(tiket.nama_balita)}\n`
+    bawah += `Bayi        : ${daftarBalitaBerkode(tiket.nama_balita)}\n`
   }
   const jamPotong = String(tiket.jam || '').substring(0, 5)
-  bawah += `Tgl/Jam      : ${tiket.tanggal}/${jamPotong}\n`
+  bawah += `Tgl         : ${tiket.tanggal}/${jamPotong}\n`
+  bawah += `Kursi       : ${tiket.kursi}\n`
   bawah += '--------------------------------\n'
   bawah += '\x1B\x61\x01'
   bawah += barisKiriKanan(`TOTAL: Rp ${tiket.harga.toLocaleString('id-ID')}`, labelBayar)
