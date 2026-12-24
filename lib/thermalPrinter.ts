@@ -12,21 +12,12 @@ const LEBAR_BARIS_THERMAL = 32
  * kertas di bawah baris terakhir makin tipis:
  * jarak print head ke pisau (~85 dot = 10,6 mm) - FEED_SEBELUM_POTONG.
  *   48 dot (6 mm)   -> sisa ± 37 dot (± 4,6 mm)  kertas berhenti terlalu awal
- *   72 dot (9 mm)   -> sisa ± 13 dot (± 1,6 mm)  setelan lama
- *   80 dot (10 mm)  -> sisa ± 5 dot  (± 0,6 mm)  <- SEKARANG (pilihan user)
+ *   72 dot (9 mm)   -> sisa ± 13 dot (± 1,6 mm)  <- SEKARANG (format awal)
+ *   80 dot (10 mm)  -> sisa ± 5 dot  (± 0,6 mm)
  *   88 dot (11 mm)  -> sisa 0, baris terakhir mulai kena pisau
  *   96 dot (12 mm)  -> baris terakhir mulai terpotong, dst.
  */
-const FEED_SEBELUM_POTONG = 80
-
-/**
- * Jumlah baris KOSONG setelah footer (sebelum feed+potong). Ini satu-satunya
- * cara menambah PANJANG tiket tanpa menyentuh mekanik potong: 1 baris = 29 dot
- * (± 3,6 mm). 0 -> tiket ± 76 mm (footer 0,6 mm dari tepi potong)
- *          1 -> tiket ± 80 mm (footer ± 4,3 mm dari tepi potong)  <- SEKARANG
- *          2 -> tiket ± 83 mm (footer ± 7,9 mm dari tepi potong)
- */
-const BARIS_KOSONG_BAWAH = 1
+const FEED_SEBELUM_POTONG = 72
 
 /** `ESC J n` (feed) + `GS V 0` (potong penuh) dalam satu tulisan pendek. */
 function perintahPotong(): string {
@@ -111,8 +102,6 @@ function susunTeksTiket(tiket: any, labelBayar: string, teksFooter: string) {
   bawah += '\x1B\x61\x00'
   bawah += '--------------------------------\n'
   bawah += teksFooter
-  // Baris kosong setelah footer = tambahan panjang tiket (lihat BARIS_KOSONG_BAWAH).
-  bawah += '\n'.repeat(BARIS_KOSONG_BAWAH)
 
   return { atas, bawah }
 }
