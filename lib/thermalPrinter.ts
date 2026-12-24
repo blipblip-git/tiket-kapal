@@ -19,6 +19,14 @@ const LEBAR_BARIS_THERMAL = 32
  */
 const FEED_SEBELUM_POTONG = 80
 
+/**
+ * Jumlah baris KOSONG setelah footer (sebelum feed+potong). Ini satu-satunya
+ * cara menambah PANJANG tiket tanpa menyentuh mekanik potong: 1 baris = 29 dot
+ * (± 3,6 mm). 0 -> tiket ± 76 mm (footer 0,6 mm dari tepi potong)
+ *          2 -> tiket ± 83 mm (footer ± 7,9 mm dari tepi potong)  <- SEKARANG
+ */
+const BARIS_KOSONG_BAWAH = 2
+
 /** `ESC J n` (feed) + `GS V 0` (potong penuh) dalam satu tulisan pendek. */
 function perintahPotong(): string {
   return `\x1B\x4A${String.fromCharCode(FEED_SEBELUM_POTONG)}\x1D\x56\x00`
@@ -102,6 +110,8 @@ function susunTeksTiket(tiket: any, labelBayar: string, teksFooter: string) {
   bawah += '\x1B\x61\x00'
   bawah += '--------------------------------\n'
   bawah += teksFooter
+  // Baris kosong setelah footer = tambahan panjang tiket (lihat BARIS_KOSONG_BAWAH).
+  bawah += '\n'.repeat(BARIS_KOSONG_BAWAH)
 
   return { atas, bawah }
 }
