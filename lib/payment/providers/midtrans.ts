@@ -18,6 +18,11 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { ambilKanalMidtrans, type KanalMidtrans } from '../kanal'
 import { gatewaySiap, modePembayaran, serverKeyMidtrans } from '../gerbang'
+import {
+  labelKunciMidtrans,
+  periksaKunciMidtrans,
+  petunjukPenolakan,
+} from '../diagnostik'
 import type {
   HasilCekStatus,
   PaymentProvider,
@@ -56,6 +61,11 @@ async function panggil(
   const kunci = serverKeyMidtrans()
   if (!kunci) throw new Error('MIDTRANS_SERVER_KEY belum diisi di environment server.')
 
+  // Bentuk kunci diperiksa DULU supaya kesalahan sepele (salah salin client key,
+  // spasi, kutip, key sandbox dipakai di production) tidak jadi "HTTP 403" misterius.
+  const masalahKunci = periksaKunciMidtrans(kunci)
+  if (masalahKunci) throw new Error(masalahKunci)
+
   const res = await fetch(`${basisApi()}${jalur}`, {
     method: init?.method || 'GET',
     headers: {
@@ -73,15 +83,38 @@ async function panggil(
   try {
     data = teks ? JSON.parse(teks) : {}
   } catch {
-    data = { status_message: teks.slice(0, 300) }
+    // Balasan bukan JSON (mis. halaman HTML dari gateway/WAF): simpan potongannya.
+    data = { error: teks.replace(/\s+/g, ' ').trim().slice(0, 200) }
   }
 
   if (!res.ok) {
-    const pesan =
+    // Midtrans memakai DUA bentuk balasan galat:
+    //   Core API  : { status_code, status_message, error_messages[] }
+    //   Gateway   : { error: "Unauthorized" | "Forbidden" }   <- 401/403
+    // Bentuk kedua dulu tidak terbaca sehingga pesan di layar cuma "HTTP 403".
+    const pesanInti =
       data?.status_message ||
       (Array.isArray(data?.error_messages) ? data.error_messages.join(', ') : '') ||
-      `HTTP ${res.status}`
-    throw new Error(`Midtrans menolak permintaan (${res.status}): ${pesan}`)
+      (typeof data?.error === 'string' ? data.error : '') ||
+      (teks ? `respons: ${teks.replace(/\s+/g, ' ').trim().slice(0, 200)}` : 'respons kosong')
+
+    console.error(
+      'midtrans: ditolak',
+      JSON.stringify({
+        jalur,
+        method: init?.method || 'GET',
+        http: res.status,
+        status_code: data?.status_code ?? null,
+        status_message: data?.status_message ?? null,
+        error: data?.error ?? null,
+        mentah: teks.slice(0, 300),
+      })
+    )
+
+    throw new Error(
+      `Midtrans menolak permintaan (${res.status}) ${jalur}: ${pesanInti}. ` +
+        `${petunjukPenolakan(res.status)} Kunci terbaca: ${labelKunciMidtrans(kunci)}, mode ${modePembayaran()}.`
+    )
   }
 
   return data

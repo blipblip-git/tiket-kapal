@@ -434,3 +434,38 @@ Urutan langkah berikutnya: buka `ENABLE_PUBLIC_CHECKOUT=true` setelah uji
 Sandbox ujung-ke-ujung lolos (pesan → tagihan → bayar → webhook → e-tiket),
 lalu `PAYMENT_MODE=production` (dan matikan `ENABLE_SANDBOX_CHECKOUT`).
 
+### 13.3 Langkah 4 — pesan penolakan Midtrans yang jelas (24 Des 2026)
+
+Gejala: `/pembayaran` hanya menampilkan `Gagal membuat tagihan: Midtrans menolak
+permintaan (403): HTTP 403` — tidak ada petunjuk sebabnya.
+
+Sebab pesannya kosong: Midtrans memakai **dua** bentuk balasan galat.
+
+| Lapisan | Bentuk body | Contoh |
+|---|---|---|
+| Core API | `{ status_code, status_message, error_messages[] }` | `"Payment channel is not activated"` |
+| Gateway (istio-envoy) | `{ error: "..." }` | 401 `{"error":"Unauthorized"}`, 403 `{"error":"Forbidden"}` |
+
+Kode lama hanya membaca `status_message`/`error_messages`, jadi balasan gateway
+jatuh ke `HTTP 403`.
+
+| Berkas | Isi |
+|---|---|
+| `lib/payment/diagnostik.ts` | `bentukKunciMidtrans()` / `labelKunciMidtrans()` (awalan + panjang saja, tanpa isi rahasia), `periksaKunciMidtrans()` (tolak lebih awal: kunci client, ada spasi, ada kutip, sandbox↔production tertukar, awalan tak dikenal), `petunjukPenolakan(http)` (saran per 401/402/403/400/406) |
+| `lib/payment/providers/midtrans.ts` | `panggil()` memeriksa bentuk kunci **sebelum** request; balasan gagal membaca `status_message` → `error_messages` → `error` → potongan body mentah; `console.error` mencatat `{ jalur, http, status_code, status_message, error, mentah }` (tanpa kunci) untuk Vercel Logs; pesan ke pembeli menyebut jalur, alasan, saran, dan bentuk kunci |
+| `scripts/cek-kunci-midtrans.mjs` | Uji kunci dari laptop: `GET /v2/CEK-xxxx/status` (kunci sah = 200/404, salah = 401, ditolak = 403) + `--charge` untuk `POST /v2/charge` Rp 10.000 guna membuktikan izin tulis & kanal aktif |
+
+Cara membaca hasil:
+
+| HTTP | Arti | Perbaikan |
+|---|---|---|
+| 200/404 di `/status` | kunci sah | lanjut ke `--charge` |
+| 401 `Unauthorized` | kunci salah/kedaluwarsa | salin ulang `MIDTRANS_SERVER_KEY` di Vercel |
+| 403 `Forbidden` | ditolak gateway | Dashboard → Settings → **Access Keys** → izin Core API/Write; Settings → **Payment Channels** → Active |
+| 402 | kanal belum aktif | Dashboard → Payment Channels |
+| 400/406 | parameter ditolak | periksa nominal / `order_id` / objek kanal |
+
+```bash
+MIDTRANS_SERVER_KEY=SB-Mid-server-xxx node scripts/cek-kunci-midtrans.mjs --charge --kanal permata_va
+```
+
