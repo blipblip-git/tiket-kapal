@@ -38,6 +38,48 @@ function barisKiriKanan(kiri: string, kanan: string): string {
   return `${k}${' '.repeat(spasi)}${ka}\n`
 }
 
+/**
+ * Susun teks tiket thermal menjadi DUA bagian:
+ *   atas  = kepala tiket (kapal, rute, kode tiket) — rata tengah
+ *   bawah = rincian penumpang, TOTAL, footer
+ * QR/barcode dicetak DI ANTARA keduanya, jadi urutannya sama dengan e-tiket
+ * online (kepala → QR → rincian → TOTAL → footer). Dulu QR dikirim paling
+ * akhir sehingga menempel di ujung kertas dan sering terkena potongan.
+ */
+function susunTeksTiket(tiket: any, labelBayar: string, teksFooter: string) {
+  let atas = ''
+  atas += '\x1B\x40'
+  atas += '\x1B\x33\x05'
+  atas += '\x1B\x4A\x0A'
+  atas += '\x1B\x61\x01'
+  atas += barisTeks(tiket.kapal)
+  atas += barisTeks(tiket.jadwal || tiket.jadwal_singkat || '-')
+  atas += `${tiket.kode_tiket}\n`
+
+  let bawah = ''
+  bawah += '\x1B\x61\x00'
+  bawah += '--------------------------------\n'
+  bawah += `Nama / Kursi : ${namaBerkode(tiket.nama_penumpang, tiket)} / ${tiket.kursi}\n`
+  // ANAK (> 3 th): bayar penuh & punya kursi sendiri, jadi dicetak tegas
+  // supaya tidak dikira bayi yang dipangku.
+  if (tiket.is_anak) {
+    bawah += 'Kategori     : ANAK (> 3 th)\n'
+  }
+  if (tiket.nama_balita && tiket.nama_balita.length > 0) {
+    bawah += `Nama Bayi    : ${daftarBalitaBerkode(tiket.nama_balita)}\n`
+  }
+  const jamPotong = String(tiket.jam || '').substring(0, 5)
+  bawah += `Tgl/Jam      : ${tiket.tanggal}/${jamPotong}\n`
+  bawah += '--------------------------------\n'
+  bawah += '\x1B\x61\x01'
+  bawah += barisKiriKanan(`TOTAL: Rp ${tiket.harga.toLocaleString('id-ID')}`, labelBayar)
+  bawah += '\x1B\x61\x00'
+  bawah += '--------------------------------\n'
+  bawah += teksFooter
+
+  return { atas, bawah }
+}
+
 export async function cetakTiketThermal(tiket: any) {
   const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
 
@@ -117,33 +159,7 @@ export async function cetakTiketThermal(tiket: any) {
         }
       }
 
-      let textData = ''
-      textData += '\x1B\x40' 
-      textData += '\x1B\x33\x05' 
-      textData += '\x1B\x4A\x0A' 
-      textData += '\x1B\x61\x01' 
-      textData += barisTeks(tiket.kapal)
-      textData += barisTeks(tiket.jadwal || tiket.jadwal_singkat || '-')
-      textData += `${tiket.kode_tiket}\n` 
-      textData += '\x1B\x61\x00' 
-      textData += '--------------------------------\n'
-      textData += `Nama / Kursi : ${namaBerkode(tiket.nama_penumpang, tiket)} / ${tiket.kursi}\n`
-      // ANAK (> 3 th): bayar penuh & punya kursi sendiri, jadi dicetak tegas
-      // supaya tidak dikira bayi yang dipangku.
-      if (tiket.is_anak) {
-        textData += 'Kategori     : ANAK (> 3 th)\n'
-      }
-      if (tiket.nama_balita && tiket.nama_balita.length > 0) {
-        textData += `Nama Bayi    : ${daftarBalitaBerkode(tiket.nama_balita)}\n`
-      }
-      const jamPotong = tiket.jam.substring(0, 5) 
-      textData += `Tgl/Jam      : ${tiket.tanggal}/${jamPotong}\n` 
-      textData += '--------------------------------\n'
-      textData += '\x1B\x61\x01' 
-      textData += barisKiriKanan(`TOTAL: Rp ${tiket.harga.toLocaleString('id-ID')}`, labelBayar)
-      textData += '\x1B\x61\x00' 
-      textData += '--------------------------------\n'
-      textData += teksFooter
+      const { atas: teksAtas, bawah: teksBawah } = susunTeksTiket(tiket, labelBayar, teksFooter)
 
       const encoder = new TextEncoder()
       
@@ -171,7 +187,9 @@ export async function cetakTiketThermal(tiket: any) {
         }
       }
 
-      await sendData(encoder.encode(textData))
+      // Urutan cetak = urutan e-tiket online: kepala -> QR -> rincian -> TOTAL
+      // -> footer. QR jadi berada di TENGAH kertas, jauh dari pisau potong.
+      await sendData(encoder.encode(teksAtas))
       await sendData(encoder.encode('\x1B\x61\x01'))
 
       const imageBytes = new Uint8Array(rasterData.length)
@@ -180,13 +198,18 @@ export async function cetakTiketThermal(tiket: any) {
       }
       await kirimRaster(imageBytes)
 
+      // Beri waktu printer mencetak raster sebelum teks di bawah QR dikirim
+      // (buffer penuh = byte terakhir teks dibuang).
+      await new Promise((r) => setTimeout(r, 1500))
+      await sendData(encoder.encode(teksBawah))
+      await new Promise((r) => setTimeout(r, 1500))
+
       // === MOBILE: FEED 72 DOTS + POTONG (ANGKA FINAL, JANGAN DIUBAH) ===
       // ESC J 72 (\x1B\x4A\x48) = 72 dot ~ 9 mm, hasil uji di printer fisik.
-      // Kalau dikirim beruntun tepat setelah raster, printer yang buffer-nya
-      // masih penuh akan membuang byte terakhir -> kertas berhenti menempel di
-      // barcode dan potongan tidak jalan. Jadi: tunggu printer selesai, lalu
-      // kirim ESC J 72 + GS V 0 dalam SATU tulisan pendek.
-      await new Promise((r) => setTimeout(r, 2500))
+      // Kalau dikirim beruntun tepat setelah data, printer yang buffer-nya
+      // masih penuh akan membuang byte terakhir -> potongan tidak jalan.
+      // Jadi: tunggu printer selesai, lalu kirim ESC J 72 + GS V 0 dalam SATU
+      // tulisan pendek.
       await sendData(encoder.encode('\x1B\x4A\x48\x1D\x56\x00'))
       await new Promise((r) => setTimeout(r, 600)) // beri waktu potong selesai
 
@@ -249,35 +272,11 @@ export async function cetakTiketThermal(tiket: any) {
     const encoder = new TextEncoder()
     const writer = port.writable.getWriter()
 
-    let textData = ''
-    textData += '\x1B\x40' 
-    textData += '\x1B\x33\x05' 
-    textData += '\x1B\x4A\x0A' 
-    textData += '\x1B\x61\x01' 
-    textData += barisTeks(tiket.kapal)
-    textData += barisTeks(tiket.jadwal || tiket.jadwal_singkat || '-')
-    textData += `${tiket.kode_tiket}\n` 
-    textData += '\x1B\x61\x00' 
-    textData += '--------------------------------\n'
-    textData += `Nama / Kursi : ${namaBerkode(tiket.nama_penumpang, tiket)} / ${tiket.kursi}\n`
-    // ANAK (> 3 th): bayar penuh & punya kursi sendiri.
-    if (tiket.is_anak) {
-      textData += 'Kategori     : ANAK (> 3 th)\n'
-    }
-    if (tiket.nama_balita && tiket.nama_balita.length > 0) {
-      textData += `Nama Bayi    : ${daftarBalitaBerkode(tiket.nama_balita)}\n`
-    }
-    const jamPotong = tiket.jam.substring(0, 5) 
-    textData += `Tgl/Jam      : ${tiket.tanggal}/${jamPotong}\n` 
-    textData += '--------------------------------\n'
-    textData += '\x1B\x61\x01' 
-    textData += barisKiriKanan(`TOTAL: Rp ${tiket.harga.toLocaleString('id-ID')}`, labelBayar)
-    textData += '\x1B\x61\x00' 
-    textData += '--------------------------------\n'
-    textData += teksFooter
+    const { atas: teksAtas, bawah: teksBawah } = susunTeksTiket(tiket, labelBayar, teksFooter)
 
     try {
-      await writer.write(encoder.encode(textData))
+      // Kepala -> QR -> rincian -> TOTAL -> footer (sama dengan e-tiket online).
+      await writer.write(encoder.encode(teksAtas))
       await writer.write(encoder.encode('\x1B\x61\x01'))
 
       const imageBytes = new Uint8Array(rasterData.length)
@@ -285,7 +284,9 @@ export async function cetakTiketThermal(tiket: any) {
         imageBytes[i] = rasterData.charCodeAt(i)
       }
       await writer.write(imageBytes)
-      
+
+      await writer.write(encoder.encode(teksBawah))
+
       // === LAPTOP: FEED SEBELUM CUT 72 DOTS ===
       // \x1B\x4A\x48 = ESC J 72
       const endData = '\x1B\x4A\x48\x1D\x56\x00' 

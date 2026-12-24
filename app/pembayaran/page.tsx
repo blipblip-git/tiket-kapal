@@ -80,32 +80,125 @@ const PESAN_AKHIR: Record<string, string> = {
   refund: 'Pembayaran sudah dikembalikan (refund).',
 }
 
-/** Rincian biaya satu kanal: biaya layanan, harga etiket, total. */
-function RincianKanal({ m }: { m: MetodeBayar }) {
-  // Etiket = harga tiket murni (tanpa biaya layanan).
-  // m.total dari server sudah = etiket + biaya layanan.
-  const etiket = m.total - m.biayaLayanan
+/**
+ * Urutan grup kanal di layar pembayaran. QRIS selalu paling atas (walau belum
+ * aktif), lalu Virtual Account, lalu e-Wallet — supaya daftar perbankan ringkas.
+ */
+const GRUP_KANAL: { tipe: string; judul: string }[] = [
+  { tipe: 'qris', judul: 'QRIS' },
+  { tipe: 'va', judul: 'Virtual Account' },
+  { tipe: 'ewallet', judul: 'e-Wallet' },
+  { tipe: 'retail', judul: 'Gerai Retail' },
+  { tipe: 'manual', judul: 'Transfer Manual' },
+]
+
+/**
+ * Kunci urut ABJAD nama kanal: "Bank Mandiri (Mandiri Bill)" -> "Mandiri",
+ * supaya urutannya BNI, BRI, BSI, CIMB Niaga, Danamon, Mandiri, PermataBank
+ * (bukan "Bank Mandiri" di paling atas).
+ */
+function namaUrut(nama: string): string {
+  return String(nama || '')
+    .replace(/^bank\s+/i, '')
+    .replace(/\s*\(.*\)\s*$/, '')
+    .trim()
+}
+
+/** Label bentuk kanal yang pendek untuk baris ringkas (VA / QR / DEEPLINK). */
+function labelBentuk(bentuk?: string): string {
+  const b = String(bentuk || '').toLowerCase()
+  if (b === 'va' || b === 'permata' || b === 'echannel') return 'VA'
+  if (b === 'qr') return 'QR'
+  return b ? b.toUpperCase() : ''
+}
+
+type GrupKanal = { tipe: string; judul: string; isi: MetodeBayar[] }
+
+/** Kelompokkan kanal per jenis; isi tiap grup diurutkan abjad nama kanal. */
+function kelompokkanKanal(daftar: MetodeBayar[]): GrupKanal[] {
+  const hasil: GrupKanal[] = []
+  for (const g of GRUP_KANAL) {
+    const isi = daftar
+      .filter((k) => String(k.tipe || '') === g.tipe)
+      .sort((a, b) =>
+        namaUrut(a.nama).localeCompare(namaUrut(b.nama), 'id', { sensitivity: 'base' })
+      )
+    if (isi.length > 0) hasil.push({ tipe: g.tipe, judul: g.judul, isi })
+  }
+  // Kanal dengan tipe tak dikenal tetap tampil (jangan hilang dari layar).
+  const dikenal = new Set(GRUP_KANAL.map((g) => g.tipe))
+  const lain = daftar.filter((k) => !dikenal.has(String(k.tipe || '')))
+  if (lain.length > 0) hasil.push({ tipe: 'lain', judul: 'Lainnya', isi: lain })
+  return hasil
+}
+
+/**
+ * Daftar kanal ringkas: satu baris per kanal ("CIMB Niaga  Rp 154.000  VA").
+ * Rincian biaya pelayanan / e-tiket / total muncul di popup konfirmasi setelah
+ * baris diketuk, jadi tampilan VA semua perbankan tidak lagi panjang.
+ */
+function DaftarKanal({
+  daftar,
+  sedangBayar,
+  onPilih,
+}: {
+  daftar: MetodeBayar[]
+  sedangBayar: boolean
+  onPilih: (k: MetodeBayar) => void
+}) {
   return (
-    <span className="mt-1.5 block border-t border-dashed border-gray-200 pt-1.5 space-y-0.5">
-      <span className="flex items-center justify-between gap-2 text-[11px] md:text-xs">
-        <span className="text-gray-600">Biaya Pelayanan</span>
-        <span
-          className={`tabular-nums font-medium ${
-            m.biayaLayanan > 0 ? 'text-orange-600' : 'text-green-600'
-          }`}
-        >
-          {m.biayaLayanan > 0 ? rp(m.biayaLayanan) : 'Gratis'}
-        </span>
-      </span>
-      <span className="flex items-center justify-between gap-2 text-[11px] md:text-xs">
-        <span className="text-gray-600">Etiket</span>
-        <span className="tabular-nums font-medium">{rp(etiket)}</span>
-      </span>
-      <span className="flex items-center justify-between gap-2 border-t border-gray-100 pt-1 text-[11px] md:text-xs font-bold">
-        <span>Total</span>
-        <span className="tabular-nums">{rp(m.total)}</span>
-      </span>
-    </span>
+    <div className="space-y-3">
+      {kelompokkanKanal(daftar).map((g) => (
+        <div key={g.tipe}>
+          <p className="mb-1.5 text-[10px] md:text-xs font-semibold uppercase tracking-wide text-gray-500">
+            {g.judul}
+          </p>
+          <div className="space-y-1.5">
+            {g.isi.map((k) =>
+              k.status === 'coming_soon' ? (
+                <div
+                  key={k.kode}
+                  className="w-full rounded-lg border border-dashed border-gray-200 bg-gray-50 px-3 py-2 text-gray-500"
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate text-xs md:text-sm font-medium">
+                      {k.nama}
+                    </span>
+                    <span className="shrink-0 rounded-full bg-gray-200 px-2 py-0.5 text-[9px] font-bold uppercase text-gray-600 whitespace-nowrap">
+                      Segera hadir
+                    </span>
+                  </span>
+                  {k.catatan && (
+                    <span className="mt-0.5 block text-[10px] leading-snug text-gray-500">
+                      {k.catatan}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <button
+                  key={k.kode}
+                  onClick={() => onPilih(k)}
+                  disabled={sedangBayar}
+                  className="w-full px-3 py-2 rounded-lg border border-gray-200 transition-colors bg-white text-gray-900 hover:border-blue-400 hover:bg-blue-50 disabled:opacity-60"
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate text-left text-xs md:text-sm font-semibold">
+                      {k.nama}
+                    </span>
+                    <span className="shrink-0 text-xs md:text-sm font-bold text-blue-600 tabular-nums whitespace-nowrap">
+                      {rp(k.total)}
+                    </span>
+                    <span className="w-[52px] shrink-0 text-right text-[9px] md:text-[10px] font-semibold uppercase tracking-wide text-gray-500 whitespace-nowrap">
+                      {labelBentuk(k.bentuk)}
+                    </span>
+                  </span>
+                </button>
+              )
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -475,9 +568,6 @@ function PembayaranContent() {
   const totalHarga = detail.harga * jumlahTiket
   // Teks instruksi mengikuti kanal yang dipilih (mode simulasi).
   const kanal = labelKanal(metodePilih?.tipe || '')
-  // Kanal gateway: yang aktif bisa dipilih, sisanya tampil "Segera hadir".
-  const kanalAktif = kanalGateway.filter((k) => k.status !== 'coming_soon')
-  const kanalSegera = kanalGateway.filter((k) => k.status === 'coming_soon')
   // Checkout publik masih dikunci (ENABLE_PUBLIC_CHECKOUT dan
   // ENABLE_SANDBOX_CHECKOUT belum 'true') → daftar kanal TETAP ditampilkan dan
   // petugas cukup mengisi kunci uji coba. Kalau mode sandbox +
@@ -606,79 +696,32 @@ function PembayaranContent() {
                       </div>
                     )}
 
-                    {kanalAktif.length === 0 && (
+                    {kanalGateway.length === 0 && (
                       <p className="py-3 text-center text-xs md:text-sm text-gray-600">
                         Belum ada kanal pembayaran yang aktif. Hubungi admin.
                       </p>
                     )}
 
-                    <div className="space-y-2">
-                      {kanalAktif.map((k) => (
-                        <button
-                          key={k.kode}
-                          onClick={() => { setMetodePilih(k); setKonfirmasi(true) }}
-                          disabled={sedangBayar}
-                          className="w-full text-left px-3 py-2.5 md:py-3 rounded-lg border border-gray-200 transition-colors bg-white text-gray-900 hover:border-blue-400 hover:bg-blue-50 disabled:opacity-60"
-                        >
-                          <span className="flex items-center justify-between gap-2">
-                            <span className="text-xs md:text-sm font-semibold">{k.nama}</span>
-                            {k.bentuk && (
-                              <span className="text-[9px] md:text-[10px] uppercase tracking-wide text-gray-500 whitespace-nowrap">
-                                {k.bentuk}
-                              </span>
-                            )}
-                          </span>
-                          <RincianKanal m={k} />
-                        </button>
-                      ))}
-                    </div>
-
-                    {kanalSegera.length > 0 && (
-                      <div className="mt-3">
-                        <p className="mb-1.5 text-[10px] md:text-xs font-semibold uppercase tracking-wide text-gray-500">
-                          Segera hadir
-                        </p>
-                        <div className="space-y-2">
-                          {kanalSegera.map((k) => (
-                            <div
-                              key={k.kode}
-                              className="w-full rounded-lg border border-dashed border-gray-200 bg-gray-50 px-3 py-2 text-gray-500"
-                            >
-                              <span className="flex items-center justify-between gap-2">
-                                <span className="text-xs md:text-sm font-medium">{k.nama}</span>
-                                <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[9px] font-bold uppercase text-gray-600 whitespace-nowrap">
-                                  Segera hadir
-                                </span>
-                              </span>
-                              {k.catatan && (
-                                <span className="mt-1 block text-[10px] md:text-xs text-gray-500">
-                                  {k.catatan}
-                                </span>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+                    {/* Ringkas satu baris per kanal, dikelompokkan QRIS →
+                        Virtual Account → e-Wallet. Rincian biaya muncul di
+                        popup konfirmasi setelah baris diketuk. */}
+                    {kanalGateway.length > 0 && (
+                      <DaftarKanal
+                        daftar={kanalGateway}
+                        sedangBayar={sedangBayar}
+                        onPilih={(k) => { setMetodePilih(k); setKonfirmasi(true) }}
+                      />
                     )}
                   </>
                 )}
 
                 {/* MODE SIMULASI: daftar metode lokal (tanpa gateway). */}
                 {!memuatMetode && mode !== 'gateway' && metode.length > 0 && (
-                  <div className="space-y-2">
-                    {metode.map((m) => (
-                      <button
-                        key={m.kode}
-                        onClick={() => { setMetodePilih(m); setKonfirmasi(true) }}
-                        className="w-full text-left px-3 py-2.5 md:py-3 rounded-lg border border-gray-200 transition-colors bg-white text-gray-900 hover:border-blue-400 hover:bg-blue-50"
-                      >
-                        <span className="block text-xs md:text-sm font-semibold">
-                          {m.nama}
-                        </span>
-                        <RincianKanal m={m} />
-                      </button>
-                    ))}
-                  </div>
+                  <DaftarKanal
+                    daftar={metode}
+                    sedangBayar={sedangBayar}
+                    onPilih={(m) => { setMetodePilih(m); setKonfirmasi(true) }}
+                  />
                 )}
 
                 {!memuatMetode && mode !== 'gateway' && metode.length === 0 && (
