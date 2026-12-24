@@ -6,17 +6,18 @@ const LEBAR_BARIS_THERMAL = 32
 
 /**
  * Feed kertas SEBELUM potong (satuan dot, 1 dot = 0,125 mm), dikirim sebagai
- * `ESC J n` lalu `GS V 0`.
+ * `ESC J n` lalu `GS V 0`. Range n = 0-255.
  *
- * Sisa kertas di bawah baris terakhir = jarak print head ke pisau (~85 dot
- * = 10,6 mm) - FEED_SEBELUM_POTONG.
- *   72 dot (9 mm)  -> sisa bawah ± 13 dot  (± 1,5 mm)  <- setelan lama
- *   48 dot (6 mm)  -> sisa bawah ± 37 dot  (± 4,6 mm)  <- SEKARANG
- *   40 dot (5 mm)  -> sisa bawah ± 45 dot  (± 5,6 mm)
- * Makin KECIL angkanya, isi tiket berhenti makin tinggi di atas tepi potongan.
- * JANGAN lebih besar dari 72 dot: baris terakhir bisa lewat pisau -> terpotong.
+ * Makin BESAR angkanya, kertas makin "nendang" keluar saat berhenti, tapi sisa
+ * kertas di bawah baris terakhir makin tipis:
+ * jarak print head ke pisau (~85 dot = 10,6 mm) - FEED_SEBELUM_POTONG.
+ *   48 dot (6 mm)   -> sisa ± 37 dot (± 4,6 mm)  kertas berhenti terlalu awal
+ *   72 dot (9 mm)   -> sisa ± 13 dot (± 1,6 mm)  setelan lama
+ *   80 dot (10 mm)  -> sisa ± 5 dot  (± 0,6 mm)  <- SEKARANG (pilihan user)
+ *   88 dot (11 mm)  -> sisa 0, baris terakhir mulai kena pisau
+ *   96 dot (12 mm)  -> baris terakhir mulai terpotong, dst.
  */
-const FEED_SEBELUM_POTONG = 48
+const FEED_SEBELUM_POTONG = 80
 
 /** `ESC J n` (feed) + `GS V 0` (potong penuh) dalam satu tulisan pendek. */
 function perintahPotong(): string {
