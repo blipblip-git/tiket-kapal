@@ -6,11 +6,10 @@ const LEBAR_BARIS_THERMAL = 32
 
 /**
  * Lebar gambar QR (px = dot printer, 1 dot = 0,125 mm).
- * Riwayat ukur fisik: 200 px -> potongan 94 mm; 115 px (terlalu kecil) ->
- * 85 mm. Sekarang 250 px (± 31 mm) sesuai permintaan, dan panjang potongan
- * dijaga 80 mm lewat FEED_SEBELUM_POTONG (lihat komentarnya).
+ * 200 px (± 25 mm) = ukuran yang dipakai lagi sejak 24 Des 2026 (115 px
+ * terlalu kecil, 250 px bikin tiket kepanjangan).
  */
-const QR_WIDTH_PX = 250
+const QR_WIDTH_PX = 200
 
 /**
  * Label baris rincian: nama kolom + titik dua sejajar di kolom ke-10, supaya
@@ -28,22 +27,24 @@ function barisRincian(label: string, isi: string): string {
  * Feed kertas SEBELUM potong (satuan dot, 1 dot = 0,125 mm), dikirim sebagai
  * `ESC J n` lalu `GS V 0`.
  *
- * Sisa kertas di bawah baris terakhir = (jarak print head ke pisau) - feed.
- * Diukur fisik 24 Des 2026 (printer RPP02N ini): feed 72 dot (9 mm) -> sisa
- * bawah 25 mm, jadi jarak head->pisau ± 272 dot (± 34 mm). Jauh lebih jauh
- * dari perkiraan 85 dot, jadi feed masih bisa dinaikkan banyak.
- *   feed  72 dot ( 9,0 mm) -> sisa ± 25,0 mm, potongan 85 mm  (QR 115 px)
- *   feed 247 dot (30,9 mm) -> sisa ±  3,1 mm, potongan 80 mm  <- SEKARANG (QR 250 px)
- * Batas: feed >= 272 dot -> baris terakhir kena pisau. Jangan lewat 255 dot
- * (lihat perintahPotong: dipecah per <= 127 dot).
+ * Rumus: sisa kertas di bawah baris terakhir = (jarak print head -> pisau)
+ * - FEED_SEBELUM_POTONG. Jarak head->pisau printer ini = 85 dot (10,6 mm) —
+ * terbukti dari pengukuran: QR 200 px + feed 48 dot = potongan 94 mm.
+ *   feed 48 dot (6,0 mm) -> sisa 4,6 mm  (percobaan pertama, potongan 94 mm)
+ *   feed 45 dot (5,6 mm) -> sisa 5,0 mm  <- SEKARANG (permintaan user)
+ *   feed 72 dot (9,0 mm) -> sisa 1,6 mm  (terlalu mepet)
+ *   feed 85 dot (10,6 mm)-> sisa 0 mm, baris terakhir mulai kena pisau
+ * JANGAN lebih dari 85 dot: 24 Des 2026 feed 247 dot bikin pisau memotong
+ * ke dalam isi tiket dan menyisakan kertas kosong ± 5 cm.
  */
-const FEED_SEBELUM_POTONG = 247
+const FEED_SEBELUM_POTONG = 45
 
 /**
  * `ESC J n` (feed) + `GS V 0` (potong penuh).
  * n = 0..255, TAPI jalur kirim memakai TextEncoder (UTF-8): byte > 127 akan
  * jadi 2 byte sehingga perintah rusak. Karena itu feed dipecah per <= 127 dot
- * (mis. 247 = 127 + 120); printer menjumlahkan feed-nya.
+ * (mis. 247 = 127 + 120); printer menjumlahkan feed-nya. Untuk feed <= 127
+ * hasilnya tetap satu perintah `ESC J n`.
  */
 function perintahPotong(): string {
   let perintah = ''
@@ -116,7 +117,9 @@ function susunTeksTiket(tiket: any, labelBayar: string, teksFooter: string) {
 
   let bawah = ''
   bawah += '\x1B\x61\x00'
-  bawah += '--------------------------------\n'
+  // CATATAN 24 Des 2026: tiga garis pemisah '-----' DIHAPUS supaya potongan
+  // kertas turun dari ± 94 mm ke ± 81 mm (1 baris = ± 4,5 mm). Kalau nanti mau
+  // dipasang lagi, tambah 1 baris = potongan jadi lebih panjang ± 4,5 mm.
   // Urutan baris rincian: Nama -> (Kategori anak) -> (Bayi) -> Tgl/jam -> Kursi.
   bawah += barisRincian('Nama', namaBerkode(tiket.nama_penumpang, tiket))
   // ANAK (> 3 th): bayar penuh & punya kursi sendiri, jadi dicetak tegas
@@ -131,11 +134,9 @@ function susunTeksTiket(tiket: any, labelBayar: string, teksFooter: string) {
   const jamPotong = String(tiket.jam || '').substring(0, 5)
   bawah += barisRincian('Tgl/jam', `${tiket.tanggal}/${jamPotong}`)
   bawah += barisRincian('Kursi', String(tiket.kursi ?? '-'))
-  bawah += '--------------------------------\n'
   bawah += '\x1B\x61\x01'
   bawah += barisKiriKanan(`TOTAL: Rp ${tiket.harga.toLocaleString('id-ID')}`, labelBayar)
   bawah += '\x1B\x61\x00'
-  bawah += '--------------------------------\n'
   bawah += teksFooter
 
   return { atas, bawah }
@@ -233,7 +234,7 @@ export async function cetakTiketThermal(tiket: any) {
         }
       }
 
-      // Raster QR (250x250 px) = ~8 KB, dikirim jauh lebih cepat daripada
+      // Raster QR (200x200 px) = ~5 KB, dikirim jauh lebih cepat daripada
       // kecepatan cetak printer (9600 baud ~ 960 byte/detik). Tanpa jeda
       // napas, buffer printer penuh dan byte paling belakang dibuang.
       const kirimRaster = async (data: Uint8Array) => {
