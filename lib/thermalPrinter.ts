@@ -5,19 +5,38 @@ import { labelMetodeBayar } from '@/lib/metodeBayar'
 const LEBAR_BARIS_THERMAL = 32
 
 /**
+ * Lebar gambar QR (px = dot printer). Dulu 200 px (± 26 mm tinggi) sehingga
+ * potongan kertas jadi 94 mm. 115 px -> QR ± 14 mm, potongan ± 79,5 mm.
+ * Modul QR jadi 5 dot (0,6 mm) -> masih mudah di-scan HP. Jangan < 92 px.
+ */
+const QR_WIDTH_PX = 115
+
+/**
+ * Label baris rincian: nama kolom + titik dua sejajar di kolom ke-10, supaya
+ * sisa lebar 22 karakter (dari 32 kolom) untuk isi -> nama panjang tidak
+ * turun ke baris kedua.
+ *   Nama    : ...
+ *   Tgl/jam : ...
+ *   Kursi   : ...
+ */
+function barisRincian(label: string, isi: string): string {
+  return `${label.padEnd(8)}: ${isi}\n`
+}
+
+/**
  * Feed kertas SEBELUM potong (satuan dot, 1 dot = 0,125 mm), dikirim sebagai
  * `ESC J n` lalu `GS V 0`. Range n = 0-255.
  *
  * Makin BESAR angkanya, kertas makin "nendang" keluar saat berhenti, tapi sisa
  * kertas di bawah baris terakhir makin tipis:
  * jarak print head ke pisau (~85 dot = 10,6 mm) - FEED_SEBELUM_POTONG.
- *   48 dot (6 mm)   -> sisa ± 37 dot (± 4,6 mm)  <- SEKARANG (pilihan user)
- *   72 dot (9 mm)   -> sisa ± 13 dot (± 1,6 mm)  format awal
+ *   48 dot (6 mm)   -> sisa ± 37 dot (± 4,6 mm)
+ *   72 dot (9 mm)   -> sisa ± 13 dot (± 1,6 mm)  <- SEKARANG (potongan ± 79,5 mm)
  *   80 dot (10 mm)  -> sisa ± 5 dot  (± 0,6 mm)
  *   88 dot (11 mm)  -> sisa 0, baris terakhir mulai kena pisau
  *   96 dot (12 mm)  -> baris terakhir mulai terpotong, dst.
  */
-const FEED_SEBELUM_POTONG = 48
+const FEED_SEBELUM_POTONG = 72
 
 /** `ESC J n` (feed) + `GS V 0` (potong penuh) dalam satu tulisan pendek. */
 function perintahPotong(): string {
@@ -85,20 +104,20 @@ function susunTeksTiket(tiket: any, labelBayar: string, teksFooter: string) {
   let bawah = ''
   bawah += '\x1B\x61\x00'
   bawah += '--------------------------------\n'
-  // Urutan baris rincian: Nama -> (Kategori anak) -> (Bayi) -> Tgl -> Kursi.
-  bawah += `Nama        : ${namaBerkode(tiket.nama_penumpang, tiket)}\n`
+  // Urutan baris rincian: Nama -> (Kategori anak) -> (Bayi) -> Tgl/jam -> Kursi.
+  bawah += barisRincian('Nama', namaBerkode(tiket.nama_penumpang, tiket))
   // ANAK (> 3 th): bayar penuh & punya kursi sendiri, jadi dicetak tegas
   // supaya tidak dikira bayi yang dipangku.
   if (tiket.is_anak) {
-    bawah += 'Kategori    : ANAK (> 3 th)\n'
+    bawah += barisRincian('Kategori', 'ANAK (> 3 th)')
   }
   // Baris Bayi hanya dicetak kalau memang membawa bayi (nama_balita terisi).
   if (tiket.nama_balita && tiket.nama_balita.length > 0) {
-    bawah += `Bayi        : ${daftarBalitaBerkode(tiket.nama_balita)}\n`
+    bawah += barisRincian('Bayi', daftarBalitaBerkode(tiket.nama_balita))
   }
   const jamPotong = String(tiket.jam || '').substring(0, 5)
-  bawah += `Tgl         : ${tiket.tanggal}/${jamPotong}\n`
-  bawah += `Kursi       : ${tiket.kursi}\n`
+  bawah += barisRincian('Tgl/jam', `${tiket.tanggal}/${jamPotong}`)
+  bawah += barisRincian('Kursi', String(tiket.kursi ?? '-'))
   bawah += '--------------------------------\n'
   bawah += '\x1B\x61\x01'
   bawah += barisKiriKanan(`TOTAL: Rp ${tiket.harga.toLocaleString('id-ID')}`, labelBayar)
@@ -150,7 +169,7 @@ export async function cetakTiketThermal(tiket: any) {
       
       if (!writeCharacteristic) throw new Error('Karakteristik printer tidak ditemukan.')
 
-      const qrUrlForPrint = await QRCode.toDataURL(tiket.kode_tiket, { width: 200, margin: 1 })
+      const qrUrlForPrint = await QRCode.toDataURL(tiket.kode_tiket, { width: QR_WIDTH_PX, margin: 1 })
       const img = new Image()
       img.src = qrUrlForPrint
       await new Promise((resolve) => { img.onload = resolve })
@@ -201,7 +220,7 @@ export async function cetakTiketThermal(tiket: any) {
         }
       }
 
-      // Raster QR (200x200 px) = ~5 KB, dikirim jauh lebih cepat daripada
+      // Raster QR (115x115 px) = ~1,5 KB, dikirim jauh lebih cepat daripada
       // kecepatan cetak printer (9600 baud ~ 960 byte/detik). Tanpa jeda
       // napas, buffer printer penuh dan byte paling belakang dibuang.
       const kirimRaster = async (data: Uint8Array) => {
@@ -255,7 +274,7 @@ export async function cetakTiketThermal(tiket: any) {
   // MODE LAPTOP: WEB SERIAL
   // =========================================================
   try {
-    const qrUrlForPrint = await QRCode.toDataURL(tiket.kode_tiket, { width: 200, margin: 1 })
+    const qrUrlForPrint = await QRCode.toDataURL(tiket.kode_tiket, { width: QR_WIDTH_PX, margin: 1 })
     
     const img = new Image()
     img.src = qrUrlForPrint
