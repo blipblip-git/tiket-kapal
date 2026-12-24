@@ -18,10 +18,21 @@ const QR_WIDTH_PX = 200
  *   Nama    : ...
  *   Tgl/jam : ...
  *   Kursi   : ...
+ *   Total   : Rp 25.000      Cash
+ * `kanan` (opsional) = label pendek yang ditempel rata kanan di kolom ke-32,
+ * dipakai baris Total untuk "Cash"/"Qris" (dulu pakai barisKiriKanan yang
+ * membuat titik dua Total tidak sejajar).
  */
-function barisRincian(label: string, isi: string): string {
-  return `${label.padEnd(8)}: ${isi}\n`
+function barisRincian(label: string, isi: string, kanan = ''): string {
+  const kiri = `${label.padEnd(8)}: ${isi}`
+  const ka = String(kanan || '').trim()
+  if (!ka) return `${kiri}\n`
+  const spasi = Math.max(1, LEBAR_BARIS_THERMAL - kiri.length - ka.length)
+  return `${kiri}${' '.repeat(spasi)}${ka}\n`
 }
+
+/** Garis pemisah penuh 32 kolom (di bawah baris Total). */
+const GARIS_PEMISAH = '-'.repeat(LEBAR_BARIS_THERMAL)
 
 /**
  * Feed kertas SEBELUM potong (satuan dot, 1 dot = 0,125 mm), dikirim sebagai
@@ -30,14 +41,16 @@ function barisRincian(label: string, isi: string): string {
  * Rumus: sisa kertas di bawah baris terakhir = (jarak print head -> pisau)
  * - FEED_SEBELUM_POTONG. Jarak head->pisau printer ini = 85 dot (10,6 mm) —
  * terbukti dari pengukuran: QR 200 px + feed 48 dot = potongan 94 mm.
- *   feed 48 dot (6,0 mm) -> sisa 4,6 mm  (percobaan pertama, potongan 94 mm)
- *   feed 45 dot (5,6 mm) -> sisa 5,0 mm  <- SEKARANG (permintaan user)
- *   feed 72 dot (9,0 mm) -> sisa 1,6 mm  (terlalu mepet)
+ *   feed 48 dot (6,0 mm) -> sisa 4,6 mm  (potongan 94 mm, 12 baris)
+ *   feed 45 dot (5,6 mm) -> sisa 5,0 mm  (potongan 80 mm, 9 baris)
+ *   feed 72 dot (9,0 mm) -> sisa 1,6 mm  <- SEKARANG (potongan ± 80-82 mm)
  *   feed 85 dot (10,6 mm)-> sisa 0 mm, baris terakhir mulai kena pisau
+ * Dipakai 72 lagi karena garis pemisah di bawah Total menambah 1 baris
+ * (± 4,5 mm): 4,5 mm itu diambil dari sisa bawah supaya potongan tetap ± 8 cm.
  * JANGAN lebih dari 85 dot: 24 Des 2026 feed 247 dot bikin pisau memotong
  * ke dalam isi tiket dan menyisakan kertas kosong ± 5 cm.
  */
-const FEED_SEBELUM_POTONG = 45
+const FEED_SEBELUM_POTONG = 72
 
 /**
  * `ESC J n` (feed) + `GS V 0` (potong penuh).
@@ -79,19 +92,6 @@ function barisTeks(nilai: string): string {
 }
 
 /**
- * Satu baris 32 karakter: teks di kiri, label metode bayar di kanan.
- * Dipakai baris TOTAL supaya "Cash"/"Qris" menempel di kanan tanpa mengubah
- * perintah alignment printer (ESC a 1 untuk TOTAL tetap dipakai).
- */
-function barisKiriKanan(kiri: string, kanan: string): string {
-  const k = String(kiri || '').trim()
-  const ka = String(kanan || '').trim()
-  if (!ka) return `${k}\n`
-  const spasi = Math.max(1, LEBAR_BARIS_THERMAL - k.length - ka.length)
-  return `${k}${' '.repeat(spasi)}${ka}\n`
-}
-
-/**
  * Susun teks tiket thermal menjadi DUA bagian:
  *   atas  = kepala tiket (kapal, rute, kode tiket) — rata tengah
  *   bawah = rincian penumpang, TOTAL, footer
@@ -118,8 +118,9 @@ function susunTeksTiket(tiket: any, labelBayar: string, teksFooter: string) {
   let bawah = ''
   bawah += '\x1B\x61\x00'
   // CATATAN 24 Des 2026: tiga garis pemisah '-----' DIHAPUS supaya potongan
-  // kertas turun dari ± 94 mm ke ± 81 mm (1 baris = ± 4,5 mm). Kalau nanti mau
-  // dipasang lagi, tambah 1 baris = potongan jadi lebih panjang ± 4,5 mm.
+  // kertas turun dari ± 94 mm ke ± 81 mm (1 baris = ± 4,5 mm). Sekarang dipakai
+  // SATU garis pemisah saja, tepat di bawah baris Total (lihat bawah +=
+  // GARIS_PEMISAH) — 1 baris tambahan = potongan lebih panjang ± 4,5 mm.
   // Urutan baris rincian: Nama -> (Kategori anak) -> (Bayi) -> Tgl/jam -> Kursi.
   bawah += barisRincian('Nama', namaBerkode(tiket.nama_penumpang, tiket))
   // ANAK (> 3 th): bayar penuh & punya kursi sendiri, jadi dicetak tegas
@@ -134,9 +135,11 @@ function susunTeksTiket(tiket: any, labelBayar: string, teksFooter: string) {
   const jamPotong = String(tiket.jam || '').substring(0, 5)
   bawah += barisRincian('Tgl/jam', `${tiket.tanggal}/${jamPotong}`)
   bawah += barisRincian('Kursi', String(tiket.kursi ?? '-'))
-  bawah += '\x1B\x61\x01'
-  bawah += barisKiriKanan(`TOTAL: Rp ${tiket.harga.toLocaleString('id-ID')}`, labelBayar)
-  bawah += '\x1B\x61\x00'
+  // Baris Total: huruf kecil + titik dua sejajar dengan baris di atasnya
+  // (kolom ke-10), metode bayar menempel rata kanan di kolom ke-32.
+  bawah += barisRincian('Total', `Rp ${tiket.harga.toLocaleString('id-ID')}`, labelBayar)
+  // Garis pemisah tepat di bawah Total, tanpa baris kosong supaya rapat.
+  bawah += `${GARIS_PEMISAH}\n`
   bawah += teksFooter
 
   return { atas, bawah }
@@ -150,7 +153,11 @@ export async function cetakTiketThermal(tiket: any) {
   // tanpa catatan metode memakai kanal sebagai cadangan.
   const labelBayar = labelMetodeBayar(tiket.metode_bayar) || (tiket.kanal === 'online' ? 'Qris' : '')
   
-  const teksFooter = `Perlihatkan e-tiket ke petugas\n${tiket.teks_loket || '-'}\n`
+  // Footer: baris perintah + baris agen. teks_loket dari halaman cetak
+  // berbentuk "Petugas : NAMA - KOTA" (atau "Online" / "Loket"); label
+  // "Petugas :" diganti "Agen :" sesuai permintaan.
+  const isiAgen = String(tiket.teks_loket || '').replace(/^\s*Petugas\s*:\s*/i, '').trim() || '-'
+  const teksFooter = `Tunjukkan e-tiket pada petugas\nAgen : ${isiAgen}\n`
 
   // =========================================================
   // MODE HP: WEB BLUETOOTH
