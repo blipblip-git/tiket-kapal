@@ -23,9 +23,10 @@ const FEED_SEBELUM_POTONG = 80
  * Jumlah baris KOSONG setelah footer (sebelum feed+potong). Ini satu-satunya
  * cara menambah PANJANG tiket tanpa menyentuh mekanik potong: 1 baris = 29 dot
  * (± 3,6 mm). 0 -> tiket ± 76 mm (footer 0,6 mm dari tepi potong)
- *          2 -> tiket ± 83 mm (footer ± 7,9 mm dari tepi potong)  <- SEKARANG
+ *          1 -> tiket ± 80 mm (footer ± 4,3 mm dari tepi potong)  <- SEKARANG
+ *          2 -> tiket ± 83 mm (footer ± 7,9 mm dari tepi potong)
  */
-const BARIS_KOSONG_BAWAH = 2
+const BARIS_KOSONG_BAWAH = 1
 
 /** `ESC J n` (feed) + `GS V 0` (potong penuh) dalam satu tulisan pendek. */
 function perintahPotong(): string {
