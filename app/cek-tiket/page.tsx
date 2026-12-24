@@ -15,6 +15,8 @@ type Tiket = {
   kode_tiket: string
   status: string
   waktu_pesan: string
+  /** Batas bayar online (15 menit dari waktu_pesan) — dari server. */
+  waktu_expired?: string | null
   grup_transaksi_id: string
   jadwal_id: string
   is_balita: boolean
@@ -32,6 +34,30 @@ type Tiket = {
 type KartuTiket = {
   utama: Tiket
   balita: Tiket[]
+}
+
+/** Masa bayar online (sama dengan `waktu_expired` yang ditulis /api/publik/pesan). */
+const MENIT_BAYAR = 15
+
+/**
+ * Batas waktu tiket `pending` boleh dibuka & dibayar.
+ * Utamakan `waktu_expired` dari server; kalau kolom itu kosong (tiket lama /
+ * RPC versi lama) pakai `waktu_pesan` + 15 menit. Dulu batasnya 10 menit
+ * sehingga pembeli yang menutup halaman lalu membuka lagi pada menit ke-11..15
+ * kehilangan tombol "Lanjutkan Pembayaran" padahal kursinya masih dikunci.
+ */
+function batasBayarMs(t: { waktu_expired?: string | null; waktu_pesan?: string }): number {
+  const exp = Date.parse(String(t?.waktu_expired || ''))
+  if (Number.isFinite(exp)) return exp
+  const pesan = Date.parse(String(t?.waktu_pesan || ''))
+  return Number.isFinite(pesan) ? pesan + MENIT_BAYAR * 60 * 1000 : 0
+}
+
+/** Jam batas bayar untuk ditampilkan ke pembeli (mis. "14:35"). */
+function jamBatasBayar(t: Tiket): string {
+  const ms = batasBayarMs(t)
+  if (!ms) return ''
+  return new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
 }
 
 // Pintu rahasia: 3x klik tombol "Cari Tiket" (jeda antar klik maksimal 2 detik)
@@ -117,12 +143,12 @@ function CekTiketContent() {
     if (err) {
       setError('Gagal mencari tiket: ' + err)
     } else if (data) {
-      const sekarang = new Date().getTime()
+      const sekarang = Date.now()
       const validTiket = data.filter(t => {
         if (t.status === 'paid') return true
-        const waktuPesan = new Date(t.waktu_pesan).getTime()
-        const selisihMenit = (sekarang - waktuPesan) / 60000
-        return selisihMenit <= 10
+        // Tiket pending tampil selama masa bayar belum lewat (15 menit) supaya
+        // pembeli tetap bisa menekan "Lanjutkan Pembayaran" / melihat VA-nya.
+        return batasBayarMs(t) > sekarang
       })
       setHasil(validTiket as unknown as Tiket[])
     }
@@ -275,12 +301,20 @@ function CekTiketContent() {
                     Lihat E-Tiket
                   </button>
                 ) : (
-                  <button
-                    onClick={() => handleLanjutBayar(utama.grup_transaksi_id)}
-                    className="w-full bg-orange-500 text-white py-2 rounded-md text-sm font-bold hover:bg-orange-600 transition-colors"
-                  >
-                    Lanjutkan Pembayaran
-                  </button>
+                  <>
+                    {jamBatasBayar(utama) && (
+                      <p className="text-[11px] text-orange-700 bg-orange-50 border border-orange-100 rounded px-2 py-1 mb-2">
+                        Batas bayar <b>{jamBatasBayar(utama)}</b> — kursi masih dikunci.
+                        Tekan Lanjutkan Pembayaran untuk membuka lagi nomor VA / QR-nya.
+                      </p>
+                    )}
+                    <button
+                      onClick={() => handleLanjutBayar(utama.grup_transaksi_id)}
+                      className="w-full bg-orange-500 text-white py-2 rounded-md text-sm font-bold hover:bg-orange-600 transition-colors"
+                    >
+                      Lanjutkan Pembayaran
+                    </button>
+                  </>
                 )}
               </div>
             )

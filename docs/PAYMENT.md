@@ -496,4 +496,18 @@ from tagihan
 where kode_bayar = 'SBM-261224-XXDD';
 ```
 
+### 13.5 Langkah 6 — pembeli menutup halaman pembayaran lalu mau kembali (24 Des 2026)
+
+Halaman `Nomor VA` tertutup (mis. PWA dibuka ulang → mendarat di beranda) sementara kursi masih dikunci 15 menit. Jalur kembali:
+
+1. Beranda → tombol **Cek Tiket / Tiket & Transaksi** → `/cek-tiket`.
+2. Isi **Nomor HP** + **4 digit terakhir NIK** pemesan → kartu tiket berstatus `BELUM BAYAR` tampil dengan "Batas bayar HH:MM".
+3. **Lanjutkan Pembayaran** → `/pembayaran?pesanan=<id,…>`. Tagihan pending di kanal yang sama **idempoten** → nomor VA yang sama muncul lagi otomatis (kanal berbeda → 409 + tagihan lama tetap ditampilkan).
+
+Penyebab dulu tidak bisa kembali: batas keras **10 menit** (bukan 15) di `app/api/publik/cek-tiket/route.ts` (`MENIT_BAYAR`), `app/cek-tiket/page.tsx` (`selisihMenit <= 10`), dan RPC `publik_tiket_hp` (`interval '10 minutes'`). Sekarang ketiganya memakai `pesanan.waktu_expired` (15 menit dari `/api/publik/pesan`), dengan cadangan `waktu_pesan + 15 menit`.
+
+```sql
+-- supaya jalur cadangan RPC ikut 15 menit (jalankan di SQL Editor REAL & DEMO)
+-- file lengkap: supabase/cek-tiket-15menit.sql
+```
 

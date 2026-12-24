@@ -25,11 +25,16 @@ import { asalDiizinkan } from '@/lib/publikGuard'
 
 const BATAS = 40
 const JENDELA = 10 * 60 * 1000
-/** Tiket `pending` hanya dianggap aktif selama masa bayar online. */
-const MENIT_BAYAR = 10
+/**
+ * Masa bayar online (sama dengan `waktu_expired` yang ditulis /api/publik/pesan:
+ * 15 menit). Dulu 10 menit → pembeli yang menutup halaman lalu membuka lagi
+ * pada menit ke-11..15 tidak menemukan tiketnya ("Tidak ada tiket aktif"), dan
+ * tombol "Lanjutkan Pembayaran" hilang padahal kursinya masih dikunci.
+ */
+const MENIT_BAYAR = 15
 
 const KOLOM =
-  'id, nama_penumpang, jenis_kelamin, nik, kode_tiket, status, waktu_pesan, grup_transaksi_id, jadwal_id, is_balita, is_anak, induk_id'
+  'id, nama_penumpang, jenis_kelamin, nik, kode_tiket, status, waktu_pesan, waktu_expired, grup_transaksi_id, jadwal_id, is_balita, is_anak, induk_id'
 
 type BarisPesanan = {
   id: string
@@ -39,6 +44,7 @@ type BarisPesanan = {
   kode_tiket: string | null
   status: string | null
   waktu_pesan: string | null
+  waktu_expired: string | null
   grup_transaksi_id: string | null
   jadwal_id: string | null
   is_balita: boolean | null
@@ -65,11 +71,19 @@ function dewasa(baris: BarisPesanan): boolean {
   return !baris.is_balita && !baris.is_anak
 }
 
-function masihAktif(baris: BarisPesanan, batasPending: number): boolean {
+/**
+ * Tiket `pending` masih boleh dibuka/dibayar: pakai `waktu_expired` (batas
+ * resmi dari /api/publik/pesan), kalau kolom itu kosong pakai `waktu_pesan`
+ * + MENIT_BAYAR. Tiket yang masa bayarnya sudah lewat tidak ditampilkan
+ * karena kursinya sudah dilepas sistem.
+ */
+function masihAktif(baris: BarisPesanan, sekarang: number): boolean {
   if (baris.status === 'paid') return true
   if (baris.status !== 'pending') return false
+  const expired = Date.parse(String(baris.waktu_expired || ''))
+  if (Number.isFinite(expired)) return expired > sekarang
   const waktu = Date.parse(String(baris.waktu_pesan || ''))
-  return Number.isFinite(waktu) && waktu > batasPending
+  return Number.isFinite(waktu) && waktu > sekarang - MENIT_BAYAR * 60 * 1000
 }
 
 /** NIK tersamar (`8928XXXX8793XXXX`) tidak cocok kalau ekornya bukan angka. */
@@ -124,7 +138,7 @@ export async function GET(request: Request) {
     'nomor_hp.ilike.%' + ekor
   ].join(',')
 
-  const batasPending = Date.now() - MENIT_BAYAR * 60 * 1000
+  const sekarang = Date.now()
 
   // 1. Semua baris dengan nomor HP tersebut (dewasa, bayi, anak).
   const { data: kandidat, error: errKandidat } = await admin
@@ -139,9 +153,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Gagal membaca data tiket.' }, { status: 500 })
   }
 
-  const aktif = ((kandidat || []) as unknown as BarisPesanan[]).filter((b) =>
-    masihAktif(b, batasPending)
-  )
+  const aktif = ((kandidat || []) as unknown as BarisPesanan[]).filter((b) => masihAktif(b, sekarang))
 
   if (aktif.length === 0) {
     catatPermintaan(kunci, JENDELA)
@@ -159,7 +171,7 @@ export async function GET(request: Request) {
       .in('grup_transaksi_id', grupIds)
 
     for (const b of (lainGrup || []) as unknown as BarisPesanan[]) {
-      if (masihAktif(b, batasPending)) peta.set(b.id, b)
+      if (masihAktif(b, sekarang)) peta.set(b.id, b)
     }
   }
 
@@ -230,6 +242,7 @@ export async function GET(request: Request) {
         kode_tiket: String(b.kode_tiket || ''),
         status: String(b.status || ''),
         waktu_pesan: String(b.waktu_pesan || ''),
+        waktu_expired: b.waktu_expired ? String(b.waktu_expired) : null,
         grup_transaksi_id: String(b.grup_transaksi_id || b.id),
         jadwal_id: String(b.jadwal_id || ''),
         is_balita: Boolean(b.is_balita),

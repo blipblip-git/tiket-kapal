@@ -32,6 +32,8 @@ export type TiketPublik = {
   kode_tiket: string
   status: string
   waktu_pesan: string
+  /** Batas bayar online (15 menit dari waktu_pesan); null untuk tiket lama. */
+  waktu_expired?: string | null
   grup_transaksi_id: string
   jadwal_id: string
   is_balita: boolean
@@ -59,6 +61,7 @@ type BarisPesananDb = {
   grup_transaksi_id?: string | null
   kanal?: string | null
   waktu_pesan?: string | null
+  waktu_expired?: string | null
   jadwal?: TiketPublik['jadwal'] | TiketPublik['jadwal'][] | null
   rute_asal?: string | null
   rute_tujuan?: string | null
@@ -110,6 +113,7 @@ function rapikanTiket(t: BarisPesananDb): TiketPublik {
     kode_tiket: rap.kode_tiket,
     status: rap.status,
     waktu_pesan: String(t.waktu_pesan || ''),
+    waktu_expired: t.waktu_expired ? String(t.waktu_expired) : null,
     grup_transaksi_id: String(t.grup_transaksi_id || ''),
     jadwal_id: rap.jadwal_id,
     is_balita: rap.is_balita,
@@ -214,7 +218,7 @@ export async function cariTiketPublik(
   const lama = await supabase
     .from('pesanan')
     .select(`
-      id, nama_penumpang, jenis_kelamin, kode_tiket, status, waktu_pesan, grup_transaksi_id, jadwal_id,
+      id, nama_penumpang, jenis_kelamin, kode_tiket, status, waktu_pesan, waktu_expired, grup_transaksi_id, jadwal_id,
       is_balita, is_anak, induk_id,
       jadwal:jadwal_id (rute_asal, rute_tujuan, tanggal, jam_berangkat)
     `)
@@ -231,6 +235,7 @@ export async function cariTiketPublik(
     return {
       ...rap,
       waktu_pesan: t.waktu_pesan || '',
+      waktu_expired: t.waktu_expired ? String(t.waktu_expired) : null,
       grup_transaksi_id: String(t.grup_transaksi_id || ''),
       jadwal: (Array.isArray(t.jadwal) ? t.jadwal[0] : t.jadwal) || undefined
     } as TiketPublik
