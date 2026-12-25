@@ -143,6 +143,16 @@ export default function DashboardKeberangkatanPage() {
             <span className="text-gray-400 text-xl font-light">&rsaquo;</span>
           </button>
 
+          {/* Arsip PDF manifest bertanda tangan Syahbandar (Approval Manifest). */}
+          <button
+            onClick={() => router.push('/approval-manifest')}
+            className="bg-white p-4 rounded-xl shadow-sm hover:shadow-md transition border border-gray-200 text-left flex items-center gap-4"
+          >
+            <div className="text-3xl bg-indigo-50 w-14 h-14 flex items-center justify-center rounded-lg">🗂️</div>
+            <h2 className="text-base font-bold text-gray-900 flex-1">Approval Manifest</h2>
+            <span className="text-gray-400 text-xl font-light">&rsaquo;</span>
+          </button>
+
         </div>
 
       </div>

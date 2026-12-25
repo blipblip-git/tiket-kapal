@@ -447,6 +447,9 @@ function DashboardAdminContent() {
             {kartuMenu('/laporan-analisa', teks.menu_analisa || 'Laporan Analisa Penjualan', 'border border-cyan-200 bg-cyan-50 hover:bg-cyan-100', 'text-cyan-800')}
             {kartuMenu('/audit', teks.menu_audit, 'border border-yellow-200 bg-yellow-50 hover:bg-yellow-100', 'text-yellow-800')}
             {kartuMenu('/backup-data', teks.menu_backup || 'Backup Data (Excel)', 'border border-emerald-200 bg-emerald-50 hover:bg-emerald-100', 'text-emerald-800')}
+            {/* Kartu ke-10 (ditambah 25 Des 2026): arsip PDF manifest bertanda
+                tangan Syahbandar untuk kapal milik operator ini. */}
+            {kartuMenu('/approval-manifest', 'Approval Manifest', 'border border-indigo-200 bg-indigo-50 hover:bg-indigo-100', 'text-indigo-800')}
           </div>
         </div>
       </div>

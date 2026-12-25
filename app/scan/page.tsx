@@ -476,7 +476,11 @@ function ScanContent() {
         nomorKursi = 'Balita'
       }
 
-      // TIKET DEWASA: balita yang menempel di induk_id ikut boarding.
+      // TIKET DEWASA: hanya BAYI (is_balita) yang menempel di induk_id dan ikut
+      // boarding otomatis saat tiket orang tuanya di-scan.
+      // ANAK (> 3 th) juga menyimpan induk_id (penjualan loket) tetapi punya
+      // tiket sendiri (kode ANK-) + kursi sendiri, jadi WAJIB di-scan terpisah:
+      // filter is_balita=true mencegah anak ikut ter-board diam-diam.
       // Baris BALITA- lama (tanpa induk_id) tetap bisa di-scan sendiri.
       let daftarBalita: { id: string; nama_penumpang: string; status_boarding: string | null }[] = []
       if (!p.is_balita) {
@@ -484,6 +488,7 @@ function ScanContent() {
           .from('pesanan')
           .select('id, nama_penumpang, status_boarding')
           .eq('induk_id', p.id)
+          .eq('is_balita', true)
         daftarBalita = (b || []) as { id: string; nama_penumpang: string; status_boarding: string | null }[]
       }
 

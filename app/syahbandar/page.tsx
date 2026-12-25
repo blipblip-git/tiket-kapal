@@ -19,6 +19,10 @@ import { useApakahSuperadmin } from '@/lib/useSuperadmin'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import TandaTanganPad from '@/components/TandaTanganPad'
 import AkunPetugasSyahbandar from '@/components/AkunPetugasSyahbandar'
+import ApprovalManifest, { type ArsipManifest, type FilterArsipManifest } from '@/components/ApprovalManifest'
+import { namaFileManifest, buatPetaSingkatanKota, type PetaSingkatanKota } from '@/lib/namaFileManifest'
+import { buatBlobPdfManifest } from '@/lib/pdfManifest'
+import { unduhBlob } from '@/lib/pdfTiket'
 
 // Satu baris manifest = satu keberangkatan (jam + kapal + rute).
 // Dulu hanya jam yang jadi kunci, sehingga dua kapal pada jam yang sama
@@ -35,6 +39,11 @@ type LaporanPerJam = {
   nama_abk: string[]
   pelabuhan_asal: string
   pelabuhan_tujuan: string
+  /** Rute (nama kota) untuk singkatan nama berkas PDF arsip, mis. trk-bny. */
+  rute_asal: string
+  rute_tujuan: string
+  /** Pemilik kapal (operator) — dipakai filter arsip Approval Manifest. */
+  operator_id: string | null
   /**
    * id baris `jadwal` (null untuk jam dari template yang belum punya jadwal).
    * Tanda tangan digital disimpan per jadwal + tanggal, jadi baris template
@@ -80,10 +89,12 @@ function SyahbandarContent() {
   const lokasi = daerahTugas || lokasiParam
 
   // Layar akun terkunci (Pimpinan / Petugas Syahbandar):
-  //   beranda -> pilih kartu "Manifest {daerah}" atau "Akun Petugas"
+  //   beranda -> pilih kartu "Manifest {daerah}", "Approval Manifest", atau
+  //              "Akun Petugas"
   //   manifest -> tampilan manifest seperti sebelumnya
   //   petugas  -> panel kelola akun petugas (khusus Pimpinan)
-  const [tampilan, setTampilan] = useState<'beranda' | 'manifest' | 'petugas'>('manifest')
+  //   arsip    -> Approval Manifest (arsip PDF bertanda tangan)
+  const [tampilan, setTampilan] = useState<'beranda' | 'manifest' | 'petugas' | 'arsip'>('manifest')
   // Pimpinan = akun syahbandar dibuat Superadmin (profiles.dibuat_oleh NULL).
   // Petugas = akun syahbandar buatan pimpinan (dibuat_oleh terisi).
   const [adalahPimpinan, setAdalahPimpinan] = useState(false)
@@ -120,6 +131,14 @@ function SyahbandarContent() {
   const [sedangSimpanTtd, setSedangSimpanTtd] = useState(false)
   /** Kunci manifest yang tanda tangannya sudah dimuat (cegah kedip saat auto-refresh). */
   const kunciTtdRef = useRef('')
+
+  // ARSIP PDF (Approval Manifest): sekali tersimpan, tanda tangan terkunci.
+  const [arsip, setArsip] = useState<ArsipManifest | null>(null)
+  const kunciArsipRef = useRef('')
+  const [sedangSimpanPdf, setSedangSimpanPdf] = useState(false)
+  const [errorSimpanPdf, setErrorSimpanPdf] = useState('')
+  // Peta singkatan kota (master_kota) untuk nama berkas otomatis, mis. trk-bny.
+  const [petaSingkatan, setPetaSingkatan] = useState<PetaSingkatanKota>({})
 
   // Portal Syahbandar WAJIB login (diperiksa GerbangSesi di bawah). Selain itu,
   // daerah tugas dibaca dari PROFIL lewat sesi Supabase Auth — bukan dari
@@ -336,6 +355,12 @@ function SyahbandarContent() {
         ...(templateData || []).map((t: any) => t.operator_id),
       ])
 
+      // Singkatan kota untuk nama berkas arsip (Tarakan -> TRK, Bunyu -> BNY).
+      const { data: dataKota } = await supabase.from('master_kota').select('nama_kota, singkatan')
+      setPetaSingkatan(
+        buatPetaSingkatanKota(dataKota as { nama_kota?: string | null; singkatan?: string | null }[] | null)
+      )
+
       const pesananPerJadwal = new Map<string, any[]>()
       pesananData.forEach((p) => {
         if (!p.jadwal_id) return
@@ -361,6 +386,9 @@ function SyahbandarContent() {
           nama_abk: dataKapal?.nama_abk || [],
           pelabuhan_asal: j.pelabuhan_asal || j.rute_asal || lokasi,
           pelabuhan_tujuan: j.pelabuhan_tujuan || j.rute_tujuan || tujuan || '-',
+          rute_asal: j.rute_asal || j.pelabuhan_asal || lokasi,
+          rute_tujuan: j.rute_tujuan || j.pelabuhan_tujuan || tujuan || '-',
+          operator_id: j.operator_id || dataKapal?.operator_id || null,
         }
       })
 
@@ -387,6 +415,9 @@ function SyahbandarContent() {
           nama_abk: dataKapal?.nama_abk || [],
           pelabuhan_asal: t.pelabuhan_asal || t.rute_asal || lokasi,
           pelabuhan_tujuan: pelabuhanTujuan,
+          rute_asal: t.rute_asal || t.pelabuhan_asal || lokasi,
+          rute_tujuan: t.rute_tujuan || t.pelabuhan_tujuan || tujuan || '-',
+          operator_id: t.operator_id || dataKapal?.operator_id || null,
         })
       })
 
@@ -480,6 +511,45 @@ function SyahbandarContent() {
     }
   }, [expandedKunci, laporan, tanggal])
 
+  // Muat status ARSIP (Approval Manifest) untuk manifest yang sedang dibuka.
+  // Satu baris per (jadwal_id, tanggal). Kalau sudah ada -> tanda tangan
+  // TERKUNCI (tidak boleh diganti/dihapus) dan tombol Simpan PDF dinonaktifkan.
+  useEffect(() => {
+    const aktif = expandedKunci ? laporan.find((l) => l.kunci === expandedKunci) : null
+    const jadwalId = aktif?.jadwal_id || ''
+    const kunciBaru = `${jadwalId}|${tanggal}`
+    if (kunciArsipRef.current !== kunciBaru) {
+      kunciArsipRef.current = kunciBaru
+      setArsip(null)
+      setErrorSimpanPdf('')
+    }
+    if (!jadwalId) return
+
+    let batal = false
+    supabase
+      .from('manifest_approval')
+      .select('*')
+      .eq('jadwal_id', jadwalId)
+      .eq('tanggal', tanggal)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (batal) return
+        if (error) {
+          // Tabel belum dibuat: jangan blokir halaman, cukup beri tahu saat
+          // petugas menekan Simpan PDF.
+          if (!/manifest_approval|does not exist|schema cache|Could not find the table/i.test(error.message || '')) {
+            setErrorSimpanPdf('Gagal memeriksa arsip: ' + error.message)
+          }
+          return
+        }
+        setArsip((data as ArsipManifest | null) || null)
+      })
+
+    return () => {
+      batal = true
+    }
+  }, [expandedKunci, laporan, tanggal])
+
   // Tunggu daerah tugas selesai dibaca: akun terkunci tidak boleh sempat
   // melihat layar "pilih daerah" atau menarik manifest daerah lain.
   if (statusDaerah === 'memuat') return <MemuatPenuh teks="Memeriksa daerah tugas…" />
@@ -520,6 +590,19 @@ function SyahbandarContent() {
               </div>
             </button>
 
+            <button
+              onClick={() => setTampilan('arsip')}
+              className="bg-white p-4 rounded-xl shadow-sm hover:shadow-md transition border border-gray-200 text-left flex items-center gap-4"
+            >
+              <div className="text-3xl bg-emerald-50 w-14 h-14 flex items-center justify-center rounded-lg">🗂️</div>
+              <div>
+                <h2 className="text-base font-bold text-gray-900">Approval Manifest</h2>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Arsip PDF manifest bertanda tangan{adalahPimpinan ? ` semua petugas ${lokasi}` : ''}.
+                </p>
+              </div>
+            </button>
+
             {adalahPimpinan && (
               <button
                 onClick={() => setTampilan('petugas')}
@@ -545,6 +628,25 @@ function SyahbandarContent() {
         lokasi={lokasi}
         unitDefault={profilAktif?.unit || `KSOP ${lokasi}`}
         namaPimpinan={profilAktif?.nama || 'Pimpinan Syahbandar'}
+        onKembali={() => setTampilan('beranda')}
+      />
+    )
+  }
+
+  // Approval Manifest: arsip PDF bertanda tangan. Petugas melihat arsip
+  // miliknya sendiri; Pimpinan daerah melihat arsip SEMUA petugas daerahnya.
+  if (tampilan === 'arsip' && lokasi) {
+    const filterArsip: FilterArsipManifest = adalahPimpinan
+      ? { jenis: 'daerah', daerah: lokasi }
+      : { jenis: 'profil', profilId: profilAktif?.id || '' }
+    return (
+      <ApprovalManifest
+        filter={filterArsip}
+        subjudul={
+          adalahPimpinan
+            ? `Arsip manifest semua petugas ${lokasi}`
+            : `Arsip manifest milik ${profilAktif?.nama || 'Petugas Syahbandar'}`
+        }
         onKembali={() => setTampilan('beranda')}
       />
     )
@@ -661,6 +763,106 @@ function SyahbandarContent() {
       return
     }
     setTtd(null)
+  }
+
+  // Simpan PDF manifest ke arsip Approval Manifest (Storage + tabel
+  // manifest_approval), lalu unduh berkasnya ke perangkat petugas.
+  // Syarat: sudah ditandatangani & belum pernah diarsipkan.
+  async function simpanPdfArsip() {
+    if (!rincianAktif || !kepalaAktif) return
+    const jadwalId = rincianAktif.jadwal_id || ''
+    if (!jadwalId) {
+      setErrorSimpanPdf('Jadwal ini masih template (belum tersimpan di database), jadi belum bisa diarsipkan.')
+      return
+    }
+    if (!ttd) {
+      setErrorSimpanPdf('Tanda tangani manifest dulu — tanpa tanda tangan petugas, manifest TIDAK bisa disimpan.')
+      return
+    }
+    if (arsip) {
+      setErrorSimpanPdf('Manifest ini sudah tersimpan di arsip dan tidak bisa ditimpa.')
+      return
+    }
+
+    setSedangSimpanPdf(true)
+    setErrorSimpanPdf('')
+    try {
+      const namaFile = namaFileManifest({
+        namaKapal: rincianAktif.nama_kapal,
+        jam: rincianAktif.jam,
+        tanggal,
+        asal: rincianAktif.rute_asal || rincianAktif.pelabuhan_asal || lokasi,
+        tujuan: rincianAktif.rute_tujuan || rincianAktif.pelabuhan_tujuan || tujuan,
+        petaSingkatan,
+      })
+
+      const blob = await buatBlobPdfManifest({
+        kepala: kepalaAktif,
+        baris: dataUrut,
+        total: rincianAktif.total_terjual,
+        totalDewasa,
+        totalDewasaP: rekapAktif?.dewasaP ?? 0,
+        totalDewasaL: rekapAktif?.dewasaL ?? 0,
+        totalAnak,
+        totalBalita,
+        tampilkanNik: true,
+        ttd: { gambar: ttd.gambar, nama: ttd.nama, jabatan: ttd.jabatan },
+      })
+
+      let storagePath = `${tanggal}/${namaFile}.pdf`
+      let unggah = await supabase.storage
+        .from('manifest-pdf')
+        .upload(storagePath, blob, { contentType: 'application/pdf', upsert: false })
+      if (unggah.error && /already exists|Duplicate/i.test(unggah.error.message || '')) {
+        // Nama sama sudah ada (mis. percobaan ulang) -> pakai nama unik.
+        storagePath = `${tanggal}/${namaFile}-${Date.now()}.pdf`
+        unggah = await supabase.storage
+          .from('manifest-pdf')
+          .upload(storagePath, blob, { contentType: 'application/pdf', upsert: false })
+      }
+      if (unggah.error) throw new Error('Gagal mengunggah PDF ke arsip: ' + unggah.error.message)
+
+      const { error: errArsip } = await supabase.from('manifest_approval').insert({
+        jadwal_id: jadwalId,
+        tanggal,
+        jam: rincianAktif.jam,
+        nama_kapal: rincianAktif.nama_kapal,
+        nomor_voy: rincianAktif.nomor_voy,
+        pelabuhan_asal: rincianAktif.pelabuhan_asal,
+        pelabuhan_tujuan: rincianAktif.pelabuhan_tujuan,
+        rute_asal: rincianAktif.rute_asal,
+        rute_tujuan: rincianAktif.rute_tujuan,
+        daerah: lokasi || rincianAktif.pelabuhan_asal || null,
+        operator_id: rincianAktif.operator_id,
+        jumlah_penumpang: rincianAktif.total_terjual,
+        nama_file: namaFile,
+        storage_path: storagePath,
+        ukuran: blob.size,
+        profil_id: profilAktif?.id || null,
+        nama_petugas: ttd.nama || profilAktif?.nama || 'Petugas Syahbandar',
+        jabatan: ttd.jabatan || profilAktif?.unit || null,
+      })
+      if (errArsip) {
+        if (/duplicate key|manifest_approval_jadwal_tanggal/i.test(errArsip.message || '')) {
+          throw new Error('Manifest ini sudah diarsipkan petugas lain.')
+        }
+        throw new Error('Gagal mencatat arsip: ' + errArsip.message)
+      }
+
+      const { data: barisArsip } = await supabase
+        .from('manifest_approval')
+        .select('*')
+        .eq('jadwal_id', jadwalId)
+        .eq('tanggal', tanggal)
+        .maybeSingle()
+      if (barisArsip) setArsip(barisArsip as ArsipManifest)
+
+      unduhBlob(blob, `${namaFile}.pdf`)
+    } catch (e) {
+      setErrorSimpanPdf(e instanceof Error ? e.message : 'Gagal menyimpan PDF ke arsip.')
+    } finally {
+      setSedangSimpanPdf(false)
+    }
   }
 
   return (
@@ -952,7 +1154,7 @@ function SyahbandarContent() {
                         Diperiksa / Diketahui Oleh — {profilAktif?.unit || 'Petugas Syahbandar / KSOP'}
                       </p>
                     </div>
-                    {ttd && (
+                    {ttd && !arsip && (
                       <button
                         type="button"
                         onClick={() => void hapusTandaTangan()}
@@ -960,6 +1162,11 @@ function SyahbandarContent() {
                       >
                         Hapus
                       </button>
+                    )}
+                    {arsip && (
+                      <span className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">
+                        Terkunci
+                      </span>
                     )}
                   </div>
 
@@ -969,13 +1176,19 @@ function SyahbandarContent() {
                       <p className="mt-1 text-[11px] font-bold text-gray-900">{ttd.nama || profilAktif?.nama || 'Petugas Syahbandar'}</p>
                       <p className="text-[10px] text-gray-500">{ttd.jabatan || profilAktif?.unit || 'Petugas Syahbandar / KSOP'}</p>
                       {waktuTtd && <p className="text-[10px] text-gray-400">Ditandatangani {waktuTtd}</p>}
-                      <button
-                        type="button"
-                        onClick={() => setBukaPadTtd(true)}
-                        className="mt-2 w-full rounded-lg border border-blue-300 bg-blue-50 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
-                      >
-                        Ganti Tanda Tangan
-                      </button>
+                      {arsip ? (
+                        <p className="mt-2 rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[10px] font-bold text-amber-800">
+                          Tersimpan di arsip — tanda tangan terkunci, tidak bisa diganti/dihapus.
+                        </p>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setBukaPadTtd(true)}
+                          className="mt-2 w-full rounded-lg border border-blue-300 bg-blue-50 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
+                        >
+                          Ganti Tanda Tangan
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <div className="mt-2">
@@ -1005,9 +1218,44 @@ function SyahbandarContent() {
 
             <div className="flex-shrink-0 bg-white border-t border-gray-200 p-3 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-10">
               <div className="max-w-md mx-auto">
-                <button onClick={handlePrint} className="w-full bg-green-600 text-white py-2.5 rounded-lg text-sm font-bold hover:bg-green-700 shadow-sm transition-colors">
-                  📋 Cetak Manifest (PDF)
-                </button>
+                {errorSimpanPdf && (
+                  <p className="mb-2 rounded border border-red-200 bg-red-50 px-2 py-1.5 text-[10px] font-medium text-red-700">
+                    {errorSimpanPdf}
+                  </p>
+                )}
+                {!errorSimpanPdf && arsip && (
+                  <p className="mb-2 rounded border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[10px] font-bold text-emerald-800 break-all">
+                    Tersimpan di arsip: {arsip.nama_file}.pdf
+                  </p>
+                )}
+                {!errorSimpanPdf && !arsip && !ttd && (
+                  <p className="mb-2 text-center text-[10px] text-amber-700">
+                    Tanda tangani manifest dulu supaya bisa disimpan ke arsip (Simpan PDF).
+                  </p>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={handlePrint}
+                    className="w-full bg-green-600 text-white py-2.5 rounded-lg text-xs font-bold hover:bg-green-700 shadow-sm transition-colors"
+                  >
+                    📋 Cetak Manifest (PDF)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void simpanPdfArsip()}
+                    disabled={!ttd || !bolehTandaTangan || Boolean(arsip) || sedangSimpanPdf}
+                    title={
+                      arsip
+                        ? 'Manifest ini sudah tersimpan di arsip'
+                        : !ttd
+                        ? 'Tanda tangani manifest dulu'
+                        : 'Simpan PDF ke arsip Approval Manifest'
+                    }
+                    className="w-full bg-blue-600 text-white py-2.5 rounded-lg text-xs font-bold hover:bg-blue-700 shadow-sm transition-colors disabled:bg-gray-400"
+                  >
+                    {sedangSimpanPdf ? 'Menyimpan…' : arsip ? '✓ Tersimpan' : '💾 Simpan PDF'}
+                  </button>
+                </div>
               </div>
             </div>
           </>

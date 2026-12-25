@@ -14,8 +14,9 @@
 // operator, kapten, ABK, dan rekap Dewasa/Balita.
 //
 // Tanda tangan (Dibuat di / Kapten Kapal / Diperiksa-Diketahui Oleh) dicetak
-// menempel di DASAR lembar halaman terakhir, dengan garis pendek (sepanjang
-// teks jabatan) supaya formulirnya rapi.
+// menempel di DASAR lembar halaman terakhir TANPA garis tanda tangan (garis
+// dicabut atas permintaan pemilik, 25 Des 2026 — tanda tangan petugas
+// diperbesar supaya jelas terbaca).
 
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 import { maskNikLayar, maskNikCetak } from '@/lib/nik'
@@ -280,9 +281,8 @@ export function BlokCetakManifest({
   tampilkanNik?: boolean
   /**
    * Tanda tangan digital petugas Syahbandar (PNG data URL dari
-   * components/TandaTanganPad.tsx). Dicetak di atas garis
-   * "Diperiksa / Diketahui Oleh" halaman terakhir; kosong = garis kosong
-   * seperti sebelumnya.
+   * components/TandaTanganPad.tsx). Dicetak di bawah label
+   * "Diperiksa / Diketahui Oleh" halaman terakhir (tanpa garis).
    */
   ttd?: { gambar: string; nama?: string | null; jabatan?: string | null } | null
 }) {
@@ -395,12 +395,10 @@ export function BlokCetakManifest({
            Admin Utama karena semuanya memakai blok ini).
            - Ditempel di DASAR lembar (absolute bottom) supaya tidak
              menggantung tepat di bawah tabel; nomor halaman tetap di bawahnya.
-           - Grid 2 kolom x 3 baris dipakai supaya garis tanda tangan Kapten
-             (kiri) dan garis "Diperiksa / Diketahui Oleh" (kanan) berada pada
-             satu baris grid, jadi otomatis sama tinggi/sejajar.
-           - Garis dibuat PENDEK (selebar teks jabatan, bukan selebar kolom)
-             dan "Petugas Syahbandar / KSOP" dicetak RATA KIRI tepat di bawah
-             garis kanan. */
+           - TANPA GARIS tanda tangan (garis kiri & kanan dicabut 25 Des 2026
+             atas permintaan pemilik). Teks "Dibuat di", "Kapten Kapal",
+             "Diperiksa / Diketahui Oleh :", nama petugas, dan jabatan TETAP ada.
+           - Tanda tangan petugas diperbesar (32px -> 64px) supaya jelas. */
         <div
           style={{
             position: 'absolute',
@@ -423,38 +421,24 @@ export function BlokCetakManifest({
           <div>Kapten Kapal : {kaptenTampil}</div>
           <div>Diperiksa / Diketahui Oleh :</div>
 
-          {/* Baris 3: ruang tanda tangan + garis pendek.
-              Garis dibuat dari inline-block yang lebarnya ditentukan teks
-              jabatan (bukan angka px), jadi panjangnya selalu sama dengan
-              tulisan "Petugas Syahbandar / KSOP" di font apa pun. Kolom kiri
-              memakai teks jabatan yang sama tetapi disembunyikan supaya kedua
-              garis persis sama panjang. */}
-          <div style={{ paddingTop: '34px' }}>
+          {/* Baris 3: ruang tanda tangan (tanpa garis). Kolom kiri dibiarkan
+              kosong supaya kedua kolom tetap satu baris grid dan sejajar. */}
+          <div />
+          <div style={{ paddingTop: '4px' }}>
             <div style={{ display: 'inline-block' }}>
-              <div style={{ borderTop: '1px solid #111827' }} />
-              <div style={{ paddingTop: '2px', whiteSpace: 'nowrap', visibility: 'hidden' }}>{JABATAN_TTD}</div>
-            </div>
-          </div>
-          <div style={{ paddingTop: '34px' }}>
-            <div style={{ display: 'inline-block', position: 'relative' }}>
-              {/* Tanda tangan digital (bila ada) menempel di atas garis. */}
               {gambarTtd && (
                 <img
                   src={gambarTtd}
                   alt=""
                   style={{
-                    position: 'absolute',
-                    left: 0,
-                    // Tepat di atas garis; tingginya ≤ ruang 34 px di atas garis
-                    // supaya tidak menimpa teks "Diperiksa / Diketahui Oleh".
-                    bottom: '100%',
-                    height: '32px',
+                    display: 'block',
+                    height: '64px',
                     width: 'auto',
+                    maxWidth: '220px',
                     objectFit: 'contain',
                   }}
                 />
               )}
-              <div style={{ borderTop: '1px solid #111827' }} />
               {namaTtd ? (
                 <>
                   <div style={{ paddingTop: '2px', whiteSpace: 'nowrap' }}>{namaTtd}</div>
