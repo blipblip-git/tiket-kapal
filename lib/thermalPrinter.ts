@@ -47,25 +47,27 @@ const GARIS_PEMISAH = '-'.repeat(LEBAR_BARIS_MAKS)
  * Feed kertas SEBELUM potong (satuan dot, 1 dot = 0,125 mm), dikirim sebagai
  * `ESC J n` lalu `GS V 0`.
  *
- * Rumus: sisa kertas di bawah baris terakhir = (jarak print head -> pisau)
- * - FEED_SEBELUM_POTONG. Jarak head->pisau printer ini = 85 dot (10,6 mm) —
- * terbukti dari pengukuran: QR 200 px + feed 48 dot = potongan 94 mm.
- *   feed 48 dot (6,0 mm) -> sisa 4,6 mm  (potongan 94 mm, 12 baris)
- *   feed 45 dot (5,6 mm) -> sisa 5,0 mm  (potongan 80 mm, 9 baris)
- *   feed 72 dot (9,0 mm) -> sisa 1,6 mm  <- SEKARANG (potongan ± 80-82 mm)
- *   feed 85 dot (10,6 mm)-> sisa 0 mm, baris terakhir mulai kena pisau
- * Dipakai 72 lagi karena garis pemisah di bawah Total menambah 1 baris
- * (± 4,5 mm): 4,5 mm itu diambil dari sisa bawah supaya potongan tetap ± 8 cm.
- * JANGAN lebih dari 85 dot: 24 Des 2026 feed 247 dot bikin pisau memotong
- * ke dalam isi tiket dan menyisakan kertas kosong ± 5 cm.
+ * Rumus (HASIL UKUR LANGSUNG, 25 Des 2026): sisa kertas kosong di bawah baris
+ * terakhir "Agen : ..." = 34 mm - feed. Jadi jarak print head -> pisau EFEKTIF
+ * (termasuk '\n' penutup footer ± 4,5 mm) = 34 mm = 272 dot, BUKAN 85 dot
+ * seperti catatan lama (catatan 85 dot itu salah, sebab itu tiket sempat punya
+ * sisa bawah 25 mm):
+ *   feed  72 dot ( 9,0 mm) -> sisa 25 mm  (ukur pemilik, sebelum revisi ini)
+ *   feed 192 dot (24,0 mm) -> sisa 10 mm  <- SEKARANG (target pemilik 1 cm)
+ *   feed 247 dot (30,9 mm) -> sisa ±3 mm  -> pisau mulai menyentuh tulisan
+ *                             (percobaan 24 Des 2026: "potong ke dalam isi")
+ * Angka 25 mm dan 3 mm di atas saling cocok dengan 1 dot = 0,125 mm,
+ * jadi angka 192 dot = 25 mm - 15 mm (permintaan pemilik) tanpa coba-coba.
+ * Batas aman: feed <= 232 dot (sisa >= 4 mm). JANGAN lebih.
  */
-const FEED_SEBELUM_POTONG = 72
+const FEED_SEBELUM_POTONG = 192
 
 /**
  * `ESC J n` (feed) + `GS V 0` (potong penuh).
  * n = 0..255, TAPI jalur kirim memakai TextEncoder (UTF-8): byte > 127 akan
  * jadi 2 byte sehingga perintah rusak. Karena itu feed dipecah per <= 127 dot
- * (mis. 247 = 127 + 120); printer menjumlahkan feed-nya. Untuk feed <= 127
+ * (mis. 247 = 127 + 120, 192 = 127 + 65); printer menjumlahkan feed-nya.
+ * Untuk feed <= 127
  * hasilnya tetap satu perintah `ESC J n`.
  */
 function perintahPotong(): string {
