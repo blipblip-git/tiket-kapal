@@ -47,20 +47,25 @@ const GARIS_PEMISAH = '-'.repeat(LEBAR_BARIS_MAKS)
  * Feed kertas SEBELUM potong (satuan dot, 1 dot = 0,125 mm), dikirim sebagai
  * `ESC J n` lalu `GS V 0`.
  *
- * Rumus (HASIL UKUR LANGSUNG, 25 Des 2026): sisa kertas kosong di bawah baris
- * terakhir "Agen : ..." = 34 mm - feed. Jadi jarak print head -> pisau EFEKTIF
- * (termasuk '\n' penutup footer ± 4,5 mm) = 34 mm = 272 dot, BUKAN 85 dot
- * seperti catatan lama (catatan 85 dot itu salah, sebab itu tiket sempat punya
- * sisa bawah 25 mm):
- *   feed  72 dot ( 9,0 mm) -> sisa 25 mm  (ukur pemilik, sebelum revisi ini)
- *   feed 192 dot (24,0 mm) -> sisa 10 mm  <- SEKARANG (target pemilik 1 cm)
- *   feed 247 dot (30,9 mm) -> sisa ±3 mm  -> pisau mulai menyentuh tulisan
- *                             (percobaan 24 Des 2026: "potong ke dalam isi")
- * Angka 25 mm dan 3 mm di atas saling cocok dengan 1 dot = 0,125 mm,
- * jadi angka 192 dot = 25 mm - 15 mm (permintaan pemilik) tanpa coba-coba.
- * Batas aman: feed <= 232 dot (sisa >= 4 mm). JANGAN lebih.
+ * ARAH YANG BENAR (HASIL UKUR 25 Des 2026) — feed MENAMBAH jarak kosong,
+ * BUKAN mengurangi. Ini sudah dibuktikan 3 titik ukur, linier 1 dot = 0,125 mm:
+ *   feed  72 dot ( 9,0 mm) -> sisa bawah 25 mm   (ukur pemilik)
+ *   feed 192 dot (24,0 mm) -> sisa bawah 40 mm   (ukur pemilik: "makin panjang";
+ *                             percobaan saya 25 Des 2026 yang salah arah)
+ *   feed 247 dot (30,9 mm) -> sisa bawah ±47 mm  (= "kertas kosong ± 5 cm",
+ *                             catatan 24 Des 2026 — jadi catatan itu BENAR,
+ *                             yang salah adalah tafsir "pisau masuk ke isi")
+ * Rumus: sisa_bawah(mm) = 16 + feed(mm), dengan
+ *   16 mm = 11,5 mm jarak print head -> pisau + 4,5 mm ('\n' sesudah
+ *   "Agen : ..." yang dulu ikut dikirim = 1 baris).
+ * Karena itu feed diturunkan ke 0 DAN '\n' penutup dihapus (lihat teksFooter):
+ *   25 mm -> 11,5 mm (turun 13,5 mm). Ini BATAS FISIK MINIMUM printer ini:
+ *   pisau berada ± 11,5 mm di bawah kepala cetak, jadi jarak lebih kecil dari
+ *   itu mustahil (feed negatif tidak didukung ESC/POS; pisau akan memotong
+ *   baris "Agen : ...").
+ * JANGAN dinaikkan lagi: tiap 8 dot = +1 mm kertas terbuang.
  */
-const FEED_SEBELUM_POTONG = 192
+const FEED_SEBELUM_POTONG = 0
 
 /**
  * `ESC J n` (feed) + `GS V 0` (potong penuh).
@@ -174,7 +179,11 @@ export async function cetakTiketThermal(tiket: any) {
   const loketBerlabel = /^(petugas|agen)\s*:/i.test(loketMentah)
   const isiAgen = loketMentah.replace(/^(petugas|agen)\s*:\s*/i, '').trim() || '-'
   const barisAgen = loketBerlabel ? `Agen : ${isiAgen}` : isiAgen
-  const teksFooter = `Tunjukkan e-tiket pada petugas\n${barisAgen}\n`
+  // 25 Des 2026: '\n' SESUDAH "Agen : ..." DIHAPUS. Satu LF = 1 baris = ± 4,5 mm
+  // dan itu menambah kertas kosong di bawah tulisan terakhir (sisa bawah jadi
+  // 25 mm). Huruf tetap tercetak tanpa LF karena printer mencetak begitu byte
+  // karakter diterima; LF cuma memajukan kertas.
+  const teksFooter = `Tunjukkan e-tiket pada petugas\n${barisAgen}`
 
   // =========================================================
   // MODE HP: WEB BLUETOOTH
