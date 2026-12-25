@@ -61,7 +61,11 @@ type RincianPenumpang = {
 }
 
 type LaporanPerJam = {
+  /** Kunci unik baris: jam|kapal_id|rute_asal|rute_tujuan (bukan hanya jam). */
+  kunci: string
   jam: string
+  /** Rute baris ini (satu baris = satu kapal + satu rute). */
+  rute: string
   total_dewasa: number
   /** Dewasa laki-laki (sub-kolom L). */
   total_dewasa_l: number
@@ -108,10 +112,12 @@ function LaporanContent() {
   const [laporan, setLaporan] = useState<LaporanPerJam[]>([])
   const [tanggal, setTanggal] = useState('')
 
-  const [selectedJam, setSelectedJam] = useState<string | null>(null)
+  // Baris dipilih memakai KUNCI baris (jam|kapal|rute), bukan jam saja —
+  // kalau hanya jam, dua kapal pada jam yang sama akan ikut terbuka.
+  const [selectedKunci, setSelectedKunci] = useState<string | null>(null)
   const [selectedPetugas, setSelectedPetugas] = useState<string | null>(null)
 
-  const [expandedJam, setExpandedJam] = useState<string | null>(null)
+  const [expandedKunci, setExpandedKunci] = useState<string | null>(null)
   const [printMode, setPrintMode] = useState<'rekap-harian' | 'rekap-petugas' | 'rincian-penumpang' | 'rekap-boarding' | 'rincian-boarding' | 'manifest'>('rekap-harian')
 
   // KAS (uang masuk menurut `pesanan.waktu_bayar`) — pelengkap laporan yang
@@ -323,8 +329,36 @@ function LaporanContent() {
           return bawaan
         }
 
-        const jamSet = new Set<string>()
-        filtered.forEach((item: any) => jamSet.add(item.jadwal.jam_berangkat.substring(0, 5)))
+        // KUNCI BARIS = jam + kapal + rute. Dulu baris hanya dikelompokkan
+        // menurut JAM, sehingga dua kapal / rute berbeda yang berangkat pada jam
+        // yang sama tergabung jadi satu baris (laporan salah).
+        const kunciBaris = (jadwal: any) => {
+          const jam = String(jadwal?.jam_berangkat || '').substring(0, 5)
+          return `${jam}|${jadwal?.kapal_id || '-'}|${jadwal?.rute_asal || '-'}|${jadwal?.rute_tujuan || '-'}`
+        }
+
+        const barisKosong = (jadwal: any): LaporanPerJam => ({
+          kunci: kunciBaris(jadwal),
+          jam: String(jadwal?.jam_berangkat || '').substring(0, 5),
+          rute: `${jadwal?.rute_asal || '-'} - ${jadwal?.rute_tujuan || '-'}`,
+          nama_kapal: kapalMap.get(jadwal?.kapal_id)?.nama || '-',
+          status_jadwal: jadwal?.status_jadwal || 'open',
+          total_dewasa: 0,
+          total_dewasa_l: 0,
+          total_dewasa_p: 0,
+          total_anak: 0,
+          total_balita: 0,
+          total_balita_l: 0,
+          total_balita_p: 0,
+          total_pendapatan: 0,
+          total_cash: 0,
+          total_qris: 0,
+          total_fee_agen: 0,
+          total_fee_platform: 0,
+          total_fee_online: 0,
+          total_net: 0,
+          rincian: []
+        })
 
         // Fee & NET: aturan yang sama dengan laporan fee lain.
         // NET = SALES (harga jadwal) − FEE AGEN − FEE PLTFRM − FEE ONLINE.
@@ -333,56 +367,11 @@ function LaporanContent() {
 
         const groupedByJam: { [key: string]: LaporanPerJam } = {}
 
-        jamSet.forEach(jam => {
-          groupedByJam[jam] = {
-            jam: jam,
-            total_dewasa: 0,
-            total_dewasa_l: 0,
-            total_dewasa_p: 0,
-            total_anak: 0,
-            total_balita: 0,
-            total_balita_l: 0,
-            total_balita_p: 0,
-            total_pendapatan: 0,
-            total_cash: 0,
-            total_qris: 0,
-            total_fee_agen: 0,
-            total_fee_platform: 0,
-            total_fee_online: 0,
-            total_net: 0,
-            rincian: [],
-            nama_kapal: '-',
-            status_jadwal: 'open'
-          }
-        })
-
         filtered.forEach((item: any) => {
-          const jam = item.jadwal.jam_berangkat.substring(0, 5)
-          
-          if (!groupedByJam[jam]) {
-            groupedByJam[jam] = {
-              jam: jam,
-              total_dewasa: 0,
-              total_dewasa_l: 0,
-              total_dewasa_p: 0,
-              total_anak: 0,
-              total_balita: 0,
-              total_balita_l: 0,
-              total_balita_p: 0,
-              total_pendapatan: 0,
-              total_cash: 0,
-              total_qris: 0,
-              total_fee_agen: 0,
-              total_fee_platform: 0,
-              total_fee_online: 0,
-              total_net: 0,
-              rincian: [],
-              nama_kapal: '-',
-              status_jadwal: item.jadwal.status_jadwal
-            }
-          }
+          const kunci = kunciBaris(item.jadwal)
+          if (!groupedByJam[kunci]) groupedByJam[kunci] = barisKosong(item.jadwal)
 
-          const group = groupedByJam[jam]
+          const group = groupedByJam[kunci]
           
           const jenisKelamin = String(item.jenis_kelamin || '').trim().toUpperCase()
           // ANAK (> 3 th) dihitung TERPISAH dari DEWASA: bayar penuh & punya
@@ -474,7 +463,13 @@ function LaporanContent() {
           }
         })
 
-        const laporanArray = Object.values(groupedByJam).sort((a, b) => a.jam.localeCompare(b.jam))
+        // Urut jam, lalu nama kapal, lalu rute (satu baris = satu kapal+rute).
+        const laporanArray = Object.values(groupedByJam).sort(
+          (a, b) =>
+            a.jam.localeCompare(b.jam) ||
+            a.nama_kapal.localeCompare(b.nama_kapal) ||
+            a.rute.localeCompare(b.rute)
+        )
         setLaporan(laporanArray)
       }
     }
@@ -538,8 +533,9 @@ function LaporanContent() {
   }, [profile, tanggal, view, lokasiParam])
 
   useEffect(() => {
-    setSelectedJam(null)
+    setSelectedKunci(null)
     setSelectedPetugas(null)
+    setExpandedKunci(null)
   }, [tanggal])
 
   const handlePrint = (mode: 'rekap-harian' | 'rekap-petugas' | 'rincian-penumpang' | 'rekap-boarding' | 'rincian-boarding' | 'manifest') => {
@@ -566,20 +562,22 @@ function LaporanContent() {
   // sehingga semua daerah selalu dilempar ke daftar daerah.
   const menuKembali = lokasiTampil ? `kota:${encodeURIComponent(lokasiTampil)}` : ''
 
-  // Nama kapal & rute untuk jam yang sedang dibuka. Satu jam bisa berisi lebih
-  // dari satu kapal, jadi semua nilai unik digabung agar tidak ada yang hilang.
-  const dataJamTerpilih = selectedJam ? laporan.find(l => l.jam === selectedJam) : null
+  // Baris yang sedang dibuka dicari lewat KUNCI baris (jam|kapal|rute), bukan
+  // jam saja — kalau lewat jam, dua kapal di jam yang sama ikut terbuka.
+  const dataJamTerpilih = selectedKunci ? laporan.find(l => l.kunci === selectedKunci) : null
+  const jamTerpilih = dataJamTerpilih?.jam || ''
+  // Nama kapal & rute baris yang sedang dibuka (satu baris = satu kapal+rute).
   const namaKapalJam = dataJamTerpilih
     ? (Array.from(new Set(
         dataJamTerpilih.rincian
           .map(r => r.nama_kapal)
           .filter((nama): nama is string => Boolean(nama) && nama !== '-')
-      )).join(' / ') || '-')
+      )).join(' / ') || dataJamTerpilih.nama_kapal || '-')
     : '-'
   const ruteJam = dataJamTerpilih
     ? (Array.from(new Set(
         dataJamTerpilih.rincian.map(r => r.rute).filter(Boolean)
-      )).join(' / ') || '-')
+      )).join(' / ') || dataJamTerpilih.rute || '-')
     : '-'
   // Komposisi penumpang jam yang sedang dibuka (untuk kotak TOTAL PENUMPANG
   // pada cetakan Rekap Petugas). Satu aturan dengan laporan lain: DEWASA
@@ -604,15 +602,15 @@ function LaporanContent() {
   const laporanBelumClosed = laporan.filter(l => tanggal === hariIniStr && l.jam > jamSekarang)
   const laporanSudahClosed = laporan.filter(l => tanggal !== hariIniStr || l.jam <= jamSekarang)
   
-  const rincianAktif = expandedJam ? laporan.find(l => l.jam === expandedJam) : null
+  const rincianAktif = expandedKunci ? laporan.find(l => l.kunci === expandedKunci) : null
 
   // Kode tiket ditampilkan UTUH (TKT-1796014938212-A0-523) supaya sama dengan
   // yang tercetak di etiket. Dulu hanya 6 karakter terakhir (mis. "A0-523")
   // sehingga petugas tidak bisa mencocokkan laporan dengan etiket.
   const potongKode = (kode: string) => (kode ? kode : '-')
 
-  const getRekapPetugas = (jam: string) => {
-    const dataJam = laporan.find(l => l.jam === jam)
+  const getRekapPetugas = (kunci: string) => {
+    const dataJam = laporan.find(l => l.kunci === kunci)
     if (!dataJam) return []
     type RekapPt = {
       nama: string
@@ -680,8 +678,8 @@ function LaporanContent() {
     return Object.values(petugasMap).sort((a, b) => b.total - a.total)
   }
 
-  const getRincianPenumpang = (jam: string, petugas: string) => {
-    const dataJam = laporan.find(l => l.jam === jam)
+  const getRincianPenumpang = (kunci: string, petugas: string) => {
+    const dataJam = laporan.find(l => l.kunci === kunci)
     return dataJam ? dataJam.rincian.filter(p => p.nama_petugas === petugas) : []
   }
 
@@ -714,7 +712,7 @@ function LaporanContent() {
   
   const tanggalFormatHeader = new Date(tanggal).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })
 
-  const dataRincianAktif = selectedJam && selectedPetugas ? getRincianPenumpang(selectedJam, selectedPetugas) : []
+  const dataRincianAktif = selectedKunci && selectedPetugas ? getRincianPenumpang(selectedKunci, selectedPetugas) : []
   // Komposisi pada daftar rincian yang sedang dibuka (L/P/ANAK/BAYI) — memakai
   // lib/ringkasanPenumpang supaya angkanya sama dengan laporan lain.
   const hitungRincianAktif = hitungPenumpang(dataRincianAktif)
@@ -864,7 +862,7 @@ function LaporanContent() {
           </div>
         </div>
 
-        {!selectedJam && (
+        {!selectedKunci && (
           <div className="bg-white p-3 rounded shadow mb-4 flex items-center gap-4 print-hidden flex-shrink-0">
             <label htmlFor="tanggal" className="text-xs md:text-sm font-medium text-gray-700">Ganti Tanggal:</label>
             <input id="tanggal" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="border rounded px-2 py-1 text-xs md:text-sm text-gray-900" />
@@ -874,7 +872,7 @@ function LaporanContent() {
         {/* KARTU KAS: membandingkan uang yang MASUK (waktu_bayar) dengan angka
             laporan yang berbasis tanggal keberangkatan. Tabel per jam di bawah
             TIDAK diubah — kartu ini hanya penjelas selisih. */}
-        {kasTampil && !selectedJam && (
+        {kasTampil && !selectedKunci && (
           <div className="bg-white rounded shadow border border-gray-200 p-3 md:p-4 mb-4 print-hidden flex-shrink-0">
             <div className="flex items-baseline justify-between gap-2 flex-wrap mb-2">
               <h2 className="text-sm md:text-base font-bold text-gray-900">Kas &amp; Pendapatan</h2>
@@ -945,7 +943,7 @@ function LaporanContent() {
           {view === 'penjualan' && (
             <>
               {/* LEVEL 1: REKAP HARIAN */}
-              {!selectedJam && (
+              {!selectedKunci && (
                 <div className="bg-white rounded shadow border border-gray-200 overflow-hidden mb-6 flex flex-col flex-1 min-h-0">
                   <div className="bg-blue-600 px-3 md:px-4 py-2 md:py-3 border-b flex justify-between items-center flex-wrap gap-2 flex-shrink-0">
                     <h2 className="text-white font-bold text-xs md:text-base">Laporan Rekapan Harian{judulDaerah}</h2>
@@ -982,16 +980,19 @@ function LaporanContent() {
                         </tr>
                       </thead>
                       <tbody className="bg-white divide-y divide-gray-200">
-                        {[...laporanBelumClosed, ...laporanSudahClosed].sort((a,b)=>a.jam.localeCompare(b.jam)).map((l, idx) => (
-                          <tr key={l.jam} className="hover:bg-gray-50 text-center">
+                        {[...laporanBelumClosed, ...laporanSudahClosed]
+                          .sort((a, b) =>
+                            a.jam.localeCompare(b.jam) ||
+                            a.nama_kapal.localeCompare(b.nama_kapal) ||
+                            a.rute.localeCompare(b.rute)
+                          )
+                          .map((l, idx) => (
+                          <tr key={l.kunci} className="hover:bg-gray-50 text-center">
                             <td className="border p-1 text-[9px] md:text-xs">{idx + 1}</td>
                             <td className="border p-1 text-[9px] md:text-xs font-bold text-left leading-tight">
-                              {isOperator ? l.jam : (
-                                <>
-                                  <div>{l.jam}</div>
-                                  <div className="text-[8px] md:text-[10px] font-normal">{l.nama_kapal}</div>
-                                </>
-                              )}
+                              <div>{l.jam}</div>
+                              <div className="text-[8px] md:text-[10px] font-normal">{l.nama_kapal}</div>
+                              <div className="text-[8px] md:text-[10px] font-normal text-gray-500">{l.rute}</div>
                             </td>
                             <SelPenumpang
                               angka={angkaJam(l)}
@@ -1007,7 +1008,7 @@ function LaporanContent() {
                             <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{l.total_fee_online > 0 ? formatAngka(l.total_fee_online) : '-'}</td>
                             <td className="border p-1 text-[10px] md:text-sm font-bold text-right whitespace-nowrap">{formatAngka(netBaris(l.total_net, l.total_fee_platform))}</td>
                             <td className="border p-1 text-center">
-                              <button onClick={() => setSelectedJam(l.jam)} className="bg-blue-100 text-blue-700 px-1 py-0.5 rounded text-[9px] md:text-xs font-bold hover:bg-blue-200">Rincian</button>
+                              <button onClick={() => setSelectedKunci(l.kunci)} className="bg-blue-100 text-blue-700 px-1 py-0.5 rounded text-[9px] md:text-xs font-bold hover:bg-blue-200">Rincian</button>
                             </td>
                           </tr>
                         ))}
@@ -1039,18 +1040,18 @@ function LaporanContent() {
 
 
               {/* LEVEL 2: REKAP PETUGAS */}
-              {selectedJam && !selectedPetugas && (
+              {selectedKunci && !selectedPetugas && (
                 <div className="bg-white rounded shadow border border-gray-200 overflow-hidden mb-6">
                   <div className="bg-blue-600 px-3 md:px-4 py-2 md:py-3 border-b flex justify-between items-center flex-wrap gap-2">
                     <div>
-                      <h2 className="text-white font-bold text-xs md:text-base">Rekap Petugas Jam {selectedJam}</h2>
+                      <h2 className="text-white font-bold text-xs md:text-base">Rekap Petugas Jam {jamTerpilih}</h2>
                       <p className="text-[10px] md:text-xs text-blue-100 font-medium mt-0.5">Nama Kapal : {namaKapalJam}</p>
                       <p className="text-[10px] md:text-xs text-blue-100 font-medium">Rute : {ruteJam}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-[9px] md:text-[11px] text-blue-100">Semua angka dalam Rp (Rupiah)</span>
                       <button onClick={() => handlePrint('rekap-petugas')} className="bg-white text-blue-700 px-2 md:px-3 py-1 rounded text-[10px] md:text-sm font-bold hover:bg-gray-100">🖨️ Cetak</button>
-                      <button onClick={() => setSelectedJam(null)} className="bg-blue-700 text-white px-2 md:px-3 py-1 rounded text-[10px] md:text-sm hover:bg-blue-800">&larr; Kembali</button>
+                      <button onClick={() => setSelectedKunci(null)} className="bg-blue-700 text-white px-2 md:px-3 py-1 rounded text-[10px] md:text-sm hover:bg-blue-800">&larr; Kembali</button>
                     </div>
                   </div>
                   <div className="overflow-x-auto">
@@ -1073,7 +1074,7 @@ function LaporanContent() {
                         </tr>
                       </thead>
                       <tbody className="bg-white divide-y divide-gray-200">
-                        {getRekapPetugas(selectedJam).map((pt, idx) => (
+                        {getRekapPetugas(selectedKunci).map((pt, idx) => (
                           <tr key={pt.nama} className="hover:bg-gray-50 text-center">
                             <td className="border p-1 text-[10px] md:text-sm">{idx + 1}</td>
                             <td className="border p-1 text-[10px] md:text-sm font-bold text-left leading-tight">{pt.nama}</td>
@@ -1098,7 +1099,7 @@ function LaporanContent() {
                       </tbody>
                       <tfoot className="bg-blue-600 text-white font-bold text-center">
                         {(() => {
-                          const dataPt = getRekapPetugas(selectedJam);
+                          const dataPt = getRekapPetugas(selectedKunci);
                           const tDewasaL = dataPt.reduce((s, x) => s + x.dewasaL, 0);
                           const tDewasaP = dataPt.reduce((s, x) => s + x.dewasaP, 0);
                           const tDewasa = dataPt.reduce((s, x) => s + x.dewasa, 0);
@@ -1138,18 +1139,21 @@ function LaporanContent() {
               )}
 
               {/* LEVEL 3: RINCIAN PENUMPANG */}
-              {selectedJam && selectedPetugas && (
+              {selectedKunci && selectedPetugas && (
                 <div className="bg-white rounded shadow border border-gray-200 overflow-hidden mb-6 flex flex-col flex-1 min-h-0">
                   
                   <div className="bg-blue-600 px-3 md:px-4 py-2 md:py-3 border-b flex justify-between items-center flex-wrap gap-2 flex-shrink-0">
                     <div>
-                      <h2 className="text-white font-bold text-xs md:text-base truncate">Rincian {selectedPetugas} - Jam {selectedJam}</h2>
+                      <h2 className="text-white font-bold text-xs md:text-base truncate">Rincian {selectedPetugas} - Jam {jamTerpilih}</h2>
                       {/* Pemilik rincian ditulis eksplisit: ONLINE / AGEN / PETUGAS
                           + nama, supaya jelas laporan ini milik siapa (dulu hanya
                           nama penjual tanpa keterangan kanal). */}
                       <p className="text-[10px] md:text-xs text-blue-50 font-bold mt-0.5 uppercase truncate">
                         {labelPemilikRincian} : {namaPemilikRincian}
                         {lokasiTampil ? ` · Daerah ${lokasiTampil}` : ''}
+                      </p>
+                      <p className="text-[10px] md:text-xs text-blue-100 font-medium truncate">
+                        Kapal : {namaKapalJam} &middot; Rute : {ruteJam}
                       </p>
                       {/* Dua baris: TOTAL PENUMPANG berlabel titik dua, rincian
                           L/P/balita sejajar di bawah angkanya. */}
@@ -1171,7 +1175,7 @@ function LaporanContent() {
                       <span className="text-[9px] md:text-[11px] text-blue-100">Semua angka dalam Rp (Rupiah)</span>
                       <button onClick={() => handlePrint('rincian-penumpang')} className="bg-white text-blue-700 px-2 md:px-3 py-1 rounded text-[10px] md:text-sm font-bold hover:bg-gray-100">🖨️ Cetak</button>
                       <TombolUnduhCsv
-                        nama={`rincian-penumpang-${selectedPetugas || 'semua'}-${tanggal}`}
+                        nama={`rincian-penumpang-${selectedPetugas || 'semua'}-${jamTerpilih.replace(':', '')}-${namaKapalJam.replace(/[^a-zA-Z0-9]+/g, '-')}-${tanggal}`}
                         kolom={[
                           { judul: 'Nama', nilai: (p: RincianPenumpang) => p.nama },
                           { judul: 'Kursi', nilai: (p: RincianPenumpang) => p.kursi },
@@ -1305,10 +1309,11 @@ function LaporanContent() {
                     {laporanBelumClosed.map((l) => {
                       const boardingList = l.rincian.filter(p => p.status_boarding === 'sudah')
                       return (
-                        <div key={l.jam} className="bg-white rounded shadow border border-gray-200 overflow-hidden">
+                        <div key={l.kunci} className="bg-white rounded shadow border border-gray-200 overflow-hidden">
                           <div className="bg-blue-50 px-3 py-2 md:px-4 md:py-3 border-b flex justify-between items-center">
                             <div className="flex items-center gap-2 md:gap-3">
-                              <span className="font-bold text-xs md:text-sm text-gray-900">Scan Boarding Jam {l.jam}</span>
+                              <span className="font-bold text-xs md:text-sm text-gray-900">Scan Boarding Jam {l.jam} &middot; {l.nama_kapal}</span>
+                              <span className="text-[9px] md:text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{l.rute}</span>
                               <span className="text-[9px] md:text-xs bg-blue-200 text-blue-800 px-1.5 py-0.5 rounded">Berjalan</span>
                             </div>
                             <span className="text-[10px] md:text-sm font-bold text-blue-600">{boardingList.length} / {l.total_dewasa + l.total_anak + l.total_balita} Boarding</span>
@@ -1369,18 +1374,19 @@ function LaporanContent() {
                     {laporanSudahClosed.map((l) => {
                       const boardingList = l.rincian.filter(p => p.status_boarding === 'sudah')
                       return (
-                        <div key={l.jam} className="bg-white rounded shadow border border-gray-200 overflow-hidden">
+                        <div key={l.kunci} className="bg-white rounded shadow border border-gray-200 overflow-hidden">
                           <button 
-                            onClick={() => setExpandedJam(expandedJam === l.jam ? null : l.jam)}
+                            onClick={() => setExpandedKunci(expandedKunci === l.kunci ? null : l.kunci)}
                             className="w-full px-3 py-2 md:px-4 md:py-3 flex justify-between items-center hover:bg-gray-50 transition"
                           >
                             <div className="flex items-center gap-2 md:gap-3">
-                              <span className="font-bold text-xs md:text-sm text-gray-900">Scan Boarding Jam {l.jam}</span>
+                              <span className="font-bold text-xs md:text-sm text-gray-900">Scan Boarding Jam {l.jam} &middot; {l.nama_kapal}</span>
+                              <span className="text-[9px] md:text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{l.rute}</span>
                               <span className="text-[9px] md:text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">Closed</span>
                             </div>
                             <div className="flex items-center gap-2 md:gap-4">
                               <span className="text-[10px] md:text-sm font-bold text-blue-600">{boardingList.length} / {l.total_dewasa + l.total_anak + l.total_balita} Boarding</span>
-                              <span className="text-blue-600 text-[10px]">{expandedJam === l.jam ? '▲' : '▼'}</span>
+                              <span className="text-blue-600 text-[10px]">{expandedKunci === l.kunci ? '▲' : '▼'}</span>
                             </div>
                           </button>
                         </div>
@@ -1390,14 +1396,14 @@ function LaporanContent() {
                 )}
               </div>
 
-              {expandedJam && rincianAktif && (
+              {expandedKunci && rincianAktif && (
                 <div className="mt-4">
                   <div className="bg-white rounded shadow border-2 border-blue-400 overflow-hidden">
                     <div className="bg-blue-600 text-white p-3 flex justify-between items-center flex-wrap gap-2">
-                      <h3 className="font-bold text-xs md:text-base">Rincian Boarding Jam {expandedJam}</h3>
+                      <h3 className="font-bold text-xs md:text-base">Rincian Boarding Jam {rincianAktif.jam} &middot; {rincianAktif.nama_kapal}</h3>
                       <div className="flex gap-2">
                         <button onClick={() => handlePrint('rincian-boarding')} className="bg-white text-blue-700 px-2 py-1 rounded text-[10px] md:text-sm font-bold hover:bg-gray-100">🖨️ Cetak</button>
-                        <button onClick={() => setExpandedJam(null)} className="bg-red-600 text-white px-2 py-1 rounded text-[10px] md:text-sm font-bold hover:bg-red-700">Tutup</button>
+                        <button onClick={() => setExpandedKunci(null)} className="bg-red-600 text-white px-2 py-1 rounded text-[10px] md:text-sm font-bold hover:bg-red-700">Tutup</button>
                       </div>
                     </div>
                     <div className="overflow-x-auto">
@@ -1477,11 +1483,20 @@ function LaporanContent() {
               </tr>
             </thead>
             <tbody>
-              {[...laporanBelumClosed, ...laporanSudahClosed].sort((a,b)=>a.jam.localeCompare(b.jam)).map((l, idx) => (
-                <tr key={l.jam} className="text-center text-gray-900">
+              {[...laporanBelumClosed, ...laporanSudahClosed]
+                .sort((a, b) =>
+                  a.jam.localeCompare(b.jam) ||
+                  a.nama_kapal.localeCompare(b.nama_kapal) ||
+                  a.rute.localeCompare(b.rute)
+                )
+                .map((l, idx) => (
+                <tr key={l.kunci} className="text-center text-gray-900">
                   <td className="border border-gray-400 px-1 py-1">{idx + 1}</td>
                   <td className="border border-gray-400 px-1 py-1 font-bold whitespace-nowrap">{l.jam}</td>
-                  <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{l.nama_kapal}</td>
+                  <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">
+                    {l.nama_kapal}
+                    <div className="text-[8px] font-normal">{l.rute}</div>
+                  </td>
                   <SelPenumpang
                     angka={angkaJam(l)}
                     kelas="border border-gray-400 px-1 py-1"
@@ -1518,10 +1533,10 @@ function LaporanContent() {
           </table>
         </div>
 
-        {selectedJam && (
+        {selectedKunci && (
           <div className="hidden print-rekap-petugas mt-8">
             <div className="mb-4">
-              <JudulCetak>Rekap Laporan Per Jam {selectedJam}</JudulCetak>
+              <JudulCetak>Rekap Laporan Per Jam {jamTerpilih} - {namaKapalJam}</JudulCetak>
               {/* Kotak TOTAL PENUMPANG di sisi KANAN kepala; catatan satuan uang
                   menempel tepat di atas tabel (susunan sama dengan rincian). */}
               <div className="mt-4 flex items-start justify-between gap-6 print-info">
@@ -1554,7 +1569,7 @@ function LaporanContent() {
                 </tr>
               </thead>
               <tbody>
-                {getRekapPetugas(selectedJam).map((pt, idx) => (
+                {getRekapPetugas(selectedKunci).map((pt, idx) => (
                   <tr key={pt.nama} className="text-center text-gray-900">
                     <td className="border border-gray-400 px-1 py-1">{idx + 1}</td>
                     <td className="border border-gray-400 px-1 py-1 font-bold text-left">{pt.nama}</td>
@@ -1574,7 +1589,7 @@ function LaporanContent() {
                   </tr>
                 ))}
                 {(() => {
-                  const dataPt = getRekapPetugas(selectedJam);
+                  const dataPt = getRekapPetugas(selectedKunci);
                   const tDewasaL = dataPt.reduce((s, x) => s + x.dewasaL, 0);
                   const tDewasaP = dataPt.reduce((s, x) => s + x.dewasaP, 0);
                   const tDewasa = dataPt.reduce((s, x) => s + x.dewasa, 0);
@@ -1611,7 +1626,7 @@ function LaporanContent() {
           </div>
         )}
 
-        {selectedJam && selectedPetugas && (
+        {selectedKunci && selectedPetugas && (
           <div className="hidden print-rincian-penumpang mt-8">
             <div className="mb-6">
               <JudulCetak>Rincian Laporan Penjualan - {namaPemilikRincian}</JudulCetak>
@@ -1645,7 +1660,17 @@ function LaporanContent() {
                   <tr>
                     <td className="align-top whitespace-nowrap pr-4">Jam</td>
                     <td className="align-top pr-2">:</td>
-                    <td className="align-top whitespace-nowrap">{selectedJam}</td>
+                    <td className="align-top whitespace-nowrap">{jamTerpilih}</td>
+                  </tr>
+                  <tr>
+                    <td className="align-top whitespace-nowrap pr-4">Kapal</td>
+                    <td className="align-top pr-2">:</td>
+                    <td className="align-top whitespace-nowrap">{namaKapalJam}</td>
+                  </tr>
+                  <tr>
+                    <td className="align-top whitespace-nowrap pr-4">Rute</td>
+                    <td className="align-top pr-2">:</td>
+                    <td className="align-top whitespace-nowrap">{ruteJam}</td>
                   </tr>
                 </tbody>
               </table>
@@ -1733,13 +1758,15 @@ function LaporanContent() {
           </div>
         )}
 
+        {dataJamTerpilih && (
         <div className="hidden print-manifest mt-8">
-          <h1 className="text-xl font-bold text-center mb-6">LAPORAN MANIFEST PENUMPANG JAM {selectedJam}</h1>
+          <h1 className="text-xl font-bold text-center mb-6">LAPORAN MANIFEST PENUMPANG JAM {dataJamTerpilih.jam} - {namaKapalJam}</h1>
           <div className="mb-4 text-sm grid grid-cols-[150px_10px_1fr] gap-y-1 print-info">
             <span>Tanggal</span><span>:</span><span>{tanggal}</span>
-            <span>Kapal</span><span>:</span><span>{laporan.find(l => l.jam === selectedJam)?.nama_kapal || '-'}</span>
-            <span>Kapten</span><span>:</span><span>{laporan.find(l => l.jam === selectedJam)?.rincian[0]?.nama_kapten || '-'}</span>
-            <span>Jumlah Penumpang</span><span>:</span><span>{((laporan.find(l => l.jam === selectedJam)?.total_dewasa || 0) + (laporan.find(l => l.jam === selectedJam)?.total_balita || 0))} Orang</span>
+            <span>Kapal</span><span>:</span><span>{dataJamTerpilih.nama_kapal}</span>
+            <span>Rute</span><span>:</span><span>{dataJamTerpilih.rute}</span>
+            <span>Kapten</span><span>:</span><span>{dataJamTerpilih.rincian[0]?.nama_kapten || '-'}</span>
+            <span>Jumlah Penumpang</span><span>:</span><span>{((dataJamTerpilih.total_dewasa || 0) + (dataJamTerpilih.total_balita || 0))} Orang</span>
           </div>
           <table className="w-full text-sm border-collapse border border-gray-400">
             <thead>
@@ -1751,7 +1778,7 @@ function LaporanContent() {
               </tr>
             </thead>
             <tbody>
-              {laporan.find(l => l.jam === selectedJam)?.rincian.map((p, idx) => (
+              {dataJamTerpilih.rincian.map((p, idx) => (
                 <tr key={p.id} className="text-gray-900 text-center">
                   <td className="border border-gray-400 px-2 py-1">{idx + 1}</td>
                   <td className="border border-gray-400 px-2 py-1 font-bold text-center">
@@ -1767,11 +1794,12 @@ function LaporanContent() {
               ))}
               <tr className="font-bold bg-gray-300 text-center text-gray-900">
                 <td colSpan={3} className="border border-gray-400 px-2 py-1 text-center">TOTAL PENUMPANG</td>
-                <td className="border border-gray-400 px-2 py-1 text-center">{(laporan.find(l => l.jam === selectedJam)?.total_dewasa || 0) + (laporan.find(l => l.jam === selectedJam)?.total_balita || 0)}</td>
+                <td className="border border-gray-400 px-2 py-1 text-center">{(dataJamTerpilih.total_dewasa || 0) + (dataJamTerpilih.total_balita || 0)}</td>
               </tr>
             </tbody>
           </table>
         </div>
+        )}
 
         <div className="hidden print-rekap-boarding mt-8">
           <h1 className="text-xl font-bold text-center mb-6">LAPORAN REKAP SCAN BOARDING</h1>
@@ -1807,12 +1835,14 @@ function LaporanContent() {
           </table>
         </div>
 
-        {expandedJam && rincianAktif && (
+        {expandedKunci && rincianAktif && (
           <div className="hidden print-rincian-boarding mt-8">
-            <h1 className="text-xl font-bold text-center mb-6">LAPORAN RINCIAN SCAN BOARDING JAM {expandedJam}</h1>
+            <h1 className="text-xl font-bold text-center mb-6">LAPORAN RINCIAN SCAN BOARDING JAM {rincianAktif.jam} - {rincianAktif.nama_kapal}</h1>
             <div className="mb-4 text-sm grid grid-cols-[100px_10px_1fr] gap-y-1 print-info">
               <span>Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
               <span>Daerah</span><span>:</span><span>{lokasiTampil || '-'}</span>
+              <span>Kapal</span><span>:</span><span>{rincianAktif.nama_kapal}</span>
+              <span>Rute</span><span>:</span><span>{rincianAktif.rute}</span>
             </div>
             <table className="w-full text-sm border-collapse border border-gray-400">
               <thead>

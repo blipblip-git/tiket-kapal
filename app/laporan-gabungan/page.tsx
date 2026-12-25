@@ -277,7 +277,9 @@ function LaporanGabunganContent() {
       function pastikanBaris(jadwal: JadwalRingkas): BarisKeberangkatan {
         const jam = String(jadwal.jam_berangkat || '').slice(0, 5)
         const kapalId = String(jadwal.kapal_id || '-')
-        const kunci = `${jam}|${kapalId}`
+        // Kunci baris = jam + kapal + rute supaya satu kapal yang melayani dua
+        // rute pada jam sama tidak digabung jadi satu baris.
+        const kunci = `${jam}|${kapalId}|${jadwal.rute_asal || '-'}|${jadwal.rute_tujuan || '-'}`
 
         if (!mapBaris[kunci]) {
           mapBaris[kunci] = {
@@ -373,7 +375,7 @@ function LaporanGabunganContent() {
       setHitung(hitungPenumpang(pesananCocok))
       setKeberangkatan(
         Object.values(mapBaris).sort((a, b) =>
-          a.jam.localeCompare(b.jam) || a.kapal.localeCompare(b.kapal)
+          a.jam.localeCompare(b.jam) || a.kapal.localeCompare(b.kapal) || a.rute.localeCompare(b.rute)
         )
       )
       setLoading(false)

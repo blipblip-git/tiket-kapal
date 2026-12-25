@@ -14,7 +14,9 @@ type RincianPenumpang = {
 }
 
 type LaporanPerJam = {
-  jam: string; total_terjual: number; total_pendapatan: number; rincian: RincianPenumpang[]; nama_kapal: string; nama_kapten: string; status_jadwal: string
+  /** Kunci baris: jam|kapal_id|rute_asal|rute_tujuan (satu baris = satu kapal+rute). */
+  kunci: string
+  jam: string; rute: string; total_terjual: number; total_pendapatan: number; rincian: RincianPenumpang[]; nama_kapal: string; nama_kapten: string; status_jadwal: string
   /** Komposisi DEWASA (L/P) / ANAK / BAYI untuk jam ini. */
   hitung: HitungPenumpang
 }
@@ -32,7 +34,7 @@ function LaporanOperatorContent() {
     const offset = today.getTimezoneOffset() * 60000
     return new Date(today.getTime() - offset).toISOString().split('T')[0]
   })
-  const [expandedJam, setExpandedJam] = useState<string | null>(null)
+  const [expandedKunci, setExpandedKunci] = useState<string | null>(null)
 
   useEffect(() => {
     async function init() {
@@ -58,8 +60,8 @@ function LaporanOperatorContent() {
       
       const operatorId = profile.role !== 'superadmin' ? (profile.operator_id || profile.id) : null
 
-      let queryTemplate = supabase.from('template_jadwal').select('jam_berangkat, hari_operasi').eq('rute_asal', profile.lokasi)
-      let queryJadwal = supabase.from('jadwal').select('id, jam_berangkat, kapal_id').eq('tanggal', tanggal).eq('rute_asal', profile.lokasi)
+      let queryTemplate = supabase.from('template_jadwal').select('jam_berangkat, hari_operasi, kapal_id, rute_asal, rute_tujuan').eq('rute_asal', profile.lokasi)
+      let queryJadwal = supabase.from('jadwal').select('id, jam_berangkat, kapal_id, rute_asal, rute_tujuan').eq('tanggal', tanggal).eq('rute_asal', profile.lokasi)
 
       if (operatorId) {
         queryTemplate = queryTemplate.eq('operator_id', operatorId)
@@ -69,7 +71,10 @@ function LaporanOperatorContent() {
       const { data: templateData } = await queryTemplate
       const { data: jadwalData } = await queryJadwal
       
-      const kapalIdsFromJadwal = [...new Set(jadwalData?.map((j: any) => j.kapal_id).filter(Boolean) || [])]
+      const kapalIdsFromJadwal = [...new Set([
+        ...(jadwalData?.map((j: any) => j.kapal_id).filter(Boolean) || []),
+        ...(templateData?.map((t: any) => t.kapal_id).filter(Boolean) || [])
+      ])]
       
       let kapalMap = new Map()
       if (kapalIdsFromJadwal.length > 0) {
@@ -105,33 +110,41 @@ function LaporanOperatorContent() {
         return item.jadwal.rute_asal === profile.lokasi;
       })
 
-      const jamSet = new Set<string>()
-      if (templateData) templateData.forEach((t: any) => {
-        // Template yang tidak beroperasi pada hari itu jangan dibuatkan baris kosong.
-        if (!beroperasiPada(tanggal, t.hari_operasi)) return
-        jamSet.add(t.jam_berangkat.substring(0, 5))
-      })
-      
-      const groupedByJam: { [key: string]: LaporanPerJam } = {}
-      
-      jamSet.forEach(jam => {
-        const jadwalCocok = jadwalData?.find((j: any) => j.jam_berangkat.substring(0, 5) === jam)
-        const dataKapal = jadwalCocok ? kapalMap.get(jadwalCocok.kapal_id) : null
-        
-        groupedByJam[jam] = { 
-          jam, total_terjual: 0, total_pendapatan: 0, rincian: [], 
-          nama_kapal: dataKapal?.nama || '-', 
+      // KUNCI BARIS = jam + kapal + rute. Dulu baris dikelompokkan menurut JAM
+      // saja, jadi dua kapal / rute berbeda di jam yang sama tergabung jadi satu
+      // baris (manifest & rekap salah).
+      const kunciBaris = (j: any) =>
+        `${String(j?.jam_berangkat || '').substring(0, 5)}|${j?.kapal_id || '-'}|${j?.rute_asal || '-'}|${j?.rute_tujuan || '-'}`
+
+      const barisKosong = (j: any): LaporanPerJam => {
+        const dataKapal: any = kapalMap.get(j?.kapal_id)
+        return {
+          kunci: kunciBaris(j),
+          jam: String(j?.jam_berangkat || '').substring(0, 5),
+          rute: `${j?.rute_asal || '-'} - ${j?.rute_tujuan || '-'}`,
+          total_terjual: 0, total_pendapatan: 0, rincian: [],
+          nama_kapal: dataKapal?.nama || '-',
           nama_kapten: dataKapal?.nama_kapten || '-',
           status_jadwal: 'open',
           hitung: kosongPenumpang()
         }
+      }
+
+      const groupedByJam: { [key: string]: LaporanPerJam } = {}
+
+      // Template = daftar jadwal yang seharusnya berangkat hari itu.
+      if (templateData) templateData.forEach((t: any) => {
+        // Template yang tidak beroperasi pada hari itu jangan dibuatkan baris kosong.
+        if (!beroperasiPada(tanggal, t.hari_operasi)) return
+        const kunci = kunciBaris(t)
+        if (!groupedByJam[kunci]) groupedByJam[kunci] = barisKosong(t)
       })
 
       filtered.forEach((item: any) => {
-        const jam = item.jadwal.jam_berangkat.substring(0, 5)
-        if (!groupedByJam[jam]) groupedByJam[jam] = { jam, total_terjual: 0, total_pendapatan: 0, rincian: [], nama_kapal: '-', nama_kapten: '-', status_jadwal: 'open', hitung: kosongPenumpang() }
+        const kunci = kunciBaris(item.jadwal)
+        if (!groupedByJam[kunci]) groupedByJam[kunci] = barisKosong(item.jadwal)
 
-        const group = groupedByJam[jam]
+        const group = groupedByJam[kunci]
         // Komposisi penumpang dihitung dari SEMUA baris (bayi ikut), baru
         // setelah itu bayi dilewati untuk tiket terjual & pendapatan.
         tambahBaris(group.hitung, item)
@@ -145,7 +158,9 @@ function LaporanOperatorContent() {
           id: item.id, nama: item.nama_penumpang, kursi: item.kursi?.nomor_kursi || '-', kanal: item.kanal || 'loket', kode_tiket: item.kode_tiket, harga: item.jadwal.harga || 0, status_boarding: item.status_boarding || 'belum', waktu_boarding: item.waktu_boarding || null, nama_kapal: group.nama_kapal, nama_kapten: group.nama_kapten, rute: `${item.jadwal.rute_asal} - ${item.jadwal.rute_tujuan}`
         })
       })
-      setLaporan(Object.values(groupedByJam).sort((a, b) => a.jam.localeCompare(b.jam)))
+      setLaporan(Object.values(groupedByJam).sort((a, b) =>
+        a.jam.localeCompare(b.jam) || a.nama_kapal.localeCompare(b.nama_kapal) || a.rute.localeCompare(b.rute)
+      ))
     }
     fetchLaporan()
   }, [profile, tanggal])
@@ -175,7 +190,7 @@ function LaporanOperatorContent() {
   const laporanBelumClosed = laporan.filter(l => tanggal === hariIniStr && l.jam >= jamSekarang && ((parseInt(l.jam.split(':')[0])*60 + parseInt(l.jam.split(':')[1])) - (parseInt(jamSekarang.split(':')[0])*60 + parseInt(jamSekarang.split(':')[1]))) <= 60)
   const laporanSudahClosed = laporan.filter(l => tanggal !== hariIniStr || l.jam < jamSekarang)
   
-  const rincianAktif = expandedJam ? laporanSudahClosed.find(l => l.jam === expandedJam) : null
+  const rincianAktif = expandedKunci ? laporanSudahClosed.find(l => l.kunci === expandedKunci) : null
 
   const potongKode = (kode: string) => kode.length > 6 ? `...${kode.slice(-6)}` : kode
 
@@ -231,9 +246,9 @@ function LaporanOperatorContent() {
             ) : (
               <div className="space-y-4">
                 {laporanBelumClosed.map((l) => (
-                  <div key={l.jam} className="bg-white rounded shadow border border-gray-200 overflow-hidden">
+                  <div key={l.kunci} className="bg-white rounded shadow border border-gray-200 overflow-hidden">
                     <div className="bg-blue-50 px-4 py-3 border-b flex justify-between items-center">
-                      <span className="font-bold text-gray-900">🕒 Jadwal Jam {l.jam}</span>
+                      <span className="font-bold text-gray-900">🕒 Jadwal Jam {l.jam} &middot; {l.nama_kapal}</span>
                       <span className="text-sm font-bold text-blue-600">{l.total_terjual} Penumpang</span>
                     </div>
                     <div className="p-2">
@@ -256,12 +271,12 @@ function LaporanOperatorContent() {
             ) : (
               <div className="space-y-2">
                 {laporanSudahClosed.map((l) => (
-                  <div key={l.jam} className="bg-white rounded shadow border border-gray-200 overflow-hidden">
-                    <button onClick={() => setExpandedJam(expandedJam === l.jam ? null : l.jam)} className="w-full px-4 py-3 flex justify-between items-center hover:bg-gray-50 transition">
-                      <span className="font-bold text-gray-900">📋 Manifest Jam {l.jam}</span>
+                  <div key={l.kunci} className="bg-white rounded shadow border border-gray-200 overflow-hidden">
+                    <button onClick={() => setExpandedKunci(expandedKunci === l.kunci ? null : l.kunci)} className="w-full px-4 py-3 flex justify-between items-center hover:bg-gray-50 transition">
+                      <span className="font-bold text-gray-900">📋 Manifest Jam {l.jam} &middot; {l.nama_kapal}</span>
                       <div className="flex items-center gap-4">
                         <span className="text-sm font-bold text-blue-600">{l.total_terjual} Penumpang</span>
-                        <span className="text-blue-600">{expandedJam === l.jam ? '▲' : '▼'}</span>
+                        <span className="text-blue-600">{expandedKunci === l.kunci ? '▲' : '▼'}</span>
                       </div>
                     </button>
                   </div>
@@ -270,14 +285,14 @@ function LaporanOperatorContent() {
             )}
           </div>
 
-          {expandedJam && rincianAktif && (
+          {expandedKunci && rincianAktif && (
             <div className="mt-8">
               <div className="bg-white rounded shadow border-2 border-blue-400 overflow-hidden">
                 <div className="bg-blue-600 text-white p-4 flex justify-between items-center">
-                  <h3 className="font-bold text-lg">Rincian Manifest Jam {expandedJam}</h3>
+                  <h3 className="font-bold text-lg">Rincian Manifest Jam {rincianAktif.jam} &middot; {rincianAktif.nama_kapal}</h3>
                   <div className="flex gap-2">
                     <button onClick={handlePrint} className="bg-green-600 text-white px-3 py-1 rounded text-sm font-bold hover:bg-green-700">📋 Cetak Manifest</button>
-                    <button onClick={() => setExpandedJam(null)} className="bg-red-600 text-white px-3 py-1 rounded text-sm font-bold hover:bg-red-700">Tutup</button>
+                    <button onClick={() => setExpandedKunci(null)} className="bg-red-600 text-white px-3 py-1 rounded text-sm font-bold hover:bg-red-700">Tutup</button>
                   </div>
                 </div>
                 
@@ -334,7 +349,7 @@ function LaporanOperatorContent() {
               .print-container { display: block !important; }
             }
           `}</style>
-          <h1 className="text-xl font-bold text-center mb-6">LAPORAN MANIFEST PENUMPANG JAM {rincianAktif.jam}</h1>
+          <h1 className="text-xl font-bold text-center mb-6">LAPORAN MANIFEST PENUMPANG JAM {rincianAktif.jam} - {rincianAktif.nama_kapal}</h1>
           
           <div className="mb-4 text-sm grid grid-cols-[200px_10px_1fr] gap-y-1">
             <span>Tanggal</span><span>:</span><span>{tanggal}</span>

@@ -34,8 +34,11 @@ type LaporanDetail = {
 }
 
 type LaporanJam = {
+  /** Kunci baris: jam|kapal_id|rute_asal|rute_tujuan (satu baris = satu kapal+rute). */
+  kunci: string
   jam: string
   nama_kapal: string
+  rute: string
   /** Dewasa + anak + bayi (total penumpang pada jam ini). */
   total_penumpang: number
   total_dewasa: number
@@ -61,7 +64,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
   const [tanggal, setTanggal] = useState('')
   
   const [laporan, setLaporan] = useState<LaporanJam[]>([])
-  const [jamTerpilih, setJamTerpilih] = useState<string | null>(null)
+  const [kunciTerpilih, setKunciTerpilih] = useState<string | null>(null)
   const [printMode, setPrintMode] = useState<'rekap' | 'rincian'>('rekap')
 
   useEffect(() => {
@@ -163,6 +166,9 @@ export default function LaporanPenjualanKeberangkatanPage() {
     filteredData.forEach((item: any) => {
       const jamKapal = item.jadwal?.jam_berangkat
       const jamStr = jamKapal ? jamKapal.slice(0, 5) : '00:00'
+      // KUNCI BARIS = jam + kapal + rute. Dulu hanya jam, sehingga dua kapal /
+      // rute berbeda di jam yang sama tergabung jadi satu baris.
+      const kunci = `${jamStr}|${item.jadwal?.kapal_id || '-'}|${item.jadwal?.rute_asal || '-'}|${item.jadwal?.rute_tujuan || '-'}`
       
       const hargaAsli = item.jadwal?.harga || 0
       const harga = item.is_balita ? 0 : hargaAsli
@@ -175,10 +181,12 @@ export default function LaporanPenjualanKeberangkatanPage() {
         metode = item.pembayaran.metode
       }
 
-      if (!grouped[jamStr]) {
-        grouped[jamStr] = {
+      if (!grouped[kunci]) {
+        grouped[kunci] = {
+          kunci,
           jam: jamStr,
           nama_kapal: namaKapalMap.get(String(item.jadwal?.kapal_id || '')) || '-',
+          rute: `${item.jadwal?.rute_asal || '-'} - ${item.jadwal?.rute_tujuan || '-'}`,
           total_penumpang: 0,
           total_dewasa: 0,
           total_dewasa_l: 0,
@@ -196,7 +204,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
         }
       }
 
-      const group = grouped[jamStr]
+      const group = grouped[kunci]
       const jenisKelamin = String(item.jenis_kelamin || '').trim().toUpperCase()
       if (!group.nama_kapal || group.nama_kapal === '-') {
         const namaKapal = namaKapalMap.get(String(item.jadwal?.kapal_id || ''))
@@ -236,21 +244,21 @@ export default function LaporanPenjualanKeberangkatanPage() {
             harga: hargaAsli,
           }
         )
-        grouped[jamStr].total_fee_agen += biaya.feeAgen
-        grouped[jamStr].total_fee_platform += biaya.feePlatform
-        grouped[jamStr].total_fee_online += biaya.feeOnline
-        grouped[jamStr].total_net += biaya.net
+        grouped[kunci].total_fee_agen += biaya.feeAgen
+        grouped[kunci].total_fee_platform += biaya.feePlatform
+        grouped[kunci].total_fee_online += biaya.feeOnline
+        grouped[kunci].total_net += biaya.net
       }
       
-      grouped[jamStr].total_pendapatan += harga
+      grouped[kunci].total_pendapatan += harga
       
       if (metode === 'cash' || metode === 'cash_loket') {
-        grouped[jamStr].total_cash += harga
+        grouped[kunci].total_cash += harga
       } else {
-        grouped[jamStr].total_qris += harga
+        grouped[kunci].total_qris += harga
       }
 
-      grouped[jamStr].detail.push({
+      grouped[kunci].detail.push({
         id: item.id,
         nama_penumpang: item.nama_penumpang,
         kursi,
@@ -263,7 +271,9 @@ export default function LaporanPenjualanKeberangkatanPage() {
       })
     })
 
-    const sorted = Object.values(grouped).sort((a, b) => a.jam.localeCompare(b.jam))
+    const sorted = Object.values(grouped).sort((a, b) =>
+      a.jam.localeCompare(b.jam) || a.nama_kapal.localeCompare(b.nama_kapal) || a.rute.localeCompare(b.rute)
+    )
     setLaporan(sorted)
     setLoading(false)
   }
@@ -296,7 +306,9 @@ export default function LaporanPenjualanKeberangkatanPage() {
     { penumpang: 0, dewasa: 0, dewasaL: 0, dewasaP: 0, anak: 0, balita: 0, cash: 0, qris: 0, pendapatan: 0, agen: 0, platform: 0, online: 0, net: 0 }
   )
 
-  const dataTerpilih = laporan.find((l) => l.jam === jamTerpilih)
+  const dataTerpilih = laporan.find((l) => l.kunci === kunciTerpilih)
+  const jamTerpilih = dataTerpilih?.jam || ''
+  const kapalTerpilih = dataTerpilih?.nama_kapal || '-'
 
   // Enam kolom komposisi penumpang (format terbaru pemilik, 7 Des 2026):
   // DEWASA L/P/T lalu ANAK > 3Th / < 3Th / T.
@@ -381,7 +393,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
               value={tanggal}
               onChange={(e) => {
                 setTanggal(e.target.value)
-                setJamTerpilih(null)
+                setKunciTerpilih(null)
               }}
               className="w-full border border-gray-300 rounded-md px-2 py-1.5 md:py-2 text-xs md:text-sm text-gray-900 focus:ring-blue-500 focus:border-blue-500"
             />
@@ -393,7 +405,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
       <div className="flex-1 overflow-y-auto w-full p-3 md:p-6 print-hidden">
         <div className="max-w-md md:max-w-5xl mx-auto">
           
-          {!jamTerpilih && (
+          {!kunciTerpilih && (
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden flex flex-col h-full">
               {loading ? (
                 <div className="flex justify-center py-4"><SpinWarna ukuran={28} teks="Memuat data..." /></div>
@@ -439,7 +451,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
                       </thead>
                       <tbody>
                         {laporan.map((l, idx) => (
-                          <tr key={l.jam} className="border-b last:border-0 hover:bg-gray-50 text-center">
+                          <tr key={l.kunci} className="border-b last:border-0 hover:bg-gray-50 text-center">
                             <td className="px-1 py-1 md:px-4 md:py-2 text-gray-900 border border-gray-300">{idx + 1}</td>
                             <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 border border-gray-300 text-left leading-tight whitespace-nowrap">
                               <div>{l.jam}</div>
@@ -463,7 +475,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
                               </>
                             )}
                             <td className="px-1 py-1 md:px-4 md:py-2 text-center border border-gray-300">
-                              <button onClick={() => setJamTerpilih(l.jam)} className="bg-green-100 text-green-800 px-1.5 py-0.5 md:px-3 md:py-1 rounded text-[8px] md:text-xs font-bold hover:bg-green-200">Rinci</button>
+                              <button onClick={() => setKunciTerpilih(l.jam)} className="bg-green-100 text-green-800 px-1.5 py-0.5 md:px-3 md:py-1 rounded text-[8px] md:text-xs font-bold hover:bg-green-200">Rinci</button>
                             </td>
                           </tr>
                         ))}
@@ -499,11 +511,11 @@ export default function LaporanPenjualanKeberangkatanPage() {
             </div>
           )}
 
-          {jamTerpilih && dataTerpilih && (
+          {kunciTerpilih && dataTerpilih && (
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
               <div className="bg-blue-600 px-3 py-2 md:px-4 md:py-3 flex justify-between items-center flex-wrap gap-2">
                 <div>
-                  <h2 className="text-white font-bold text-[10px] md:text-base">Rincian Jam {jamTerpilih}</h2>
+                  <h2 className="text-white font-bold text-[10px] md:text-base">Rincian Jam {jamTerpilih} &middot; {kapalTerpilih}</h2>
                   {/* Dua baris: TOTAL PENUMPANG berlabel titik dua, rincian
                       L/P/balita sejajar di bawah angkanya. */}
                   <div className="text-[10px] md:text-xs text-blue-100 font-medium mt-0.5 grid grid-cols-[115px_8px_1fr] gap-x-1 gap-y-0.5">
@@ -520,11 +532,11 @@ export default function LaporanPenjualanKeberangkatanPage() {
                     </span>
                   </div>
                 </div>
-                <span className="text-white font-medium text-[9px] md:text-sm">{teksRute}</span>
+                <span className="text-white font-medium text-[9px] md:text-sm">{dataTerpilih.rute}</span>
                 <div className="flex items-center gap-1 md:gap-2 flex-shrink-0">
                   <span className="text-[9px] md:text-[11px] text-blue-100">Semua angka dalam Rp (Rupiah)</span>
                   <button onClick={() => handlePrint('rincian')} className="bg-white text-blue-700 px-2 py-0.5 md:px-4 md:py-1.5 rounded text-[9px] md:text-sm font-bold">🖨️ Cetak</button>
-                  <button onClick={() => setJamTerpilih(null)} className="bg-blue-700 text-white px-2 py-0.5 md:px-4 md:py-1.5 rounded text-[9px] md:text-sm font-bold">&larr; Kembali</button>
+                  <button onClick={() => setKunciTerpilih(null)} className="bg-blue-700 text-white px-2 py-0.5 md:px-4 md:py-1.5 rounded text-[9px] md:text-sm font-bold">&larr; Kembali</button>
                 </div>
               </div>
               <div className="overflow-x-auto">
@@ -633,7 +645,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
           </thead>
           <tbody>
             {laporan.map((l, idx) => (
-              <tr key={l.jam} className="text-center text-gray-900">
+              <tr key={l.kunci} className="text-center text-gray-900">
                 <td className="border border-gray-400 px-1 py-1">{idx + 1}</td>
                 <td className="border border-gray-400 px-1 py-1 font-bold whitespace-nowrap">{l.jam}</td>
                 <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{l.nama_kapal}</td>
@@ -708,7 +720,12 @@ export default function LaporanPenjualanKeberangkatanPage() {
                 <tr>
                   <td className="align-top whitespace-nowrap pr-4">Rute</td>
                   <td className="align-top pr-2">:</td>
-                  <td className="align-top whitespace-nowrap">{teksRute}</td>
+                  <td className="align-top whitespace-nowrap">{dataTerpilih.rute}</td>
+                </tr>
+                <tr>
+                  <td className="align-top whitespace-nowrap pr-4">Kapal</td>
+                  <td className="align-top pr-2">:</td>
+                  <td className="align-top whitespace-nowrap font-bold">{kapalTerpilih}</td>
                 </tr>
                 <tr>
                   <td className="align-top whitespace-nowrap pr-4">Jam</td>

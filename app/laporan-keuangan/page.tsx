@@ -28,7 +28,7 @@ function LaporanKeuanganContent() {
     return new Date(today.getTime() - offset).toISOString().split('T')[0]
   })
 
-  const [expandedJam, setExpandedJam] = useState<string | null>(null)
+  const [expandedKunci, setExpandedKunci] = useState<string | null>(null)
 
   useEffect(() => {
     async function init() {
@@ -60,7 +60,7 @@ function LaporanKeuanganContent() {
 
       const kolomDasar = `
           id, nama_penumpang, kode_tiket, kanal, status_boarding, is_balita, is_anak, jenis_kelamin, petugas_jual,
-          jadwal:jadwal_id (rute_asal, rute_tujuan, jam_berangkat, harga, tanggal, status_jadwal, operator_id, kapal:kapal_id(nama)),
+          jadwal:jadwal_id (rute_asal, rute_tujuan, jam_berangkat, harga, tanggal, status_jadwal, operator_id, kapal_id, kapal:kapal_id(nama)),
           kursi:kursi_id (nomor_kursi)
         `
 
@@ -185,8 +185,12 @@ function LaporanKeuanganContent() {
     if (item.is_balita) return
 
     const jam = item.jadwal.jam_berangkat.substring(0, 5)
-    if (!grouped[jam]) {
-      grouped[jam] = {
+    // KUNCI BARIS = jam + kapal + rute. Dulu hanya jam, sehingga dua kapal /
+    // rute berbeda di jam yang sama tergabung jadi satu baris.
+    const kunci = `${jam}|${item.jadwal.kapal_id || '-'}|${item.jadwal.rute_asal || '-'}|${item.jadwal.rute_tujuan || '-'}`
+    if (!grouped[kunci]) {
+      grouped[kunci] = {
+        kunci,
         jam,
         nama_kapal: item.jadwal.kapal?.nama || '-',
         rute: `${item.jadwal.rute_asal} - ${item.jadwal.rute_tujuan}`,
@@ -202,16 +206,19 @@ function LaporanKeuanganContent() {
     }
     const harga = item.jadwal.harga || 0
     const biaya = item._biaya || { feeAgen: 0, feePlatform: 0, feeOnline: 0, net: harga }
-    grouped[jam].total_penumpang += 1
-    grouped[jam].total_pendapatan += harga
-    grouped[jam].total_fee_agen += biaya.feeAgen
-    grouped[jam].total_fee_platform += biaya.feePlatform
-    grouped[jam].total_fee_online += biaya.feeOnline
-    grouped[jam].total_net += biaya.net
-    grouped[jam].rincian.push(item)
+    grouped[kunci].total_penumpang += 1
+    grouped[kunci].total_pendapatan += harga
+    grouped[kunci].total_fee_agen += biaya.feeAgen
+    grouped[kunci].total_fee_platform += biaya.feePlatform
+    grouped[kunci].total_fee_online += biaya.feeOnline
+    grouped[kunci].total_net += biaya.net
+    grouped[kunci].rincian.push(item)
   })
 
-  const tableData = Object.values(grouped).sort((a: any, b: any) => a.jam.localeCompare(b.jam))
+  const tableData = Object.values(grouped).sort((a: any, b: any) =>
+    a.jam.localeCompare(b.jam) || a.nama_kapal.localeCompare(b.nama_kapal) || a.rute.localeCompare(b.rute)
+  )
+  const rincianAktif = expandedKunci ? tableData.find((r: any) => r.kunci === expandedKunci) : null
 
   // Komposisi penumpang (DEWASA L/P, ANAK, BAYI) untuk tanggal + filter aktif.
   const hitungTotal = hitungPenumpang(
@@ -341,12 +348,13 @@ function LaporanKeuanganContent() {
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Kursi</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Kanal</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Jam</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Kapal</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {boardingData.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-6 text-center text-sm text-gray-500">Belum ada penumpang yang boarding.</td>
+                    <td colSpan={6} className="px-4 py-6 text-center text-sm text-gray-500">Belum ada penumpang yang boarding.</td>
                   </tr>
                 ) : (
                   boardingData.map((p: any, idx: number) => (
@@ -360,6 +368,7 @@ function LaporanKeuanganContent() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-700">{p.jadwal.jam_berangkat.substring(0,5)}</td>
+                      <td className="px-4 py-3 text-sm text-gray-700">{p.jadwal.kapal?.nama || '-'}</td>
                     </tr>
                   ))
                 )}
@@ -399,7 +408,7 @@ function LaporanKeuanganContent() {
                   </tr>
                 ) : (
                   tableData.map((row: any) => (
-                    <tr key={row.jam} className="hover:bg-gray-50">
+                    <tr key={row.kunci} className="hover:bg-gray-50">
                       <td className="px-4 py-3 text-sm font-bold text-gray-900">{row.jam}</td>
                       <td className="px-4 py-3 text-sm font-medium text-gray-900">{row.nama_kapal}</td>
                       <td className="px-4 py-3 text-sm text-gray-600">{row.rute}</td>
@@ -409,8 +418,8 @@ function LaporanKeuanganContent() {
                       <td className="px-4 py-3 text-sm text-gray-700 text-right">{formatAngka(row.total_fee_platform)}</td>
                       <td className="px-4 py-3 text-sm font-bold text-green-700 text-right">{formatAngka(row.total_net)}</td>
                       <td className="px-4 py-3 text-center print-hidden">
-                        <button onClick={() => setExpandedJam(expandedJam === row.jam ? null : row.jam)} className="text-blue-600 text-sm font-medium hover:underline">
-                          {expandedJam === row.jam ? 'Tutup' : 'Rincian'}
+                        <button onClick={() => setExpandedKunci(expandedKunci === row.kunci ? null : row.kunci)} className="text-blue-600 text-sm font-medium hover:underline">
+                          {expandedKunci === row.kunci ? 'Tutup' : 'Rincian'}
                         </button>
                       </td>
                     </tr>
@@ -440,11 +449,11 @@ function LaporanKeuanganContent() {
           </div>
         </div>
 
-        {expandedJam && (
+        {expandedKunci && rincianAktif && (
           <div className="mt-6 bg-white rounded shadow border-2 border-blue-400 overflow-hidden">
             <div className="bg-blue-600 text-white px-4 py-3 flex justify-between items-center">
-              <h3 className="font-bold">Rincian Jam {expandedJam}</h3>
-              <button onClick={() => setExpandedJam(null)} className="text-sm bg-white text-blue-700 px-3 py-1 rounded hover:bg-gray-100 font-medium print-hidden">Tutup</button>
+              <h3 className="font-bold">Rincian Jam {rincianAktif.jam} &middot; {rincianAktif.nama_kapal} &middot; {rincianAktif.rute}</h3>
+              <button onClick={() => setExpandedKunci(null)} className="text-sm bg-white text-blue-700 px-3 py-1 rounded hover:bg-gray-100 font-medium print-hidden">Tutup</button>
             </div>
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200 tabel-cetak">
@@ -458,7 +467,7 @@ function LaporanKeuanganContent() {
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {tableData.find((r: any) => r.jam === expandedJam)?.rincian.map((p: any, idx: number) => (
+                  {rincianAktif.rincian.map((p: any, idx: number) => (
                     <tr key={p.id} className="hover:bg-gray-50">
                       <td className="px-4 py-3 text-sm text-gray-500">{idx + 1}</td>
                       <td className="px-4 py-3 text-sm font-bold text-gray-900">{p.nama_penumpang}</td>

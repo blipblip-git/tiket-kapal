@@ -24,7 +24,10 @@ type LaporanHarian = {
 }
 
 type RincianPerJam = {
+  /** Kunci baris: jam|kapal_id|rute_asal|rute_tujuan (satu baris = satu kapal+rute). */
+  kunci: string
   jam: string
+  nama_kapal: string
   rute: string
   total_tiket: number
   fee_per_tiket: number
@@ -219,14 +222,14 @@ function RekapBagiHasilKapalContent() {
 
     const { data: templateData } = await supabase
       .from('template_jadwal')
-      .select('jam_berangkat, rute_asal, rute_tujuan')
+      .select('jam_berangkat, rute_asal, rute_tujuan, kapal_id')
       .eq('aktif', true)
       .eq('operator_id', operatorId) // KUNCI MULTI-TENANT
 
     const kolomPesanan = [
       'id, is_balita, kanal',
       pakaiSnapshot ? 'fee_platform' : '',
-      'jadwal:jadwal_id(jam_berangkat, tanggal, rute_asal, rute_tujuan)'
+      'jadwal:jadwal_id(jam_berangkat, tanggal, rute_asal, rute_tujuan, kapal_id)'
     ]
       .filter(Boolean)
       .join(', ')
@@ -241,16 +244,28 @@ function RekapBagiHasilKapalContent() {
         .range(dari, sampai)
     )
 
+    // Nama kapal untuk label baris (template + jadwal yang ada pesanan).
+    const kapalIds = Array.from(new Set<string>([
+      ...((templateData || []) as any[]).map((t) => String(t.kapal_id || '')),
+      ...((pesananData || []) as any[]).map((p) => String(p.jadwal?.kapal_id || '')),
+    ].filter(Boolean)))
+    const petaKapal = new Map<string, string>()
+    if (kapalIds.length > 0) {
+      const { data: kapalData } = await supabase.from('kapal').select('id, nama').in('id', kapalIds)
+      ;(kapalData || []).forEach((k: any) => petaKapal.set(String(k.id), k.nama))
+    }
+
     const grouped: { [key: string]: RincianPerJam } = {}
 
     if (templateData) {
       templateData.forEach((t: any) => {
         const jam = t.jam_berangkat.substring(0, 5)
         const rute = `${t.rute_asal} - ${t.rute_tujuan}`
-        const key = `${jam}|${rute}`
-        
-        if (!grouped[key]) {
-          grouped[key] = { jam, rute, total_tiket: 0, fee_per_tiket: 0, total_fee: 0 }
+        const kunci = `${jam}|${t.kapal_id || '-'}|${t.rute_asal || '-'}|${t.rute_tujuan || '-'}`
+        const nama_kapal = petaKapal.get(String(t.kapal_id || '')) || '-'
+
+        if (!grouped[kunci]) {
+          grouped[kunci] = { kunci, jam, nama_kapal, rute, total_tiket: 0, fee_per_tiket: 0, total_fee: 0 }
         }
       })
     }
@@ -259,17 +274,20 @@ function RekapBagiHasilKapalContent() {
       pesananData.forEach((p: any) => {
         if (!p.jadwal || p.jadwal.tanggal !== tanggal) return
         if (p.is_balita) return // Balita gratis, tidak kena fee
-        
+
         const jam = p.jadwal.jam_berangkat.substring(0, 5)
         const rute = `${p.jadwal.rute_asal} - ${p.jadwal.rute_tujuan}`
-        const key = `${jam}|${rute}`
+        // KUNCI BARIS = jam + kapal + rute. Dulu hanya jam+rute, sehingga dua
+        // kapal berbeda di rute & jam yang sama tergabung jadi satu baris.
+        const kunci = `${jam}|${p.jadwal.kapal_id || '-'}|${p.jadwal.rute_asal || '-'}|${p.jadwal.rute_tujuan || '-'}`
+        const nama_kapal = petaKapal.get(String(p.jadwal.kapal_id || '')) || '-'
 
-        if (!grouped[key]) {
-          grouped[key] = { jam, rute, total_tiket: 0, fee_per_tiket: 0, total_fee: 0 }
+        if (!grouped[kunci]) {
+          grouped[kunci] = { kunci, jam, nama_kapal, rute, total_tiket: 0, fee_per_tiket: 0, total_fee: 0 }
         }
-        
-        grouped[key].total_tiket += 1
-        grouped[key].total_fee += feePlatformBaris(p, tarif)
+
+        grouped[kunci].total_tiket += 1
+        grouped[kunci].total_fee += feePlatformBaris(p, tarif)
       })
     }
 
@@ -278,11 +296,10 @@ function RekapBagiHasilKapalContent() {
         ...b,
         fee_per_tiket: b.total_tiket > 0 ? Math.round(b.total_fee / b.total_tiket) : 0
       }))
-      .sort((a, b) => {
-        if (a.jam !== b.jam) return a.jam.localeCompare(b.jam)
-        return a.rute.localeCompare(b.rute)
-      })
-    
+      .sort((a, b) =>
+        a.jam.localeCompare(b.jam) || a.nama_kapal.localeCompare(b.nama_kapal) || a.rute.localeCompare(b.rute)
+      )
+
     setRincianAktif(rincianArray)
   }
 
@@ -476,6 +493,7 @@ function RekapBagiHasilKapalContent() {
               <thead>
                 <tr className="bg-gray-100 text-gray-900">
                   <th className="border border-gray-400 px-3 py-2 font-bold text-center w-16">JAM</th>
+                  <th className="border border-gray-400 px-3 py-2 font-bold text-center">KAPAL</th>
                   <th className="border border-gray-400 px-3 py-2 font-bold text-center">RUTE</th>
                   <th className="border border-gray-400 px-3 py-2 font-bold text-center">TIKET</th>
                   <th className="border border-gray-400 px-3 py-2 font-bold text-center">FEE</th>
@@ -484,8 +502,9 @@ function RekapBagiHasilKapalContent() {
               </thead>
               <tbody>
                 {rincianAktif.map((l) => (
-                  <tr key={`${l.jam}-${l.rute}`} className="text-gray-800">
+                  <tr key={l.kunci} className="text-gray-800">
                     <td className="border border-gray-400 px-3 py-2 text-center">{l.jam}</td>
+                    <td className="border border-gray-400 px-3 py-2 text-center">{l.nama_kapal}</td>
                     <td className="border border-gray-400 px-3 py-2 text-center">{l.rute}</td>
                     <td className="border border-gray-400 px-3 py-2 text-center">{l.total_tiket}</td>
                     <td className="border border-gray-400 px-3 py-2 text-right">{formatAngka(l.fee_per_tiket)}</td>
@@ -493,7 +512,7 @@ function RekapBagiHasilKapalContent() {
                   </tr>
                 ))}
                 <tr className="font-bold bg-gray-200 text-gray-900">
-                  <td colSpan={2} className="border border-gray-400 px-3 py-2 text-center">TOTAL HARI INI</td>
+                  <td colSpan={3} className="border border-gray-400 px-3 py-2 text-center">TOTAL HARI INI</td>
                   <td className="border border-gray-400 px-3 py-2 text-center">{totalTiketJam}</td>
                   <td className="border border-gray-400 px-3 py-2 text-center"></td>
                   <td className="border border-gray-400 px-3 py-2 text-right">{formatAngka(totalFeeJam)}</td>
