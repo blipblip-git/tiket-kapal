@@ -15,10 +15,12 @@ const LEBAR_BARIS_MAKS = LEBAR_BARIS_THERMAL - 1
 
 /**
  * Lebar gambar QR (px = dot printer, 1 dot = 0,125 mm).
- * 200 px (± 25 mm) = ukuran yang dipakai lagi sejak 24 Des 2026 (115 px
- * terlalu kecil, 250 px bikin tiket kepanjangan).
+ * 150 px (± 18,8 mm) = ukuran yang dipakai sejak 25 Des 2026 (permintaan
+ * pemilik: 200 px terlalu besar). Riwayat: 250 px bikin tiket kepanjangan,
+ * 115 px terlalu kecil. Hanya memengaruhi panjang tiket (± 6 mm lebih pendek
+ * dari 200 px); TIDAK memengaruhi jarak potong bawah (feed 0 + tanpa LF).
  */
-const QR_WIDTH_PX = 200
+const QR_WIDTH_PX = 150
 
 /**
  * Label baris rincian: nama kolom + titik dua sejajar di kolom ke-10, supaya
