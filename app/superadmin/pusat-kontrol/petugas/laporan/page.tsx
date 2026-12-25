@@ -7,7 +7,7 @@
 // Memakai <ManifestKeberangkatan /> — komponen yang sama dengan /syahbandar
 // dan /superadmin/pusat-kontrol/admin/manifest — supaya isi manifest petugas
 // TIDAK LAGI BERBEDA dari manifest Admin Utama & Syahbandar:
-//   No | Nama | L/P/B | No Tiket | No Telp + kepala manifest & rekap Dewasa/Balita.
+//   No | Nama | L/P/A/B | No Tiket | No Telp + kepala manifest & rekap Dewasa/Balita.
 
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'

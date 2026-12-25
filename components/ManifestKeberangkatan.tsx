@@ -9,7 +9,7 @@
 // (NO | NAMA / KURSI | SCAN) sehingga manifest yang dicetak petugas BERBEDA
 // dengan manifest Admin Utama dan Syahbandar untuk keberangkatan yang sama.
 // Sekarang semua memakai data + tata letak yang sama:
-//   No | Nama | L/P/B | No Tiket | No Telp
+//   No | Nama | L/P/A/B | No Tiket | No Telp
 // dengan kepala manifest (tanggal, operator, kapten, ABK, pelabuhan asal/tujuan,
 // kapal, nomor voy, rekap Dewasa/Balita), persis seperti /syahbandar dan
 // /superadmin/pusat-kontrol/admin/manifest.

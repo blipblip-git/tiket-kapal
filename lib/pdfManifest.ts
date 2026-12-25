@@ -3,7 +3,7 @@
 // "Approval Manifest". Isinya SAMA dengan cetakan layar
 // (components/ManifestPenumpang.tsx -> BlokCetakManifest):
 //   - judul + kepala manifest (2 kolom)
-//   - tabel NO | NAMA | L/P/B | NIK | NO TIKET | NO TELP | SCAN TIKET
+//   - tabel NO | NAMA | L/P/A/B | NIK | NO TIKET | NO TELP | SCAN TIKET
 //   - baris TOTAL PENUMPANG di halaman terakhir
 //   - blok tanda tangan TANPA garis (Dibuat di / Kapten Kapal /
 //     Diperiksa - Diketahui Oleh + gambar tanda tangan petugas)
@@ -67,8 +67,8 @@ function definisiKolom(denganNik: boolean): Kolom[] {
   if (denganNik) {
     return [
       { judul: 'NO', lebar: 9, jenis: 'no' },
-      { judul: 'NAMA', lebar: 44, jenis: 'nama' },
-      { judul: 'L/P/B', lebar: 10, jenis: 'jk' },
+      { judul: 'NAMA', lebar: 42, jenis: 'nama' },
+      { judul: 'L/P/A/B', lebar: 12, jenis: 'jk' },
       { judul: 'NIK', lebar: 26, jenis: 'nik' },
       { judul: 'NO TIKET', lebar: 46, jenis: 'tiket' },
       { judul: 'NO TELP', lebar: 25, jenis: 'telp' },
@@ -77,8 +77,8 @@ function definisiKolom(denganNik: boolean): Kolom[] {
   }
   return [
     { judul: 'NO', lebar: 9, jenis: 'no' },
-    { judul: 'NAMA', lebar: 55, jenis: 'nama' },
-    { judul: 'L/P/B', lebar: 13, jenis: 'jk' },
+    { judul: 'NAMA', lebar: 52, jenis: 'nama' },
+    { judul: 'L/P/A/B', lebar: 16, jenis: 'jk' },
     { judul: 'NO TIKET', lebar: 56, jenis: 'tiket' },
     { judul: 'NO TELP', lebar: 25, jenis: 'telp' },
     { judul: 'SCAN TIKET', lebar: 22, jenis: 'scan' },

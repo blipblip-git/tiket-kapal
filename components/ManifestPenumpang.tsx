@@ -9,7 +9,7 @@
 //     (lewat components/ManifestKeberangkatan.tsx)
 //
 // Format baru (permintaan Syahbandar + admin):
-//   No | Nama | L/P/B | No Tiket | No Telp | Scan Tiket
+//   No | Nama | L/P/A/B | No Tiket | No Telp | Scan Tiket
 // dengan kepala manifest: tanggal, pelabuhan asal/tujuan, kapal, nomor voy,
 // operator, kapten, ABK, dan rekap Dewasa/Balita.
 //
@@ -63,9 +63,14 @@ export type KepalaManifest = {
   daerah: string
 }
 
-/** L = laki-laki, P = perempuan, B = balita (sesuai kolom manifest). */
+/**
+ * Kode kolom manifest: L = laki-laki, P = perempuan, A = ANAK (> 3 th),
+ * B = bayi/balita. Anak dulu dicetak "-" (jenis kelaminnya sering tidak diisi)
+ * sehingga terlihat kosong; sekarang selalu "A" (permintaan pemilik, 25 Des 2026).
+ */
 export function labelKelamin(baris: BarisManifest): string {
   if (baris.is_balita) return 'B'
+  if (baris.is_anak) return 'A'
   const jk = String(baris.jenis_kelamin || '').toUpperCase()
   return jk === 'L' || jk === 'P' ? jk : '-'
 }
@@ -208,7 +213,7 @@ export function TabelManifestLayar({
           <tr>
             <th className="px-1 py-3 text-[10px] font-bold" style={{ width: '28px' }}>No</th>
             <th className="px-1 py-3 text-[10px] font-bold text-left">Nama</th>
-            <th className="px-1 py-3 text-[10px] font-bold" style={{ width: '34px' }}>L/P/B</th>
+            <th className="px-1 py-3 text-[10px] font-bold" style={{ width: '48px' }}>L/P/A/B</th>
             <th className="px-1 py-3 text-[10px] font-bold">NIK</th>
             <th className="px-1 py-3 text-[10px] font-bold">No Tiket</th>
             <th className="px-1 py-3 text-[10px] font-bold">No Telp</th>
@@ -345,7 +350,7 @@ export function BlokCetakManifest({
           <tr className="bg-gray-200 text-center text-gray-900">
             <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '40px' }}>NO</th>
             <th className="border border-gray-400 px-2 py-2 text-center">NAMA</th>
-            <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '50px' }}>L/P/B</th>
+            <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '62px' }}>L/P/A/B</th>
             {tampilkanNik && (
               <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '110px' }}>NIK</th>
             )}
