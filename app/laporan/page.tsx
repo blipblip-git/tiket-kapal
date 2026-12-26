@@ -806,10 +806,10 @@ function LaporanContent() {
   const kasTampil =
     (profile.role === 'admin_utama' || profile.role === 'superadmin') && !adalahKolektor(profile)
   // Identitas WAJIB memakai BASIS YANG SAMA di kiri & kanan: harga tiket
-  // (`nilaiTiket`). Kalau kiri memakai uang nyata (`totalDiterima` = harga +
-  // biaya layanan pembeli + kode unik tagihan online) sedangkan kanan memakai
-  // harga, hasilnya selalu "tidak balance" walau datanya benar.
-  //   nilai tiket − pendapatan diakui = carryOut + carryLampau − carryIn
+  // (`nilaiTiket`). Kas sendiri = harga tiket saja — biaya layanan (mark-up
+  // pembeli di kanal online, milik penjualan online/platform) TIDAK dihitung
+  // (permintaan pemilik, 26 Des 2026). Lihat juga lib/laporanKas.ts.
+  //   kas − pendapatan diakui = carryOut + carryLampau − carryIn
   // Kalau tidak sama → ada tiket berangkat tanggal ini yang dibayar SETELAH
   // tanggal ini, atau paid tanpa waktu_bayar/jadwal.
   const selisihKas = kas ? kas.nilaiTiket - totalPendapatanHarian : 0
@@ -817,10 +817,6 @@ function LaporanContent() {
     ? kas.carryOut.nilaiTiket + kas.carryLampau.nilaiTiket - kas.carryIn.nilaiTiket
     : 0
   const selisihCocok = kas ? Math.abs(selisihKas - selisihRumus) <= 1 : true
-  // Uang nyata (`total_bayar`) vs nilai tiket + biaya layanan: sisanya kode unik
-  // tagihan online atau tagihan grup/DP yang `total_bayar`-nya lebih kecil dari
-  // harga tiket. Ditampilkan supaya angka kartu bisa dijumlah sampai habis.
-  const penyesuaianKas = kas ? kas.totalDiterima - kas.nilaiTiket - kas.biayaLayanan : 0
 
   return (
     <div className={`h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white flex flex-col overflow-hidden print:h-auto print:overflow-visible ${bolehLihatFeePlatform ? '' : 'tanpa-fee-platform'}`}>
@@ -911,18 +907,6 @@ function LaporanContent() {
                 <p className="text-[10px] md:text-xs text-gray-600">
                   Dibayar tanggal ini &middot; {kas?.jumlahTiket ?? 0} tiket
                 </p>
-                {kas && (
-                  <p className="text-[10px] md:text-xs text-gray-600">
-                    Nilai tiket Rp {formatAngka(kas.nilaiTiket)} + biaya layanan Rp {formatAngka(kas.biayaLayanan)}
-                    {Math.abs(penyesuaianKas) > 0 && (
-                      <>
-                        {' '}{penyesuaianKas >= 0 ? '+' : '\u2212'} penyesuaian tagihan Rp{' '}
-                        {formatAngka(Math.abs(penyesuaianKas))}
-                      </>
-                    )}{' '}
-                    = Rp {formatAngka(kas.totalDiterima)}
-                  </p>
-                )}
               </div>
 
               <div className="rounded border border-amber-200 bg-amber-50 p-2 md:p-3">
@@ -943,7 +927,7 @@ function LaporanContent() {
             {/* Baris identitas WAJIB (docs/RENCANA-LAPORAN-KAS.md §3).
                 BASIS HARGA TIKET di kedua sisi (lihat komentar selisihKas). */}
             <p className="text-[10px] md:text-xs text-gray-700 mt-2 leading-snug">
-              Nilai tiket &minus; Pendapatan diakui = <strong>Rp {formatAngka(selisihKas)}</strong> = terjual untuk
+              Kas &minus; Pendapatan diakui = <strong>Rp {formatAngka(selisihKas)}</strong> = terjual untuk
               keberangkatan depan Rp {formatAngka(kas?.carryOut.nilaiTiket || 0)} + susulan keberangkatan
               yang sudah lewat Rp {formatAngka(kas?.carryLampau.nilaiTiket || 0)} &minus; berangkat tanggal
               ini yang dibayar sebelumnya Rp {formatAngka(kas?.carryIn.nilaiTiket || 0)}

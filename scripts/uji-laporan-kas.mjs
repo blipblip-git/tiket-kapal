@@ -16,8 +16,8 @@
  *
  * Rumus di bawah SENGAJA mengulang aturan lib/laporanKas.ts: kas = `waktu_bayar`
  * pada hari WITA (+08:00), nilai tiket = `jadwal.harga`, balita = 0,
- * total (uang nyata) = `total_bayar` bila > 0 kalau tidak `harga + biaya_layanan`
- * (tiket BALITA yang punya `total_bayar` ikut dihitung uangnya).
+ * total (kas) = HARGA TIKET (`jadwal.harga`); biaya layanan (`biaya_layanan`,
+ * mark-up pembeli di kanal online) milik penjualan online → tidak dihitung.
  * Kalau aturan itu berubah, ubah juga di sini — maksud skrip ini membandingkan
  * angka DATABASE dengan rumus yang dipakai UI, bukan memanggil UI-nya.
  *
@@ -88,7 +88,7 @@ async function konfigurasi() {
   return { url, key, nama: 'REAL' }
 }
 
-const KOLOM = 'id,is_balita,biaya_layanan,total_bayar,waktu_bayar,jadwal:jadwal_id(tanggal,harga)'
+const KOLOM = 'id,is_balita,waktu_bayar,jadwal:jadwal_id(tanggal,harga)'
 
 /** Ambil SEMUA pesanan paid (paging `Range`, sama seperti lib/ambilSemua.ts). */
 async function ambilSemuaPaid(url, key) {
@@ -187,8 +187,6 @@ async function main() {
     }
     const isBalita = p.is_balita === true
     const harga = isBalita ? 0 : Math.round(Number(p.jadwal.harga || 0))
-    const biaya = Math.round(Number(p.biaya_layanan || 0))
-    const totalBayar = Math.round(Number(p.total_bayar || 0))
     if (!isBalita && harga <= 0) hargaNol += 1
     baris.push({
       tglBayar: tanggalWitaDariIso(p.waktu_bayar),
@@ -196,9 +194,9 @@ async function main() {
       tglBerangkat: String(p.jadwal.tanggal || '').slice(0, 10),
       isBalita,
       harga,
-      // Sama dengan lib/laporanKas.ts: `total_bayar` dipakai lebih dulu, termasuk
-      // untuk tiket BALITA (porsi tagihan online). Kalau 0 → harga + biaya layanan.
-      total: totalBayar > 0 ? totalBayar : harga + biaya
+      // Sama dengan lib/laporanKas.ts: kas = HARGA TIKET saja. Biaya layanan
+      // (mark-up pembeli di kanal online) milik penjualan online → tidak dihitung.
+      total: harga
     })
   }
 
@@ -222,15 +220,14 @@ async function main() {
     .filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t) && t >= batasAwal)
     .sort()
 
-  console.log(`\n== Identitas NILAI TIKET − diakui = carryOut + carryLampau − carryIn − dibayar-setelah (${tanggalUji.length} tanggal) ==`)
+  console.log(`\n== Identitas KAS − diakui = carryOut + carryLampau − carryIn − dibayar-setelah (${tanggalUji.length} tanggal) ==`)
 
   for (const t of tanggalUji) {
     const awal = awalHariWita(t)
     const akhir = awal + 86400000
     const dibayar = baris.filter((b) => b.tglBayar === t)
-    // BASIS HARGA TIKET di kedua sisi (sama dengan kartu Kas & Pendapatan).
-    // Uang nyata (`total`) = harga + biaya layanan pembeli + kode unik tagihan,
-    // jadi kalau dipakai di kiri/kanan tidak akan pernah balance.
+    // Kas = HARGA TIKET (biaya layanan online tidak dihitung) → sama dengan kartu
+    // Kas & Pendapatan di /laporan; identitas memakai satu basis di kedua sisi.
     const kas = jumlah(dibayar, (b) => b.harga)
     const diakui = jumlah(baris.filter((b) => b.tglBerangkat === t), (b) => b.harga)
     const carryOut = jumlah(dibayar.filter((b) => b.tglBerangkat > t), (b) => b.harga)

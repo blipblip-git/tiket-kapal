@@ -9,8 +9,9 @@
 //
 // Aturan angka sama dengan lib/laporanKas.ts (satu sumber):
 // - Nilai tiket = `jadwal.harga` milik pemilik; balita 0.
-// - Biaya layanan (markup pembeli) dipisah; total diterima = `total_bayar`
-//   bila sudah terisi, kalau tidak harga + biaya layanan.
+// - Biaya layanan (mark-up pembeli di kanal online) milik penjualan online /
+//   platform → TIDAK dihitung, kolomnya tidak ditampilkan (permintaan pemilik,
+//   26 Des 2026). Kas = harga tiket saja.
 // - Rekap fee & bagi hasil TIDAK memakai halaman ini (tetap basis keberangkatan).
 //
 // Rencana & alasan: docs/RENCANA-LAPORAN-KAS.md (P1/B1).
@@ -168,8 +169,6 @@ function LaporanBelumJatuhTempoContent() {
                       <th className="border p-1 text-left">Kanal / Petugas</th>
                       <th className="border p-1 text-left">Penumpang</th>
                       <th className="border p-1 text-right">Nilai Tiket</th>
-                      <th className="border p-1 text-right">Biaya Layanan</th>
-                      <th className="border p-1 text-right">Total Diterima</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -191,10 +190,8 @@ function LaporanBelumJatuhTempoContent() {
                             {b.is_balita ? ' (bayi)' : b.is_anak ? ' (anak)' : ''}
                           </span>
                         </td>
-                        <td className="border p-1 text-right whitespace-nowrap">{formatAngka(b.nilai_tiket)}</td>
-                        <td className="border p-1 text-right whitespace-nowrap">{formatAngka(b.biaya_layanan)}</td>
                         <td className="border p-1 text-right whitespace-nowrap font-semibold">
-                          {formatAngka(b.total_diterima)}
+                          {formatAngka(b.nilai_tiket)}
                         </td>
                       </tr>
                     ))}
@@ -206,10 +203,6 @@ function LaporanBelumJatuhTempoContent() {
                       <td className="border p-1 text-right">
                         {formatAngka(g.baris.reduce((s, b) => s + b.nilai_tiket, 0))}
                       </td>
-                      <td className="border p-1 text-right">
-                        {formatAngka(g.baris.reduce((s, b) => s + b.biaya_layanan, 0))}
-                      </td>
-                      <td className="border p-1 text-right">{formatAngka(g.totalDiterima)}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -221,9 +214,8 @@ function LaporanBelumJatuhTempoContent() {
             <div className="flex flex-wrap justify-between items-center gap-1 bg-blue-50 border border-blue-200 rounded px-3 py-2 mt-2">
               <p className="text-xs md:text-sm font-bold text-gray-900">GRAND TOTAL</p>
               <p className="text-[10px] md:text-xs font-bold text-gray-900">
-                {saldo.jumlahTiket} tiket &middot; nilai tiket Rp {formatAngka(saldo.nilaiTiket)} &middot;
-                biaya layanan Rp {formatAngka(saldo.biayaLayanan)} &middot; diterima Rp{' '}
-                {formatAngka(saldo.totalDiterima)}
+                {saldo.jumlahTiket} tiket &middot; nilai tiket Rp {formatAngka(saldo.nilaiTiket)}
+                {' '}&middot; diterima Rp {formatAngka(saldo.totalDiterima)}
               </p>
             </div>
           )}

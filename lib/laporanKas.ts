@@ -17,14 +17,11 @@
 // Aturan angka (sama dengan laporan lain supaya tidak jadi sumber kebenaran baru):
 // - Nilai tiket = `jadwal.harga` (harga milik pemilik), BUKAN `total_bayar`
 //   pembeli. Balita = 0.
-// - Biaya layanan (markup pembeli) ditampilkan TERPISAH: `pesanan.biaya_layanan`.
-// - Total diterima per tiket = `pesanan.total_bayar` kalau > 0 (jalur bayar
-//   online / tagihan sudah mengisi — termasuk tiket BALITA yang ikut porsi
-//   tagihan), kalau tidak `jadwal.harga + pesanan.biaya_layanan`.
-// - Identitas `kas − diakui = carryOut + carryLampau − carryIn` WAJIB memakai
-//   basis yang sama (harga tiket / `nilaiTiket`). Kalau kiri pakai uang nyata
-//   (`totalDiterima`) dan kanan pakai harga, selisih biaya layanan pembeli +
-//   kode unik tagihan akan selalu muncul seperti "tidak balance".
+// - Biaya layanan (`pesanan.biaya_layanan`) = mark-up PEMBELI di kanal online
+//   (milik penjualan online / platform) → TIDAK dihitung dan TIDAK ditampilkan
+//   (permintaan pemilik, 26 Des 2026). Kas = harga tiket saja.
+// - Karena itu `totalDiterima` = `nilaiTiket`, dan identitas
+//   `kas − diakui = carryOut + carryLampau − carryIn` selalu satu basis.
 // - Hanya `status = 'paid'`. pending/expired/cancel tidak dihitung.
 
 import { supabase, type Profile } from './supabase'
@@ -103,14 +100,12 @@ export type BarisKas = {
   is_balita: boolean
   is_anak: boolean
   nilai_tiket: number
-  biaya_layanan: number
   total_diterima: number
 }
 
 export type RingkasKas = {
   jumlahTiket: number
   nilaiTiket: number
-  biayaLayanan: number
   totalDiterima: number
 }
 
@@ -147,8 +142,6 @@ type BarisPesananKas = {
   petugas_jual: string | null
   is_balita: boolean | null
   is_anak: boolean | null
-  biaya_layanan: number | null
-  total_bayar: number | null
   waktu_bayar: string | null
   jadwal:
     | {
@@ -164,7 +157,7 @@ type BarisPesananKas = {
 }
 
 const KOLOM_PESANAN =
-  'id, nama_penumpang, kode_tiket, kanal, petugas_jual, is_balita, is_anak, biaya_layanan, total_bayar, waktu_bayar, ' +
+  'id, nama_penumpang, kode_tiket, kanal, petugas_jual, is_balita, is_anak, waktu_bayar, ' +
   'jadwal:jadwal_id (tanggal, jam_berangkat, rute_asal, rute_tujuan, harga, kapal_id, operator_id)'
 
 /** Saringan tambahan; dikirim sebagai data (bukan callback) supaya tipe query
@@ -221,13 +214,10 @@ async function ambilPesananPaid(
 function keBarisKas(b: BarisPesananKas, namaKapal: Map<string, string>): BarisKas {
   const isBalita = b.is_balita === true
   const harga = isBalita ? 0 : Number(b.jadwal?.harga || 0)
-  const biaya = Number(b.biaya_layanan || 0)
-  const totalBayar = Number(b.total_bayar || 0)
-  // total_diterima = UANG yang benar-benar masuk. `total_bayar` (jalur tagihan
-  // online) bisa berisi porsi tagihan milik tiket BALITA — dulu balita dipaksa
-  // `biaya_layanan` saja sehingga uang yang sudah masuk hilang dari KAS.
-  // Sekarang `total_bayar` dipakai lebih dulu; kalau 0 baru `harga + biaya`.
-  const total = totalBayar > 0 ? totalBayar : harga + biaya
+  // Kas = HARGA TIKET saja. `biaya_layanan` (mark-up pembeli di kanal online) dan
+  // `total_bayar` tagihan tidak dipakai: biaya layanan milik penjualan online /
+  // platform, bukan uang pemilik (permintaan pemilik, 26 Des 2026).
+  const total = harga
   const tanggalBerangkat = String(b.jadwal?.tanggal || '').slice(0, 10)
 
   return {
@@ -246,18 +236,16 @@ function keBarisKas(b: BarisPesananKas, namaKapal: Map<string, string>): BarisKa
     is_balita: isBalita,
     is_anak: b.is_anak === true,
     nilai_tiket: harga,
-    biaya_layanan: biaya,
     total_diterima: total
   }
 }
 
 /** Jumlahkan baris kas (tiket balita tidak dihitung sebagai tiket terjual). */
 export function ringkasKas(baris: BarisKas[]): RingkasKas {
-  const hasil: RingkasKas = { jumlahTiket: 0, nilaiTiket: 0, biayaLayanan: 0, totalDiterima: 0 }
+  const hasil: RingkasKas = { jumlahTiket: 0, nilaiTiket: 0, totalDiterima: 0 }
   for (const b of baris) {
     if (!b.is_balita) hasil.jumlahTiket += 1
     hasil.nilaiTiket += b.nilai_tiket
-    hasil.biayaLayanan += b.biaya_layanan
     hasil.totalDiterima += b.total_diterima
   }
   return hasil
