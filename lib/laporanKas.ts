@@ -19,7 +19,12 @@
 //   pembeli. Balita = 0.
 // - Biaya layanan (markup pembeli) ditampilkan TERPISAH: `pesanan.biaya_layanan`.
 // - Total diterima per tiket = `pesanan.total_bayar` kalau > 0 (jalur bayar
-//   online sudah mengisi), kalau tidak `jadwal.harga + pesanan.biaya_layanan`.
+//   online / tagihan sudah mengisi — termasuk tiket BALITA yang ikut porsi
+//   tagihan), kalau tidak `jadwal.harga + pesanan.biaya_layanan`.
+// - Identitas `kas − diakui = carryOut + carryLampau − carryIn` WAJIB memakai
+//   basis yang sama (harga tiket / `nilaiTiket`). Kalau kiri pakai uang nyata
+//   (`totalDiterima`) dan kanan pakai harga, selisih biaya layanan pembeli +
+//   kode unik tagihan akan selalu muncul seperti "tidak balance".
 // - Hanya `status = 'paid'`. pending/expired/cancel tidak dihitung.
 
 import { supabase, type Profile } from './supabase'
@@ -218,7 +223,11 @@ function keBarisKas(b: BarisPesananKas, namaKapal: Map<string, string>): BarisKa
   const harga = isBalita ? 0 : Number(b.jadwal?.harga || 0)
   const biaya = Number(b.biaya_layanan || 0)
   const totalBayar = Number(b.total_bayar || 0)
-  const total = isBalita ? biaya : totalBayar > 0 ? totalBayar : harga + biaya
+  // total_diterima = UANG yang benar-benar masuk. `total_bayar` (jalur tagihan
+  // online) bisa berisi porsi tagihan milik tiket BALITA — dulu balita dipaksa
+  // `biaya_layanan` saja sehingga uang yang sudah masuk hilang dari KAS.
+  // Sekarang `total_bayar` dipakai lebih dulu; kalau 0 baru `harga + biaya`.
+  const total = totalBayar > 0 ? totalBayar : harga + biaya
   const tanggalBerangkat = String(b.jadwal?.tanggal || '').slice(0, 10)
 
   return {

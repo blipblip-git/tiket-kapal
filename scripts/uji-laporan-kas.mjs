@@ -7,15 +7,17 @@
  *   node scripts/uji-laporan-kas.mjs --hari=14   # jendela tanggal yang diuji
  *
  * Yang diperiksa (tidak mengubah data sama sekali):
- *   1. Identitas per tanggal, pesan yang dilihat pemilik di kartu Kas & Pendapatan:
- *        kas − diakui = carryOut + carryLampau − carryIn
+ *   1. Identitas per tanggal, pesan yang dilihat pemilik di kartu Kas & Pendapatan
+ *      (BASIS HARGA TIKET di kedua sisi):
+ *        nilai tiket − diakui = carryOut + carryLampau − carryIn − dibayar setelah tanggal
  *   2. Data cacat: pesanan `paid` tanpa `waktu_bayar` atau tanpa baris `jadwal`.
  *   3. Saldo belum jatuh tempo: bucket D+1…D+30 + '>D+30' harus sama dengan
  *      total semua tiket yang keberangkatannya setelah hari ini (tidak ada yang hilang).
  *
  * Rumus di bawah SENGAJA mengulang aturan lib/laporanKas.ts: kas = `waktu_bayar`
  * pada hari WITA (+08:00), nilai tiket = `jadwal.harga`, balita = 0,
- * total diterima = `total_bayar` bila > 0 kalau tidak `harga + biaya_layanan`.
+ * total (uang nyata) = `total_bayar` bila > 0 kalau tidak `harga + biaya_layanan`
+ * (tiket BALITA yang punya `total_bayar` ikut dihitung uangnya).
  * Kalau aturan itu berubah, ubah juga di sini — maksud skrip ini membandingkan
  * angka DATABASE dengan rumus yang dipakai UI, bukan memanggil UI-nya.
  *
@@ -194,7 +196,9 @@ async function main() {
       tglBerangkat: String(p.jadwal.tanggal || '').slice(0, 10),
       isBalita,
       harga,
-      total: isBalita ? biaya : totalBayar > 0 ? totalBayar : harga + biaya
+      // Sama dengan lib/laporanKas.ts: `total_bayar` dipakai lebih dulu, termasuk
+      // untuk tiket BALITA (porsi tagihan online). Kalau 0 → harga + biaya layanan.
+      total: totalBayar > 0 ? totalBayar : harga + biaya
     })
   }
 
@@ -218,24 +222,32 @@ async function main() {
     .filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t) && t >= batasAwal)
     .sort()
 
-  console.log(`\n== Identitas kas − diakui = carryOut + carryLampau − carryIn (${tanggalUji.length} tanggal) ==`)
+  console.log(`\n== Identitas NILAI TIKET − diakui = carryOut + carryLampau − carryIn − dibayar-setelah (${tanggalUji.length} tanggal) ==`)
 
   for (const t of tanggalUji) {
     const awal = awalHariWita(t)
+    const akhir = awal + 86400000
     const dibayar = baris.filter((b) => b.tglBayar === t)
-    const kas = jumlah(dibayar, (b) => b.total)
+    // BASIS HARGA TIKET di kedua sisi (sama dengan kartu Kas & Pendapatan).
+    // Uang nyata (`total`) = harga + biaya layanan pembeli + kode unik tagihan,
+    // jadi kalau dipakai di kiri/kanan tidak akan pernah balance.
+    const kas = jumlah(dibayar, (b) => b.harga)
     const diakui = jumlah(baris.filter((b) => b.tglBerangkat === t), (b) => b.harga)
-    const carryOut = jumlah(dibayar.filter((b) => b.tglBerangkat > t), (b) => b.total)
-    const carryLampau = jumlah(dibayar.filter((b) => b.tglBerangkat < t), (b) => b.total)
+    const carryOut = jumlah(dibayar.filter((b) => b.tglBerangkat > t), (b) => b.harga)
+    const carryLampau = jumlah(dibayar.filter((b) => b.tglBerangkat < t), (b) => b.harga)
     const carryIn = jumlah(
       baris.filter((b) => b.tglBerangkat === t && b.msBayar < awal),
-      (b) => b.total
+      (b) => b.harga
+    )
+    const dibayarSetelah = jumlah(
+      baris.filter((b) => b.tglBerangkat === t && b.msBayar >= akhir),
+      (b) => b.harga
     )
 
     const kiri = kas - diakui
-    const kanan = carryOut + carryLampau - carryIn
+    const kanan = carryOut + carryLampau - carryIn - dibayarSetelah
     cek(
-      `${t} (kas ${rupiah(kas)}, diakui ${rupiah(diakui)}, carryOut ${rupiah(carryOut)}, lampau ${rupiah(carryLampau)}, carryIn ${rupiah(carryIn)})`,
+      `${t} (nilai tiket ${rupiah(kas)}, diakui ${rupiah(diakui)}, carryOut ${rupiah(carryOut)}, lampau ${rupiah(carryLampau)}, carryIn ${rupiah(carryIn)}, dibayar setelah ${rupiah(dibayarSetelah)})`,
       kiri,
       kanan
     )

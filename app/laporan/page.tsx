@@ -805,13 +805,21 @@ function LaporanContent() {
   // Hanya pemilik data (admin utama) & superadmin: docs/RENCANA-LAPORAN-KAS.md §4.
   const kasTampil =
     (profile.role === 'admin_utama' || profile.role === 'superadmin') && !adalahKolektor(profile)
-  // Selisih = KAS − DIAKUI. Harus sama dengan carryOut + carryLampau − carryIn,
-  // kalau tidak sama berarti ada data cacat (paid tanpa waktu_bayar/jadwal).
-  const selisihKas = kas ? kas.totalDiterima - totalPendapatanHarian : 0
+  // Identitas WAJIB memakai BASIS YANG SAMA di kiri & kanan: harga tiket
+  // (`nilaiTiket`). Kalau kiri memakai uang nyata (`totalDiterima` = harga +
+  // biaya layanan pembeli + kode unik tagihan online) sedangkan kanan memakai
+  // harga, hasilnya selalu "tidak balance" walau datanya benar.
+  //   nilai tiket − pendapatan diakui = carryOut + carryLampau − carryIn
+  // Kalau tidak sama → ada tiket berangkat tanggal ini yang dibayar SETELAH
+  // tanggal ini, atau paid tanpa waktu_bayar/jadwal.
+  const selisihKas = kas ? kas.nilaiTiket - totalPendapatanHarian : 0
   const selisihRumus = kas
-    ? kas.carryOut.totalDiterima + kas.carryLampau.totalDiterima - kas.carryIn.totalDiterima
+    ? kas.carryOut.nilaiTiket + kas.carryLampau.nilaiTiket - kas.carryIn.nilaiTiket
     : 0
   const selisihCocok = kas ? Math.abs(selisihKas - selisihRumus) <= 1 : true
+  // Uang nyata (total_bayar) vs nilai tiket + biaya layanan: sisanya kode unik /
+  // pembulatan tagihan online. Ditampilkan supaya angka kartu bisa dijumlahkan.
+  const pembulatanKas = kas ? kas.totalDiterima - kas.nilaiTiket - kas.biayaLayanan : 0
 
   return (
     <div className={`h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white flex flex-col overflow-hidden print:h-auto print:overflow-visible ${bolehLihatFeePlatform ? '' : 'tanpa-fee-platform'}`}>
@@ -902,9 +910,16 @@ function LaporanContent() {
                 <p className="text-[10px] md:text-xs text-gray-600">
                   Dibayar tanggal ini &middot; {kas?.jumlahTiket ?? 0} tiket
                 </p>
-                {kas && kas.biayaLayanan > 0 && (
+                {kas && (
                   <p className="text-[10px] md:text-xs text-gray-600">
-                    Tiket Rp {formatAngka(kas.nilaiTiket)} + biaya layanan Rp {formatAngka(kas.biayaLayanan)}
+                    Nilai tiket Rp {formatAngka(kas.nilaiTiket)} + biaya layanan Rp {formatAngka(kas.biayaLayanan)}
+                    {Math.abs(pembulatanKas) > 0 && (
+                      <>
+                        {' '}{pembulatanKas >= 0 ? '+' : '\u2212'} kode unik/pembulatan Rp{' '}
+                        {formatAngka(Math.abs(pembulatanKas))}
+                      </>
+                    )}{' '}
+                    = Rp {formatAngka(kas.totalDiterima)}
                   </p>
                 )}
               </div>
@@ -924,16 +939,18 @@ function LaporanContent() {
               </div>
             </div>
 
-            {/* Baris identitas WAJIB (docs/RENCANA-LAPORAN-KAS.md §3). */}
+            {/* Baris identitas WAJIB (docs/RENCANA-LAPORAN-KAS.md §3).
+                BASIS HARGA TIKET di kedua sisi (lihat komentar selisihKas). */}
             <p className="text-[10px] md:text-xs text-gray-700 mt-2 leading-snug">
-              Kas &minus; Pendapatan diakui = <strong>Rp {formatAngka(selisihKas)}</strong> = terjual untuk
-              keberangkatan depan Rp {formatAngka(kas?.carryOut.totalDiterima || 0)} + susulan keberangkatan
-              yang sudah lewat Rp {formatAngka(kas?.carryLampau.totalDiterima || 0)} &minus; berangkat tanggal
-              ini yang dibayar sebelumnya Rp {formatAngka(kas?.carryIn.totalDiterima || 0)}
+              Nilai tiket &minus; Pendapatan diakui = <strong>Rp {formatAngka(selisihKas)}</strong> = terjual untuk
+              keberangkatan depan Rp {formatAngka(kas?.carryOut.nilaiTiket || 0)} + susulan keberangkatan
+              yang sudah lewat Rp {formatAngka(kas?.carryLampau.nilaiTiket || 0)} &minus; berangkat tanggal
+              ini yang dibayar sebelumnya Rp {formatAngka(kas?.carryIn.nilaiTiket || 0)}
             </p>
             {!selisihCocok && (
               <p className="text-[10px] md:text-xs text-red-600 mt-1">
-                Identitas tidak balance &rarr; periksa tiket <strong>paid</strong> tanpa waktu_bayar / jadwal.
+                Tidak balance &rarr; ada tiket berangkat tanggal ini yang dibayar <strong>setelah</strong> tanggal ini,
+                atau tiket <strong>paid</strong> tanpa waktu_bayar / jadwal.
               </p>
             )}
           </div>
