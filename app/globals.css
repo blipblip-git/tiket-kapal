@@ -104,6 +104,9 @@ body {
     height: auto !important;
     overflow: visible !important;
     background: #fff !important;
+    /* Zoom tombol laporan (components/ZoomLayar.tsx) hanya untuk layar.
+       Di kertas/PDF ukuran harus tetap 100% supaya kolom tidak terpotong. */
+    zoom: 1 !important;
   }
 
   /* a) Kepala/footer tabel diulang di setiap halaman. */

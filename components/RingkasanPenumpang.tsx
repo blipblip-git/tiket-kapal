@@ -3,9 +3,11 @@
 //
 //   TOTAL PENUMPANG = 4 ORANG
 //   DEWASA (L) = 1     DEWASA (P) = 1
-//   ANAK       = 1     BAYI       = 1
+//   ANAK > 3Th = 1     ANAK < 3Th = 1
 //
-// Catatan format (permintaan pemilik): angka DEWASA/ANAK/BAYI ditulis TANPA
+// Catatan format (permintaan pemilik): label ANAK memakai batas umur yang sama
+// dengan kepala tabel (components/KolomPenumpang.tsx): `> 3Th` = anak yang
+// bayar penuh, `< 3Th` = bayi/balita (gratis, dipangku). Angka ditulis TANPA
 // kata "orang", hanya baris TOTAL yang memakai "ORANG". Datanya dihitung di
 // lib/ringkasanPenumpang.ts supaya semua laporan memakai aturan yang sama.
 
@@ -13,7 +15,7 @@ import { totalPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 
 function Sel({ label, nilai }: { label: string; nilai: number }) {
   return (
-    <div className="flex items-baseline gap-1">
+    <div className="flex items-baseline gap-1 whitespace-nowrap">
       <span className="inline-block w-[92px] shrink-0">{label}</span>
       <span className="font-bold">= {nilai}</span>
     </div>
@@ -35,8 +37,8 @@ export default function RingkasanPenumpang({
       <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5">
         <Sel label="DEWASA (L)" nilai={hitung.dewasaL} />
         <Sel label="DEWASA (P)" nilai={hitung.dewasaP} />
-        <Sel label="ANAK" nilai={hitung.anak} />
-        <Sel label="BAYI" nilai={hitung.bayi} />
+        <Sel label="ANAK > 3Th" nilai={hitung.anak} />
+        <Sel label="ANAK < 3Th" nilai={hitung.bayi} />
       </div>
       {hitung.dewasaLain > 0 && (
         <p className="mt-0.5 text-[9px] md:text-[10px] text-gray-600">

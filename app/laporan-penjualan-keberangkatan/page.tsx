@@ -527,8 +527,8 @@ export default function LaporanPenjualanKeberangkatanPage() {
                     <span className="flex flex-wrap gap-x-4 whitespace-nowrap">
                       <span>DEWASA (L) = {jmlDewasaL}</span>
                       <span>DEWASA (P) = {jmlDewasaP}</span>
-                      <span>ANAK = {jmlAnak}</span>
-                      <span>BAYI = {jmlBalita}</span>
+                      <span>ANAK &gt; 3Th = {jmlAnak}</span>
+                      <span>ANAK &lt; 3Th = {jmlBalita}</span>
                     </span>
                   </div>
                 </div>
@@ -560,8 +560,8 @@ export default function LaporanPenjualanKeberangkatanPage() {
                           <td className="px-1 py-1 md:px-4 md:py-2 text-gray-900 font-bold border border-gray-300">{idx + 1}</td>
                           <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 text-left border border-gray-300">
                             {d.nama_penumpang} / {d.kursi}
-                            {d.is_balita && <span className="text-[8px] md:text-[10px] text-orange-600 ml-1">(Balita)</span>}
-                            {d.is_anak && <span className="text-[8px] md:text-[10px] text-amber-600 ml-1">(Anak)</span>}
+                            {d.is_balita && <span className="text-[8px] md:text-[10px] text-orange-600 ml-1">(Anak &lt; 3Th)</span>}
+                            {d.is_anak && <span className="text-[8px] md:text-[10px] text-amber-600 ml-1">(Anak &gt; 3Th)</span>}
                           </td>
                           {/* Balita & anak > 3 th tidak punya isian jenis kelamin
                               (ikut orang tua / tanpa NIK) -> kolom JK dikosongkan
@@ -685,12 +685,6 @@ export default function LaporanPenjualanKeberangkatanPage() {
             </tr>
           </tbody>
         </table>
-        {tampilkanFee && (
-          <p className="mt-2 text-[10px] text-gray-700">
-            Net = Total Penjualan - Fee Agen - Fee Platform (offline). Fee online yang dibayar pembeli Rp{' '}
-            {grandTotal.online.toLocaleString('id-ID')} tidak memotong net pemilik.
-          </p>
-        )}
       </div>
 
       {/* PRINT RINCIAN */}
@@ -760,8 +754,8 @@ export default function LaporanPenjualanKeberangkatanPage() {
                     <td className="border border-gray-400 px-2 py-1">{idx + 1}</td>
                     <td className="border border-gray-400 px-2 py-1 text-left font-bold">
                       {d.nama_penumpang} / {d.kursi}
-                      {d.is_balita && <span className="text-xs text-orange-600 ml-1">(Balita)</span>}
-                      {d.is_anak && <span className="text-xs text-amber-600 ml-1">(Anak)</span>}
+                      {d.is_balita && <span className="text-xs text-orange-600 ml-1">(Anak &lt; 3Th)</span>}
+                      {d.is_anak && <span className="text-xs text-amber-600 ml-1">(Anak &gt; 3Th)</span>}
                     </td>
                     <td className="border border-gray-400 px-2 py-1 font-bold">{d.is_balita || d.is_anak ? '-' : (d.jenis_kelamin || '?')}</td>
                     <td className="border border-gray-400 px-2 py-1 text-xs font-mono whitespace-nowrap">{kodeTiket(d.kode_tiket)}</td>

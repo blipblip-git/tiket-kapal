@@ -6,6 +6,7 @@ import PwaInstall from "@/components/PwaInstall";
 import DemoBadge from "@/components/DemoBadge";
 import PenandaAkun from "@/components/PenandaAkun";
 import PenjagaSaklarPlatform from "@/components/PenjagaSaklarPlatform";
+import ZoomLayar from "@/components/ZoomLayar";
 import { Suspense } from "react";
 
 const geistSans = Geist({
@@ -128,6 +129,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         {/* Tombol "Pasang Aplikasi" (muncul hanya kalau browser mendukung). */}
         <PwaInstall />
+        {/* Tombol zoom (− 100% +) khusus halaman laporan; di HP/PWA fitur
+            pinch-zoom sering dimatikan browser, jadi tabel lebar dibesarkan
+            lewat tombol ini. Saat dicetak tetap 100% (lihat globals.css). */}
+        <ZoomLayar />
       </body>
     </html>
   );

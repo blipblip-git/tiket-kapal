@@ -1134,7 +1134,7 @@ function SyahbandarContent() {
                 <span /><span />
                 <span className="text-[10px] text-gray-600">
                   Dewasa (P) = {rekapAktif?.dewasaP ?? 0} / Dewasa (L) = {rekapAktif?.dewasaL ?? 0}
-                  {' / '}Anak = {rekapAktif?.anak ?? totalAnak} / Bayi = {totalBalita}
+                  {' / '}Anak &gt; 3Th = {rekapAktif?.anak ?? totalAnak} / Anak &lt; 3Th = {totalBalita}
                   {rekapAktif && rekapAktif.belumDiisi > 0 ? ` / Belum diisi = ${rekapAktif.belumDiisi} orang` : ''}
                 </span>
               </div>

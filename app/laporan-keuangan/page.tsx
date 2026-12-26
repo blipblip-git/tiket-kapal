@@ -441,12 +441,6 @@ function LaporanKeuanganContent() {
               )}
             </table>
           </div>
-          <div className="bg-gray-50 border-t border-gray-200 px-4 py-2">
-            <p className="text-[11px] text-gray-600">
-              Net = Total Penjualan - Fee Agen - Fee Platform (offline). Fee online yang dibayar pembeli
-              {grandFee.online > 0 ? ` ${formatAngka(grandFee.online)}` : ' 0'} tidak memotong net pemilik.
-            </p>
-          </div>
         </div>
 
         {expandedKunci && rincianAktif && (

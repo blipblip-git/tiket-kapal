@@ -500,12 +500,6 @@ export default function LaporanKasirPage() {
                       </tr>
                     </tfoot>
                   </table>
-                  {tampilkanFee && (
-                    <p className="px-4 py-2 text-[11px] text-gray-600 bg-gray-50 border-t">
-                      Net = Total Penjualan - Fee Agen - Fee Platform (offline). Fee online yang dibayar pembeli
-                      {' '}{formatAngka(grandTotal.online)} tidak memotong net pemilik.
-                    </p>
-                  )}
                 </>
               )}
             </div>
