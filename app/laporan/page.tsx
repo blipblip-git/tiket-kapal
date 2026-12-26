@@ -817,9 +817,10 @@ function LaporanContent() {
     ? kas.carryOut.nilaiTiket + kas.carryLampau.nilaiTiket - kas.carryIn.nilaiTiket
     : 0
   const selisihCocok = kas ? Math.abs(selisihKas - selisihRumus) <= 1 : true
-  // Uang nyata (total_bayar) vs nilai tiket + biaya layanan: sisanya kode unik /
-  // pembulatan tagihan online. Ditampilkan supaya angka kartu bisa dijumlahkan.
-  const pembulatanKas = kas ? kas.totalDiterima - kas.nilaiTiket - kas.biayaLayanan : 0
+  // Uang nyata (`total_bayar`) vs nilai tiket + biaya layanan: sisanya kode unik
+  // tagihan online atau tagihan grup/DP yang `total_bayar`-nya lebih kecil dari
+  // harga tiket. Ditampilkan supaya angka kartu bisa dijumlah sampai habis.
+  const penyesuaianKas = kas ? kas.totalDiterima - kas.nilaiTiket - kas.biayaLayanan : 0
 
   return (
     <div className={`h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white flex flex-col overflow-hidden print:h-auto print:overflow-visible ${bolehLihatFeePlatform ? '' : 'tanpa-fee-platform'}`}>
@@ -913,10 +914,10 @@ function LaporanContent() {
                 {kas && (
                   <p className="text-[10px] md:text-xs text-gray-600">
                     Nilai tiket Rp {formatAngka(kas.nilaiTiket)} + biaya layanan Rp {formatAngka(kas.biayaLayanan)}
-                    {Math.abs(pembulatanKas) > 0 && (
+                    {Math.abs(penyesuaianKas) > 0 && (
                       <>
-                        {' '}{pembulatanKas >= 0 ? '+' : '\u2212'} kode unik/pembulatan Rp{' '}
-                        {formatAngka(Math.abs(pembulatanKas))}
+                        {' '}{penyesuaianKas >= 0 ? '+' : '\u2212'} penyesuaian tagihan Rp{' '}
+                        {formatAngka(Math.abs(penyesuaianKas))}
                       </>
                     )}{' '}
                     = Rp {formatAngka(kas.totalDiterima)}
