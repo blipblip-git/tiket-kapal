@@ -9,7 +9,9 @@ import QRCode from 'qrcode'
 import { tangkapGambarTiket } from '@/lib/gambarTiket'
 import { buatBlobPdfTiket, buatBlobPdfTiketBanyak, unduhBlob } from '@/lib/pdfTiket'
 import { namaBerkode, daftarBalitaBerkode } from '@/lib/kodePenumpang'
+import { berandaSesi } from '@/lib/beranda'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import LayarGalat from '@/components/LayarGalat'
 import SpinTombol from '@/components/SpinTombol'
 import ToastSingkat from '@/components/ToastSingkat'
 
@@ -205,7 +207,10 @@ function EtiketPublikContent() {
       }
 
       if (data.some((x) => x.status !== 'paid')) {
-        router.replace(`/pembayaran?pesanan=${pesananIds.join(',')}`)
+        // Bawa `dari` ikut supaya kanal (petugas/agen) tidak hilang saat
+        // dilempar balik ke halaman pembayaran.
+        const kanalParam = dari ? `&dari=${encodeURIComponent(dari)}` : ''
+        router.replace(`/pembayaran?pesanan=${pesananIds.join(',')}${kanalParam}`)
         return
       }
 
@@ -319,7 +324,9 @@ function EtiketPublikContent() {
       }
 
       if (!pesananParam || pesananIds.length === 0) {
-        router.replace('/')
+        // Tautan tanpa daftar pesanan (mis. riwayat/back) → pulangkan ke
+        // dasbor peran, jangan berhenti di layar galat tanpa tombol.
+        router.replace(berandaSesi())
         return
       }
 
@@ -478,37 +485,16 @@ function EtiketPublikContent() {
   }
 
   function handleKembali() {
-    router.replace('/')
+    // Petugas/agen kembali ke dasbornya sendiri, pembeli umum ke beranda.
+    router.replace(berandaSesi())
   }
 
   if (loading) return <LayarMemuat teks="Memuat e-tiket Anda..." />
 
-  if (error) {
-    return (
-      <div className="min-h-[100dvh] bg-gray-50 flex flex-col items-center justify-center p-6">
-        <p className="text-center text-red-600 font-medium mb-4">{error}</p>
-        <button
-          onClick={handleKembali}
-          className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-bold hover:bg-blue-700"
-        >
-          Kembali ke Beranda
-        </button>
-      </div>
-    )
-  }
+  if (error) return <LayarGalat pesan={error} onKembali={handleKembali} teksKembali="Kembali ke Beranda" />
 
   if (tiketList.length === 0 || !detail) {
-    return (
-      <div className="min-h-[100dvh] bg-gray-50 flex flex-col items-center justify-center p-6">
-        <p className="text-center text-gray-700 font-medium mb-4">Data tiket tidak lengkap.</p>
-        <button
-          onClick={handleKembali}
-          className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-bold hover:bg-blue-700"
-        >
-          Kembali ke Beranda
-        </button>
-      </div>
-    )
+    return <LayarGalat pesan="Data tiket tidak lengkap." onKembali={handleKembali} teksKembali="Kembali ke Beranda" />
   }
 
   const t = tiketList[Math.min(activeTiketIndex, tiketList.length - 1)]

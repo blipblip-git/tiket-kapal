@@ -10,6 +10,8 @@ import { formatJam } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import SpinWarna from '@/components/SpinWarna'
+import { berandaSesi } from '@/lib/beranda'
+import LayarGalat from '@/components/LayarGalat'
 
 type PesananItem = PesananPublik
 
@@ -558,9 +560,11 @@ function PembayaranContent() {
     }
   }, [mode, pesananList, router])
 
+  // Layar galat wajib punya jalan pulang. Sebelumnya halaman ini berhenti di
+  // tulisan polos "Error: ..." / "Data pesanan tidak lengkap." tanpa tombol.
   if (loading) return <LayarMemuat teks="Menyiapkan pembayaran..." />
-  if (error && !detail) return <p className="p-6 text-center text-red-600 font-bold mt-10">Error: {error}</p>
-  if (pesananList.length === 0 || !detail) return <p className="p-6 text-center text-gray-900 mt-10">Data pesanan tidak lengkap.</p>
+  if (error && !detail) return <LayarGalat pesan={error} onKembali={() => router.replace(berandaSesi())} />
+  if (pesananList.length === 0 || !detail) return <LayarGalat pesan="Data pesanan tidak lengkap." onKembali={() => router.replace(berandaSesi())} />
 
   // Orang yang DIBAYAR = dewasa + anak (> 3 th). Bayi (< 3 th) gratis dan
   // menempel di tiket orang tuanya, jadi tidak dihitung di sini.

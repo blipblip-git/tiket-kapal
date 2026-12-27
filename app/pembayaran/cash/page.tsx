@@ -5,7 +5,9 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getOperatorSession } from '@/lib/supabase'
 import { ambilPesananPublik } from '@/lib/publikPesanan'
 import { formatJam } from '@/lib/periode'
+import { berandaSesi } from '@/lib/beranda'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import LayarGalat from '@/components/LayarGalat'
 
 type PesananItem = {
   id: string
@@ -75,17 +77,16 @@ function CashContent() {
   }, [])
 
   function handleKembali() {
-    const sesi = getOperatorSession()
-    if (sesi) {
-      router.push('/dashboard/loket')
-    } else {
-      router.push('/')
-    }
+    // Satu sumber aturan pulang (lib/beranda.ts): petugas ke /dashboard/loket,
+    // agen ke /agen/jual-tiket, pembeli umum ke '/'.
+    router.push(berandaSesi())
   }
 
+  // Halaman ini dulu berhenti di tulisan merah "Error: ..." polos tanpa tombol,
+  // jadi petugas tidak bisa kembali ke dasbor dan harus mengetik ulang alamat.
   if (loading) return <MemuatPenuh />
-  if (error) return <p className="p-6 text-red-600">Error: {error}</p>
-  if (pesananList.length === 0 || !detail) return <p className="p-6 text-gray-900">Data tidak lengkap</p>
+  if (error) return <LayarGalat pesan={error} onKembali={handleKembali} />
+  if (pesananList.length === 0 || !detail) return <LayarGalat pesan="Data pembayaran tidak lengkap." onKembali={handleKembali} />
 
   const totalHarga = detail.harga * pesananList.length
 

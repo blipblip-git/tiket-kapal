@@ -13,6 +13,8 @@ import MemuatPenuh from '@/components/MemuatPenuh'
 import ToastSingkat from '@/components/ToastSingkat'
 import { namaBerkode, daftarBalitaBerkode } from '@/lib/kodePenumpang'
 import { labelMetodeBayar } from '@/lib/metodeBayar'
+import { berandaUntuk } from '@/lib/beranda'
+import LayarGalat from '@/components/LayarGalat'
 
 type Pesanan = {
   id: string
@@ -116,8 +118,10 @@ function EtiketSuperadminContent() {
   useEffect(() => {
     async function fetchData() {
       if (pesananIds.length === 0) {
-        setError('Pesanan tidak ditemukan di URL')
-        setLoading(false)
+        // URL tanpa daftar pesanan (mis. tombol back setelah cetak) → pulangkan
+        // ke dasbor peran. Dulu layar ini hanya menampilkan "Pesanan tidak
+        // ditemukan di URL" tanpa tombol, jadi pemakai terjebak.
+        router.replace(berandaUntuk(getOperatorSession()))
         return
       }
 
@@ -280,8 +284,11 @@ function EtiketSuperadminContent() {
     }
 
     fetchData()
+    // Data tiket hanya bergantung pada daftar id di URL. Jangan ikut `profile`:
+    // dulu efek ini jalan DUA kali (profil null lalu terisi), sehingga kursi/
+    // pembayaran/QR diambil ulang semua dan tiket bisa ter-render ganda.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile])
+  }, [pesananParam])
 
   // Semua simpan/bagikan memakai wadah render 350px yang sama dengan halaman
   // publik: hasilnya seragam di HP, tablet, dan laptop (tidak terpotong).
@@ -428,38 +435,23 @@ function EtiketSuperadminContent() {
       return
     }
 
-    const sesi = getOperatorSession()
-    
-    if (sesi) {
-      // Setelah selesai mencetak, petugas/agen langsung dibawa ke halaman
-      // Jual Tiket agar tidak perlu kembali lewat dashboard lagi.
-      if (sesi.role === 'agen') {
-        router.replace('/agen/jual-tiket')
-        return
-      }
-      if (sesi.role === 'terminal_keberangkatan') {
-        router.replace('/cari-tiket')
-        return
-      }
-      if (sesi.role === 'petugas_loket' || sesi.role === 'petugas_mobile') {
-        router.replace('/dashboard/loket')
-        return
-      }
-      if (sesi.role === 'admin_utama') {
-        router.replace('/dashboard')
-        return
-      }
-    }
-
-    router.replace('/superadmin/pusat-kontrol')
+    // Satu sumber aturan "pulang ke mana" (lib/beranda.ts): petugas/agen
+    // kembali ke dasbornya sendiri, Superadmin ke Pusat Kontrol.
+    const sesi = getOperatorSession() || profile
+    router.replace(sesi ? berandaUntuk(sesi) : '/superadmin/pusat-kontrol')
   }
 
+  // Layar galat selalu punya jalan pulang — dulu halaman ini berhenti di
+  // tulisan "Error: ..." polos tanpa tombol apa pun.
   if (loading) return <LayarMemuat teks="Menyiapkan e-tiket..." />
-  if (error) return <p className="p-6 text-center text-red-600 mt-10">Error: {error}</p>
-  if (tiketList.length === 0 || !detail) return <p className="p-6 text-center text-gray-900 mt-10">Data tidak lengkap</p>
+  if (error) return <LayarGalat pesan={error} onKembali={handleKembali} />
+  if (tiketList.length === 0 || !detail) return <LayarGalat pesan="Data tiket tidak lengkap." onKembali={handleKembali} />
 
   const isOnline = tiketList[0]?.pesanan.kanal === 'online'
-  const t = tiketList[activeTiketIndex]
+  // Batasi indeks: kalau daftar tiket berganti jadi lebih pendek (transaksi
+  // berikutnya di tab yang sama) komponen ini bisa masih menyimpan indeks
+  // tab lama → `t` undefined → layar "This page couldn't load".
+  const t = tiketList[Math.min(activeTiketIndex, tiketList.length - 1)] || tiketList[0]
 
   const modeText = profile?.role === 'agen' ? 'Agen' : profile?.role === 'terminal_keberangkatan' ? 'Petugas' : 'Superadmin'
 
@@ -513,7 +505,7 @@ function EtiketSuperadminContent() {
           )}
           <div className="flex justify-between">
             <span className="text-gray-500">Tgl/Jam</span>
-            <span className="font-medium text-gray-900">{detail?.tanggal}/{detail?.jam_berangkat.substring(0, 5)}</span>
+            <span className="font-medium text-gray-900">{detail?.tanggal}/{String(detail?.jam_berangkat || '').substring(0, 5)}</span>
           </div>
         </div>
         

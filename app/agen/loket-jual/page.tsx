@@ -8,6 +8,7 @@ import { snapshotFee } from '@/lib/fee'
 import KtpScanner from '@/components/KtpScanner'
 import { SCAN_KTP_AKTIF } from '@/lib/fiturKtp'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import LayarGalat from '@/components/LayarGalat'
 import SpinTombol from '@/components/SpinTombol'
 import PeringatanModal from '@/components/PeringatanModal'
 import { keJudul } from '@/lib/teks'
@@ -788,6 +789,9 @@ function LoketJualAgenContent() {
       setShowCashModal(false)
 
       const ids = inserted.map((p) => p.id).join(',')
+      // Lepas kunci tombol sebelum pindah halaman: kalau halaman e-tiket
+      // lambat/gagal dimuat, tombol tidak berputar selamanya.
+      setLoadingSubmit(false)
       router.push(`/etiket?pesanan=${ids}&dari=agen`)
       
     } catch (err: any) {
@@ -877,8 +881,8 @@ function LoketJualAgenContent() {
   }
 
   if (loading) return <MemuatPenuh />
-  if (error && !jadwal) return <p className="p-6 text-center text-red-600 mt-10">Error: {error}</p>
-  if (!jadwal) return <p className="p-6 text-center text-gray-900 mt-10">Data tidak lengkap</p>
+  if (error && !jadwal) return <LayarGalat pesan={error} />
+  if (!jadwal) return <LayarGalat pesan="Data jadwal tidak lengkap." />
 
   const totalHarga = totalKursi * jadwal.harga
   const jamPotong = jadwal.jam_berangkat.substring(0, 5)

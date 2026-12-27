@@ -445,6 +445,10 @@ function FormAgenSuperadminContent() {
 
       if (insertedPesanan && insertedPesanan.length > 0) {
         const idList = insertedPesanan.map(p => p.id).join(',')
+        // Kunci tombol DILEPAS sebelum pindah halaman. Dulu `proses` tetap
+        // true: kalau halaman pembayaran lambat/dibatalkan, tombol "Lanjut
+        // Bayar" berputar selamanya dan pemakai mengira aplikasi macet.
+        setProses(false)
         router.push(`/superadmin/pusat-kontrol/pembayaran?pesanan=${idList}&kanal=agen`)
       } else {
         throw new Error('Gagal insert pesanan (data kosong)')

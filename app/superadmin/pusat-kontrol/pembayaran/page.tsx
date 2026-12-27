@@ -4,7 +4,9 @@ import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { formatJam } from '@/lib/periode'
+import { berandaUntuk } from '@/lib/beranda'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import LayarGalat from '@/components/LayarGalat'
 import SpinTombol from '@/components/SpinTombol'
 
 type PesananItem = {
@@ -59,8 +61,10 @@ function PembayaranSuperadminContent() {
       setProfile(p)
 
       if (pesananIds.length === 0) {
-        setError('Pesanan tidak ditemukan di URL')
-        setLoading(false)
+        // URL tanpa daftar pesanan (tombol back / tab dipulihkan browser):
+        // kembalikan ke halaman jual tiket, bukan mentok di tulisan
+        // "Pesanan tidak ditemukan di URL".
+        router.replace(tujuanKembali())
         return
       }
 
@@ -175,17 +179,22 @@ function PembayaranSuperadminContent() {
     }
   }
 
-  function handleKembali() {
-    if (kanal === 'petugas') {
-      router.push('/superadmin/pusat-kontrol/petugas/loket-jual')
-    } else {
-      router.push('/superadmin/pusat-kontrol/agen/loket-jual')
-    }
+  // Kembali ke halaman jual tiket sesuai kanal di URL; kalau kanal tidak
+  // disebut sama sekali, pulang menurut peran (lib/beranda.ts).
+  function tujuanKembali(): string {
+    if (!dariParam && !kanalParam) return berandaUntuk(profile || getOperatorSession())
+    return `/superadmin/pusat-kontrol/${kanal === 'petugas' ? 'petugas' : 'agen'}/loket-jual`
   }
 
+  function handleKembali() {
+    router.push(tujuanKembali())
+  }
+
+  // Layar galat + jalan pulang. Dulu baris terakhir di bawah ini `return null`
+  // (layar putih kosong) dan galat lain hanya teks merah tanpa tombol.
   if (loading) return <MemuatPenuh />
-  if (error) return <p className="p-6 text-center text-red-600 mt-10">Error: {error}</p>
-  if (!profile || pesananList.length === 0 || !detail) return null
+  if (error) return <LayarGalat pesan={error} onKembali={handleKembali} />
+  if (!profile || pesananList.length === 0 || !detail) return <LayarGalat pesan="Data pembayaran tidak lengkap." onKembali={handleKembali} />
 
   const totalHarga = detail.harga * pesananList.filter((p) => !p.is_balita).length
   const menit = Math.floor(sisaWaktu / 60)

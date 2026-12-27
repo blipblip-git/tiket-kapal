@@ -7,6 +7,7 @@ import { snapshotFee } from '@/lib/fee'
 import { kunciKursi, lepasKunciKursi, nomorKursiTerpakai } from '@/lib/segmen'
 import { sudahBerangkat } from '@/lib/hariIni'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import LayarGalat from '@/components/LayarGalat'
 import SpinTombol from '@/components/SpinTombol'
 import PeringatanModal from '@/components/PeringatanModal'
 import KtpScanner from '@/components/KtpScanner'
@@ -762,7 +763,13 @@ function LoketJualContent() {
       })
 
       const ids = inserted.map((p) => p.id).join(',')
-      router.push(`/etiket?pesanan=${ids}`)
+      // Lepas kunci tombol sebelum pindah halaman: kalau halaman e-tiket
+      // lambat/gagal dimuat, tombol tidak berputar selamanya.
+      setLoadingSubmit(false)
+      // `dari=petugas` ikut dibawa: kalau sesi lokal di perangkat ini hilang
+      // (mis. habis logout/login ulang), /etiket tetap tahu ini tiket loket
+      // dan mengarahkannya ke halaman pusat-kontrol yang punya cetak thermal.
+      router.push(`/etiket?pesanan=${ids}&dari=petugas`)
       
     } catch (err: any) {
       setError(
@@ -842,8 +849,8 @@ function LoketJualContent() {
   }
 
   if (loading) return <MemuatPenuh />
-  if (error && !jadwal) return <p className="p-6 text-center text-red-600 mt-10">Error: {error}</p>
-  if (!jadwal) return <p className="p-6 text-center text-gray-900 mt-10">Data tidak lengkap</p>
+  if (error && !jadwal) return <LayarGalat pesan={error} />
+  if (!jadwal) return <LayarGalat pesan="Data jadwal tidak lengkap." />
 
   const totalHarga = totalKursi * jadwal.harga
   const jamPotong = jadwal.jam_berangkat.substring(0, 5)

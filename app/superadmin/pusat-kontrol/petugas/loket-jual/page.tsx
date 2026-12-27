@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import LayarGalat from '@/components/LayarGalat'
 
 type Kursi = {
   id: string
@@ -218,8 +219,8 @@ function LoketJualPetugasSuperadminContent() {
   }
 
   if (loading) return <MemuatPenuh />
-  if (error) return <p className="p-6 text-center text-red-600 mt-10">Error: {error}</p>
-  if (!profile) return null
+  if (error) return <LayarGalat pesan={error} />
+  if (!profile) return <LayarGalat pesan="Sesi tidak lengkap. Silakan login ulang." />
 
   return (
     <div className="h-[100dvh] w-full bg-gray-50 flex flex-col overflow-hidden">
