@@ -163,3 +163,36 @@ delete from public.rate_limit where kunci like 'publik-%|10.%';
 `jadwal-hari-ini` bisa menambah baris `jadwal` hari ini (tanpa kursi) untuk
 template yang belum punya — itu jadwal yang benar untuk hari ini dan ikut
 terhapus oleh tombol **Hapus Semua Data Demo**.
+
+## 8. Hasil DEMO online (Vercel, `demo.lintasair.com`) — 27 Des 2026
+
+Uji yang sama dijalankan ke **deployment Vercel** (kode sama, DB DEMO), bukan
+lokal. Ini yang mendekati "real": fungsi jalan di region `sin1` (satu region
+dengan database), `jadwal-hari-ini` & `metode` dilayani cache CDN.
+
+| VU (SINGKAT) | Iterasi | p95 jadwal | p95 kursi | p95 pesan | p95 metode | p95 total | p99 total |
+|---|---|---|---|---|---|---|---|
+| 100 | 411 | 520 ms | 1.469 ms | 723 ms | 459 ms | 929 ms | 1.585 ms |
+| 300 | 789 | 4.142 ms | 2.758 ms | 2.655 ms | 2.504 ms | 3.273 ms | 4.279 ms |
+
+- **Jauh lebih cepat dari lokal** pada 100 VU: `jadwal-hari-ini` 520 ms (lokal
+  3,7 dtk), `kursi` 1,47 dtk (lokal 3,8 dtk), total p95 929 ms (lokal 3,1 dtk).
+  Dua sebab: CDN cache (`x-vercel-cache: STALE`, `age` puluhan detik) dan DB satu
+  region dengan fungsi.
+- **Tetapi 51,9% (100 VU) / 75% (300 VU) request gagal karena 429 rate limit,
+  BUKAN karena server jenuh.** Vercel menimpa `x-forwarded-for` sehingga semua VU
+  dihitung **satu IP** (`publik-kursi|114.122.238.175` = 1.200 panggilan dalam
+  25 dtk). Batas `pesan` 20/10 menit, `jadwal`/`metode` 120, `kursi` 240 → habis
+  dalam hitungan detik. Jadi **uji >100 VU ke Vercel tidak bisa mengukur
+  kapasitas** tanpa menaikkan batas rate limit dulu (atau mengecualikan IP
+  penguji).
+- **Temuan untuk hari promo:** batas 120 permintaan/10 menit per IP untuk
+  `jadwal-hari-ini` dan `metode` juga dirasakan pembeli nyata yang berbagi IP
+  (kantor/warnet/NAT operator). Kalau satu IP dipakai > ~20 pembeli sekaligus,
+  mereka akan melihat "Terlalu banyak permintaan" — pertimbangkan menaikkan batas
+  endpoint BACA (bukan `pesan`) atau menghitung per kombinasi IP+UA.
+- Angka p95 300 VU di tabel atas **tidak murni** — k6 ikut berjalan di laptop
+  yang sama (300 VU + TLS) sehingga sebagian kelambatan berasal dari sisi penguji.
+- **Produksi (REAL) belum diuji** — guard menolak, perlu izin pemilik
+  (`IZINKAN_PRODUKSI=1`) + jam sepi + batas rate limit REAL dinaikkan sementara.
+
