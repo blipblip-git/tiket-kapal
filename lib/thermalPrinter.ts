@@ -365,8 +365,21 @@ export async function cetakTiketThermal(tiket: any) {
     }
 
     const port = await (navigator as any).serial.requestPort()
-    await port.open({ baudRate: 9600 })
-    
+    try {
+      await port.open({ baudRate: 9600 })
+    } catch (errBuka: any) {
+      // Chrome MENGINGAT izin port yang pernah dipilih, jadi port masih muncul
+      // di daftar walau printer sudah dicabut/dimatikan -> open() gagal dengan
+      // "Failed to open serial port". Penyebab lain: port sedang dipegang tab
+      // Chrome lain atau program lain (CUPS, ModemManager), atau kabel USB
+      // hanya kabel cas (tidak ada jalur data).
+      console.error(errBuka)
+      const pesan = port?.connected === false
+        ? 'Printer tidak terdeteksi di USB. Pastikan printer menyala & kabel USB tercolok, lalu tekan Cetak dan pilih port-nya lagi.'
+        : 'Port USB tidak bisa dibuka. Tutup tab/jendela lain yang sedang mencetak, cabut-colok kabel USB, lalu tekan Cetak sekali lagi.'
+      return { success: false, message: '❌ Gagal mencetak: ' + pesan }
+    }
+
     const encoder = new TextEncoder()
     const writer = port.writable.getWriter()
 
