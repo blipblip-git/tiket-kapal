@@ -377,6 +377,15 @@ Centang + tulis commit kalau selesai. Urutan = urutan pengerjaan yang disarankan
 - [ ] **P2-1 Uji beban di DEMO**: isi project demo dengan 300 kapal + 600 jadwal/hari
   (skrip seed), lalu ukur waktu muat `/cari-tiket`, `/dashboard/loket`,
   `/agen/jual-tiket`, `/laporan-bulanan`. Target: **semua < 3 detik**.
+  - **27 Des 2026 — uji beban checkout publik (k6) selesai di lokal, seed 300 kapal
+    belum.** Skrip `scripts/loadtest-checkout.js` (`npm run uji:beban`), panduan +
+    hasil lengkap: `docs/UJI-BEBAN.md`. Ringkas: titik jenuh **~100–150 VU** pada
+    satu proses `next start` + DB DEMO cloud; 100 VU dengan ramp bertahap 5,5
+    menit = **0% gagal, p95 2,2 dtk**; 150 VU mulai timeout (10,9%), 1000 VU
+    30,2% gagal dengan plafon ± 42 iterasi/dtk. Latensi dasar sudah 1,6–2,4 dtk
+    di 25 VU (3–4 round-trip Supabase berurutan per request). Rekomendasi:
+    ukur ulang di DEMO online, gabungkan query `kursi`, jangan tambah RPC rate
+    limit di endpoint yang sudah di-cache CDN, beri `s-maxage` pendek di `kursi`.
 - [ ] **P2-2 Naik paket** (keputusan uang, lihat §6): Supabase Pro (backup harian,
   tanpa pause, DB 8 GB) dan Vercel Pro (log 1 hari, support, spend cap).
 - [ ] **P2-3 Pantau query lambat**: Supabase → Reports/Query Performance, simpan

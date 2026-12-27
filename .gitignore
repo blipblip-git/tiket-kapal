@@ -48,3 +48,7 @@ next-env.d.ts
 
 # Jangan commit file ini ke GitHub
 PROJECT-NOTES.md
+
+# hasil uji beban k6 (berkas sementara)
+hasil-beban*.json
+hasil-beban*.html

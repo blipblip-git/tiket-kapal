@@ -21,6 +21,8 @@
     "uji:cetak-ulang": "node scripts/uji-cetak-ulang.mjs",
     "uji:laporan-kas": "node scripts/uji-laporan-kas.mjs",
     "uji:a11y": "node scripts/cek-a11y.mjs",
+    "uji:beban": "k6 run scripts/loadtest-checkout.js",
+    "uji:beban:dashboard": "K6_WEB_DASHBOARD=true k6 run scripts/loadtest-checkout.js",
     "bersih:auth-yatim": "node scripts/bersih-auth-yatim.mjs"
   },
   "dependencies": {
