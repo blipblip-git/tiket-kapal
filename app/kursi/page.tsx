@@ -8,6 +8,7 @@ import { fetchPublik } from '@/lib/publikFetch'
 import { formatTanggalPanjang } from '@/lib/hari'
 import Link from 'next/link'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import LayarGalat from '@/components/LayarGalat'
 
 type Kursi = {
   id: string
@@ -322,7 +323,7 @@ function KursiContent() {
     )
   }
   
-  if (error) return <p className="p-6 text-center text-red-600 mt-10">Error: {error}</p>
+  if (error) return <LayarGalat pesan={error} />
 
   // Kursi yang sudah tidak bisa dipilih (sudah dibayar / sedang di-hold orang
   // lain). Ditampilkan di judul supaya pembeli tahu sisa kursi sejak awal.

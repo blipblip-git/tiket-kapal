@@ -6,6 +6,7 @@ import { supabase, getOperatorSession, getProfile } from '@/lib/supabase'
 import { formatJam } from '@/lib/periode'
 import { maskNikLayar } from '@/lib/nik'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import LayarGalat from '@/components/LayarGalat'
 
 type Penumpang = {
   id: string
@@ -120,7 +121,7 @@ function DaftarPenumpangContent() {
   }
 
   if (loading) return <MemuatPenuh teks="Memuat daftar penumpang..." />
-  if (error) return <p className="p-6 text-center text-red-600">Error: {error}</p>
+  if (error) return <LayarGalat pesan={error} />
   if (!detailJadwal) return null
 
   return (
