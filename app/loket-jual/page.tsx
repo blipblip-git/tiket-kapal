@@ -17,6 +17,12 @@ import { bersihkanNik, nikTersamar, pesanNikTidakValid, pesanNomorHpWajib } from
 import { simpanNikUtuh } from '@/lib/nikSimpan'
 import { pilihKursiAnak } from '@/lib/kursiAnak'
 import { operatorEfektif, pesanTolakLintasPenyewa } from '@/lib/tenant'
+import {
+  BATAS_JUAL_OFFLINE_BAWAAN,
+  ambilBatasJualOffline,
+  lewatBatasJualOffline,
+  pesanLewatBatasJualOffline,
+} from '@/lib/batasJualOfflineDb'
 
 type ProfilePetugas = {
   id: string
@@ -89,6 +95,8 @@ function LoketJualContent() {
   const [loading, setLoading] = useState(true)
   const [loadingSubmit, setLoadingSubmit] = useState(false)
   const [error, setError] = useState('')
+  /** Batas penjualan tiket offline (hari ke depan) milik penyewa ini. */
+  const [batasHari, setBatasHari] = useState(BATAS_JUAL_OFFLINE_BAWAAN)
   /** Popup peringatan (mis. Nomor HP belum diisi) — transaksi ditahan. */
   const [peringatan, setPeringatan] = useState<{ judul: string; pesan: string } | null>(null)
   const [step, setStep] = useState<'pilih-kursi' | 'form'>('pilih-kursi')
@@ -173,6 +181,18 @@ function LoketJualContent() {
         setError(
           'Jadwal ini milik operator lain. Anda hanya bisa menjual tiket kapal perusahaan Anda sendiri. Kembali dan pilih jadwal kapal Anda.'
         )
+        setLoading(false)
+        return
+      }
+
+      // Pagar terakhir batas penjualan tiket offline (diatur Admin Utama di
+      // /pengaturan). Halaman ini bisa dibuka langsung lewat URL
+      // (`?jadwal=<id>`), jadi batasnya harus dicek ulang di sini — bukan cuma
+      // di layar pemilihan tanggal.
+      const batasToko = await ambilBatasJualOffline(operatorSendiri)
+      setBatasHari(batasToko)
+      if (lewatBatasJualOffline(j.tanggal, batasToko)) {
+        setError(pesanLewatBatasJualOffline(batasToko))
         setLoading(false)
         return
       }
@@ -480,7 +500,14 @@ function LoketJualContent() {
 
   function handleTombolBayar(e: React.FormEvent) {
     e.preventDefault()
-    
+
+    // Tab yang dibiarkan terbuka bisa melewati tengah malam / perubahan
+    // setelan, jadi batas penjualan dicek lagi tepat sebelum transaksi.
+    if (jadwal && lewatBatasJualOffline(jadwal.tanggal, batasHari)) {
+      setError(pesanLewatBatasJualOffline(batasHari))
+      return
+    }
+
     for (let i = 0; i < penumpangList.length; i++) {
       if (!penumpangList[i].nama) {
         setError(`Nama penumpang ${i + 1} wajib diisi`)

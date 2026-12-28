@@ -15,6 +15,15 @@ import {
   lupakanBatasBoarding,
   normalisasiBatas,
 } from '@/lib/boarding'
+import {
+  BATAS_JUAL_OFFLINE_BAWAAN,
+  BATAS_JUAL_OFFLINE_MAKS,
+  BATAS_JUAL_OFFLINE_MIN,
+  PILIHAN_BATAS_JUAL_OFFLINE,
+  lupakanBatasJualOffline,
+  rapikanBatasJualOffline,
+  tanggalPanjangMaksJualOffline,
+} from '@/lib/batasJualOfflineDb'
 
 /**
  * Pesan simpan yang bisa ditindaklanjuti. Kolom jendela scan adalah kolom BARU
@@ -26,6 +35,17 @@ function pesanGagalSimpan(pesanAsli: string): string {
     return 'Kolom jendela scan boarding belum ada di database ini. Jalankan SQL supabase/boarding-toleransi.sql di Supabase SQL Editor, lalu simpan lagi.'
   }
   return 'Gagal menyimpan: ' + pesanAsli
+}
+
+/**
+ * Sama seperti di atas, tetapi untuk kolom batas penjualan tiket offline
+ * (supabase/batas-jual-offline.sql).
+ */
+function pesanGagalSimpanBatas(pesanAsli: string): string {
+  if (/column .*batas_jual_offline_hari.* does not exist/i.test(pesanAsli)) {
+    return 'Kolom batas penjualan tiket offline belum ada di database ini. Jalankan SQL supabase/batas-jual-offline.sql di Supabase SQL Editor, lalu simpan lagi.'
+  }
+  return 'Gagal menyimpan batas penjualan: ' + pesanAsli
 }
 
 export default function PengaturanPage() {
@@ -41,6 +61,9 @@ export default function PengaturanPage() {
   // Jendela waktu scan boarding di /scan (bukan jam kerja petugas).
   const [boardingBuka, setBoardingBuka] = useState(String(BUKA_SEBELUM_MENIT_BAWAAN))
   const [boardingTutup, setBoardingTutup] = useState(String(TUTUP_SESUDAH_MENIT_BAWAAN))
+  // Batas penjualan tiket OFFLINE (hari ke depan) — 10/15/30/... hingga 1 tahun.
+  const [batasJual, setBatasJual] = useState(String(BATAS_JUAL_OFFLINE_BAWAAN))
+  const [savingBatas, setSavingBatas] = useState(false)
   const [settingId, setSettingId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -82,6 +105,9 @@ export default function PengaturanPage() {
         const batas = normalisasiBatas(setting.boarding_buka_menit, setting.boarding_tutup_menit)
         setBoardingBuka(String(batas.bukaSebelumMenit))
         setBoardingTutup(String(batas.tutupSesudahMenit))
+        setBatasJual(
+          String(rapikanBatasJualOffline((setting as any).batas_jual_offline_hari ?? BATAS_JUAL_OFFLINE_BAWAAN))
+        )
       }
       setLoading(false)
     }
@@ -168,7 +194,64 @@ export default function PengaturanPage() {
     }
   }
 
+  /**
+   * Simpan batas penjualan tiket OFFLINE saja (kolom `batas_jual_offline_hari`).
+   * Dipisah dari form jam kerja supaya jam kerja tidak ikut gagal kalau SQL
+   * batas penjualan belum dijalankan di database ini.
+   */
+  async function handleSimpanBatas(e: React.FormEvent) {
+    e.preventDefault()
+    if (!profile) return
+    const profil = profile
+    setSavingBatas(true)
+    setPesan(null)
+
+    const hari = rapikanBatasJualOffline(batasJual)
+
+    const isi = {
+      batas_jual_offline_hari: hari,
+      updated_at: new Date().toISOString(),
+      updated_by: profil.email,
+      operator_id: profil.id, // <-- DINDING PEMISAH
+    }
+
+    let error: { message: string } | null = null
+    if (settingId) {
+      ;({ error } = await supabase
+        .from('pengaturan_sistem')
+        .update(isi)
+        .eq('id', settingId)
+        .eq('operator_id', profil.id))
+    } else {
+      const { data, error: errInsert } = await supabase
+        .from('pengaturan_sistem')
+        .insert(isi)
+        .select()
+        .single()
+      error = errInsert
+      if (data) setSettingId(data.id)
+    }
+
+    setSavingBatas(false)
+
+    if (error) {
+      setPesan({ tipe: 'err', teks: pesanGagalSimpanBatas(error.message) })
+      return
+    }
+
+    setBatasJual(String(hari))
+    // Layar penjualan memakai cache batas; buang supaya nilai baru langsung dipakai.
+    lupakanBatasJualOffline()
+    setPesan({
+      tipe: 'ok',
+      teks: `Batas penjualan tiket offline disimpan: maksimal ${hari} hari kedepan (sampai ${tanggalPanjangMaksJualOffline(hari)}).`,
+    })
+  }
+
   if (loading) return <MemuatPenuh teks="Memuat pengaturan..." />
+
+  const batasHariTampil = rapikanBatasJualOffline(batasJual)
+  const tanggalMaksTampil = tanggalPanjangMaksJualOffline(batasHariTampil)
 
   return (
     <div className="min-h-screen bg-gray-100 p-6">
@@ -176,7 +259,7 @@ export default function PengaturanPage() {
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Pengaturan Sistem</h1>
-            <p className="text-sm text-gray-700">Atur jam kerja, auto-logout petugas, dan jendela waktu scan boarding</p>
+            <p className="text-sm text-gray-700">Atur jam kerja, auto-logout petugas, jendela waktu scan boarding, dan batas penjualan tiket offline</p>
           </div>
           <button onClick={() => router.push('/dashboard')} className="text-sm text-blue-600 hover:underline">
             ← Kembali ke Dashboard
@@ -258,6 +341,68 @@ export default function PengaturanPage() {
             <div className="border-t pt-4 flex justify-end">
               <button type="submit" disabled={saving} className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 disabled:bg-gray-400 font-medium">
                 {saving ? <SpinTombol teks="Menyimpan..." /> : 'Simpan Pengaturan'}
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div className="bg-white rounded-lg shadow p-6 mt-6">
+          <form onSubmit={handleSimpanBatas}>
+            <h3 className="text-lg font-bold text-gray-900 mb-3 border-b pb-2">Batas Penjualan Tiket Offline</h3>
+            <p className="text-xs text-gray-600 mb-3">
+              Petugas loket, agen, dan petugas keberangkatan hanya bisa memilih tanggal dan menjual tiket mulai hari ini
+              sampai <strong>{batasHariTampil} hari kedepan</strong> (sampai {tanggalMaksTampil}). Penjualan online
+              (pembeli lewat web) tidak dibatasi setelan ini.
+            </p>
+
+            <div className="flex flex-wrap gap-2 mb-4">
+              {PILIHAN_BATAS_JUAL_OFFLINE.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setBatasJual(String(n))}
+                  className={`px-3 py-1.5 rounded text-sm font-medium border ${
+                    batasHariTampil === n
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                  }`}
+                >
+                  {n} hari
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 items-end">
+              <div>
+                <label htmlFor="batas-jual-hari" className="block text-sm font-medium text-gray-700 mb-1">
+                  Atau isi sendiri (hari ke depan)
+                </label>
+                <input
+                  id="batas-jual-hari"
+                  name="batas_jual_offline_hari"
+                  type="number"
+                  min={BATAS_JUAL_OFFLINE_MIN}
+                  max={BATAS_JUAL_OFFLINE_MAKS}
+                  step={1}
+                  inputMode="numeric"
+                  value={batasJual}
+                  onChange={(e) => setBatasJual(e.target.value)}
+                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm text-gray-900"
+                />
+              </div>
+              <p className="text-xs text-gray-600">
+                Rentang {BATAS_JUAL_OFFLINE_MIN}–{BATAS_JUAL_OFFLINE_MAKS} hari (maksimal 1 tahun). Angka kosong atau di
+                luar rentang otomatis dirapikan (bawaan {BATAS_JUAL_OFFLINE_BAWAAN} hari).
+              </p>
+            </div>
+
+            <div className="border-t pt-4 flex justify-end mt-4">
+              <button
+                type="submit"
+                disabled={savingBatas}
+                className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 disabled:bg-gray-400 font-medium"
+              >
+                {savingBatas ? <SpinTombol teks="Menyimpan..." /> : 'Simpan Batas Penjualan'}
               </button>
             </div>
           </form>

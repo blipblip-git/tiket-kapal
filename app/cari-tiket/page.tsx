@@ -6,6 +6,14 @@ import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/su
 import { kunciRuteJadwal, sinkronJadwalHarian } from '@/lib/jadwalHarian'
 import { ambilKapalOperator, operatorEfektif } from '@/lib/tenant'
 import { tanggalWITA } from '@/lib/hariIni'
+import {
+  BATAS_JUAL_OFFLINE_BAWAAN,
+  ambilBatasJualOffline,
+  lewatBatasJualOffline,
+  pesanLewatBatasJualOffline,
+  tanggalMaksJualOffline,
+  tanggalPanjangMaksJualOffline,
+} from '@/lib/batasJualOfflineDb'
 import { useJagaHari } from '@/lib/useJagaHari'
 import {
   nomorKursiTerpakaiBanyak,
@@ -36,6 +44,10 @@ function CariTiketContent() {
   
   const [tanggal, setTanggal] = useState('')
   const [isRefreshing, setIsRefreshing] = useState(false)
+  /** Batas penjualan tiket offline (hari ke depan) milik penyewa ini. */
+  const [batasHari, setBatasHari] = useState(BATAS_JUAL_OFFLINE_BAWAAN)
+  /** Pesan bila petugas memilih tanggal di luar batas penjualan. */
+  const [pesanBatas, setPesanBatas] = useState('')
 
   useEffect(() => {
     async function init() {
@@ -62,6 +74,11 @@ function CariTiketContent() {
         router.push('/login')
         return
       }
+
+      // Batas penjualan tiket offline (diatur Admin Utama di /pengaturan).
+      // Diambil SEBELUM profil & lokasi dipasang supaya pemuatan jadwal
+      // pertama sudah memakai batas yang benar.
+      setBatasHari(await ambilBatasJualOffline(await operatorEfektif(userProfile)))
 
       setProfile(userProfile)
 
@@ -92,6 +109,15 @@ function CariTiketContent() {
   })
 
   async function loadJadwal(tgl: string, lokasi: string) {
+    // Batas penjualan tiket offline (Admin Utama): jadwal di luar batas tidak
+    // boleh dimuat/dijual — termasuk kalau tanggal diketik lewat address bar.
+    if (lewatBatasJualOffline(tgl, batasHari)) {
+      setJadwalList([])
+      setIsRefreshing(false)
+      setPesanBatas(pesanLewatBatasJualOffline(batasHari))
+      return
+    }
+
     setIsRefreshing(true)
 
     // Petugas terminal juga hanya boleh menjual kapal perusahaannya sendiri:
@@ -234,9 +260,14 @@ function CariTiketContent() {
     if (lokasiAktif && tanggal) {
       loadJadwal(tanggal, lokasiAktif)
     }
-  }, [lokasiAktif, tanggal])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lokasiAktif, tanggal, batasHari])
 
   function handleJualTiket(jadwalId: string) {
+    if (lewatBatasJualOffline(tanggal, batasHari)) {
+      setPesanBatas(pesanLewatBatasJualOffline(batasHari))
+      return
+    }
     router.push(`/loket-jual?jadwal=${jadwalId}&mode=terminal`)
   }
 
@@ -268,9 +299,22 @@ function CariTiketContent() {
               name="tanggal"
               type="date"
               value={tanggal}
-              onChange={(e) => setTanggal(e.target.value)}
+              max={tanggalMaksJualOffline(batasHari)}
+              onChange={(e) => {
+                const tgl = e.target.value
+                if (lewatBatasJualOffline(tgl, batasHari)) {
+                  setPesanBatas(pesanLewatBatasJualOffline(batasHari))
+                  return
+                }
+                setPesanBatas('')
+                setTanggal(tgl)
+              }}
               className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm focus:ring-blue-500 focus:border-blue-500"
             />
+            <p className="text-[11px] text-gray-500 mt-1">
+              Maksimal {batasHari} hari kedepan (sampai {tanggalPanjangMaksJualOffline(batasHari)}).
+            </p>
+            {pesanBatas && <p className="text-[11px] text-red-600 mt-1">{pesanBatas}</p>}
           </div>
         </div>
       </div>

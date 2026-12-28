@@ -10,6 +10,14 @@ import { kunciRuteJadwal } from '@/lib/jadwalHarian'
 import { ambilKapalOperator, idOperator, operatorEfektif } from '@/lib/tenant'
 import { lepasKunciKursi, nomorKursiTerpakaiBanyak, type KursiTerpakaiSegmen } from '@/lib/segmen'
 import { formatJam } from '@/lib/periode'
+import {
+  BATAS_JUAL_OFFLINE_BAWAAN,
+  ambilBatasJualOffline,
+  lewatBatasJualOffline,
+  pesanLewatBatasJualOffline,
+  tanggalMaksJualOffline,
+  tanggalPanjangMaksJualOffline,
+} from '@/lib/batasJualOfflineDb'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 
@@ -63,6 +71,8 @@ export default function DashboardLoketPage() {
   const [error, setError] = useState('')
   
   const [tanggalPilihan, setTanggalPilihan] = useState('')
+  /** Batas penjualan tiket offline (hari ke depan) milik penyewa ini. */
+  const [batasHari, setBatasHari] = useState(BATAS_JUAL_OFFLINE_BAWAAN)
 
   const [jadwalList, setJadwalList] = useState<JadwalTampil[]>([])
   const [grupCash, setGrupCash] = useState<GrupCash[]>([])
@@ -82,6 +92,11 @@ export default function DashboardLoketPage() {
         return
       }
       
+      // Batas penjualan tiket offline milik penyewa ini (diatur Admin Utama di
+      // /pengaturan). Diambil SEBELUM profil dipasang supaya pemuatan jadwal
+      // pertama sudah memakai batas yang benar.
+      setBatasHari(await ambilBatasJualOffline(await operatorEfektif(p), true))
+
       setProfile(p)
       setTanggalPilihan(tanggalWITA())
       
@@ -114,6 +129,15 @@ export default function DashboardLoketPage() {
   })
 
   async function loadJadwal(tgl: string) {
+    // Batas penjualan tiket offline (Admin Utama): jadwal di luar batas tidak
+    // boleh dimuat/dijual — termasuk kalau tanggal diketik lewat address bar
+    // atau tab dibiarkan terbuka melewati tengah malam.
+    if (lewatBatasJualOffline(tgl, batasHari)) {
+      setJadwalList([])
+      setPesan({ tipe: 'err', teks: pesanLewatBatasJualOffline(batasHari) })
+      return
+    }
+
     const lokasiOperator = (profile as any)?.lokasi || 'Tarakan'
 
     // Hanya kapal milik penyewa yang login. RLS menolak penjualan untuk kapal
@@ -411,6 +435,11 @@ export default function DashboardLoketPage() {
   }
 
   async function handleJualTiket(j: JadwalTampil) {
+    if (lewatBatasJualOffline(tanggalPilihan, batasHari)) {
+      setPesan({ tipe: 'err', teks: pesanLewatBatasJualOffline(batasHari) })
+      return
+    }
+
     let jadwalId = j.id
 
     if (j.isGenerated || !jadwalId) {
@@ -519,6 +548,7 @@ export default function DashboardLoketPage() {
 
         <div className="bg-blue-50 border border-blue-300 p-3 rounded mb-4">
           <p className="text-blue-800 text-xs">💡 Penjualan loket hanya bisa dilakukan sampai <b>15 menit sebelum keberangkatan</b>.</p>
+          <p className="text-blue-800 text-xs mt-1">📅 Tanggal penjualan dibatasi sampai <b>{tanggalPanjangMaksJualOffline(batasHari)}</b> ({batasHari} hari kedepan, diatur Admin Utama di menu Pengaturan).</p>
         </div>
 
         {pesan && (
@@ -593,13 +623,25 @@ export default function DashboardLoketPage() {
             <div>
               <label htmlFor="tanggal-pilihan" className="block text-xs font-medium text-gray-700 mb-1">Pilih Tanggal</label>
               {tanggalPilihan && (
-                <input
-                  id="tanggal-pilihan"
-                  type="date"
-                  value={tanggalPilihan}
-                  onChange={(e) => setTanggalPilihan(e.target.value)}
-                  className="border rounded px-3 py-1 text-sm text-gray-900"
-                />
+                <>
+                  <input
+                    id="tanggal-pilihan"
+                    type="date"
+                    value={tanggalPilihan}
+                    max={tanggalMaksJualOffline(batasHari)}
+                    onChange={(e) => {
+                      const tgl = e.target.value
+                      if (lewatBatasJualOffline(tgl, batasHari)) {
+                        setPesan({ tipe: 'err', teks: pesanLewatBatasJualOffline(batasHari) })
+                        return
+                      }
+                      setPesan(null)
+                      setTanggalPilihan(tgl)
+                    }}
+                    className="border rounded px-3 py-1 text-sm text-gray-900"
+                  />
+                  <p className="text-[10px] text-gray-500 mt-1">Maks. {batasHari} hari kedepan</p>
+                </>
               )}
             </div>
           </div>

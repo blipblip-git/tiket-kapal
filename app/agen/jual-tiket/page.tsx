@@ -7,6 +7,14 @@ import { kunciRuteJadwal, sinkronJadwalHarian } from '@/lib/jadwalHarian'
 import { ambilKapalOperator, operatorEfektif } from '@/lib/tenant'
 import { nomorKursiTerpakaiBanyak, type KursiTerpakaiSegmen } from '@/lib/segmen'
 import { tanggalWITA } from '@/lib/hariIni'
+import {
+  BATAS_JUAL_OFFLINE_BAWAAN,
+  ambilBatasJualOffline,
+  lewatBatasJualOffline,
+  pesanLewatBatasJualOffline,
+  tanggalMaksJualOffline,
+  tanggalPanjangMaksJualOffline,
+} from '@/lib/batasJualOfflineDb'
 import { useJagaHari } from '@/lib/useJagaHari'
 import SpinWarna from '@/components/SpinWarna'
 import MemuatPenuh from '@/components/MemuatPenuh'
@@ -35,6 +43,10 @@ function JualTiketAgenContent() {
   
   const [tanggal, setTanggal] = useState('')
   const [isRefreshing, setIsRefreshing] = useState(false)
+  /** Batas penjualan tiket offline (hari ke depan) milik penyewa ini. */
+  const [batasHari, setBatasHari] = useState(BATAS_JUAL_OFFLINE_BAWAAN)
+  /** Pesan bila agen memilih tanggal di luar batas penjualan. */
+  const [pesanBatas, setPesanBatas] = useState('')
 
   const [teks, setTeks] = useState({
     judul_jual_tiket: 'Jual Tiket',
@@ -85,16 +97,31 @@ function JualTiketAgenContent() {
       router.push('/login')
       return
     }
-    setProfile(sesi)
-    setTanggal(tanggalHariIni)
-    setLoading(false)
+
+    // Batas penjualan tiket offline milik penyewa (diatur Admin Utama di
+    // /pengaturan). Diambil SEBELUM profil dipasang supaya pemuatan jadwal
+    // pertama sudah memakai batas yang benar.
+    let dibatalkan = false
+    ;(async () => {
+      const batas = await ambilBatasJualOffline(await operatorEfektif(sesi))
+      if (dibatalkan) return
+      setBatasHari(batas)
+      setProfile(sesi)
+      setTanggal(tanggalHariIni)
+      setLoading(false)
+    })()
+
+    return () => {
+      dibatalkan = true
+    }
   }, [router, isPreview])
 
   useEffect(() => {
     if (tanggal && profile?.lokasi) {
       loadJadwal(tanggal, profile.lokasi)
     }
-  }, [tanggal, profile])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tanggal, profile, batasHari])
 
   // Tanggal harus ikut berganti kalau tab dibiarkan terbuka melewati tengah malam.
   useJagaHari({
@@ -105,6 +132,15 @@ function JualTiketAgenContent() {
   })
 
   async function loadJadwal(tgl: string, lokasiAgen: string) {
+    // Batas penjualan tiket offline (Admin Utama): jadwal di luar batas tidak
+    // boleh dimuat/dijual — termasuk kalau tanggal diketik lewat address bar.
+    if (lewatBatasJualOffline(tgl, batasHari)) {
+      setJadwalList([])
+      setIsRefreshing(false)
+      setPesanBatas(pesanLewatBatasJualOffline(batasHari))
+      return
+    }
+
     setIsRefreshing(true)
 
     // Agen hanya menjual kapal perusahaannya sendiri. RLS `pesanan_izin`
@@ -222,6 +258,10 @@ function JualTiketAgenContent() {
   }
 
   function handleJualTiket(jadwalId: string) {
+    if (lewatBatasJualOffline(tanggal, batasHari)) {
+      setPesanBatas(pesanLewatBatasJualOffline(batasHari))
+      return
+    }
     if (isPreview) {
       alert('Ini mode pratinjau. Di aplikasi asli, ini akan membuka halaman pilih kursi.')
       return
@@ -252,9 +292,22 @@ function JualTiketAgenContent() {
             <input id="tanggal"
               type="date"
               value={tanggal}
-              onChange={(e) => setTanggal(e.target.value)}
+              max={tanggalMaksJualOffline(batasHari)}
+              onChange={(e) => {
+                const tgl = e.target.value
+                if (lewatBatasJualOffline(tgl, batasHari)) {
+                  setPesanBatas(pesanLewatBatasJualOffline(batasHari))
+                  return
+                }
+                setPesanBatas('')
+                setTanggal(tgl)
+              }}
               className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm focus:ring-blue-500 focus:border-blue-500"
             />
+            <p className="text-[11px] text-gray-500 mt-1">
+              Maksimal {batasHari} hari kedepan (sampai {tanggalPanjangMaksJualOffline(batasHari)}).
+            </p>
+            {pesanBatas && <p className="text-[11px] text-red-600 mt-1">{pesanBatas}</p>}
           </div>
         </div>
       </div>

@@ -17,6 +17,12 @@ import { simpanNikUtuh } from '@/lib/nikSimpan'
 import { pilihKursiAnak } from '@/lib/kursiAnak'
 import { operatorEfektif, pesanTolakLintasPenyewa } from '@/lib/tenant'
 import { sudahBerangkat } from '@/lib/hariIni'
+import {
+  BATAS_JUAL_OFFLINE_BAWAAN,
+  ambilBatasJualOffline,
+  lewatBatasJualOffline,
+  pesanLewatBatasJualOffline,
+} from '@/lib/batasJualOfflineDb'
 
 type ProfileAgen = Profile & {
   nomor_hp?: string
@@ -83,6 +89,8 @@ function LoketJualAgenContent() {
   const [loading, setLoading] = useState(true)
   const [loadingSubmit, setLoadingSubmit] = useState(false)
   const [error, setError] = useState('')
+  /** Batas penjualan tiket offline (hari ke depan) milik penyewa ini. */
+  const [batasHari, setBatasHari] = useState(BATAS_JUAL_OFFLINE_BAWAAN)
   /** Popup peringatan (mis. Nomor HP belum diisi) — transaksi ditahan. */
   const [peringatan, setPeringatan] = useState<{ judul: string; pesan: string } | null>(null)
   const [step, setStep] = useState<'pilih-kursi' | 'form'>('pilih-kursi')
@@ -212,6 +220,18 @@ function LoketJualAgenContent() {
         setError(
           'Jadwal ini milik operator lain. Anda hanya bisa menjual tiket kapal perusahaan Anda sendiri. Kembali dan pilih jadwal kapal Anda.'
         )
+        setLoading(false)
+        return
+      }
+
+      // Pagar terakhir batas penjualan tiket offline (diatur Admin Utama di
+      // /pengaturan). Halaman ini bisa dibuka langsung lewat URL
+      // (`?jadwal=<id>`), jadi batasnya dicek ulang di sini — bukan cuma di
+      // layar pemilihan tanggal.
+      const batasToko = await ambilBatasJualOffline(operatorSendiri)
+      setBatasHari(batasToko)
+      if (lewatBatasJualOffline(j.tanggal, batasToko)) {
+        setError(pesanLewatBatasJualOffline(batasToko))
         setLoading(false)
         return
       }
@@ -520,6 +540,13 @@ function LoketJualAgenContent() {
     // lewat (tab agen menganggur / lewat tengah malam) dan kursi yang dipilih
     // bisa sudah terjual dari perangkat lain (mis. transaksi sebelumnya).
     if (jadwal) {
+      // Batas penjualan tiket offline (Admin Utama) dicek lagi tepat sebelum
+      // transaksi: tab agen bisa terbuka melewati tengah malam / setelan diubah.
+      if (lewatBatasJualOffline(jadwal.tanggal, batasHari)) {
+        setError(pesanLewatBatasJualOffline(batasHari))
+        return
+      }
+
       if (sudahBerangkat(jadwal.tanggal, jadwal.jam_berangkat)) {
         setError('Keberangkatan ini sudah lewat — transaksi dibatalkan. Pilih jadwal lain.')
         return

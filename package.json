@@ -16,6 +16,7 @@
     "uji:ocr-ktp": "node scripts/uji-ocr-ktp.mjs",
     "uji:nik": "node scripts/uji-nik.mjs",
     "uji:boarding": "node scripts/uji-boarding.mjs",
+    "uji:batas-jual": "node scripts/uji-batas-jual.mjs",
     "secret:scan": "gitleaks git . --redact --no-banner",
     "secret:scan:staged": "gitleaks git . --staged --redact --no-banner",
     "uji:cetak-ulang": "node scripts/uji-cetak-ulang.mjs",
