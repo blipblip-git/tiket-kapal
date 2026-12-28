@@ -22,7 +22,7 @@ import RingkasanPenumpang from '@/components/RingkasanPenumpang'
 import { hitungPenumpang, kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 import { ambilSemua } from '@/lib/ambilSemua'
-import { TotalKlik, PetunjukKlik } from '@/components/TotalKlik'
+import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type SelLokasi = {
   kursi: number
@@ -238,8 +238,15 @@ function LaporanGabunganBulananContent() {
 
   const handlePrint = () => setTimeout(() => window.print(), 100)
 
+  // Angka NET per daerah -> Laporan Penjualan Harian daerah itu.
   const bukaRinci = (lokasi: string, tanggal: string) => {
     router.push(`/laporan?view=penjualan&lokasi=${encodeURIComponent(lokasi)}&tanggal=${tanggal}`)
+  }
+
+  // Angka TOTAL per tanggal (gabungan semua daerah) -> Laporan Gabungan Harian,
+  // karena angka itu memang jumlah dari laporan harian gabungan.
+  const bukaHarian = (tanggal: string) => {
+    router.push(`/laporan-gabungan?tanggal=${tanggal}`)
   }
 
   if (loading) return <MemuatPenuh />
@@ -334,7 +341,10 @@ function LaporanGabunganBulananContent() {
         </div>
 
         <div className="print-hidden mb-1 px-1">
-          <PetunjukKlik />
+          <p className="text-[9px] md:text-[11px] text-gray-500">
+            Klik <b>Net</b> daerah untuk membuka Laporan Penjualan Harian daerah itu, atau klik{' '}
+            <b>Total</b> (atau barisnya) untuk membuka <b>Laporan Gabungan Harian</b> tanggal tersebut.
+          </p>
         </div>
 
         <div className="print-hidden bg-white rounded shadow border border-gray-200 overflow-hidden flex-1 flex flex-col min-h-0">
@@ -360,7 +370,11 @@ function LaporanGabunganBulananContent() {
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {baris.map((b) => (
-                  <tr key={b.tanggal} className="hover:bg-gray-50 text-center">
+                  <tr
+                    key={b.tanggal}
+                    className={`text-center ${KELAS_BARIS_KLIK}`}
+                    onClick={() => bukaHarian(b.tanggal)}
+                  >
                     <td className="border p-1 text-[9px] md:text-xs font-bold whitespace-nowrap">{formatTanggalPendek(b.tanggal)}</td>
                     {lokasiList.map((lokasi) => {
                       const sel = b.perLokasi[lokasi] || selKosong()
@@ -379,7 +393,14 @@ function LaporanGabunganBulananContent() {
                         </Fragment>
                       )
                     })}
-                    <td className={`border p-1 text-[9px] md:text-xs font-bold text-right whitespace-nowrap ${totalBaris(b) > 0 ? 'text-blue-700' : 'text-gray-400'}`}>{formatAngka(totalBaris(b))}</td>
+                    <td className={`border p-1 text-[9px] md:text-xs font-bold text-right whitespace-nowrap ${totalBaris(b) > 0 ? 'text-blue-700' : 'text-gray-400'}`}>
+                      <TotalKlik
+                        onClick={() => bukaHarian(b.tanggal)}
+                        judul={`Buka Laporan Gabungan Harian ${formatTanggalPendek(b.tanggal)}`}
+                      >
+                        {formatAngka(totalBaris(b))}
+                      </TotalKlik>
+                    </td>
                   </tr>
                 ))}
               </tbody>
