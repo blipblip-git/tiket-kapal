@@ -22,6 +22,7 @@ import RingkasanPenumpang from '@/components/RingkasanPenumpang'
 import { hitungPenumpang, kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 import { ambilSemua } from '@/lib/ambilSemua'
+import { TotalKlik, PetunjukKlik } from '@/components/TotalKlik'
 
 type SelLokasi = {
   kursi: number
@@ -332,6 +333,10 @@ function LaporanGabunganBulananContent() {
           <RingkasanPenumpang hitung={hitung} className="max-w-[340px]" />
         </div>
 
+        <div className="print-hidden mb-1 px-1">
+          <PetunjukKlik />
+        </div>
+
         <div className="print-hidden bg-white rounded shadow border border-gray-200 overflow-hidden flex-1 flex flex-col min-h-0">
           <div className="overflow-auto flex-1">
             <table className="w-full border-collapse text-gray-900">
@@ -364,13 +369,12 @@ function LaporanGabunganBulananContent() {
                           <td className={`border p-1 text-[9px] md:text-xs font-bold ${sel.kursi > 0 ? 'text-blue-600' : 'text-gray-400'}`}>{sel.kursi}</td>
                           <td className={`border p-1 text-[9px] md:text-xs text-right whitespace-nowrap ${sel.tiket > 0 ? '' : 'text-gray-400'}`}>{formatAngka(sel.tiket)}</td>
                           <td className={`border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap ${sel.net > 0 ? 'text-emerald-700' : 'text-gray-400'}`}>
-                            <button
+                            <TotalKlik
                               onClick={() => bukaRinci(lokasi, b.tanggal)}
-                              className="hover:underline"
-                              title="Rinci penjualan daerah ini"
+                              judul={`Rinci penjualan ${lokasi} tanggal ini`}
                             >
                               {formatAngka(sel.net)}
-                            </button>
+                            </TotalKlik>
                           </td>
                         </Fragment>
                       )

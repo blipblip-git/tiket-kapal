@@ -14,6 +14,7 @@ import { formatAngka } from '@/lib/periode'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
 import { dariHitung, KepalaGrupPenumpang, KepalaSubPenumpang, SelPenumpang } from '@/components/KolomPenumpang'
 import { kosongPenumpang, tambahBaris, tambahPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
+import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type RincianPenumpang = {
   id: string
@@ -428,6 +429,7 @@ export default function LaporanKasirPage() {
                   <div className="px-4 py-3 border-b bg-gray-50">
                     <RingkasanPenumpang hitung={hitungTotal} className="max-w-[340px]" />
                   </div>
+                  <div className="px-4 py-2 print-hidden"><PetunjukKlik /></div>
                   <table className="w-full text-sm">
                     <thead className="bg-gray-200 border-b text-center text-gray-900">
                       <tr>
@@ -435,7 +437,6 @@ export default function LaporanKasirPage() {
                         <KepalaGrupPenumpang kelas="px-4 py-3 border whitespace-nowrap" />
                         <th className="px-4 py-3 border" colSpan={3}>Penjualan</th>
                         {tampilkanFee && <th className="px-4 py-3 border" colSpan={3}>Potongan</th>}
-                        <th className="px-4 py-3 border" rowSpan={2}>Aksi</th>
                       </tr>
                       <tr>
                         <KepalaSubPenumpang kelas="px-4 py-3 border whitespace-nowrap" />
@@ -453,7 +454,11 @@ export default function LaporanKasirPage() {
                     </thead>
                     <tbody>
                       {laporan.map((l) => (
-                        <tr key={l.kunci} className="border-b last:border-0 hover:bg-gray-50 text-center">
+                        <tr
+                          key={l.kunci}
+                          className={`border-b last:border-0 text-center ${KELAS_BARIS_KLIK}`}
+                          onClick={() => setKunciTerpilih(l.jam)}
+                        >
                           <td className="px-4 py-3 font-bold text-gray-900 text-left leading-tight whitespace-nowrap">
                             <div>{l.jam}</div>
                             <div className="text-[10px] font-normal text-gray-600">{l.nama_kapal} &middot; {l.rute}</div>
@@ -461,7 +466,14 @@ export default function LaporanKasirPage() {
                           <SelPenumpang angka={dariHitung(l.hitung)} kelas="px-4 py-3" />
                           <td className="px-4 py-3 text-right text-gray-900">{formatAngka(l.total_cash)}</td>
                           <td className="px-4 py-3 text-right text-gray-900">{formatAngka(l.total_qris)}</td>
-                          <td className="px-4 py-3 text-right font-bold text-gray-900">{formatAngka(l.total_pendapatan)}</td>
+                          <td className="px-4 py-3 text-right font-bold text-gray-900">
+                            <TotalKlik
+                              onClick={() => setKunciTerpilih(l.jam)}
+                              judul={`Rincian jam ${l.jam} - ${l.nama_kapal}`}
+                            >
+                              {formatAngka(l.total_pendapatan)}
+                            </TotalKlik>
+                          </td>
                           {tampilkanFee && (
                             <>
                               <td className="px-4 py-3 text-right text-gray-700">{formatAngka(l.total_fee_agen)}</td>
@@ -469,9 +481,6 @@ export default function LaporanKasirPage() {
                               <td className="px-4 py-3 text-right font-bold text-green-700">{formatAngka(netBaris(l.total_net, l.total_fee_platform))}</td>
                             </>
                           )}
-                          <td className="px-4 py-3 text-center">
-                            <button onClick={() => setKunciTerpilih(l.jam)} className="bg-green-100 text-green-800 px-3 py-1 rounded text-xs font-bold hover:bg-green-200">Rincian</button>
-                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -496,7 +505,6 @@ export default function LaporanKasirPage() {
                             <td className="px-4 py-3 border text-right">{formatAngka(netBaris(grandTotal.net, grandTotal.platform))}</td>
                           </>
                         )}
-                        <td className="px-4 py-3 border"></td>
                       </tr>
                     </tfoot>
                   </table>

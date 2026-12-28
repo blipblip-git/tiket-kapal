@@ -18,6 +18,7 @@ import {
 } from '@/components/KolomPenumpang'
 import { hitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { formatAngka } from '@/lib/periode'
+import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type LaporanDetail = {
   id: string
@@ -423,6 +424,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
                   </div>
                   
                   <div className="overflow-x-auto">
+                    <div className="px-2 py-1 print-hidden"><PetunjukKlik /></div>
                     <table className="w-full text-[9px] md:text-sm">
                       <thead className="bg-gray-200 border-b text-center text-gray-900">
                         {/* Sama dengan rekap Admin Utama: DEWASA dipecah L/P/T,
@@ -433,7 +435,6 @@ export default function LaporanPenjualanKeberangkatanPage() {
                           <KepalaGrupPenumpang kelas="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap" />
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap" colSpan={3}>Pendapatan</th>
                           {tampilkanFee && <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300" colSpan={3}>Potongan</th>}
-                          <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 w-12 md:w-auto" rowSpan={2}>Aksi</th>
                         </tr>
                         <tr>
                           <KepalaSubPenumpang kelas="px-1 py-1 md:px-2 md:py-1 border border-gray-300 whitespace-nowrap" />
@@ -451,7 +452,11 @@ export default function LaporanPenjualanKeberangkatanPage() {
                       </thead>
                       <tbody>
                         {laporan.map((l, idx) => (
-                          <tr key={l.kunci} className="border-b last:border-0 hover:bg-gray-50 text-center">
+                          <tr
+                            key={l.kunci}
+                            className={`border-b last:border-0 text-center ${KELAS_BARIS_KLIK}`}
+                            onClick={() => setKunciTerpilih(l.jam)}
+                          >
                             <td className="px-1 py-1 md:px-4 md:py-2 text-gray-900 border border-gray-300">{idx + 1}</td>
                             <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 border border-gray-300 text-left leading-tight whitespace-nowrap">
                               <div>{l.jam}</div>
@@ -466,7 +471,14 @@ export default function LaporanPenjualanKeberangkatanPage() {
                             />
                             <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300 whitespace-nowrap text-right">{formatAngka(l.total_cash)}</td>
                             <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300 whitespace-nowrap text-right">{formatAngka(l.total_qris)}</td>
-                            <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 border border-gray-300 whitespace-nowrap text-right">{formatAngka(l.total_pendapatan)}</td>
+                            <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-gray-900 border border-gray-300 whitespace-nowrap text-right">
+                              <TotalKlik
+                                onClick={() => setKunciTerpilih(l.jam)}
+                                judul={`Rincian jam ${l.jam} - ${l.nama_kapal}`}
+                              >
+                                {formatAngka(l.total_pendapatan)}
+                              </TotalKlik>
+                            </td>
                             {tampilkanFee && (
                               <>
                                 <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300 whitespace-nowrap text-right">{formatAngka(l.total_fee_agen)}</td>
@@ -474,9 +486,6 @@ export default function LaporanPenjualanKeberangkatanPage() {
                                 <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-green-700 border border-gray-300 whitespace-nowrap text-right">{formatAngka(l.total_net)}</td>
                               </>
                             )}
-                            <td className="px-1 py-1 md:px-4 md:py-2 text-center border border-gray-300">
-                              <button onClick={() => setKunciTerpilih(l.jam)} className="bg-green-100 text-green-800 px-1.5 py-0.5 md:px-3 md:py-1 rounded text-[8px] md:text-xs font-bold hover:bg-green-200">Rinci</button>
-                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -501,7 +510,6 @@ export default function LaporanPenjualanKeberangkatanPage() {
                               <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 whitespace-nowrap text-right">{formatAngka(grandTotal.net)}</td>
                             </>
                           )}
-                          <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700"></td>
                         </tr>
                       </tfoot>
                     </table>

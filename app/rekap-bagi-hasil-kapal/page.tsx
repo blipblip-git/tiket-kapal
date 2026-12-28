@@ -8,6 +8,7 @@ import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import { formatAngka } from '@/lib/periode'
+import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type LaporanBulanan = {
   bulan: string
@@ -359,7 +360,8 @@ function RekapBagiHasilKapalContent() {
         {/* TINGKAT 1: TABEL BULANAN */}
         <div className="bg-white p-8 rounded shadow print:shadow-none print:p-0 mb-8 print-semua">
           <h2 className="text-xl font-bold text-center text-gray-900">REKAPAN FEE PLATFORM (BULANAN)</h2>
-          <p className="mb-5 text-right text-[10px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
+          <p className="mb-2 text-right text-[10px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
+          <div className="mb-2 print-hidden"><PetunjukKlik /></div>
 
           <table className="w-full text-sm border-collapse border border-gray-400">
             <thead>
@@ -368,28 +370,30 @@ function RekapBagiHasilKapalContent() {
                 <th className="border border-gray-400 px-3 py-2 font-bold text-center">TOTAL TIKET</th>
                 <th className="border border-gray-400 px-3 py-2 font-bold text-center">FEE</th>
                 <th className="border border-gray-400 px-3 py-2 font-bold text-center">TOTAL FEE</th>
-                <th className="border border-gray-400 px-3 py-2 font-bold text-center w-24 print-hidden">AKSI</th>
               </tr>
             </thead>
             <tbody>
               {laporanBulanan.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="border border-gray-400 px-3 py-4 text-center text-gray-500">Belum ada data penjualan.</td>
+                  <td colSpan={4} className="border border-gray-400 px-3 py-4 text-center text-gray-500">Belum ada data penjualan.</td>
                 </tr>
               ) : (
                 laporanBulanan.map((l) => (
-                  <tr key={l.bulan} className="text-gray-800 hover:bg-gray-50">
+                  <tr
+                    key={l.bulan}
+                    className={`text-gray-800 ${KELAS_BARIS_KLIK}`}
+                    onClick={() => handleLihatBulan(l.bulan)}
+                  >
                     <td className="border border-gray-400 px-3 py-2 text-center font-bold">{l.bulan}</td>
                     <td className="border border-gray-400 px-3 py-2 text-center">{l.total_tiket} Tiket</td>
                     <td className="border border-gray-400 px-3 py-2 text-right">{formatAngka(l.fee_per_tiket)}</td>
-                    <td className="border border-gray-400 px-3 py-2 text-right font-bold text-blue-700">{formatAngka(l.total_fee)}</td>
-                    <td className="border border-gray-400 px-3 py-2 text-center print-hidden">
-                      <button 
+                    <td className="border border-gray-400 px-3 py-2 text-right font-bold text-blue-700">
+                      <TotalKlik
                         onClick={() => handleLihatBulan(l.bulan)}
-                        className="bg-blue-600 text-white px-3 py-1 rounded text-xs hover:bg-blue-700 font-bold"
+                        judul={`Rincian harian bulan ${l.bulan}`}
                       >
-                        📋 Perincian
-                      </button>
+                        {formatAngka(l.total_fee)}
+                      </TotalKlik>
                     </td>
                   </tr>
                 ))
@@ -420,9 +424,10 @@ function RekapBagiHasilKapalContent() {
             </div>
             
             <p className="mb-2 text-right text-[10px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
-            <div className="mb-6 text-sm grid grid-cols-[80px_10px_1fr] gap-y-1 text-gray-800">
+            <div className="mb-2 text-sm grid grid-cols-[80px_10px_1fr] gap-y-1 text-gray-800">
               <span>Bulan</span><span>:</span><span className="font-bold">{bulanDipilih}</span>
             </div>
+            <div className="mb-2 print-hidden"><PetunjukKlik /></div>
 
             <table className="w-full text-sm border-collapse border border-gray-400">
               <thead>
@@ -431,23 +436,25 @@ function RekapBagiHasilKapalContent() {
                   <th className="border border-gray-400 px-3 py-2 font-bold text-center">TIKET</th>
                   <th className="border border-gray-400 px-3 py-2 font-bold text-center">FEE</th>
                   <th className="border border-gray-400 px-3 py-2 font-bold text-center">TOTAL FEE</th>
-                  <th className="border border-gray-400 px-3 py-2 font-bold text-center w-24 print-hidden">AKSI</th>
                 </tr>
               </thead>
               <tbody>
                 {laporanHarian.map((l) => (
-                  <tr key={l.tanggal} className="text-gray-800">
+                  <tr
+                    key={l.tanggal}
+                    className={`text-gray-800 ${KELAS_BARIS_KLIK}`}
+                    onClick={() => handleLihatTanggal(l.tanggal)}
+                  >
                     <td className="border border-gray-400 px-3 py-2 text-center">{l.tanggal}</td>
                     <td className="border border-gray-400 px-3 py-2 text-center">{l.total_tiket}</td>
                     <td className="border border-gray-400 px-3 py-2 text-right">{formatAngka(l.fee_per_tiket)}</td>
-                    <td className="border border-gray-400 px-3 py-2 text-right">{formatAngka(l.total_fee)}</td>
-                    <td className="border border-gray-400 px-3 py-2 text-center print-hidden">
-                      <button 
+                    <td className="border border-gray-400 px-3 py-2 text-right">
+                      <TotalKlik
                         onClick={() => handleLihatTanggal(l.tanggal)}
-                        className="bg-green-600 text-white px-2 py-1 rounded text-[10px] hover:bg-green-700 font-bold"
+                        judul={`Rincian jam & rute tanggal ${l.tanggal}`}
                       >
-                        Detail
-                      </button>
+                        {formatAngka(l.total_fee)}
+                      </TotalKlik>
                     </td>
                   </tr>
                 ))}
@@ -456,7 +463,6 @@ function RekapBagiHasilKapalContent() {
                   <td className="border border-gray-400 px-3 py-2 text-center">{totalTiketHarian}</td>
                   <td className="border border-gray-400 px-3 py-2 text-center"></td>
                   <td className="border border-gray-400 px-3 py-2 text-right">{formatAngka(totalFeeHarian)}</td>
-                  <td className="border border-gray-400 px-3 py-2 text-center print-hidden"></td>
                 </tr>
               </tbody>
             </table>

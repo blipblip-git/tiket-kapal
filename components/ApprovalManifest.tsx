@@ -2,7 +2,7 @@
 
 // components/ApprovalManifest.tsx
 // Kartu "Approval Manifest": ARSIP PDF manifest yang sudah ditandatangani
-// petugas Syahbandar (lihat tombol "Simpan PDF" di /syahbandar).
+// petugas Syahbandar (lihat tombol "Cetak Manifest (PDF)" di /syahbandar).
 // Halaman ini hanya MELIHAT & MENGUNDUH — tidak ada tombol setujui/tolak.
 // Tiga tingkat sesuai permintaan pemilik: Per Jam -> Rekap Harian -> Rekap
 // Bulanan.
@@ -38,6 +38,8 @@ export type ArsipManifest = {
   profil_id: string | null
   nama_petugas: string | null
   jabatan: string | null
+  /** 0 = cetak pertama, 1 = Rev-1, 2 = Rev-2, ... (kosong bila migrasi belum jalan). */
+  revisi_ke?: number | null
   dibuat: string
 }
 
@@ -203,6 +205,7 @@ export default function ApprovalManifest({
           </p>
           <p className="text-[10px] text-gray-500 mt-0.5">
             {formatTanggalArsip(a.tanggal)} · {a.jumlah_penumpang} penumpang
+            {a.revisi_ke ? ` · Revisi ke-${a.revisi_ke}` : ''}
           </p>
           <p className="text-[10px] text-gray-500">
             Petugas: {a.nama_petugas || '-'}
@@ -293,8 +296,8 @@ export default function ApprovalManifest({
           ) : daftar.length === 0 ? (
             <div className="bg-white p-6 rounded-lg border border-gray-200 text-center shadow-sm">
               <p className="text-gray-500 text-xs">
-                Belum ada manifest yang disimpan. Manifest tersimpan saat petugas Syahbandar menekan &quot;Simpan
-                PDF&quot; di portal Syahbandar.
+                Belum ada manifest yang disimpan. Manifest tersimpan saat petugas Syahbandar menekan &quot;Cetak
+                Manifest (PDF)&quot; di portal Syahbandar.
               </p>
             </div>
           ) : tab === 'jam' ? (

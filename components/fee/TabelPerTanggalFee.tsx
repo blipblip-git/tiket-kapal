@@ -19,6 +19,7 @@ import { angkaTarif } from '@/lib/fee'
 import { netTampil, type KelompokUang } from '@/lib/laporanFee'
 import { formatAngka, formatTanggalPendek } from '@/lib/periode'
 import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
+import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 import type { HitungPenumpang } from '@/lib/ringkasanPenumpang'
 import {
   dariHitung,
@@ -70,7 +71,7 @@ type Props = {
    * (permintaan pemilik, 7 Des 2026).
    */
   tampilkanFeePlatform?: boolean
-  /** Kalau diisi, muncul kolom AKSI + tombol RINCI per tanggal (tidak tercetak). */
+  /** Kalau diisi, angka NET SALES + baris tanggal bisa diklik (rincian). */
   onRinci?: (tanggal: string) => void
   /** Isi kolom AGEN pada baris total (mis. "7 agen"); hanya dipakai bila tampilTotal. */
   catatanTotal?: string
@@ -95,7 +96,6 @@ export default function TabelPerTanggalFee({
 }: Props) {
   const { feeTampil: saklarFeeTampil } = useSaklarPlatform()
   const tampilkanFeePlatform = izinRole && saklarFeeTampil
-  const adaAksi = Boolean(onRinci)
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 mb-4 overflow-hidden">
@@ -104,6 +104,10 @@ export default function TabelPerTanggalFee({
         {info && <span className="text-[10px] md:text-xs font-bold text-gray-900">{info}</span>}
         <span className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rp (Rupiah)</span>
       </div>
+
+      {onRinci && (
+        <div className="px-3 pt-2 print-hidden"><PetunjukKlik /></div>
+      )}
 
       <div className="overflow-x-auto">
         <table className="w-full text-[10px] md:text-sm border-collapse">
@@ -121,7 +125,6 @@ export default function TabelPerTanggalFee({
                 <span className="block">NET</span>
                 <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">SALES</span>
               </th>
-              {adaAksi && <th rowSpan={2} className="px-2 py-1.5 text-center print-hidden">AKSI</th>}
             </tr>
             <tr className="bg-gray-50 text-gray-700 border-b-2 border-gray-300">
               <KepalaSubPenumpang kelas="px-2 py-1 text-center border-r border-gray-200 whitespace-nowrap" />
@@ -151,7 +154,11 @@ export default function TabelPerTanggalFee({
           </thead>
           <tbody>
             {baris.map((b) => (
-              <tr key={b.tanggal} className="border-t border-gray-100">
+              <tr
+                key={b.tanggal}
+                className={`border-t border-gray-100 ${onRinci ? KELAS_BARIS_KLIK : ''}`}
+                onClick={onRinci ? () => onRinci(b.tanggal) : undefined}
+              >
                 <td className="px-2 py-1.5 text-center font-medium text-gray-900 whitespace-nowrap">
                   {formatTanggalPendek(b.tanggal)}
                 </td>
@@ -176,17 +183,18 @@ export default function TabelPerTanggalFee({
                     {formatAngka(b.feePlatform)}
                   </td>
                 )}
-                <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(netTampil(b, tampilkanFeePlatform))}</td>
-                {adaAksi && (
-                  <td className="px-2 py-1.5 text-center print-hidden">
-                    <button
-                      onClick={() => onRinci?.(b.tanggal)}
-                      className="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-[10px] md:text-xs font-bold transition"
+                <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">
+                  {onRinci ? (
+                    <TotalKlik
+                      onClick={() => onRinci(b.tanggal)}
+                      judul={`Rincian penjualan ${formatTanggalPendek(b.tanggal)}`}
                     >
-                      RINCI
-                    </button>
-                  </td>
-                )}
+                      {formatAngka(netTampil(b, tampilkanFeePlatform))}
+                    </TotalKlik>
+                  ) : (
+                    formatAngka(netTampil(b, tampilkanFeePlatform))
+                  )}
+                </td>
               </tr>
             ))}
             <tr className="border-t-2 border-gray-300 bg-gray-50">
@@ -215,7 +223,6 @@ export default function TabelPerTanggalFee({
                 </td>
               )}
               <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(netTampil(total, tampilkanFeePlatform))}</td>
-              {adaAksi && <td className="print-hidden" />}
             </tr>
           </tbody>
         </table>

@@ -17,6 +17,7 @@
 // (lihat components/KolomPenumpang.tsx).
 import { angkaTarif } from '@/lib/fee'
 import { formatAngka } from '@/lib/periode'
+import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 import { kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 import {
   dariHitung,
@@ -93,8 +94,8 @@ type Props = {
   /** Isi kolom ke-3 pada baris total, mis. "3 agen". */
   catatanTotal: string
   /**
-   * Kalau diisi, muncul kolom AKSI + tombol RINCI pada setiap baris (tidak ikut
-   * tercetak). Dipakai Rekap Semua Daerah untuk membuka laporan fee daerah itu.
+   * Kalau diisi, angka NET SALES + barisnya bisa diklik untuk membuka laporan
+   * fee daerah itu (tidak ikut tercetak). Dipakai Rekap Semua Daerah.
    */
   onRinci?: (baris: BarisRekapFee) => void
 }
@@ -120,13 +121,15 @@ export default function TabelRekapFee({
   // AGEN | PLTFRM (| ONLINE) berdiri sendiri-sendiri: satu tiket hanya kena
   // salah satu tarif platform, jadi tidak ada potongan yang dihitung dua kali.
   const kolomFee = 2 + (tampilOnline ? 1 : 0)
-  const adaAksi = Boolean(onRinci)
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 mb-4 overflow-hidden">
       <div className="px-3 py-1.5 bg-red-50 border-b border-red-100 flex flex-wrap items-center gap-x-3">
         <p className="text-[10px] md:text-xs font-bold text-red-700 uppercase tracking-wide">{judul}</p>
         <p className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rp (Rupiah)</p>
       </div>
+      {onRinci && (
+        <div className="px-3 pt-2 print-hidden"><PetunjukKlik /></div>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full text-[10px] md:text-sm border-collapse">
           <thead>
@@ -144,7 +147,6 @@ export default function TabelRekapFee({
                 <span className="block">NET</span>
                 <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">SALES</span>
               </th>
-              {adaAksi && <th rowSpan={2} className="px-2 py-1.5 text-center print-hidden">AKSI</th>}
             </tr>
             <tr className="bg-gray-50 text-gray-700 border-b-2 border-gray-300">
               {tampilPenumpang && (
@@ -176,7 +178,11 @@ export default function TabelRekapFee({
           </thead>
           <tbody>
             {baris.map((b, idx) => (
-              <tr key={b.kunci} className="border-t border-gray-100">
+              <tr
+                key={b.kunci}
+                className={`border-t border-gray-100 ${onRinci ? KELAS_BARIS_KLIK : ''}`}
+                onClick={onRinci ? () => onRinci(b) : undefined}
+              >
                 <td className="px-2 py-1.5 text-center text-gray-500">{idx + 1}</td>
                 <td className="px-2 py-1.5 font-medium text-gray-900">
                   {b.nama}
@@ -202,17 +208,15 @@ export default function TabelRekapFee({
                 {tampilOnline && (
                   <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(b.feeOnline)}</td>
                 )}
-                <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(b.bersih)}</td>
-                {adaAksi && (
-                  <td className="px-2 py-1.5 text-center print-hidden">
-                    <button
-                      onClick={() => onRinci?.(b)}
-                      className="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-[10px] md:text-xs font-bold transition"
-                    >
-                      RINCI
-                    </button>
-                  </td>
-                )}
+                <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">
+                  {onRinci ? (
+                    <TotalKlik onClick={() => onRinci(b)} judul={`Rincian penjualan ${b.nama}`}>
+                      {formatAngka(b.bersih)}
+                    </TotalKlik>
+                  ) : (
+                    formatAngka(b.bersih)
+                  )}
+                </td>
               </tr>
             ))}
             <tr className="border-t-2 border-gray-300 bg-gray-50">
@@ -234,7 +238,6 @@ export default function TabelRekapFee({
                 <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(total.feeOnline)}</td>
               )}
               <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(total.bersih)}</td>
-              {adaAksi && <td className="print-hidden" />}
             </tr>
           </tbody>
         </table>

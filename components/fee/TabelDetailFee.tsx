@@ -22,12 +22,13 @@ import {
   KepalaSubPenumpang,
   SelPenumpang
 } from '@/components/KolomPenumpang'
+import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type Props = {
   blok: BlokFee
   /** 'harian' = kolom JAM, 'bulanan' = kolom TGL. */
   mode: 'harian' | 'bulanan'
-  /** Kalau diisi, muncul kolom AKSI + tombol RINCI per keberangkatan. */
+  /** Kalau diisi, angka NET SALES + baris keberangkatan bisa diklik (rincian). */
   onRinci?: (baris: BarisFee) => void
   /**
    * Tampilkan kolom FEE PLTFRM (default true).
@@ -62,7 +63,6 @@ export default function TabelDetailFee({
 }: Props) {
   const { feeTampil: saklarFeeTampil } = useSaklarPlatform()
   const tampilkanFeePlatform = izinRole && saklarFeeTampil
-  const adaAksi = Boolean(onRinci)
   const adaLain = blok.lain.tiket > 0
 
   return (
@@ -79,6 +79,10 @@ export default function TabelDetailFee({
         </span>
         <span className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rp (Rupiah)</span>
       </div>
+
+      {onRinci && (
+        <div className="px-3 pt-2 print-hidden"><PetunjukKlik /></div>
+      )}
 
       <div className="overflow-x-auto">
         <table className="w-full text-[10px] md:text-sm border-collapse">
@@ -98,7 +102,6 @@ export default function TabelDetailFee({
                 <th className="px-2 py-1.5 text-right border-r border-gray-200 whitespace-nowrap" rowSpan={2}>FEE PLTFRM</th>
               )}
               <th className="px-2 py-1.5 text-right" rowSpan={2}>NET SALES</th>
-              {adaAksi && <th className="px-2 py-1.5 text-center print-hidden" rowSpan={2}>AKSI</th>}
             </tr>
             <tr className="bg-gray-50 text-gray-700 border-b-2 border-gray-300">
               <KepalaSubPenumpang kelas="px-2 py-1 text-center border-r border-gray-200 whitespace-nowrap" />
@@ -116,7 +119,11 @@ export default function TabelDetailFee({
               return (
                 <Fragment key={baris.kunci}>
                   {sub.map((s, i) => (
-                    <tr key={`${baris.kunci}-${s.label}`} className="border-t border-gray-100">
+                    <tr
+                      key={`${baris.kunci}-${s.label}`}
+                      className={`border-t border-gray-100 ${bisaRinci && onRinci ? KELAS_BARIS_KLIK : ''}`}
+                      onClick={bisaRinci && onRinci ? () => onRinci(baris) : undefined}
+                    >
                       {i === 0 && (
                         <td rowSpan={sub.length} className="px-2 py-1.5 text-center text-gray-500 align-top">
                           {idx + 1}
@@ -147,20 +154,17 @@ export default function TabelDetailFee({
                         <td className="px-2 py-1.5 text-right text-gray-700">{formatAngka(s.uang.feePlatform)}</td>
                       )}
                       <td className="px-2 py-1.5 text-right font-bold text-gray-900">
-                        {formatAngka(netTampil({ net: s.uang.bersih, feePlatform: s.uang.feePlatform }, tampilkanFeePlatform))}
+                        {bisaRinci && onRinci ? (
+                          <TotalKlik
+                            onClick={() => onRinci(baris)}
+                            judul={`Rincian penjualan ${teksKapal} ${labelWaktu}`}
+                          >
+                            {formatAngka(netTampil({ net: s.uang.bersih, feePlatform: s.uang.feePlatform }, tampilkanFeePlatform))}
+                          </TotalKlik>
+                        ) : (
+                          formatAngka(netTampil({ net: s.uang.bersih, feePlatform: s.uang.feePlatform }, tampilkanFeePlatform))
+                        )}
                       </td>
-                      {adaAksi && i === 0 && (
-                        <td rowSpan={sub.length} className="px-2 py-1.5 text-center align-top print-hidden">
-                          {bisaRinci && onRinci && (
-                            <button
-                              onClick={() => onRinci(baris)}
-                              className="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-[10px] md:text-xs font-bold transition"
-                            >
-                              RINCI
-                            </button>
-                          )}
-                        </td>
-                      )}
                     </tr>
                   ))}
                   {sub.length > 1 && (
@@ -173,7 +177,6 @@ export default function TabelDetailFee({
                         <td className="px-2 py-1 text-right font-bold text-red-700">{formatAngka(baris.feePlatform)}</td>
                       )}
                       <td className="px-2 py-1 text-right font-bold text-gray-900">{formatAngka(netTampil(baris, tampilkanFeePlatform))}</td>
-                      {adaAksi && <td className="print-hidden" />}
                     </tr>
                   )}
                 </Fragment>
@@ -200,7 +203,6 @@ export default function TabelDetailFee({
                 <td className="px-2 py-1.5 text-right font-bold text-red-700">{formatAngka(blok.feePlatform)}</td>
               )}
               <td className="px-2 py-1.5 text-right font-bold text-gray-900">{formatAngka(netTampil(blok, tampilkanFeePlatform))}</td>
-              {adaAksi && <td className="print-hidden" />}
             </tr>
           </tbody>
         </table>

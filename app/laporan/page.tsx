@@ -23,6 +23,7 @@ import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 import TombolUnduhCsv from '@/components/TombolUnduhCsv'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
+import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 import {
   KepalaGrupPenumpang,
   KepalaSubPenumpang,
@@ -959,6 +960,8 @@ function LaporanContent() {
                     <RingkasanPenumpang hitung={hitungHarian} className="max-w-[340px]" />
                   </div>
 
+                  <div className="px-3 py-1 print-hidden"><PetunjukKlik /></div>
+
                   <div className="overflow-x-auto flex-1">
                     <table className="w-full border-collapse text-gray-900">
                       <thead className="bg-gray-200 text-gray-900">
@@ -973,7 +976,6 @@ function LaporanContent() {
                           <th className="border p-1 text-[10px] md:text-sm font-bold" rowSpan={2}>QRIS</th>
                           <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap" colSpan={kolomFee}>FEE</th>
                           <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap" rowSpan={2}>NET SALES</th>
-                          <th className="border p-1 text-[10px] md:text-sm font-bold" rowSpan={2}>AKSI</th>
                         </tr>
                         <tr className="border-b">
                           <KepalaSubPenumpang kelas="border px-1 py-0.5 text-[9px] md:text-xs font-bold whitespace-nowrap" />
@@ -994,7 +996,11 @@ function LaporanContent() {
                             a.rute.localeCompare(b.rute)
                           )
                           .map((l, idx) => (
-                          <tr key={l.kunci} className="hover:bg-gray-50 text-center">
+                          <tr
+                            key={l.kunci}
+                            className={`text-center ${KELAS_BARIS_KLIK}`}
+                            onClick={() => setSelectedKunci(l.kunci)}
+                          >
                             <td className="border p-1 text-[9px] md:text-xs">{idx + 1}</td>
                             <td className="border p-1 text-[9px] md:text-xs font-bold text-left leading-tight">
                               <div>{l.jam}</div>
@@ -1017,9 +1023,13 @@ function LaporanContent() {
                                 <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{l.total_fee_online > 0 ? formatAngka(l.total_fee_online) : '-'}</td>
                               </>
                             )}
-                            <td className="border p-1 text-[10px] md:text-sm font-bold text-right whitespace-nowrap">{formatAngka(netBaris(l.total_net, l.total_fee_platform))}</td>
-                            <td className="border p-1 text-center">
-                              <button onClick={() => setSelectedKunci(l.kunci)} className="bg-blue-100 text-blue-700 px-1 py-0.5 rounded text-[9px] md:text-xs font-bold hover:bg-blue-200">Rincian</button>
+                            <td className="border p-1 text-[10px] md:text-sm font-bold text-right whitespace-nowrap">
+                              <TotalKlik
+                                onClick={() => setSelectedKunci(l.kunci)}
+                                judul={`Rincian jam ${l.jam} - ${l.nama_kapal}`}
+                              >
+                                {formatAngka(netBaris(l.total_net, l.total_fee_platform))}
+                              </TotalKlik>
                             </td>
                           </tr>
                         ))}
@@ -1045,7 +1055,6 @@ function LaporanContent() {
                             </>
                           )}
                           <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(netBaris(totalNetHarian, totalFeePlatformHarian))}</td>
-                          <td className="p-1 border"></td>
                         </tr>
                       </tfoot>
                     </table>
@@ -1080,7 +1089,6 @@ function LaporanContent() {
                           <th className="border p-1 text-[10px] md:text-sm font-bold" rowSpan={2}>QRIS</th>
                           <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap" colSpan={kolomFee}>FEE</th>
                           <th className="border p-1 text-[10px] md:text-sm font-bold whitespace-nowrap" rowSpan={2}>NET SALES</th>
-                          <th className="border p-1 text-[10px] md:text-sm font-bold" rowSpan={2}>AKSI</th>
                         </tr>
                         <tr className="border-b">
                           <KepalaSubPenumpang kelas="border px-1 py-0.5 text-[9px] md:text-xs font-bold whitespace-nowrap" />
@@ -1095,7 +1103,11 @@ function LaporanContent() {
                       </thead>
                       <tbody className="bg-white divide-y divide-gray-200">
                         {getRekapPetugas(selectedKunci).map((pt, idx) => (
-                          <tr key={pt.nama} className="hover:bg-gray-50 text-center">
+                          <tr
+                            key={pt.nama}
+                            className={`text-center ${KELAS_BARIS_KLIK}`}
+                            onClick={() => setSelectedPetugas(pt.nama)}
+                          >
                             <td className="border p-1 text-[10px] md:text-sm">{idx + 1}</td>
                             <td className="border p-1 text-[10px] md:text-sm font-bold text-left leading-tight">{pt.nama}</td>
                             <SelPenumpang
@@ -1114,9 +1126,13 @@ function LaporanContent() {
                                 <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{pt.feeOnline > 0 ? formatAngka(pt.feeOnline) : '-'}</td>
                               </>
                             )}
-                            <td className="border p-1 text-[10px] md:text-sm font-bold text-right whitespace-nowrap">{formatAngka(netBaris(pt.net, pt.feePlatform))}</td>
-                            <td className="border p-1 text-center">
-                              <button onClick={() => setSelectedPetugas(pt.nama)} className="bg-green-100 text-green-700 px-1 py-0.5 rounded text-[9px] md:text-xs font-bold hover:bg-green-200 whitespace-nowrap">Rincian</button>
+                            <td className="border p-1 text-[10px] md:text-sm font-bold text-right whitespace-nowrap">
+                              <TotalKlik
+                                onClick={() => setSelectedPetugas(pt.nama)}
+                                judul={`Rincian penjualan ${pt.nama}`}
+                              >
+                                {formatAngka(netBaris(pt.net, pt.feePlatform))}
+                              </TotalKlik>
                             </td>
                           </tr>
                         ))}
@@ -1156,7 +1172,6 @@ function LaporanContent() {
                                 </>
                               )}
                               <td className="p-1 border text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(netBaris(tNet, tFeePlatform))}</td>
-                              <td className="p-1 border"></td>
                             </tr>
                           )
                         })()}

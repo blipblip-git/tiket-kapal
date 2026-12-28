@@ -24,6 +24,7 @@ import {
 } from '@/components/KolomPenumpang'
 import { hitungPenumpang, kategoriBaris, kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
+import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 // Penumpang dipisah Laki-laki / Perempuan / Total (L/P/T) mengikuti kepala
 // tabel bersama di components/KolomPenumpang.tsx: DEWASA (L|P|T) lalu
@@ -550,6 +551,7 @@ function LaporanGabunganContent() {
             </div>
           </div>
           <div className="overflow-x-auto print-area">
+            <div className="px-3 md:px-4 py-2 print-hidden"><PetunjukKlik /></div>
             <table className="w-full border-collapse text-gray-900">
               <thead className="bg-gray-100 border-b">
                 <tr>
@@ -559,7 +561,6 @@ function LaporanGabunganContent() {
                   <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>SALES</th>
                   <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" colSpan={kolomFee}>FEE</th>
                   <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>NET</th>
-                  <th className="border p-1 text-[10px] md:text-xs text-center w-[64px]" rowSpan={2}>Aksi</th>
                 </tr>
                 <tr className="bg-gray-100">
                   <KepalaSubPenumpang kelas="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" />
@@ -574,11 +575,13 @@ function LaporanGabunganContent() {
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {daerahList.length === 0 ? (
-                  <tr><td colSpan={2 + JUMLAH_KOLOM_PENUMPANG + kolomFee + 3} className="p-4 text-center text-xs text-gray-500">Belum ada rute/penjualan pada tanggal ini.</td></tr>
+                  <tr><td colSpan={2 + JUMLAH_KOLOM_PENUMPANG + kolomFee + 2} className="p-4 text-center text-xs text-gray-500">Belum ada rute/penjualan pada tanggal ini.</td></tr>
                 ) : daerahList.map((daerah, idx) => {
                   const sel = ringkasan[daerah] || selKosong()
+                  const bukaRinci = () =>
+                    router.push(`/laporan?view=penjualan&lokasi=${encodeURIComponent(daerah)}&tanggal=${tanggal}`)
                   return (
-                    <tr key={daerah} className="hover:bg-gray-50">
+                    <tr key={daerah} className={KELAS_BARIS_KLIK} onClick={bukaRinci}>
                       <td className="border p-1 text-[10px] md:text-sm text-center">{idx + 1}</td>
                       <td className="border p-1 text-xs md:text-sm font-bold text-left break-words">{daerah}</td>
                       <SelPenumpang
@@ -593,12 +596,10 @@ function LaporanGabunganContent() {
                           <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{formatAngka(sel.feeOnline)}</td>
                         </>
                       )}
-                      <td className="border p-1 text-[10px] md:text-sm text-right font-bold whitespace-nowrap">{formatAngka(sel.net)}</td>
-                      <td className="border p-1 text-center print-hidden">
-                        <button
-                          onClick={() => router.push(`/laporan?view=penjualan&lokasi=${encodeURIComponent(daerah)}&tanggal=${tanggal}`)}
-                          className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-[10px] md:text-xs font-bold whitespace-nowrap"
-                        >Rinci</button>
+                      <td className="border p-1 text-[10px] md:text-sm text-right font-bold whitespace-nowrap">
+                        <TotalKlik onClick={bukaRinci} judul={`Buka laporan penjualan ${daerah}`}>
+                          {formatAngka(sel.net)}
+                        </TotalKlik>
                       </td>
                     </tr>
                   )
@@ -624,7 +625,6 @@ function LaporanGabunganContent() {
                     </>
                   )}
                   <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalNet)}</td>
-                  <td className="border p-1 text-[10px] md:text-sm text-center print-hidden">-</td>
                 </tr>
               </tfoot>
             </table>

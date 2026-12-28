@@ -20,6 +20,7 @@ import { muatLaporanSemuaKapal, type HasilLaporanSemua, type UangSemua } from '@
 import { bulanSekarang, formatAngka, labelBulan, formatTanggalPendek } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak from '@/components/JudulCetak'
+import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK_GELAP } from '@/components/TotalKlik'
 
 function tanggalHariIni(): string {
   const now = new Date()
@@ -281,6 +282,9 @@ export default function LaporanSemuaKapalPage() {
 
         {penyewaTampil.length > 0 && (
           <div className="overflow-x-auto bg-gray-800 border border-red-800 rounded-xl print:bg-white print:border-gray-400">
+            <div className="px-3 pt-2 print-hidden">
+              <PetunjukKlik kelas="!text-gray-400" />
+            </div>
             <table className="w-full text-[11px] md:text-xs border-collapse">
               <thead className="bg-gray-900 text-gray-300 print:bg-gray-100 print:text-black">
                 <tr>
@@ -288,7 +292,6 @@ export default function LaporanSemuaKapalPage() {
                   <th rowSpan={2} className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-left min-w-[130px]">NAMA KAPAL</th>
                   <th colSpan={kolomUang} className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-center">PENJUALAN</th>
                   <th colSpan={kolomUang} className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-center bg-red-950 print:bg-white">FEE</th>
-                  <th rowSpan={2} className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-center print-hidden">AKSI</th>
                 </tr>
                 <tr>
                   <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right">OFFLINE QRIS</th>
@@ -306,7 +309,10 @@ export default function LaporanSemuaKapalPage() {
                 {penyewaTampil.map((blok) => (
                   <Fragment key={blok.operatorId}>
                     {/* Kepala penyewa: total semua kapalnya + tombol rincian penyewa */}
-                    <tr className="bg-red-950/70 print:bg-gray-200">
+                    <tr
+                      className={`bg-red-950/70 print:bg-gray-200 ${KELAS_BARIS_KLIK_GELAP}`}
+                      onClick={() => router.push(urlRinci(blok.operatorId))}
+                    >
                       <td colSpan={2} className="px-2 py-1.5 border border-gray-700 print:border-gray-400">
                         <span className="font-bold text-white print:text-black">🏢 {blok.namaPenyewa}</span>
                         <span className="block text-[10px] text-red-200 print:text-gray-700">
@@ -325,7 +331,12 @@ export default function LaporanSemuaKapalPage() {
                         </td>
                       )}
                       <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
-                        <SelUang uang={blok.ringkas.online} />
+                        <TotalKlik
+                          onClick={() => router.push(urlRinci(blok.operatorId))}
+                          judul={`Rincian penjualan ${blok.namaPenyewa}`}
+                        >
+                          <SelUang uang={blok.ringkas.online} />
+                        </TotalKlik>
                       </td>
                       <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
                         <SelFee uang={blok.ringkas.qris} />
@@ -341,20 +352,16 @@ export default function LaporanSemuaKapalPage() {
                       <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
                         <SelFee uang={blok.ringkas.online} />
                       </td>
-                      <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-center print-hidden">
-                        <button
-                          onClick={() => router.push(urlRinci(blok.operatorId))}
-                          className="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-[10px] font-bold whitespace-nowrap"
-                        >
-                          RINCI
-                        </button>
-                      </td>
                     </tr>
 
 
                     {/* Baris per kapal */}
                     {blok.kapal.map((k, idx) => (
-                      <tr key={k.kunci} className="border-t border-gray-700 print:border-gray-300">
+                      <tr
+                        key={k.kunci}
+                        className={`border-t border-gray-700 print:border-gray-300 ${KELAS_BARIS_KLIK_GELAP}`}
+                        onClick={() => router.push(urlRinci(blok.operatorId, k.kapalId))}
+                      >
                         <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-center text-gray-400 print:text-gray-600">
                           {idx + 1}
                         </td>
@@ -373,7 +380,12 @@ export default function LaporanSemuaKapalPage() {
                           </td>
                         )}
                         <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
-                          <SelUang uang={k.ringkas.online} />
+                          <TotalKlik
+                            onClick={() => router.push(urlRinci(blok.operatorId, k.kapalId))}
+                            judul={`Rincian penjualan ${k.namaKapal}`}
+                          >
+                            <SelUang uang={k.ringkas.online} />
+                          </TotalKlik>
                         </td>
                         <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
                           <SelFee uang={k.ringkas.qris} />
@@ -388,14 +400,6 @@ export default function LaporanSemuaKapalPage() {
                         )}
                         <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
                           <SelFee uang={k.ringkas.online} />
-                        </td>
-                        <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-center print-hidden">
-                          <button
-                            onClick={() => router.push(urlRinci(blok.operatorId, k.kapalId))}
-                            className="bg-gray-900 hover:bg-gray-700 border border-gray-600 text-white px-2 py-1 rounded text-[10px] font-bold whitespace-nowrap"
-                          >
-                            RINCI
-                          </button>
                         </td>
                       </tr>
                     ))}

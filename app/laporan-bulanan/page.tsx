@@ -15,6 +15,7 @@ import TombolUnduhCsv from '@/components/TombolUnduhCsv'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
 import { hitungPenumpang, kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
+import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type BarisBulanan = {
   tanggal: string
@@ -376,6 +377,10 @@ function LaporanBulananContent() {
           <RingkasanPenumpang hitung={hitung} className="max-w-[340px]" />
         </div>
 
+        <div className="print-hidden mb-1 px-1">
+          <PetunjukKlik />
+        </div>
+
         <div className="print-hidden bg-white rounded shadow border border-gray-200 overflow-hidden flex-1 flex flex-col min-h-0">
           <div className="overflow-y-auto flex-1">
             <table className="w-full border-collapse text-gray-900">
@@ -398,12 +403,15 @@ function LaporanBulananContent() {
                     <div className="text-[7px] md:text-[9px] text-gray-500">NET</div>
                     <div>Penjualan</div>
                   </th>
-                  <th className="border p-1 text-[9px] md:text-xs text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {baris.map((b) => (
-                  <tr key={b.tanggal} className="hover:bg-gray-50 text-center">
+                  <tr
+                    key={b.tanggal}
+                    className={`text-center ${KELAS_BARIS_KLIK}`}
+                    onClick={() => bukaPerincian(b.tanggal)}
+                  >
                     <td className="border p-1 text-[9px] md:text-xs font-bold">{formatTanggalPendek(b.tanggal)}</td>
                     <td className={`border p-1 text-[9px] md:text-xs font-bold ${b.kursi > 0 ? 'text-blue-600' : 'text-gray-400'}`}>{b.kursi}</td>
                     <td className={`border p-1 text-[9px] md:text-xs text-right ${b.tiket > 0 ? '' : 'text-gray-400'}`}>{formatAngka(b.tiket)}</td>
@@ -418,9 +426,13 @@ function LaporanBulananContent() {
                     <td className="border p-1 text-[9px] md:text-xs text-right whitespace-nowrap">
                       {b.feePlatform > 0 ? formatAngka(b.feePlatform) : '-'}
                     </td>
-                    <td className="border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap">{formatAngka(b.net)}</td>
-                    <td className="border p-1">
-                      <button onClick={() => bukaPerincian(b.tanggal)} className="bg-blue-600 hover:bg-blue-700 text-white px-2 py-0.5 rounded text-[9px] md:text-xs font-bold">Perincian</button>
+                    <td className="border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap">
+                      <TotalKlik
+                        onClick={() => bukaPerincian(b.tanggal)}
+                        judul={`Perincian penjualan ${formatTanggalPendek(b.tanggal)}`}
+                      >
+                        {formatAngka(b.net)}
+                      </TotalKlik>
                     </td>
                   </tr>
                 ))}
@@ -440,7 +452,6 @@ function LaporanBulananContent() {
                   })}
                   <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalFeePlatformBulan)}</td>
                   <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalNetBulan)}</td>
-                  <td className="p-1 border text-[9px] md:text-xs">-</td>
                 </tr>
               </tfoot>
             </table>

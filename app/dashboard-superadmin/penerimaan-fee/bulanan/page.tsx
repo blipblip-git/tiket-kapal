@@ -10,6 +10,7 @@ import { muatLaporanFeePlatform, type HasilLaporanPlatform } from '@/lib/laporan
 import { NAMA_BULAN, bulanSekarang, formatAngka, formatTanggalPendek, labelBulan, parseBulan } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak from '@/components/JudulCetak'
+import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK_GELAP } from '@/components/TotalKlik'
 
 function FeePlatformBulananContent() {
   const router = useRouter()
@@ -148,6 +149,7 @@ function FeePlatformBulananContent() {
               </span>
             </div>
             <div className="overflow-x-auto">
+              <div className="px-3 pt-2 print-hidden"><PetunjukKlik /></div>
               <table className="w-full text-[11px] md:text-sm">
                 <thead className="bg-gray-900 text-gray-300 print:bg-gray-100 print:text-black">
                   <tr>
@@ -157,34 +159,35 @@ function FeePlatformBulananContent() {
                     <th className="px-2 py-1.5 text-right">TIKET</th>
                     <th className="px-2 py-1.5 text-right">FEE</th>
                     <th className="px-2 py-1.5 text-right">TOTAL</th>
-                    <th className="px-2 py-1.5 text-center print-hidden">AKSI</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {blok.baris.map((baris, idx) => (
-                    <tr key={baris.kunci} className="border-t border-gray-700 print:border-gray-300">
+                  {blok.baris.map((baris, idx) => {
+                    const bukaRinci = () => router.push(`/dashboard-superadmin/penerimaan-fee/harian?tanggal=${baris.tanggal}`)
+                    return (
+                    <tr
+                      key={baris.kunci}
+                      className={`border-t border-gray-700 print:border-gray-300 ${KELAS_BARIS_KLIK_GELAP}`}
+                      onClick={bukaRinci}
+                    >
                       <td className="px-2 py-1.5 text-center text-gray-400 print:text-gray-600">{idx + 1}</td>
                       <td className="px-2 py-1.5 font-medium text-white print:text-black">{formatTanggalPendek(baris.tanggal)}</td>
                       <td className="px-2 py-1.5 text-white print:text-black">{baris.kapal}</td>
                       <td className="px-2 py-1.5 text-right text-white print:text-black">{baris.tiket}</td>
                       <td className="px-2 py-1.5 text-right text-gray-300 print:text-gray-700">{formatAngka(baris.fee)}</td>
-                      <td className="px-2 py-1.5 text-right font-bold text-white print:text-black">{formatAngka(baris.total)}</td>
-                      <td className="px-2 py-1.5 text-center print-hidden">
-                        <button
-                          onClick={() => router.push(`/dashboard-superadmin/penerimaan-fee/harian?tanggal=${baris.tanggal}`)}
-                          className="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-[10px] md:text-xs font-bold"
-                        >
-                          RINCI
-                        </button>
+                      <td className="px-2 py-1.5 text-right font-bold text-white print:text-black">
+                        <TotalKlik onClick={bukaRinci} judul={`Rincian fee ${baris.kapal}`}>
+                          {formatAngka(baris.total)}
+                        </TotalKlik>
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                   <tr className="border-t-2 border-red-800 bg-red-950/40 print:bg-gray-100">
                     <td colSpan={3} className="px-2 py-1.5 text-right font-bold text-white print:text-black">Subtotal</td>
                     <td className="px-2 py-1.5 text-right font-bold text-white print:text-black">{blok.tiket}</td>
                     <td className="px-2 py-1.5"></td>
                     <td className="px-2 py-1.5 text-right font-bold text-red-300 print:text-black">{formatAngka(blok.total)}</td>
-                    <td className="print-hidden"></td>
                   </tr>
                 </tbody>
               </table>

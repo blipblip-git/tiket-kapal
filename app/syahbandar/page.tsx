@@ -65,6 +65,38 @@ type DaerahManifest = {
   tujuan: string[]
 }
 
+/**
+ * Ambil arsip PDF TERAKHIR untuk satu (jadwal_id, tanggal).
+ * Satu manifest bisa punya beberapa baris arsip: revisi_ke 0 = cetak pertama,
+ * 1 = Rev-1, 2 = Rev-2, ... (lihat supabase/manifest-approval-revisi.sql).
+ * Kalau kolom revisi_ke belum ada (migrasi belum dijalankan), query diulang
+ * tanpa pengurutan revisi supaya halaman tetap jalan seperti dulu.
+ */
+async function muatArsipTerakhir(
+  jadwalId: string,
+  tanggal: string
+): Promise<{ data: ArsipManifest | null; error: string }> {
+  const { data, error } = await supabase
+    .from('manifest_approval')
+    .select('*')
+    .eq('jadwal_id', jadwalId)
+    .eq('tanggal', tanggal)
+    .order('revisi_ke', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (!error) return { data: (data as ArsipManifest | null) || null, error: '' }
+  if (/revisi_ke/i.test(error.message || '')) {
+    const ulang = await supabase
+      .from('manifest_approval')
+      .select('*')
+      .eq('jadwal_id', jadwalId)
+      .eq('tanggal', tanggal)
+      .maybeSingle()
+    return { data: (ulang.data as ArsipManifest | null) || null, error: ulang.error?.message || '' }
+  }
+  return { data: null, error: error.message || '' }
+}
+
 // Manifest dibaca lewat RPC `publik_manifest_jadwal` (SECURITY DEFINER).
 // security-tahap3-publik.sql mencabut hak SELECT tabel pesanan dari anon,
 // sehingga query langsung selalu gagal "permission denied for table pesanan"
@@ -512,8 +544,9 @@ function SyahbandarContent() {
   }, [expandedKunci, laporan, tanggal])
 
   // Muat status ARSIP (Approval Manifest) untuk manifest yang sedang dibuka.
-  // Satu baris per (jadwal_id, tanggal). Kalau sudah ada -> tanda tangan
-  // TERKUNCI (tidak boleh diganti/dihapus) dan tombol Simpan PDF dinonaktifkan.
+  // "Arsip" = cetakan TERAKHIR (revisi_ke tertinggi) untuk (jadwal_id, tanggal).
+  // Kalau sudah ada -> manifest SUDAH PERNAH DICETAK: tanda tangan terkunci dan
+  // tombol Cetak PDF akan meminta konfirmasi revisi.
   useEffect(() => {
     const aktif = expandedKunci ? laporan.find((l) => l.kunci === expandedKunci) : null
     const jadwalId = aktif?.jadwal_id || ''
@@ -526,24 +559,18 @@ function SyahbandarContent() {
     if (!jadwalId) return
 
     let batal = false
-    supabase
-      .from('manifest_approval')
-      .select('*')
-      .eq('jadwal_id', jadwalId)
-      .eq('tanggal', tanggal)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (batal) return
-        if (error) {
-          // Tabel belum dibuat: jangan blokir halaman, cukup beri tahu saat
-          // petugas menekan Simpan PDF.
-          if (!/manifest_approval|does not exist|schema cache|Could not find the table/i.test(error.message || '')) {
-            setErrorSimpanPdf('Gagal memeriksa arsip: ' + error.message)
-          }
-          return
+    muatArsipTerakhir(jadwalId, tanggal).then(({ data, error }) => {
+      if (batal) return
+      if (error) {
+        // Tabel belum dibuat: jangan blokir halaman, cukup beri tahu saat
+        // petugas menekan Cetak PDF.
+        if (!/manifest_approval|does not exist|schema cache|Could not find the table/i.test(error)) {
+          setErrorSimpanPdf('Gagal memeriksa arsip: ' + error)
         }
-        setArsip((data as ArsipManifest | null) || null)
-      })
+        return
+      }
+      setArsip(data)
+    })
 
     return () => {
       batal = true
@@ -765,29 +792,48 @@ function SyahbandarContent() {
     setTtd(null)
   }
 
-  // Simpan PDF manifest ke arsip Approval Manifest (Storage + tabel
-  // manifest_approval), lalu unduh berkasnya ke perangkat petugas.
-  // Syarat: sudah ditandatangani & belum pernah diarsipkan.
-  async function simpanPdfArsip() {
+  // CETAK PDF MANIFEST — satu-satunya jalur cetak (tombol "Simpan PDF" dihapus,
+  // permintaan pemilik 28 Des 2026).
+  //   - Nama berkas dibuat OTOMATIS oleh namaFileManifest(), mis.
+  //     minsenexpress14.00-25122026trk-bny.pdf
+  //   - PDF langsung diarsipkan (Storage + tabel manifest_approval) lalu
+  //     diunduh ke perangkat petugas.
+  //   - CETAK ULANG terdeteksi dari arsip (jadwal_id + tanggal):
+  //       sudah ada  -> konfirmasi "SUDAH DICETAK, MAU REVISI?"
+  //       setuju     -> berkas baru berakhiran Rev-1 / Rev-2 / ... (baris arsip
+  //                     baru dengan revisi_ke = revisi terakhir + 1)
+  //       batal      -> tidak ada berkas baru yang dibuat
+  async function cetakPdfManifest() {
     if (!rincianAktif || !kepalaAktif) return
     const jadwalId = rincianAktif.jadwal_id || ''
     if (!jadwalId) {
-      setErrorSimpanPdf('Jadwal ini masih template (belum tersimpan di database), jadi belum bisa diarsipkan.')
+      // Masih template (belum ada baris jadwal): tidak bisa diarsipkan, jadi
+      // dicetak lewat dialog cetak browser seperti sebelumnya.
+      handlePrint()
       return
     }
     if (!ttd) {
-      setErrorSimpanPdf('Tanda tangani manifest dulu — tanpa tanda tangan petugas, manifest TIDAK bisa disimpan.')
-      return
-    }
-    if (arsip) {
-      setErrorSimpanPdf('Manifest ini sudah tersimpan di arsip dan tidak bisa ditimpa.')
+      setErrorSimpanPdf('Tanda tangani manifest dulu — tanpa tanda tangan petugas, manifest TIDAK bisa dicetak.')
       return
     }
 
     setSedangSimpanPdf(true)
     setErrorSimpanPdf('')
     try {
-      const namaFile = namaFileManifest({
+      const terakhir = await muatArsipTerakhir(jadwalId, tanggal)
+      if (terakhir.error) throw new Error('Gagal memeriksa arsip: ' + terakhir.error)
+
+      const revisiKe = terakhir.data ? Number(terakhir.data.revisi_ke || 0) + 1 : 0
+      if (terakhir.data) {
+        const lanjut = window.confirm(
+          'LAPORAN MANIFEST INI SUDAH DICETAK, APAKAH ANDA INGIN MEREVISI?\n\n' +
+            `Berkas sebelumnya : ${terakhir.data.nama_file}.pdf\n` +
+            `Berkas revisi     : Rev-${revisiKe}`
+        )
+        if (!lanjut) return
+      }
+
+      const namaDasar = namaFileManifest({
         namaKapal: rincianAktif.nama_kapal,
         jam: rincianAktif.jam,
         tanggal,
@@ -795,6 +841,8 @@ function SyahbandarContent() {
         tujuan: rincianAktif.rute_tujuan || rincianAktif.pelabuhan_tujuan || tujuan,
         petaSingkatan,
       })
+      // Cetak ulang -> sufiks Rev-1, Rev-2, ... pada nama berkas.
+      const namaFile = revisiKe > 0 ? `${namaDasar}-Rev-${revisiKe}` : namaDasar
 
       const blob = await buatBlobPdfManifest({
         kepala: kepalaAktif,
@@ -822,7 +870,7 @@ function SyahbandarContent() {
       }
       if (unggah.error) throw new Error('Gagal mengunggah PDF ke arsip: ' + unggah.error.message)
 
-      const { error: errArsip } = await supabase.from('manifest_approval').insert({
+      const dataArsip = {
         jadwal_id: jadwalId,
         tanggal,
         jam: rincianAktif.jam,
@@ -841,25 +889,28 @@ function SyahbandarContent() {
         profil_id: profilAktif?.id || null,
         nama_petugas: ttd.nama || profilAktif?.nama || 'Petugas Syahbandar',
         jabatan: ttd.jabatan || profilAktif?.unit || null,
-      })
+      }
+      let { error: errArsip } = await supabase
+        .from('manifest_approval')
+        .insert({ ...dataArsip, revisi_ke: revisiKe })
+      if (errArsip && /revisi_ke/i.test(errArsip.message || '')) {
+        // Kolom revisi_ke belum ada (migrasi belum dijalankan) -> simpan seperti dulu.
+        const ulang = await supabase.from('manifest_approval').insert(dataArsip)
+        errArsip = ulang.error
+      }
       if (errArsip) {
         if (/duplicate key|manifest_approval_jadwal_tanggal/i.test(errArsip.message || '')) {
-          throw new Error('Manifest ini sudah diarsipkan petugas lain.')
+          throw new Error('Manifest ini baru saja dicetak petugas lain. Muat ulang halaman lalu coba lagi.')
         }
         throw new Error('Gagal mencatat arsip: ' + errArsip.message)
       }
 
-      const { data: barisArsip } = await supabase
-        .from('manifest_approval')
-        .select('*')
-        .eq('jadwal_id', jadwalId)
-        .eq('tanggal', tanggal)
-        .maybeSingle()
-      if (barisArsip) setArsip(barisArsip as ArsipManifest)
+      const baru = await muatArsipTerakhir(jadwalId, tanggal)
+      if (!baru.error && baru.data) setArsip(baru.data)
 
       unduhBlob(blob, `${namaFile}.pdf`)
     } catch (e) {
-      setErrorSimpanPdf(e instanceof Error ? e.message : 'Gagal menyimpan PDF ke arsip.')
+      setErrorSimpanPdf(e instanceof Error ? e.message : 'Gagal mencetak PDF manifest.')
     } finally {
       setSedangSimpanPdf(false)
     }
@@ -1225,37 +1276,30 @@ function SyahbandarContent() {
                 )}
                 {!errorSimpanPdf && arsip && (
                   <p className="mb-2 rounded border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[10px] font-bold text-emerald-800 break-all">
-                    Tersimpan di arsip: {arsip.nama_file}.pdf
+                    Sudah dicetak: {arsip.nama_file}.pdf
+                    {arsip.revisi_ke ? ` (revisi ke-${arsip.revisi_ke})` : ''}
                   </p>
                 )}
-                {!errorSimpanPdf && !arsip && !ttd && (
+                {!errorSimpanPdf && !arsip && !ttd && bolehTandaTangan && (
                   <p className="mb-2 text-center text-[10px] text-amber-700">
-                    Tanda tangani manifest dulu supaya bisa disimpan ke arsip (Simpan PDF).
+                    Tanda tangani manifest dulu supaya bisa dicetak (Cetak PDF).
                   </p>
                 )}
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={handlePrint}
-                    className="w-full bg-green-600 text-white py-2.5 rounded-lg text-xs font-bold hover:bg-green-700 shadow-sm transition-colors"
-                  >
-                    📋 Cetak Manifest (PDF)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void simpanPdfArsip()}
-                    disabled={!ttd || !bolehTandaTangan || Boolean(arsip) || sedangSimpanPdf}
-                    title={
-                      arsip
-                        ? 'Manifest ini sudah tersimpan di arsip'
-                        : !ttd
-                        ? 'Tanda tangani manifest dulu'
-                        : 'Simpan PDF ke arsip Approval Manifest'
-                    }
-                    className="w-full bg-blue-600 text-white py-2.5 rounded-lg text-xs font-bold hover:bg-blue-700 shadow-sm transition-colors disabled:bg-gray-400"
-                  >
-                    {sedangSimpanPdf ? 'Menyimpan…' : arsip ? '✓ Tersimpan' : '💾 Simpan PDF'}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => void cetakPdfManifest()}
+                  disabled={sedangSimpanPdf || (bolehTandaTangan && !ttd)}
+                  title={
+                    bolehTandaTangan && !ttd
+                      ? 'Tanda tangani manifest dulu'
+                      : arsip
+                      ? 'Manifest ini sudah pernah dicetak — klik untuk mencetak ulang (revisi)'
+                      : 'Cetak PDF manifest — nama berkas dibuat otomatis'
+                  }
+                  className="w-full bg-green-600 text-white py-2.5 rounded-lg text-xs font-bold hover:bg-green-700 shadow-sm transition-colors disabled:bg-gray-400"
+                >
+                  {sedangSimpanPdf ? 'Menyiapkan PDF…' : '📋 Cetak Manifest (PDF)'}
+                </button>
               </div>
             </div>
           </>

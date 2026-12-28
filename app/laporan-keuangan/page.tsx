@@ -11,6 +11,7 @@ import JudulCetak from '@/components/JudulCetak'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
 import { hitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { formatAngka } from '@/lib/periode'
+import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 function LaporanKeuanganContent() {
   const router = useRouter()
@@ -261,10 +262,10 @@ function LaporanKeuanganContent() {
     <div className="min-h-screen bg-gray-100 p-6 print:p-0 print:bg-white">
       {/* Aturan cetak. Halaman ini sebelumnya TIDAK punya aturan print sama
           sekali, jadi hasil cetak/PDF-nya berantakan: tombol filter, kolom
-          "Aksi", dan tombol "Rincian/Tutup" ikut tercetak, sementara baris
-          TOTAL berlatar gelap tercetak kosong (teks putih di kertas putih).
-          Sekarang: tombol & kolom aksi disembunyikan, tabel diberi garis,
-          dan semua angka tetap hitam. */}
+          aksi (kini sudah dihapus — baris & angka NET bisa diklik), dan tombol
+          "Rincian/Tutup" ikut tercetak, sementara baris TOTAL berlatar gelap
+          tercetak kosong (teks putih di kertas putih). Sekarang: tombol
+          disembunyikan, tabel diberi garis, dan semua angka tetap hitam. */}
       <style dangerouslySetInnerHTML={{ __html: `
         @media print {
           @page { size: A4 portrait; margin: 12mm; }
@@ -386,6 +387,9 @@ function LaporanKeuanganContent() {
           <div className="px-4 py-3 border-b bg-gray-50">
             <RingkasanPenumpang hitung={hitungTotal} className="max-w-[340px]" />
           </div>
+          <div className="px-4 py-2 print-hidden">
+            <PetunjukKlik />
+          </div>
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 tabel-cetak">
               <thead className="bg-gray-50">
@@ -398,17 +402,18 @@ function LaporanKeuanganContent() {
                   <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Fee Agen</th>
                   <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Fee Platform</th>
                   <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Net</th>
-                  <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase print-hidden">Aksi</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {tableData.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-6 text-center text-sm text-gray-500">Tidak ada data penjualan pada tanggal dan filter ini.</td>
+                    <td colSpan={8} className="px-4 py-6 text-center text-sm text-gray-500">Tidak ada data penjualan pada tanggal dan filter ini.</td>
                   </tr>
                 ) : (
-                  tableData.map((row: any) => (
-                    <tr key={row.kunci} className="hover:bg-gray-50">
+                  tableData.map((row: any) => {
+                    const bukaRinci = () => setExpandedKunci(expandedKunci === row.kunci ? null : row.kunci)
+                    return (
+                    <tr key={row.kunci} className={KELAS_BARIS_KLIK} onClick={bukaRinci}>
                       <td className="px-4 py-3 text-sm font-bold text-gray-900">{row.jam}</td>
                       <td className="px-4 py-3 text-sm font-medium text-gray-900">{row.nama_kapal}</td>
                       <td className="px-4 py-3 text-sm text-gray-600">{row.rute}</td>
@@ -416,14 +421,14 @@ function LaporanKeuanganContent() {
                       <td className="px-4 py-3 text-sm font-bold text-gray-900 text-right">{formatAngka(row.total_pendapatan)}</td>
                       <td className="px-4 py-3 text-sm text-gray-700 text-right">{formatAngka(row.total_fee_agen)}</td>
                       <td className="px-4 py-3 text-sm text-gray-700 text-right">{formatAngka(row.total_fee_platform)}</td>
-                      <td className="px-4 py-3 text-sm font-bold text-green-700 text-right">{formatAngka(row.total_net)}</td>
-                      <td className="px-4 py-3 text-center print-hidden">
-                        <button onClick={() => setExpandedKunci(expandedKunci === row.kunci ? null : row.kunci)} className="text-blue-600 text-sm font-medium hover:underline">
-                          {expandedKunci === row.kunci ? 'Tutup' : 'Rincian'}
-                        </button>
+                      <td className="px-4 py-3 text-sm font-bold text-green-700 text-right">
+                        <TotalKlik onClick={bukaRinci} judul={`Rincian jam ${row.jam} - ${row.nama_kapal}`}>
+                          {formatAngka(row.total_net)}
+                        </TotalKlik>
                       </td>
                     </tr>
-                  ))
+                    )
+                  })
                 )}
               </tbody>
               {tableData.length > 0 && (
@@ -435,7 +440,6 @@ function LaporanKeuanganContent() {
                     <td className="px-4 py-3 text-sm text-right">{formatAngka(grandFee.agen)}</td>
                     <td className="px-4 py-3 text-sm text-right">{formatAngka(grandFee.platform)}</td>
                     <td className="px-4 py-3 text-sm font-bold text-green-300 text-right">{formatAngka(grandFee.net)}</td>
-                    <td className="px-4 py-3"></td>
                   </tr>
                 </tfoot>
               )}

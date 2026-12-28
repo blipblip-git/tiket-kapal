@@ -4,8 +4,8 @@
 // Rekap Fee SEMUA DAERAH (khusus admin utama), dua bentuk sesuai periode:
 //   ?mode=harian&tanggal=YYYY-MM-DD  → satu baris per DAERAH
 //   ?mode=bulanan&bulan=YYYY-MM      → satu baris per TANGGAL (seluruh daerah
-//                                      digabung), RINCI ke rekap per daerah
-//                                      tanggal itu.
+//                                      digabung), angka NET SALES membuka rekap
+//                                      per daerah tanggal itu.
 //
 // Angka per daerah berasal dari muatLaporanFee (lib/laporanFee.ts) sehingga
 // aturan CASH/QRIS, snapshot fee, dan pencocokan penjual sama persis dengan
@@ -250,7 +250,8 @@ function LaporanFeeDaerahContent() {
         )}
 
         {/* BULANAN: satu baris = satu TANGGAL (seluruh daerah digabung).
-            RINCI membuka Rekap Fee Semua Daerah tanggal itu (satu baris per daerah). */}
+            Angka NET SALES membuka Rekap Fee Semua Daerah tanggal itu (satu
+            baris per daerah). */}
         {mode === 'bulanan' && hasil && daftarTanggal.length > 0 && (
           <TabelPerTanggalFee
             judul={`Rekap Fee Semua Daerah — ${labelBulan(bulanAktif)}`}

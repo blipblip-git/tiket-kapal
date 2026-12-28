@@ -6,9 +6,10 @@
 // khusus agen yang sedang login (?saya=1).
 //
 // Bentuk tabel (mengikuti permintaan pemilik):
-//   - HARIAN  : per agen → per jam & kapal, tombol RINCI ke rincian per tiket.
+//   - HARIAN  : per agen → per jam & kapal, angka NET SALES diklik ke rincian per tiket.
 //   - BULANAN : per TANGGAL (tanpa kolom KAPAL); jam/kapal pada tanggal yang sama
-//               dijumlah. RINCI → Laporan Fee Harian agen itu tanggal tersebut.
+//               dijumlah. NET SALES diklik -> Laporan Fee Harian agen itu tanggal
+//               tersebut. (Tombol RINCI dihapus, lihat components/TotalKlik.tsx.)
 // Rekap ringkas per agen di atas tabel DIHAPUS: isinya sudah ada di tabel
 // per tanggal / per jam, jadi dulu tampil dobel.
 //
@@ -331,9 +332,9 @@ function LaporanFeeContent() {
           ))}
 
         {/* BULANAN: satu baris = satu TANGGAL untuk tiap agen (jam/kapal pada
-            tanggal yang sama dijumlah). RINCI membuka Laporan Fee Harian agen
-            itu pada tanggal tersebut. Rekap lintas daerah per tanggal ada di
-            Rekap Fee Semua Daerah (mode Bulanan). */}
+            tanggal yang sama dijumlah). Angka NET SALES membuka Laporan Fee
+            Harian agen itu pada tanggal tersebut. Rekap lintas daerah per
+            tanggal ada di Rekap Fee Semua Daerah (mode Bulanan). */}
         {daftarBlok.length > 0 &&
           mode === 'bulanan' &&
           daftarBlok.map((blok) => (
