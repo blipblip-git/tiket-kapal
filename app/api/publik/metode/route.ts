@@ -15,7 +15,7 @@ import { asalDiizinkan } from '@/lib/publikGuard'
 import { ambilMetodeAktif, ambilTarifMetode } from '@/lib/payment/layanan'
 import { biayaAdminPenyewa } from '@/lib/payment/biayaAdmin'
 import { kodeTermurah, ringkasMetodePublik, rincianTagihan } from '@/lib/payment/tarif'
-import { daftarKanalMidtrans } from '@/lib/payment/kanal'
+import { catatanKanal, daftarKanalMidtrans, statusKanalEfektif } from '@/lib/payment/kanal'
 import { checkoutPublikTerbuka, gatewaySiap, modeSandbox } from '@/lib/payment/gerbang'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -44,7 +44,11 @@ type KanalPublik = {
  * baris kategori lama, supaya harga di layar = harga yang ditagihkan
  * catatPembayaran saat tagihan dibuat.
  */
-async function daftarKanal(admin: SupabaseClient, dasar: number): Promise<KanalPublik[]> {
+async function daftarKanal(
+  admin: SupabaseClient,
+  dasar: number,
+  sandbox: boolean
+): Promise<KanalPublik[]> {
   const semua = daftarKanalMidtrans()
   const tarif = await Promise.all(semua.map((k) => ambilTarifMetode(admin, k.kode)))
   return semua.map((k, i) => {
@@ -53,13 +57,15 @@ async function daftarKanal(admin: SupabaseClient, dasar: number): Promise<KanalP
       kode: k.kode,
       nama: k.nama,
       tipe: k.tipe,
-      status: k.status,
+      // Mode sandbox membuka kanal uji coba (QRIS) walau di production masih
+      // `coming_soon` — lihat KANAL_UJI_SANDBOX di lib/payment/kanal.ts.
+      status: statusKanalEfektif(k, sandbox),
       urutan: k.urutan,
       bentuk: k.midtrans.bentuk,
       biayaLayanan: rincian.biayaLayanan,
       total: rincian.total,
       manual: false,
-      catatan: k.catatan || null,
+      catatan: catatanKanal(k, sandbox),
     }
   })
 }
@@ -143,7 +149,8 @@ export async function GET(request: Request) {
   // ENABLE_SANDBOX_CHECKOUT=true nilainya false: pembeli umum boleh mencoba
   // alur VA/QRIS sandbox tanpa kunci.
   const gateway = gatewaySiap()
-  const kanal = gateway ? await daftarKanal(admin, dasar) : []
+  const sandbox = modeSandbox()
+  const kanal = gateway ? await daftarKanal(admin, dasar, sandbox) : []
   const kanalBisa = kanal.filter((k) => k.status === 'active')
 
   catatPermintaan(kunci, JENDELA)
@@ -168,7 +175,7 @@ export async function GET(request: Request) {
       /** true = pembeli butuh kunci pratinjau untuk membuat tagihan nyata. */
       perluPratinjau: gateway && !checkoutPublikTerbuka(),
       /** true = gateway masih SANDBOX (uji coba, uang tidak ditarik). */
-      sandbox: modeSandbox(),
+      sandbox,
       termurah: gateway ? kodeTermurah(kanalBisa) : kodeTermurah(metode),
       kanal,
       metode,

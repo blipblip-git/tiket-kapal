@@ -16,7 +16,7 @@
 //   deeplink -> actions[deeplink-redirect]       (GoPay/OVO/DANA)
 
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { ambilKanalMidtrans, type BentukJawaban, type KanalMidtrans } from '../kanal'
+import { ambilKanalMidtrans, statusKanalEfektif, type BentukJawaban, type KanalMidtrans } from '../kanal'
 import { gatewaySiap, modePembayaran, serverKeyMidtrans } from '../gerbang'
 import {
   labelKunciMidtrans,
@@ -428,7 +428,8 @@ export const paymentMidtrans: PaymentProvider = {
     if (!kanal) {
       throw new Error(`Kanal "${permintaan.metodeKode}" tidak terdaftar di lib/payment/kanal.ts.`)
     }
-    if (kanal.status !== 'active') {
+    // Mode sandbox membuka kanal uji coba (QRIS) — lihat lib/payment/kanal.ts.
+    if (statusKanalEfektif(kanal, modePembayaran() === 'sandbox') !== 'active') {
       throw new Error(`Kanal ${kanal.nama} belum aktif di Midtrans (${kanal.catatan || 'coming soon'}).`)
     }
 

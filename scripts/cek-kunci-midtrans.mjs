@@ -102,6 +102,9 @@ if (mauCharge) {
     permata_va: { payment_type: 'permata' },
     mandiri_bill: { payment_type: 'echannel', echannel: { bill_info1: 'Pembayaran', bill_info2: 'Uji kunci' } },
     gopay: { payment_type: 'gopay' },
+    // QRIS (GoPay Dynamic QRIS): di sandbox sudah menyala, di production masih
+    // menunggu aktivasi — lihat KANAL_UJI_SANDBOX di lib/payment/kanal.ts.
+    qris: { payment_type: 'qris', qris: { acquirer: 'gopay' } },
   }
   const kanalBody = petaKanal[kanal]
   if (!kanalBody) {
@@ -125,6 +128,9 @@ if (mauCharge) {
     console.log('    arti: kunci salah.')
   } else if (charge.teks.includes('"201"') && /va_number|bill_key|qr_string|deeplink-redirect/.test(charge.teks)) {
     console.log('    arti: BERHASIL. Kunci + kanal siap dipakai. order_id:', orderId)
+    if (kanal === 'qris') {
+      console.log('    QRIS sandbox: buka https://simulator.sandbox.midtrans.com/qris/index lalu scan QR di atas.')
+    }
   } else if (charge.teks.includes('"201"')) {
     console.log('    arti: charge DITERIMA tapi TANPA nomor pembayaran -> kanal belum didukung /v2/charge (mis. Danamon/BSI perlu BI-SNAP).')
   }

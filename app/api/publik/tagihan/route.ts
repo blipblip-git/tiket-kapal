@@ -27,7 +27,7 @@ import { catatPermintaan, kenaBatasBersama, kunciIp } from '@/lib/rateLimit'
 import { asalDiizinkan } from '@/lib/publikGuard'
 import { ambilPetaKode, kodeTiketCocok } from '@/lib/publikKode'
 import { ambilKanalMidtrans, kanalBolehDipakai } from '@/lib/payment/kanal'
-import { bolehBuatTagihan, gatewaySiap, peringatanEnv } from '@/lib/payment/gerbang'
+import { bolehBuatTagihan, gatewaySiap, modeSandbox, peringatanEnv } from '@/lib/payment/gerbang'
 import { biayaAdminPenyewa } from '@/lib/payment/biayaAdmin'
 import { catatPembayaran } from '@/lib/payment/layanan'
 import { infoTagihanPublik, type InfoTagihanPublik } from '@/lib/payment/infoPublik'
@@ -125,7 +125,9 @@ export async function POST(request: Request) {
   if (!kanal) {
     return NextResponse.json({ error: 'Metode pembayaran tidak dikenal.' }, { status: 400 })
   }
-  if (!kanalBolehDipakai(kanal.kode)) {
+  // Mode sandbox membuka kanal uji coba (QRIS) — KANAL_UJI_SANDBOX di
+  // lib/payment/kanal.ts. Di production aturan lama tetap: hanya `active`.
+  if (!kanalBolehDipakai(kanal.kode, modeSandbox())) {
     return NextResponse.json(
       {
         error: `${kanal.nama} belum aktif di Midtrans (${kanal.catatan || 'segera hadir'}). Pilih kanal lain.`,

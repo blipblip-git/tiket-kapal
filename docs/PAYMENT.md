@@ -362,6 +362,35 @@ Menyalakan kanal yang menunggu aktivasi = ubah `status` di `lib/payment/kanal.ts
 **dan** `aktif = true` di baris `metode_bayar` yang sama. Tarif di seed masih
 perkiraan publikasi Midtrans — cocokkan dengan kontrak sebelum dibebankan.
 
+**QRIS dibuka khusus mode SANDBOX (28 Des 2026):** di Production QRIS masih
+`coming_soon` (menunggu aktivasi GoPay Dynamic QRIS), tetapi di Midtrans
+**Sandbox** kanal QRIS sudah menyala secara bawaan. Karena itu
+`lib/payment/kanal.ts` punya `KANAL_UJI_SANDBOX = ['qris']` dengan dua fungsi
+murni: `statusKanalEfektif(kanal, sandbox)` dan `catatanKanal(kanal, sandbox)`
+(ditambah `kanalBolehDipakai(kode, sandbox)`). Dipakai di tiga tempat:
+`app/api/publik/metode/route.ts` (status kanal di layar `/pembayaran` →
+tombol QRIS hidup saat `sandbox`, tetap "Segera hadir" saat production),
+`app/api/publik/tagihan/route.ts` (penjaga kanal sebelum `catatPembayaran`), dan
+`lib/payment/providers/midtrans.ts` (`buatTagihan`). Di production daftar ini
+**diabaikan** — QRIS tetap terkunci sampai `status` barisnya diubah manual.
+
+Uji cepat QRIS sandbox dari laptop (butuh Server Key SANDBOX, jangan pernah
+ditempel ke chat/commit):
+
+```bash
+MIDTRANS_SERVER_KEY=SB-Mid-server-xxx node scripts/cek-kunci-midtrans.mjs \
+  --mode sandbox --charge --kanal qris
+```
+
+Balasan `201` berisi `qr_string` + `actions[generate-qr-code]` → bayar di
+https://simulator.sandbox.midtrans.com/qris/index (unggah gambar QR dari
+`qr_string`, pilih **Success**). Notifikasi Midtrans lalu dikirim ke
+`https://www.lintasair.com/api/webhook/midtrans` (order_id `CEK-…` tidak ada di
+tabel `tagihan` → dijawab `{ diterima: true, alasan: 'tagihan tidak ditemukan' }`,
+tidak ada data yang berubah). Uji ujung-ke-ujung lewat web: pesan tiket di REAL
+(`PAYMENT_MODE=sandbox` + `ENABLE_SANDBOX_CHECKOUT=true`) → `/pembayaran` → pilih
+**QRIS** → scan/bayar di simulator yang sama → halaman pindah ke `/etiket`.
+
 Urutan langkah berikutnya: provider `lib/payment/providers/midtrans.ts` →
 `/api/publik/tagihan` + `/api/webhook/midtrans` + `/api/publik/status` →
 kunci `/api/publik/bayar` (mode simulasi) → halaman `/pembayaran`.

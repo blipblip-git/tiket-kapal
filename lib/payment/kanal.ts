@@ -14,6 +14,11 @@
 //            `/v1.0/transfer-va/create-va`; di `/v2/charge` charge dijawab 201
 //            tapi TANPA nomor VA), GoPay Dynamic QRIS, OVO, DANA
 //            -> tampil "Segera hadir" (disabled, tidak bisa dipilih)
+//   uji coba: QRIS (GoPay Dynamic QRIS) memang masih `coming_soon` di
+//            PRODUCTION, tetapi DIBUKA khusus saat PAYMENT_MODE=sandbox
+//            (daftar KANAL_UJI_SANDBOX di bawah) supaya alurnya bisa diuji
+//            ujung-ke-ujung — charge → bayar di simulator sandbox → webhook —
+//            sebelum aktivasi production selesai.
 //
 // Catatan: jalur NON-gateway (`transfer_manual`, diverifikasi admin) tidak ada
 // di sini. Kanal itu hidup di tabel `metode_bayar` dan tidak pernah memanggil
@@ -152,12 +157,41 @@ export const KANAL_MIDTRANS: KanalMidtrans[] = [
   },
 ]
 
+/**
+ * Kanal yang di PRODUCTION masih `coming_soon` tetapi DIBUKA KHUSUS saat
+ * PAYMENT_MODE=sandbox (uji coba). Di dashboard Midtrans Sandbox semua kanal
+ * sudah menyala secara bawaan, jadi QRIS bisa diuji ujung-ke-ujung sebelum
+ * aktivasi GoPay Dynamic QRIS di Production selesai.
+ *
+ * PENTING: hanya berlaku di sandbox. Di production daftar ini DIABAIKAN —
+ * QRIS tetap "Segera hadir" sampai `status` barisnya diubah menjadi `active`.
+ */
+export const KANAL_UJI_SANDBOX: readonly string[] = ['qris']
+
 /** Semua kanal Midtrans, urut seperti di halaman pembayaran. */
 export function daftarKanalMidtrans(): KanalMidtrans[] {
   return [...KANAL_MIDTRANS].sort((a, b) => a.urutan - b.urutan)
 }
 
-/** Kanal yang boleh dipakai pembeli sekarang. */
+/**
+ * Status kanal pada mode yang sedang berjalan. `sandbox = true` membuka kanal
+ * uji coba (KANAL_UJI_SANDBOX) yang di production masih `coming_soon`.
+ */
+export function statusKanalEfektif(kanal: KanalMidtrans, sandbox: boolean): StatusKanal {
+  if (kanal.status === 'active') return 'active'
+  if (sandbox && KANAL_UJI_SANDBOX.includes(kanal.kode)) return 'active'
+  return kanal.status
+}
+
+/** Catatan kanal untuk layar pembayaran (ikut menyesuaikan mode sandbox). */
+export function catatanKanal(kanal: KanalMidtrans, sandbox: boolean): string | null {
+  if (sandbox && kanal.status !== 'active' && KANAL_UJI_SANDBOX.includes(kanal.kode)) {
+    return 'Dibuka khusus mode sandbox (uji coba). Di production masih menunggu aktivasi Midtrans.'
+  }
+  return kanal.catatan || null
+}
+
+/** Kanal yang boleh dipakai pembeli sekarang (production: hanya `active`). */
 export function kanalAktif(): KanalMidtrans[] {
   return daftarKanalMidtrans().filter((k) => k.status === 'active')
 }
@@ -174,8 +208,11 @@ export function ambilKanalMidtrans(kode: string | null | undefined): KanalMidtra
   return KANAL_MIDTRANS.find((k) => k.kode === dicari) || null
 }
 
-/** true hanya kalau kanal terdaftar DAN statusnya active (bukan coming_soon). */
-export function kanalBolehDipakai(kode: string | null | undefined): boolean {
+/**
+ * true hanya kalau kanal terdaftar DAN boleh dipilih pada mode sekarang.
+ * `sandbox = true` (PAYMENT_MODE=sandbox) ikut membuka kanal uji coba.
+ */
+export function kanalBolehDipakai(kode: string | null | undefined, sandbox = false): boolean {
   const kanal = ambilKanalMidtrans(kode)
-  return !!kanal && kanal.status === 'active'
+  return !!kanal && statusKanalEfektif(kanal, sandbox) === 'active'
 }
