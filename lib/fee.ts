@@ -55,6 +55,25 @@ export function kelompokMetode(metode: string | null | undefined): KelompokBayar
   return 'lain'
 }
 
+/**
+ * Kelompok bayar SATU TIKET dengan memperhitungkan kanal pesanannya.
+ *
+ * Penjualan ONLINE (web) selalu non-tunai / QRIS. Gateway pembayaran menulis
+ * metode mentah seperti 'online_gopay', 'online_bni_va', 'online_qris', dan
+ * sebagian tiket online lama tidak punya baris `pembayaran` sama sekali.
+ * Semua itu WAJIB masuk QRIS: kalau hanya `kelompokMetode()` yang dipakai,
+ * metode 'online_*' jatuh ke LAIN lalu penjualan online tidak muncul di kolom
+ * CASH maupun QRIS (QRIS jadi lebih kecil dari uang yang benar-benar diterima
+ * petugas/online). Aturan "online = QRIS" ini dipakai semua laporan penjualan.
+ */
+export function kelompokMetodePesanan(
+  metode: string | null | undefined,
+  kanal: string | null | undefined
+): KelompokBayar {
+  if (String(kanal || '').trim().toLowerCase() === 'online') return 'qris'
+  return kelompokMetode(metode)
+}
+
 /** Label tampilan kelompok bayar: 'cash' -> 'CASH'. */
 export function labelKelompok(kelompok: KelompokBayar): string {
   if (kelompok === 'cash') return 'CASH'

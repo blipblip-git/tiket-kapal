@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
 import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
+import { kelompokMetodePesanan } from '@/lib/fee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
@@ -265,11 +266,15 @@ export default function LaporanKasirPage() {
         group.total_net += biaya.net
 
         const metode = metodeMap.get(item.id) || '-'
-        const labelMetode = metode === 'cash_loket' ? 'Cash' : (metode === 'simulasi_online' ? 'QRIS' : metode)
+        // Aturan bersama lib/fee: kanal 'online' SELALU QRIS (metode gateway
+        // 'online_gopay'/'online_bni_va'/tanpa pembayaran). Tanpa ini penjualan
+        // online tidak masuk kolom CASH maupun QRIS.
+        const kelompokBayar = kelompokMetodePesanan(metode, item.kanal)
+        const labelMetode = kelompokBayar === 'cash' ? 'Cash' : kelompokBayar === 'qris' ? 'QRIS' : metode
 
-        if (labelMetode === 'Cash') {
+        if (kelompokBayar === 'cash') {
           group.total_cash += harga
-        } else if (labelMetode === 'QRIS') {
+        } else if (kelompokBayar === 'qris') {
           group.total_qris += harga
         }
 
@@ -531,7 +536,7 @@ export default function LaporanKasirPage() {
                       { judul: 'Kode Tiket', nilai: (d: RincianPenumpang) => d.kode_tiket },
                       { judul: 'Metode', nilai: (d: RincianPenumpang) => d.metode_bayar },
                       { judul: 'Cash', nilai: (d: RincianPenumpang) => (d.metode_bayar === 'Cash' ? d.harga : 0) },
-                      { judul: 'QRIS', nilai: (d: RincianPenumpang) => (d.metode_bayar === 'Cash' ? 0 : d.harga) },
+                      { judul: 'QRIS', nilai: (d: RincianPenumpang) => (d.metode_bayar === 'QRIS' ? d.harga : 0) },
                       { judul: 'Total', nilai: (d: RincianPenumpang) => d.harga },
                     ]}
                     baris={dataTerpilih.rincian}
@@ -556,13 +561,14 @@ export default function LaporanKasirPage() {
                 <tbody>
                   {dataTerpilih.rincian.map((d, idx) => {
                     const isCash = d.metode_bayar === 'Cash';
+                    const isQris = d.metode_bayar === 'QRIS';
                     return (
                       <tr key={d.id} className="border-b last:border-0 hover:bg-gray-50 text-center">
                         <td className="px-2 py-3 text-gray-900 font-bold">{idx + 1}</td>
                         <td className="px-4 py-3 font-bold text-gray-900 text-center">{d.nama} / {d.kursi}</td>
                         <td className="px-4 py-3 font-mono text-gray-800">{potongKode(d.kode_tiket)}</td>
                         <td className="px-4 py-3 text-right text-gray-900">{isCash ? formatAngka(d.harga) : '-'}</td>
-                        <td className="px-4 py-3 text-right text-gray-900">{!isCash ? formatAngka(d.harga) : '-'}</td>
+                        <td className="px-4 py-3 text-right text-gray-900">{isQris ? formatAngka(d.harga) : '-'}</td>
                         <td className="px-4 py-3 text-right font-bold text-gray-900">{formatAngka(d.harga)}</td>
                       </tr>
                     )
@@ -694,13 +700,14 @@ export default function LaporanKasirPage() {
               <tbody>
                 {dataTerpilih.rincian.map((d, idx) => {
                   const isCash = d.metode_bayar === 'Cash';
+                  const isQris = d.metode_bayar === 'QRIS';
                   return (
                     <tr key={d.id} className="text-center text-gray-900">
                       <td className="border border-gray-400 px-2 py-1">{idx + 1}</td>
                       <td className="border border-gray-400 px-2 py-1 text-center font-bold">{d.nama} / {d.kursi}</td>
                       <td className="border border-gray-400 px-2 py-1 font-mono text-xs">{potongKode(d.kode_tiket)}</td>
                       <td className="border border-gray-400 px-2 py-1 text-right">{isCash ? formatAngka(d.harga) : '-'}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-right">{!isCash ? formatAngka(d.harga) : '-'}</td>
+                      <td className="border border-gray-400 px-2 py-1 text-right">{isQris ? formatAngka(d.harga) : '-'}</td>
                       <td className="border border-gray-400 px-2 py-1 text-right font-bold">{formatAngka(d.harga)}</td>
                     </tr>
                   )

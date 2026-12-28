@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, type Profile } from '@/lib/supabase'
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
+import { kelompokMetodePesanan } from '@/lib/fee'
 import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua } from '@/lib/ambilSemua'
@@ -100,7 +101,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
     // Snapshot fee ikut dibaca; kalau kolomnya belum ada (DB lama), ulangi
     // tanpa kolom fee supaya laporan tetap tampil.
     const kolomDasar = `
-        id, nama_penumpang, kode_tiket, is_balita, is_anak, jenis_kelamin, created_at, petugas_jual,
+        id, nama_penumpang, kode_tiket, kanal, is_balita, is_anak, jenis_kelamin, created_at, petugas_jual,
         jadwal:jadwal_id (harga, rute_asal, rute_tujuan, jam_berangkat, tanggal, kapal_id, operator_id),
         kursi:kursi_id (nomor_kursi),
         pembayaran:pembayaran (metode)
@@ -253,9 +254,12 @@ export default function LaporanPenjualanKeberangkatanPage() {
       
       grouped[kunci].total_pendapatan += harga
       
-      if (metode === 'cash' || metode === 'cash_loket') {
+      // Aturan bersama lib/fee: kanal 'online' selalu QRIS (metode gateway
+      // 'online_gopay'/'online_bni_va'/tanpa pembayaran).
+      const kelompokBayar = kelompokMetodePesanan(metode, item.kanal)
+      if (kelompokBayar === 'cash') {
         grouped[kunci].total_cash += harga
-      } else {
+      } else if (kelompokBayar === 'qris') {
         grouped[kunci].total_qris += harga
       }
 

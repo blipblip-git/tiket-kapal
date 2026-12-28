@@ -16,6 +16,7 @@ import {
 import { hitungPenumpang, kategoriBaris } from '@/lib/ringkasanPenumpang'
 import { formatAngka } from '@/lib/periode'
 import { cocokPenjual, identitasProfil } from '@/lib/laporanFee'
+import { kelompokMetodePesanan } from '@/lib/fee'
 import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type LaporanDetail = {
@@ -193,9 +194,12 @@ export default function LaporanAgenPage() {
       
       grouped[kunci].total_pendapatan += harga
       
-      if (metode === 'cash' || metode === 'cash_loket') {
+      // Aturan bersama lib/fee: kanal 'online' selalu QRIS (metode gateway
+      // 'online_gopay'/'online_bni_va'/tanpa pembayaran).
+      const kelompokBayar = kelompokMetodePesanan(metode, item.kanal)
+      if (kelompokBayar === 'cash') {
         grouped[kunci].total_cash += harga
-      } else {
+      } else if (kelompokBayar === 'qris') {
         grouped[kunci].total_qris += harga
       }
 

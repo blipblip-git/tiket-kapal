@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { idOperator, cocokOperator } from '@/lib/tenant'
 import { adalahKolektor } from '@/lib/kolektor'
-import { feePesananAda } from '@/lib/fee'
+import { feePesananAda, kelompokMetodePesanan } from '@/lib/fee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { petaPenjualProfil, hitungBiayaBaris, netTampil } from '@/lib/laporanFee'
 import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
@@ -422,10 +422,16 @@ function LaporanContent() {
           group.total_net += biaya.net
 
           const metode = metodeMap.get(item.id) || '-'
-          const labelMetode = metode === 'cash_loket' ? 'Cash' : (metode === 'simulasi_online' ? 'QRIS' : metode)
+          // Pengelompokan CASH/QRIS memakai aturan bersama (lib/fee): kanal
+          // 'online' SELALU QRIS walau gateway menulis 'online_gopay',
+          // 'online_bni_va', dsb. Dulu hanya 'cash_loket'/'simulasi_online'
+          // yang dikenali, sehingga penjualan online tidak masuk CASH maupun
+          // QRIS (kolom QRIS kosong & total tidak sama dengan pendapatan).
+          const kelompokBayar = kelompokMetodePesanan(metode, item.kanal)
+          const labelMetode = kelompokBayar === 'cash' ? 'Cash' : kelompokBayar === 'qris' ? 'QRIS' : metode
 
-          if (labelMetode === 'Cash') group.total_cash += hargaAktual
-          else if (labelMetode === 'QRIS') group.total_qris += hargaAktual
+          if (kelompokBayar === 'cash') group.total_cash += hargaAktual
+          else if (kelompokBayar === 'qris') group.total_qris += hargaAktual
 
           const dataKapal = kapalMap.get(item.jadwal.kapal_id)
           
@@ -1228,7 +1234,7 @@ function LaporanContent() {
                           { judul: 'Kode Tiket', nilai: (p: RincianPenumpang) => p.kode_tiket },
                           { judul: 'Metode', nilai: (p: RincianPenumpang) => p.metode_bayar },
                           { judul: 'Cash', nilai: (p: RincianPenumpang) => (p.metode_bayar === 'Cash' ? p.harga : 0) },
-                          { judul: 'QRIS', nilai: (p: RincianPenumpang) => (p.metode_bayar === 'Cash' ? 0 : p.harga) },
+                          { judul: 'QRIS', nilai: (p: RincianPenumpang) => (p.metode_bayar === 'QRIS' ? p.harga : 0) },
                           // Kolom fee mengikuti kanal rincian (lihat
                           // tampilFeeAgenRincian di atas): ONLINE tanpa Fee Agen &
                           // Fee Pltfrm, PETUGAS tanpa Fee Agen & Fee Online, AGEN
@@ -1282,6 +1288,7 @@ function LaporanContent() {
                       <tbody className="bg-white divide-y divide-gray-200">
                         {dataRincianAktif.map((p, idx) => {
                           const isCash = p.metode_bayar === 'Cash';
+                          const isQris = p.metode_bayar === 'QRIS';
                           return (
                             <tr key={p.id} className="hover:bg-gray-50 text-center">
                               <td className="border p-1 text-[10px] md:text-sm">{idx + 1}</td>
@@ -1293,7 +1300,7 @@ function LaporanContent() {
                               </td>
                               <td className="border p-1 text-[10px] md:text-sm whitespace-nowrap">{potongKode(p.kode_tiket)}</td>
                               <td className="border p-1 text-[10px] md:text-sm font-bold text-right whitespace-nowrap">{isCash && p.harga > 0 ? formatAngka(p.harga) : '-'}</td>
-                              <td className="border p-1 text-[10px] md:text-sm font-bold text-right whitespace-nowrap">{!isCash && p.harga > 0 ? formatAngka(p.harga) : '-'}</td>
+                              <td className="border p-1 text-[10px] md:text-sm font-bold text-right whitespace-nowrap">{isQris && p.harga > 0 ? formatAngka(p.harga) : '-'}</td>
                               {tampilFeeAgenRincian && (
                                 <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{p.fee_agen > 0 ? formatAngka(p.fee_agen) : '-'}</td>
                               )}
@@ -1782,6 +1789,7 @@ function LaporanContent() {
               <tbody>
                 {dataRincianAktif.map((d, idx) => {
                   const isCash = d.metode_bayar === 'Cash';
+                  const isQris = d.metode_bayar === 'QRIS';
                   return (
                     <tr key={d.id} className="text-center text-gray-900">
                       <td className="border border-gray-400 px-1 py-1">{idx + 1}</td>
@@ -1792,7 +1800,7 @@ function LaporanContent() {
                       </td>
                       <td className="border border-gray-400 px-1 py-1 text-xs whitespace-nowrap">{potongKode(d.kode_tiket)}</td>
                       <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
-                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{!isCash && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{isQris && d.harga > 0 ? formatAngka(d.harga) : '-'}</td>
                       {tampilFeeAgenRincian && (
                         <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{d.fee_agen > 0 ? formatAngka(d.fee_agen) : '-'}</td>
                       )}
