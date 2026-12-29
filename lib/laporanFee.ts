@@ -35,12 +35,24 @@ import {
  * NET yang mereka lihat — kalau tetap dikurangkan, NET terlihat lebih kecil
  * dari harga − fee agen (pemilik: 315.000 − 5.000 harus 310.000, bukan
  * 307.000). Permintaan pemilik, 7 Des 2026.
+ *
+ * Aturan yang sama untuk FEE ONLINE (permintaan pemilik, 29 Des 2026): saat
+ * saklar "Koneksi Penjualan Online" dimatikan, kolom & angka FEE ONLINE
+ * disembunyikan, jadi potongan itu pun tidak boleh mengurangi NET yang
+ * tercetak — semua baris harus menjumlah persis seperti yang terlihat.
+ * Parameter ke-3 (`tampilkanFeeOnline`, default true = perilaku lama supaya
+ * pemanggil lama tidak berubah) mengatur hal itu; nilai `feeOnline` boleh
+ * tidak diisi kalau pemanggil yakin kolomnya tidak pernah tersembunyi.
  */
 export function netTampil(
-  nilai: { net: number; feePlatform: number },
-  tampilkanFeePlatform: boolean
+  nilai: { net: number; feePlatform: number; feeOnline?: number },
+  tampilkanFeePlatform: boolean,
+  tampilkanFeeOnline = true
 ): number {
-  return tampilkanFeePlatform ? nilai.net : nilai.net + nilai.feePlatform
+  let hasil = nilai.net
+  if (!tampilkanFeePlatform) hasil += nilai.feePlatform
+  if (!tampilkanFeeOnline) hasil += nilai.feeOnline ?? 0
+  return hasil
 }
 
 export type PenjualFee = {

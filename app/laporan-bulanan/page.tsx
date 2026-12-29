@@ -6,7 +6,8 @@ import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/su
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
 import { feePesananAda } from '@/lib/fee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
-import { petaPenjualProfil, rekapNetPenjualan, type RekapNetPenjualan } from '@/lib/laporanFee'
+import { petaPenjualProfil, rekapNetPenjualan, netTampil, type RekapNetPenjualan } from '@/lib/laporanFee'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import { ambilSemua } from '@/lib/ambilSemua'
 import { NAMA_BULAN, bulanSekarang, daftarTanggalBulan, formatAngka, formatTanggalPendek, labelBulan, parseBulan, tanggalCetakSekarang } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
@@ -25,7 +26,13 @@ type BarisBulanan = {
   feeAgen: { [nama: string]: number }
   /** Fee platform offline (potongan penjualan pemilik). */
   feePlatform: number
-  /** Net Penjualan = tiket - fee agen - fee platform offline. */
+  /**
+   * Fee platform ONLINE (kanal web). Disimpan terpisah dari feePlatform supaya
+   * saat saklar "Koneksi Penjualan Online" mati angkanya bisa disembunyikan
+   * (kolom FEE Platform kembali = fee offline saja).
+   */
+  feeOnline: number
+  /** Net Penjualan = tiket - fee agen - fee platform - fee online. */
   net: number
 }
 
@@ -56,6 +63,12 @@ const BARIS_CETAK_PER_HALAMAN = 31
 function LaporanBulananContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  // Saklar pemilik (Pusat Kontrol Website). Saat "Koneksi Penjualan Online"
+  // mati: kolom FEE Platform hanya memuat fee offline dan NET dikembalikan
+  // (tidak lagi mengurangi fee online yang disembunyikan). Saat saklar fee
+  // mati: kolom FEE Platform hilang seluruhnya & NET ditambah balik.
+  const { feeTampil: saklarFeeTampil, onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
+  const tampilFeeOnline = saklarFeeTampil && saklarOnlineAktif
   const lokasiParam = searchParams.get('lokasi') || ''
   const bulanParam = searchParams.get('bulan')
 
@@ -140,7 +153,7 @@ function LaporanBulananContent() {
 
       const mapTanggal: { [tanggal: string]: BarisBulanan } = {}
       tanggalList.forEach((t) => {
-        mapTanggal[t] = { tanggal: t, kursi: 0, tiket: 0, feeAgen: {}, feePlatform: 0, net: 0 }
+        mapTanggal[t] = { tanggal: t, kursi: 0, tiket: 0, feeAgen: {}, feePlatform: 0, feeOnline: 0, net: 0 }
       })
       ;(data || []).forEach((item: any) => {
         const jadwal = item.jadwal
@@ -148,7 +161,7 @@ function LaporanBulananContent() {
         if (!cocokOperator(jadwal, operatorId, petaOperatorKapal)) return
 
         if (!mapTanggal[jadwal.tanggal]) {
-          mapTanggal[jadwal.tanggal] = { tanggal: jadwal.tanggal, kursi: 0, tiket: 0, feeAgen: {}, feePlatform: 0, net: 0 }
+          mapTanggal[jadwal.tanggal] = { tanggal: jadwal.tanggal, kursi: 0, tiket: 0, feeAgen: {}, feePlatform: 0, feeOnline: 0, net: 0 }
         }
 
         // 1 tiket = 1 barcode = 1 kursi. Balita yang menempel di tiket orang tua
@@ -222,9 +235,12 @@ function LaporanBulananContent() {
         const target = mapTanggal[b.kunci]
         if (!target) return
         target.feeAgen = b.feeAgen
-        // Fee platform di laporan ini satu kolom: offline + online (keduanya
-        // potongan pemilik), supaya NET tetap = SALES − AGEN − PLTFRM − ONLINE.
-        target.feePlatform = b.totalFeePlatform + b.totalFeeOnline
+        // Fee platform disimpan TERPISAH (offline & online). Dulu keduanya
+        // digabung jadi satu angka di kolom FEE Platform; sejak saklar
+        // "Koneksi Penjualan Online" ada, kolom itu harus bisa menampilkan
+        // fee offline saja (permintaan pemilik, 29 Des 2026).
+        target.feePlatform = b.totalFeePlatform
+        target.feeOnline = b.totalFeeOnline
         target.net = b.net
       })
       setRekapNet(rekap)
@@ -276,8 +292,12 @@ function LaporanBulananContent() {
   const totalTiket = baris.reduce((sum, b) => sum + b.tiket, 0)
   // Kolom & total fee/net (pemilik kapal).
   const daftarAgen = rekapNet?.agen || []
-  const totalFeePlatformBulan = baris.reduce((sum, b) => sum + b.feePlatform, 0)
-  const totalNetBulan = baris.reduce((sum, b) => sum + b.net, 0)
+  // Angka yang BOLEH DICETAK mengikuti saklar pemilik.
+  const feePlatformTampil = (b: BarisBulanan) =>
+    b.feePlatform + (tampilFeeOnline ? b.feeOnline : 0)
+  const netTampilBaris = (b: BarisBulanan) => netTampil(b, saklarFeeTampil, tampilFeeOnline)
+  const totalFeePlatformBulan = baris.reduce((sum, b) => sum + feePlatformTampil(b), 0)
+  const totalNetBulan = baris.reduce((sum, b) => sum + netTampilBaris(b), 0)
   const daftarTahun = [tahunAktif - 2, tahunAktif - 1, tahunAktif, tahunAktif + 1]
 
   // Satu lembar cetak = satu halaman; nomor halaman ditulis manual di bawah.
@@ -346,8 +366,10 @@ function LaporanBulananContent() {
                     judul: `Fee Agen ${nama}`,
                     nilai: (b: BarisBulanan) => Number(b.feeAgen[nama] || 0),
                   })),
-                  { judul: 'Fee Platform', nilai: (b: BarisBulanan) => b.feePlatform },
-                  { judul: 'Net Penjualan', nilai: (b: BarisBulanan) => b.net },
+                  ...(saklarFeeTampil
+                    ? [{ judul: 'Fee Platform', nilai: (b: BarisBulanan) => feePlatformTampil(b) }]
+                    : []),
+                  { judul: 'Net Penjualan', nilai: (b: BarisBulanan) => netTampilBaris(b) },
                 ]}
                 baris={baris}
               />
@@ -391,10 +413,12 @@ function LaporanBulananContent() {
                       <div>{nama}</div>
                     </th>
                   ))}
-                  <th className="border p-1 text-[8px] md:text-xs text-center leading-tight">
-                    <div className="text-[7px] md:text-[9px] text-gray-500">FEE</div>
-                    <div>Platform</div>
-                  </th>
+                  {saklarFeeTampil && (
+                    <th className="border p-1 text-[8px] md:text-xs text-center leading-tight">
+                      <div className="text-[7px] md:text-[9px] text-gray-500">FEE</div>
+                      <div>Platform</div>
+                    </th>
+                  )}
                   <th className="border p-1 text-[8px] md:text-xs text-center leading-tight">
                     <div className="text-[7px] md:text-[9px] text-gray-500">NET</div>
                     <div>Penjualan</div>
@@ -419,15 +443,17 @@ function LaporanBulananContent() {
                         </td>
                       )
                     })}
-                    <td className="border p-1 text-[9px] md:text-xs text-right whitespace-nowrap">
-                      {b.feePlatform > 0 ? formatAngka(b.feePlatform) : '-'}
-                    </td>
+                    {saklarFeeTampil && (
+                      <td className="border p-1 text-[9px] md:text-xs text-right whitespace-nowrap">
+                        {feePlatformTampil(b) > 0 ? formatAngka(feePlatformTampil(b)) : '-'}
+                      </td>
+                    )}
                     <td className="border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap">
                       <TotalKlik
                         onClick={() => bukaPerincian(b.tanggal)}
                         judul={`Perincian penjualan ${formatTanggalPendek(b.tanggal)}`}
                       >
-                        {formatAngka(b.net)}
+                        {formatAngka(netTampilBaris(b))}
                       </TotalKlik>
                     </td>
                   </tr>
@@ -446,7 +472,9 @@ function LaporanBulananContent() {
                       </td>
                     )
                   })}
-                  <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalFeePlatformBulan)}</td>
+                  {saklarFeeTampil && (
+                    <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalFeePlatformBulan)}</td>
+                  )}
                   <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalNetBulan)}</td>
                 </tr>
               </tfoot>
@@ -482,10 +510,12 @@ function LaporanBulananContent() {
                       {daftarAgen.length > 0 && (
                         <th className="border border-gray-400 px-2 py-1" colSpan={daftarAgen.length}>FEE AGEN</th>
                       )}
-                      <th className="border border-gray-400 px-2 py-1 leading-tight" rowSpan={2}>
-                        <div>FEE</div>
-                        <div>Platform</div>
-                      </th>
+                      {saklarFeeTampil && (
+                        <th className="border border-gray-400 px-2 py-1 leading-tight" rowSpan={2}>
+                          <div>FEE</div>
+                          <div>Platform</div>
+                        </th>
+                      )}
                       <th className="border border-gray-400 px-2 py-1 leading-tight" rowSpan={2}>
                         <div>NET</div>
                         <div>Penjualan</div>
@@ -513,10 +543,12 @@ function LaporanBulananContent() {
                             </td>
                           )
                         })}
-                        <td className="border border-gray-400 px-2 py-1 text-right">
-                          {b.feePlatform > 0 ? formatAngka(b.feePlatform) : '-'}
-                        </td>
-                        <td className="border border-gray-400 px-2 py-1 text-right font-bold">{formatAngka(b.net)}</td>
+                        {saklarFeeTampil && (
+                          <td className="border border-gray-400 px-2 py-1 text-right">
+                            {feePlatformTampil(b) > 0 ? formatAngka(feePlatformTampil(b)) : '-'}
+                          </td>
+                        )}
+                        <td className="border border-gray-400 px-2 py-1 text-right font-bold">{formatAngka(netTampilBaris(b))}</td>
                       </tr>
                     ))}
                     {halamanTerakhir && (
@@ -532,7 +564,9 @@ function LaporanBulananContent() {
                             </td>
                           )
                         })}
-                        <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalFeePlatformBulan)}</td>
+                        {saklarFeeTampil && (
+                          <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalFeePlatformBulan)}</td>
+                        )}
                         <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalNetBulan)}</td>
                       </tr>
                     )}

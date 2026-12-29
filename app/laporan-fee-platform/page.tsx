@@ -25,7 +25,9 @@ function LaporanFeePlatformContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
 
-  const kanal: 'offline' | 'online' = searchParams.get('kanal') === 'online' ? 'online' : 'offline'
+  // Kanal yang diminta lewat URL; masih dipotong saklar "Koneksi Penjualan
+  // Online" di bawah (sesudah hook saklar dipanggil).
+  const kanalDiminta: 'offline' | 'online' = searchParams.get('kanal') === 'online' ? 'online' : 'offline'
   const mode: 'harian' | 'bulanan' = searchParams.get('mode') === 'bulanan' ? 'bulanan' : 'harian'
   const tanggalAktif = searchParams.get('tanggal') || tanggalHariIni()
   const bulanAktif = searchParams.get('bulan') || bulanSekarang()
@@ -38,7 +40,13 @@ function LaporanFeePlatformContent() {
   // Saklar pemilik: dimatikan = seluruh laporan ini disembunyikan.
   // Dipanggil paling atas supaya urutan hook tetap sama di semua render
   // (di bawah ada early-return error/loading).
-  const { feeTampil: saklarFeeTampil } = useSaklarPlatform()
+  const { feeTampil: saklarFeeTampil, onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
+
+  // Saklar "Koneksi Penjualan Online" mati: semua angka fee ONLINE disembunyikan
+  // app-wide, jadi kanal online tidak boleh dibuka walau lewat tautan langsung
+  // (?kanal=online) — halaman dialihkan ke kanal offline dan tombol Online
+  // disembunyikan (permintaan pemilik, 29 Des 2026).
+  const kanal: 'offline' | 'online' = kanalDiminta === 'online' && saklarOnlineAktif ? 'online' : 'offline'
 
   useEffect(() => {
     async function init() {
@@ -165,12 +173,18 @@ function LaporanFeePlatformContent() {
             >
               Offline
             </button>
-            <button
-              onClick={() => router.replace(urlDengan({ kanal: 'online' }))}
-              className={`px-3 py-2 text-xs font-bold ${kanal === 'online' ? 'bg-red-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-100'}`}
-            >
-              Online
-            </button>
+            {/* Tombol Online ikut hilang saat saklar "Koneksi Penjualan Online"
+                mati (permintaan pemilik, 29 Des 2026). */}
+            {saklarOnlineAktif && (
+              <button
+                onClick={() => router.replace(urlDengan({ kanal: 'online' }))}
+                className={`px-3 py-2 text-xs font-bold ${kanal === 'online' ? 'bg-red-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-100'}`}
+              >
+                Online
+              </button>
+            )}
+
+
           </div>
 
           <div className="flex rounded-md overflow-hidden border border-gray-300">
@@ -228,7 +242,10 @@ function LaporanFeePlatformContent() {
                 <p className="text-sm font-bold text-red-800">{blok.namaPenyewa}</p>
                 <p className="text-xs text-red-700">{blok.tiket} tiket</p>
                 <p className="text-[11px] text-red-700">
-                  Fee online {formatAngka(blok.feeOnline)} &bull; Fee offline {formatAngka(blok.feeOffline)} / tiket dewasa
+                  {/* Fee online hanya ditulis saat saklar "Koneksi Penjualan
+                      Online" hidup (permintaan pemilik, 29 Des 2026). */}
+                  {saklarOnlineAktif && <>Fee online {formatAngka(blok.feeOnline)} &bull; </>}
+                  Fee offline {formatAngka(blok.feeOffline)} / tiket dewasa
                 </p>
                 <p className="ml-auto text-sm font-bold text-red-800">{formatAngka(blok.total)}</p>
               </div>

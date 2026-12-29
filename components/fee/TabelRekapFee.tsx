@@ -16,7 +16,9 @@
 // jumlah orang per daerah tidak pernah terlihat di laporan fee
 // (lihat components/KolomPenumpang.tsx).
 import { angkaTarif } from '@/lib/fee'
+import { netTampil } from '@/lib/laporanFee'
 import { formatAngka } from '@/lib/periode'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 import { kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 import {
@@ -80,7 +82,11 @@ type Props = {
   /** Rentang fee ONLINE per tiket (hanya dipakai kalau tampilOnline). */
   feeOnlineMin?: number
   feeOnlineMax?: number
-  /** true = tampilkan kolom FEE ONLINE (laporan lintas kanal). */
+  /**
+   * Izin halaman untuk kolom FEE ONLINE (laporan lintas kanal). Kolomnya masih
+   * dipotong dua saklar pemilik di dalam komponen: `fee_platform_tampil` dan
+   * `online_aktif` (lihat useSaklarPlatform).
+   */
   tampilOnline?: boolean
   /**
    * true = tampilkan 6 kolom komposisi penumpang (DEWASA L/P/T + ANAK
@@ -110,7 +116,7 @@ export default function TabelRekapFee({
   feePlatformMax = 0,
   feeOnlineMin = 0,
   feeOnlineMax = 0,
-  tampilOnline = false,
+  tampilOnline: izinOnline = false,
   tampilPenumpang = false,
   baris,
   total,
@@ -118,9 +124,21 @@ export default function TabelRekapFee({
   catatanTotal,
   onRinci
 }: Props) {
+  // Dua saklar pemilik (Pusat Kontrol Website) memotong izin kolom ONLINE:
+  //   fee_platform_tampil mati -> PLTFRM & ONLINE hilang (mode presentasi),
+  //   online_aktif mati        -> hanya ONLINE yang hilang, PLTFRM tetap
+  //   (permintaan pemilik, 29 Des 2026).
+  const { feeTampil: saklarFeeTampil, onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
+  const tampilkanOnline = izinOnline && saklarFeeTampil && saklarOnlineAktif
+
   // AGEN | PLTFRM (| ONLINE) berdiri sendiri-sendiri: satu tiket hanya kena
   // salah satu tarif platform, jadi tidak ada potongan yang dihitung dua kali.
-  const kolomFee = 2 + (tampilOnline ? 1 : 0)
+  const kolomFee = 2 + (tampilkanOnline ? 1 : 0)
+  // NET yang dicetak: potongan ONLINE yang kolomnya disembunyikan tidak ikut
+  // dikurangkan, supaya NET = SALES − kolom fee yang terlihat (permintaan
+  // pemilik, 29 Des 2026). Kolom PLTFRM di tabel ini selalu tampil.
+  const netBaris = (b: { bersih: number; feePlatform: number; feeOnline: number }) =>
+    netTampil({ net: b.bersih, feePlatform: b.feePlatform, feeOnline: b.feeOnline }, true, tampilkanOnline)
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 mb-4 overflow-hidden">
       <div className="px-3 py-1.5 bg-red-50 border-b border-red-100 flex flex-wrap items-center gap-x-3">
@@ -163,7 +181,7 @@ export default function TabelRekapFee({
                   {angkaTarif(feePlatformMin, feePlatformMax)}
                 </span>
               </th>
-              {tampilOnline && (
+              {tampilkanOnline && (
                 <th className="px-2 py-1 text-right border-r border-gray-300 leading-tight whitespace-nowrap">
                   <span className="block">ONLINE</span>
                   <span className="block text-[9px] md:text-[10px] font-normal text-gray-600">
@@ -202,16 +220,16 @@ export default function TabelRekapFee({
                 </td>
                 <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(b.fee)}</td>
                 <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(b.feePlatform)}</td>
-                {tampilOnline && (
+                {tampilkanOnline && (
                   <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(b.feeOnline)}</td>
                 )}
                 <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">
                   {onRinci ? (
                     <TotalKlik onClick={() => onRinci(b)} judul={`Rincian penjualan ${b.nama}`}>
-                      {formatAngka(b.bersih)}
+                      {formatAngka(netBaris(b))}
                     </TotalKlik>
                   ) : (
-                    formatAngka(b.bersih)
+                    formatAngka(netBaris(b))
                   )}
                 </td>
               </tr>
@@ -231,10 +249,10 @@ export default function TabelRekapFee({
               <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(total.nilaiQris)}</td>
               <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(total.fee)}</td>
               <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(total.feePlatform)}</td>
-              {tampilOnline && (
+              {tampilkanOnline && (
                 <td className="px-2 py-1.5 text-right font-bold text-red-700 whitespace-nowrap">{formatAngka(total.feeOnline)}</td>
               )}
-              <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(total.bersih)}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(netBaris(total))}</td>
             </tr>
           </tbody>
         </table>

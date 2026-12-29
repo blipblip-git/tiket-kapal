@@ -21,6 +21,7 @@ import { bulanSekarang, formatAngka, labelBulan, formatTanggalPendek } from '@/l
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak from '@/components/JudulCetak'
 import { TotalKlik, KELAS_BARIS_KLIK_GELAP } from '@/components/TotalKlik'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 
 function tanggalHariIni(): string {
   const now = new Date()
@@ -62,6 +63,11 @@ export default function LaporanSemuaKapalPage() {
   const [cari, setCari] = useState('')
   /** Naikkan angka ini untuk memaksa muat ulang (tombol ↻). */
   const [refresh, setRefresh] = useState(0)
+
+  // Saklar pemilik: saat "Koneksi Penjualan Online" mati, kolom ONLINE
+  // (penjualan + fee) dan kartu ONLINE di bawah disembunyikan
+  // (permintaan pemilik, 29 Des 2026).
+  const { onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
 
   // Tanggal/bulan hari ini dibaca SETELAH halaman tampil (bukan saat
   // prerender), supaya build tidak mengunci tanggal statis.
@@ -166,7 +172,9 @@ export default function LaporanSemuaKapalPage() {
   const judulPeriode = mode === 'harian' ? formatTanggalPendek(tanggal) : labelBulan(bulan)
   const total = hasil?.total
   const adaLain = hasil?.adaLain === true
-  const kolomUang = adaLain ? 4 : 3
+  // Jumlah kolom per grup PENJUALAN/FEE: ONLINE ikut hilang saat saklar
+  // "Koneksi Penjualan Online" mati (permintaan pemilik, 29 Des 2026).
+  const kolomUang = (adaLain ? 4 : 3) - (saklarOnlineAktif ? 0 : 1)
 
   return (
     <div className="min-h-screen bg-gray-900 p-4 md:p-6 text-white print:bg-white print:p-0">
@@ -294,11 +302,15 @@ export default function LaporanSemuaKapalPage() {
                   <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right">OFFLINE QRIS</th>
                   <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right">OFFLINE CASH</th>
                   {adaLain && <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right">OFFLINE LAIN</th>}
-                  <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right">ONLINE</th>
+                  {saklarOnlineAktif && (
+                    <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right">ONLINE</th>
+                  )}
                   <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right bg-red-950 print:bg-white">OFFLINE QRIS</th>
                   <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right bg-red-950 print:bg-white">OFFLINE CASH</th>
                   {adaLain && <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right bg-red-950 print:bg-white">OFFLINE LAIN</th>}
-                  <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right bg-red-950 print:bg-white">ONLINE</th>
+                  {saklarOnlineAktif && (
+                    <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right bg-red-950 print:bg-white">ONLINE</th>
+                  )}
                 </tr>
               </thead>
 
@@ -313,7 +325,11 @@ export default function LaporanSemuaKapalPage() {
                       <td colSpan={2} className="px-2 py-1.5 border border-gray-700 print:border-gray-400">
                         <span className="font-bold text-white print:text-black">🏢 {blok.namaPenyewa}</span>
                         <span className="block text-[10px] text-red-200 print:text-gray-700">
-                          Fee berlaku: offline {formatAngka(blok.feeOffline)} &bull; online {formatAngka(blok.feeOnline)} / tiket
+                          {/* Fee online hanya ditulis saat saklar "Koneksi
+                              Penjualan Online" hidup (permintaan pemilik,
+                              29 Des 2026). */}
+                          Fee berlaku: offline {formatAngka(blok.feeOffline)}
+                          {saklarOnlineAktif && <> &bull; online {formatAngka(blok.feeOnline)}</>} / tiket
                         </span>
                       </td>
                       <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
@@ -327,14 +343,16 @@ export default function LaporanSemuaKapalPage() {
                           <SelUang uang={blok.ringkas.lain} />
                         </td>
                       )}
-                      <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
-                        <TotalKlik
-                          onClick={() => router.push(urlRinci(blok.operatorId))}
-                          judul={`Rincian penjualan ${blok.namaPenyewa}`}
-                        >
-                          <SelUang uang={blok.ringkas.online} />
-                        </TotalKlik>
-                      </td>
+                      {saklarOnlineAktif && (
+                        <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
+                          <TotalKlik
+                            onClick={() => router.push(urlRinci(blok.operatorId))}
+                            judul={`Rincian penjualan ${blok.namaPenyewa}`}
+                          >
+                            <SelUang uang={blok.ringkas.online} />
+                          </TotalKlik>
+                        </td>
+                      )}
                       <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
                         <SelFee uang={blok.ringkas.qris} />
                       </td>
@@ -346,9 +364,11 @@ export default function LaporanSemuaKapalPage() {
                           <SelFee uang={blok.ringkas.lain} warna="text-gray-300" />
                         </td>
                       )}
-                      <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
-                        <SelFee uang={blok.ringkas.online} />
-                      </td>
+                      {saklarOnlineAktif && (
+                        <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
+                          <SelFee uang={blok.ringkas.online} />
+                        </td>
+                      )}
                     </tr>
 
                     {/* Baris per kapal */}
@@ -375,14 +395,16 @@ export default function LaporanSemuaKapalPage() {
                             <SelUang uang={k.ringkas.lain} />
                           </td>
                         )}
-                        <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
-                          <TotalKlik
-                            onClick={() => router.push(urlRinci(blok.operatorId, k.kapalId))}
-                            judul={`Rincian penjualan ${k.namaKapal}`}
-                          >
-                            <SelUang uang={k.ringkas.online} />
-                          </TotalKlik>
-                        </td>
+                        {saklarOnlineAktif && (
+                          <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
+                            <TotalKlik
+                              onClick={() => router.push(urlRinci(blok.operatorId, k.kapalId))}
+                              judul={`Rincian penjualan ${k.namaKapal}`}
+                            >
+                              <SelUang uang={k.ringkas.online} />
+                            </TotalKlik>
+                          </td>
+                        )}
                         <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
                           <SelFee uang={k.ringkas.qris} />
                         </td>
@@ -394,9 +416,11 @@ export default function LaporanSemuaKapalPage() {
                             <SelFee uang={k.ringkas.lain} warna="text-gray-300" />
                           </td>
                         )}
-                        <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
-                          <SelFee uang={k.ringkas.online} />
-                        </td>
+                        {saklarOnlineAktif && (
+                          <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right">
+                            <SelFee uang={k.ringkas.online} />
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </Fragment>
@@ -434,11 +458,13 @@ export default function LaporanSemuaKapalPage() {
                 <p className="text-gray-300 print:text-gray-700">Fee {formatAngka(total?.lain.fee || 0)}</p>
               </div>
             )}
-            <div className="bg-gray-900 rounded p-2 print:bg-white print:border print:border-gray-300">
-              <p className="text-[10px] text-gray-400 print:text-gray-600">ONLINE</p>
-              <p className="font-bold text-white print:text-black">{formatAngka(total?.online.tiket || 0)} tiket</p>
-              <p className="text-amber-300 print:text-gray-700">Fee {formatAngka(total?.online.fee || 0)}</p>
-            </div>
+            {saklarOnlineAktif && (
+              <div className="bg-gray-900 rounded p-2 print:bg-white print:border print:border-gray-300">
+                <p className="text-[10px] text-gray-400 print:text-gray-600">ONLINE</p>
+                <p className="font-bold text-white print:text-black">{formatAngka(total?.online.tiket || 0)} tiket</p>
+                <p className="text-amber-300 print:text-gray-700">Fee {formatAngka(total?.online.fee || 0)}</p>
+              </div>
+            )}
           </div>
         </div>
 

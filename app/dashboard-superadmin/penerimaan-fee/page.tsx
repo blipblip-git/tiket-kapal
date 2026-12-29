@@ -13,6 +13,7 @@ import { muatLaporanFeePlatform } from '@/lib/laporanFee'
 import { bulanSekarang, formatAngka, labelBulan } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 
 type Isian = { online: string; offline: string }
 
@@ -49,6 +50,10 @@ function PenerimaanFeeContent() {
   })
 
   const bulanAktif = bulanSekarang()
+
+  // Saklar pemilik: saat "Koneksi Penjualan Online" mati, kolom & angka fee
+  // ONLINE di ringkasan disembunyikan (permintaan pemilik, 29 Des 2026).
+  const { onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
 
   const muatRingkasan = async () => {
     const offline = await muatLaporanFeePlatform({ mode: 'bulanan', bulan: bulanAktif, kanal: 'offline' })
@@ -267,7 +272,9 @@ function PenerimaanFeeContent() {
           {pesan && <p className="mt-3 text-xs text-green-300">{pesan}</p>}
           <p className="mt-3 text-[11px] text-gray-400">
             Aturan: Fee offline <span className="font-bold">memotong</span> penjualan pemilik (Net = Total Penjualan - Fee Agen - Fee Offline).
-            Fee online <span className="font-bold">ditambahkan</span> ke harga yang dibayar pembeli, jadi tidak memotong net pemilik.
+            {saklarOnlineAktif && (
+              <> Fee online <span className="font-bold">ditambahkan</span> ke harga yang dibayar pembeli, jadi tidak memotong net pemilik.</>
+            )}
             Isi 0 kalau penyewa memang tanpa fee.
           </p>
         </div>
@@ -289,8 +296,12 @@ function PenerimaanFeeContent() {
                     <th className="text-left py-1 pr-2">Penyewa</th>
                     <th className="text-right py-1 px-2">Tiket Offline</th>
                     <th className="text-right py-1 px-2">Fee Offline</th>
-                    <th className="text-right py-1 px-2">Tiket Online</th>
-                    <th className="text-right py-1 pl-2">Fee Online</th>
+                    {saklarOnlineAktif && (
+                      <>
+                        <th className="text-right py-1 px-2">Tiket Online</th>
+                        <th className="text-right py-1 pl-2">Fee Online</th>
+                      </>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -299,16 +310,24 @@ function PenerimaanFeeContent() {
                       <td className="py-1.5 pr-2 font-bold text-white">{row.nama}</td>
                       <td className="py-1.5 px-2 text-right text-gray-300">{row.tiketOffline}</td>
                       <td className="py-1.5 px-2 text-right text-red-300">{formatAngka(row.feeOffline)}</td>
-                      <td className="py-1.5 px-2 text-right text-gray-300">{row.tiketOnline}</td>
-                      <td className="py-1.5 pl-2 text-right text-amber-300">{formatAngka(row.feeOnline)}</td>
+                      {saklarOnlineAktif && (
+                        <>
+                          <td className="py-1.5 px-2 text-right text-gray-300">{row.tiketOnline}</td>
+                          <td className="py-1.5 pl-2 text-right text-amber-300">{formatAngka(row.feeOnline)}</td>
+                        </>
+                      )}
                     </tr>
                   ))}
                   <tr className="border-t-2 border-red-800 font-bold">
                     <td className="py-1.5 pr-2 text-white">TOTAL</td>
                     <td className="py-1.5 px-2 text-right text-white">{total.tiketOffline}</td>
                     <td className="py-1.5 px-2 text-right text-red-300">{formatAngka(total.feeOffline)}</td>
-                    <td className="py-1.5 px-2 text-right text-white">{total.tiketOnline}</td>
-                    <td className="py-1.5 pl-2 text-right text-amber-300">{formatAngka(total.feeOnline)}</td>
+                    {saklarOnlineAktif && (
+                      <>
+                        <td className="py-1.5 px-2 text-right text-white">{total.tiketOnline}</td>
+                        <td className="py-1.5 pl-2 text-right text-amber-300">{formatAngka(total.feeOnline)}</td>
+                      </>
+                    )}
                   </tr>
                 </tbody>
               </table>

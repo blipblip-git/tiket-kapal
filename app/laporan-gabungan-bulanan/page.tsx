@@ -4,7 +4,8 @@ import { useEffect, useState, Suspense, Fragment } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { idOperator, cocokOperator } from '@/lib/tenant'
-import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
+import { hitungBiayaBaris, muatPetaPenjual, netTampil } from '@/lib/laporanFee'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import {
   NAMA_BULAN,
@@ -71,6 +72,16 @@ function LaporanGabunganBulananContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const bulanParam = searchParams.get('bulan')
+
+  // Saklar pemilik (Pusat Kontrol Website). Laporan ini tidak punya kolom fee
+  // terpisah — fee hanya muncul sebagai satu angka FEE di ringkasan — jadi
+  // angkanya harus dipotong manual: saat saklar mati, potongan yang
+  // disembunyikan tidak boleh ikut terhitung di FEE maupun mengurangi NET
+  // (permintaan pemilik, 29 Des 2026).
+  const { feeTampil: saklarFeeTampil, onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
+  const tampilFeeOnline = saklarFeeTampil && saklarOnlineAktif
+  const tampilNet = (sel: { net: number; feePlatform: number; feeOnline: number }) =>
+    netTampil(sel, saklarFeeTampil, tampilFeeOnline)
 
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
@@ -274,6 +285,10 @@ function LaporanGabunganBulananContent() {
   const grandFeeAgen = lokasiList.reduce((sum, lokasi) => sum + totalPerLokasi[lokasi].feeAgen, 0)
   const grandFeePlatform = lokasiList.reduce((sum, lokasi) => sum + totalPerLokasi[lokasi].feePlatform, 0)
   const grandFeeOnline = lokasiList.reduce((sum, lokasi) => sum + totalPerLokasi[lokasi].feeOnline, 0)
+  // Angka FEE & NET yang BOLEH DICETAK (mengikuti saklar pemilik).
+  const grandFeeTampil =
+    grandFeeAgen + (saklarFeeTampil ? grandFeePlatform : 0) + (tampilFeeOnline ? grandFeeOnline : 0)
+  const grandNetTampil = grandNet + (saklarFeeTampil ? 0 : grandFeePlatform) + (tampilFeeOnline ? 0 : grandFeeOnline)
   const daftarTahun = [tahunAktif - 2, tahunAktif - 1, tahunAktif, tahunAktif + 1]
 
   // Satu lembar cetak = satu halaman; nomor halaman ditulis manual di bawah.
@@ -330,8 +345,8 @@ function LaporanGabunganBulananContent() {
           </select>
           <span className="text-[10px] md:text-xs text-gray-500 ml-auto">
             Total sebulan: <span className="font-bold text-gray-900">SALES {formatAngka(grandTotal)}</span> &bull;{' '}
-            FEE {formatAngka(grandFeeAgen + grandFeePlatform + grandFeeOnline)} &bull;{' '}
-            <span className="font-bold text-emerald-700">NET {formatAngka(grandNet)}</span> &bull;{' '}
+            FEE {formatAngka(grandFeeTampil)} &bull;{' '}
+            <span className="font-bold text-emerald-700">NET {formatAngka(grandNetTampil)}</span> &bull;{' '}
             <span className="text-gray-700">{lokasiList.length} daerah</span>
           </span>
         </div>
@@ -375,12 +390,12 @@ function LaporanGabunganBulananContent() {
                         <Fragment key={lokasi}>
                           <td className={`border p-1 text-[9px] md:text-xs font-bold ${sel.kursi > 0 ? 'text-blue-600' : 'text-gray-400'}`}>{sel.kursi}</td>
                           <td className={`border p-1 text-[9px] md:text-xs text-right whitespace-nowrap ${sel.tiket > 0 ? '' : 'text-gray-400'}`}>{formatAngka(sel.tiket)}</td>
-                          <td className={`border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap ${sel.net > 0 ? 'text-emerald-700' : 'text-gray-400'}`}>
+                          <td className={`border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap ${tampilNet(sel) > 0 ? 'text-emerald-700' : 'text-gray-400'}`}>
                             <TotalKlik
                               onClick={() => bukaRinci(lokasi, b.tanggal)}
                               judul={`Rinci penjualan ${lokasi} tanggal ini`}
                             >
-                              {formatAngka(sel.net)}
+                              {formatAngka(tampilNet(sel))}
                             </TotalKlik>
                           </td>
                         </Fragment>
@@ -404,7 +419,7 @@ function LaporanGabunganBulananContent() {
                     <Fragment key={lokasi}>
                       <td className="p-1 border text-[9px] md:text-xs">{totalPerLokasi[lokasi].kursi}</td>
                       <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalPerLokasi[lokasi].tiket)}</td>
-                      <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalPerLokasi[lokasi].net)}</td>
+                      <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(tampilNet(totalPerLokasi[lokasi]))}</td>
                     </Fragment>
                   ))}
                   <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(grandTotal)}</td>
@@ -458,7 +473,7 @@ function LaporanGabunganBulananContent() {
                             <Fragment key={lokasi}>
                               <td className="border border-gray-400 px-1 py-0.5">{sel.kursi}</td>
                               <td className="border border-gray-400 px-1 py-0.5 text-right whitespace-nowrap">{formatAngka(sel.tiket)}</td>
-                              <td className="border border-gray-400 px-1 py-0.5 text-right whitespace-nowrap">{formatAngka(sel.net)}</td>
+                              <td className="border border-gray-400 px-1 py-0.5 text-right whitespace-nowrap">{formatAngka(tampilNet(sel))}</td>
                             </Fragment>
                           )
                         })}
@@ -472,7 +487,7 @@ function LaporanGabunganBulananContent() {
                           <Fragment key={lokasi}>
                             <td className="border border-gray-400 px-1 py-1">{totalPerLokasi[lokasi].kursi}</td>
                             <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalPerLokasi[lokasi].tiket)}</td>
-                            <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalPerLokasi[lokasi].net)}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(tampilNet(totalPerLokasi[lokasi]))}</td>
                           </Fragment>
                         ))}
                         <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(grandTotal)}</td>

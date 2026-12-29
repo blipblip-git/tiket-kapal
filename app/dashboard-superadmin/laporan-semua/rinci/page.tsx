@@ -16,6 +16,7 @@ import { muatLaporanSemuaKapal, type HasilLaporanSemua, type UangSemua } from '@
 import { formatAngka, formatTanggalPendek, labelBulan } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak from '@/components/JudulCetak'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 
 function SelUangRinci({ uang }: { uang: UangSemua }) {
   if (uang.tiket === 0) return <span className="text-gray-500 print:text-gray-400">–</span>
@@ -52,6 +53,11 @@ function RinciSemuaContent() {
   const [error, setError] = useState('')
   const [hasil, setHasil] = useState<HasilLaporanSemua | null>(null)
   const [buka, setBuka] = useState<{ [kunci: string]: boolean }>({})
+
+  // Saklar pemilik: saat "Koneksi Penjualan Online" mati, kolom ONLINE
+  // (penjualan + fee), kartu ONLINE, dan fee online di keterangan disembunyikan
+  // (permintaan pemilik, 29 Des 2026).
+  const { onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
 
   // ---- Cek akses Superadmin -------------------------------------------
   useEffect(() => {
@@ -138,6 +144,9 @@ function RinciSemuaContent() {
   }
 
   const adaTiket = (blok?.ringkas.semua.tiket || 0) > 0
+  // Jumlah kolom per grup PENJUALAN/FEE: ONLINE ikut hilang saat saklar
+  // "Koneksi Penjualan Online" mati.
+  const kolomUang = (hasil?.adaLain ? 4 : 3) - (saklarOnlineAktif ? 0 : 1)
 
   return (
     <div className="min-h-screen bg-gray-900 p-4 md:p-6 text-white print:bg-white print:p-0">
@@ -169,7 +178,10 @@ function RinciSemuaContent() {
               {kapalFilter && kapalTampil[0] ? ` • kapal ${kapalTampil[0].namaKapal}` : ' • semua kapal'}
             </p>
             <p className="text-[11px] text-red-200 mt-1">
-              Fee berlaku sekarang: offline {formatAngka(blok?.feeOffline || 0)} &bull; online {formatAngka(blok?.feeOnline || 0)} / tiket
+              {/* Fee online hanya ditulis saat saklar "Koneksi Penjualan Online"
+                  hidup (permintaan pemilik, 29 Des 2026). */}
+              Fee berlaku sekarang: offline {formatAngka(blok?.feeOffline || 0)}
+              {saklarOnlineAktif && <> &bull; online {formatAngka(blok?.feeOnline || 0)}</>} / tiket
             </p>
           </div>
           <div className="flex gap-2">
@@ -218,8 +230,8 @@ function RinciSemuaContent() {
                 <tr>
                   <th rowSpan={2} className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-center w-8">NO</th>
                   <th rowSpan={2} className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-left min-w-[130px]">KAPAL</th>
-                  <th colSpan={hasil?.adaLain ? 4 : 3} className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-center">PENJUALAN</th>
-                  <th colSpan={hasil?.adaLain ? 4 : 3} className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-center bg-red-950 print:bg-white">FEE</th>
+                  <th colSpan={kolomUang} className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-center">PENJUALAN</th>
+                  <th colSpan={kolomUang} className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-center bg-red-950 print:bg-white">FEE</th>
                   <th rowSpan={2} className="px-2 py-1 border border-gray-700 print:border-gray-400 text-center">TOTAL FEE</th>
                   <th rowSpan={2} className="px-2 py-1 border border-gray-700 print:border-gray-400 text-center print-hidden">TIKET</th>
                 </tr>
@@ -227,11 +239,15 @@ function RinciSemuaContent() {
                   <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right">QRIS</th>
                   <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right">CASH</th>
                   {hasil?.adaLain && <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right">LAIN</th>}
-                  <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right">ONLINE</th>
+                  {saklarOnlineAktif && (
+                    <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right">ONLINE</th>
+                  )}
                   <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right bg-red-950 print:bg-white">QRIS</th>
                   <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right bg-red-950 print:bg-white">CASH</th>
                   {hasil?.adaLain && <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right bg-red-950 print:bg-white">LAIN</th>}
-                  <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right bg-red-950 print:bg-white">ONLINE</th>
+                  {saklarOnlineAktif && (
+                    <th className="px-2 py-1 border border-gray-700 print:border-gray-400 text-right bg-red-950 print:bg-white">ONLINE</th>
+                  )}
                 </tr>
               </thead>
 
@@ -248,13 +264,17 @@ function RinciSemuaContent() {
                         {hasil?.adaLain && (
                           <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right"><SelUangRinci uang={k.ringkas.lain} /></td>
                         )}
-                        <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right"><SelUangRinci uang={k.ringkas.online} /></td>
+                        {saklarOnlineAktif && (
+                          <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right"><SelUangRinci uang={k.ringkas.online} /></td>
+                        )}
                         <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right"><SelFeeRinci uang={k.ringkas.qris} /></td>
                         <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right"><SelFeeRinci uang={k.ringkas.cash} /></td>
                         {hasil?.adaLain && (
                           <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right"><SelFeeRinci uang={k.ringkas.lain} /></td>
                         )}
-                        <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right"><SelFeeRinci uang={k.ringkas.online} /></td>
+                        {saklarOnlineAktif && (
+                          <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right"><SelFeeRinci uang={k.ringkas.online} /></td>
+                        )}
                         <td className="px-2 py-1.5 border border-gray-700 print:border-gray-400 text-right font-bold text-red-200 print:text-black">
                           {formatAngka(k.ringkas.semua.fee)}
                         </td>
@@ -368,11 +388,13 @@ function RinciSemuaContent() {
                   <p className="text-gray-300 print:text-gray-700">Fee {formatAngka(blok?.ringkas.lain.fee || 0)}</p>
                 </div>
               )}
-              <div className="bg-gray-900 rounded p-2 print:bg-white print:border print:border-gray-300">
-                <p className="text-[10px] text-gray-400 print:text-gray-600">ONLINE</p>
-                <p className="font-bold text-white print:text-black">{formatAngka(blok?.ringkas.online.tiket || 0)} tiket</p>
-                <p className="text-amber-300 print:text-gray-700">Fee {formatAngka(blok?.ringkas.online.fee || 0)}</p>
-              </div>
+              {saklarOnlineAktif && (
+                <div className="bg-gray-900 rounded p-2 print:bg-white print:border print:border-gray-300">
+                  <p className="text-[10px] text-gray-400 print:text-gray-600">ONLINE</p>
+                  <p className="font-bold text-white print:text-black">{formatAngka(blok?.ringkas.online.tiket || 0)} tiket</p>
+                  <p className="text-amber-300 print:text-gray-700">Fee {formatAngka(blok?.ringkas.online.fee || 0)}</p>
+                </div>
+              )}
             </div>
           </div>
         )}

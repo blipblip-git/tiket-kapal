@@ -3,7 +3,8 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
-import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
+import { hitungBiayaBaris, muatPetaPenjual, netTampil } from '@/lib/laporanFee'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
@@ -30,6 +31,14 @@ function LaporanKeuanganContent() {
   })
 
   const [expandedKunci, setExpandedKunci] = useState<string | null>(null)
+
+  // Saklar pemilik: saat "Koneksi Penjualan Online" mati, FEE ONLINE
+  // disembunyikan (tombol filter kanal Online hilang, filter dipaksa "semua")
+  // dan potongan online ditambahkan kembali ke NET lewat netTampil supaya NET
+  // tetap cocok dengan kolom yang terlihat (permintaan pemilik, 29 Des 2026).
+  const { onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
+  const filterKanalTampil = filterKanal === 'online' && !saklarOnlineAktif ? 'semua' : filterKanal
+  const tampilFeeOnline = saklarOnlineAktif
 
   useEffect(() => {
     async function init() {
@@ -180,7 +189,7 @@ function LaporanKeuanganContent() {
   const grouped: { [key: string]: any } = {}
 
   data.forEach((item: any) => {
-    if (filterKanal !== 'semua' && item.kanal !== filterKanal) return
+    if (filterKanalTampil !== 'semua' && item.kanal !== filterKanalTampil) return
     if (!item.jadwal || !item.jadwal.jam_berangkat) return
     // Balita gratis: tidak dihitung sebagai penumpang berbayar / pendapatan
     if (item.is_balita) return
@@ -223,7 +232,7 @@ function LaporanKeuanganContent() {
 
   // Komposisi penumpang (DEWASA L/P, ANAK, BAYI) untuk tanggal + filter aktif.
   const hitungTotal = hitungPenumpang(
-    data.filter((item: any) => filterKanal === 'semua' || item.kanal === filterKanal)
+    data.filter((item: any) => filterKanalTampil === 'semua' || item.kanal === filterKanalTampil)
   )
 
   // Total fee & net (hanya tiket dewasa yang masuk grouping).
@@ -239,6 +248,16 @@ function LaporanKeuanganContent() {
     { penumpang: 0, pendapatan: 0, agen: 0, platform: 0, online: 0, net: 0 }
   )
 
+  // NET yang ditampilkan: potongan online ditambahkan kembali saat kolom
+  // FEE ONLINE disembunyikan (saklar mati) — lihat netTampil di lib/laporanFee.
+  const netTampilBaris = (row: any) =>
+    netTampil({ net: row.total_net, feePlatform: row.total_fee_platform, feeOnline: row.total_fee_online }, true, tampilFeeOnline)
+  const netTampilGrand = netTampil(
+    { net: grandFee.net, feePlatform: grandFee.platform, feeOnline: grandFee.online },
+    true,
+    tampilFeeOnline
+  )
+
   const now = new Date()
   const jamSekarang = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')
 
@@ -246,7 +265,7 @@ function LaporanKeuanganContent() {
     item.status_boarding === 'sudah' && 
     item.jadwal.status_jadwal !== 'berangkat' && 
     item.jadwal.jam_berangkat.substring(0,5) >= jamSekarang &&
-    (filterKanal === 'semua' || item.kanal === filterKanal)
+    (filterKanalTampil === 'semua' || item.kanal === filterKanalTampil)
   )
 
   const getWarnaKanal = (kanal: string) => {
@@ -299,7 +318,7 @@ function LaporanKeuanganContent() {
             <p className="text-[11px] text-gray-700">
               Tanggal {tanggal.split('-').reverse().join('/')} &bull; Rute {asalRute} -{' '}
               {asalRute === 'Tarakan' ? 'Tanjung Selor' : 'Tarakan'}
-              {filterKanal !== 'semua' ? ` • Kanal ${filterKanal}` : ''}
+              {filterKanalTampil !== 'semua' ? ` • Kanal ${filterKanalTampil}` : ''}
             </p>
             <p className="text-[11px] text-gray-700">
               Dicetak oleh {profile.nama}{profile.nama_perusahaan ? ` — ${profile.nama_perusahaan}` : ''}
@@ -328,11 +347,13 @@ function LaporanKeuanganContent() {
           </div>
 
           <div className="flex gap-2 flex-wrap">
-            <button onClick={() => setFilterKanal('semua')} className={`px-3 py-1 rounded text-xs font-bold border ${filterKanal === 'semua' ? 'bg-gray-800 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>Semua</button>
-            <button onClick={() => setFilterKanal('online')} className={`px-3 py-1 rounded text-xs font-bold border ${filterKanal === 'online' ? 'bg-green-600 text-white' : 'bg-white text-green-700 hover:bg-green-50'}`}>Online</button>
-            <button onClick={() => setFilterKanal('loket')} className={`px-3 py-1 rounded text-xs font-bold border ${filterKanal === 'loket' ? 'bg-blue-600 text-white' : 'bg-white text-blue-700 hover:bg-blue-50'}`}>Loket</button>
-            <button onClick={() => setFilterKanal('mobile')} className={`px-3 py-1 rounded text-xs font-bold border ${filterKanal === 'mobile' ? 'bg-yellow-500 text-white' : 'bg-white text-yellow-700 hover:bg-yellow-50'}`}>Mobile</button>
-            <button onClick={() => setFilterKanal('keberangkatan')} className={`px-3 py-1 rounded text-xs font-bold border ${filterKanal === 'keberangkatan' ? 'bg-orange-500 text-white' : 'bg-white text-orange-700 hover:bg-orange-50'}`}>Keberangkatan</button>
+            <button onClick={() => setFilterKanal('semua')} className={`px-3 py-1 rounded text-xs font-bold border ${filterKanalTampil === 'semua' ? 'bg-gray-800 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>Semua</button>
+            {saklarOnlineAktif && (
+              <button onClick={() => setFilterKanal('online')} className={`px-3 py-1 rounded text-xs font-bold border ${filterKanalTampil === 'online' ? 'bg-green-600 text-white' : 'bg-white text-green-700 hover:bg-green-50'}`}>Online</button>
+            )}
+            <button onClick={() => setFilterKanal('loket')} className={`px-3 py-1 rounded text-xs font-bold border ${filterKanalTampil === 'loket' ? 'bg-blue-600 text-white' : 'bg-white text-blue-700 hover:bg-blue-50'}`}>Loket</button>
+            <button onClick={() => setFilterKanal('mobile')} className={`px-3 py-1 rounded text-xs font-bold border ${filterKanalTampil === 'mobile' ? 'bg-yellow-500 text-white' : 'bg-white text-yellow-700 hover:bg-yellow-50'}`}>Mobile</button>
+            <button onClick={() => setFilterKanal('keberangkatan')} className={`px-3 py-1 rounded text-xs font-bold border ${filterKanalTampil === 'keberangkatan' ? 'bg-orange-500 text-white' : 'bg-white text-orange-700 hover:bg-orange-50'}`}>Keberangkatan</button>
           </div>
         </div>
 
@@ -420,7 +441,7 @@ function LaporanKeuanganContent() {
                       <td className="px-4 py-3 text-sm text-gray-700 text-right">{formatAngka(row.total_fee_platform)}</td>
                       <td className="px-4 py-3 text-sm font-bold text-green-700 text-right">
                         <TotalKlik onClick={bukaRinci} judul={`Rincian jam ${row.jam} - ${row.nama_kapal}`}>
-                          {formatAngka(row.total_net)}
+                          {formatAngka(netTampilBaris(row))}
                         </TotalKlik>
                       </td>
                     </tr>
@@ -436,7 +457,7 @@ function LaporanKeuanganContent() {
                     <td className="px-4 py-3 text-sm font-bold text-right">{formatAngka(grandFee.pendapatan)}</td>
                     <td className="px-4 py-3 text-sm text-right">{formatAngka(grandFee.agen)}</td>
                     <td className="px-4 py-3 text-sm text-right">{formatAngka(grandFee.platform)}</td>
-                    <td className="px-4 py-3 text-sm font-bold text-green-300 text-right">{formatAngka(grandFee.net)}</td>
+                    <td className="px-4 py-3 text-sm font-bold text-green-300 text-right">{formatAngka(netTampilGrand)}</td>
                   </tr>
                 </tfoot>
               )}

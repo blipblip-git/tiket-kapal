@@ -61,6 +61,7 @@ function rekapPerTanggal(daftar: BarisFee[], agenPerBaris = 0): BarisPerTanggalF
         qris: kelompokUangKosong(),
         fee: 0,
         feePlatform: 0,
+        feeOnline: 0,
         net: 0,
         penumpang: kosongPenumpang()
       }
@@ -72,6 +73,9 @@ function rekapPerTanggal(daftar: BarisFee[], agenPerBaris = 0): BarisPerTanggalF
     gabungKelompok(baris.qris, x.qris)
     baris.fee += x.total
     baris.feePlatform += x.feePlatform
+    // Fee online ikut dijumlah supaya tabel bisa mengembalikannya ke NET saat
+    // saklar "Koneksi Penjualan Online" mati (permintaan pemilik, 29 Des 2026).
+    baris.feeOnline = (baris.feeOnline || 0) + x.feeOnline
     baris.net += x.net
   })
   return Array.from(peta.values()).sort((a, b) => a.tanggal.localeCompare(b.tanggal))
@@ -350,6 +354,7 @@ function LaporanFeeContent() {
                 qris: blok.qris,
                 fee: blok.total,
                 feePlatform: blok.feePlatform,
+                feeOnline: blok.feeOnline,
                 net: blok.net,
                 penumpang: blok.penumpang
               }}

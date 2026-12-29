@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { bulanSekarang, formatAngka, labelBulan } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 
 const langgananBulan = () => () => {}
 const bacaBulanBrowser = () => bulanSekarang()
@@ -55,6 +56,10 @@ export default function PenerimaanFeeDemoPage() {
   // + tombol login, bukan tendangan diam-diam ke /superadmin seperti dulu.
   const [pesanSesi, setPesanSesi] = useState('')
   const [hasil, setHasil] = useState<HasilFeeDemo | null>(null)
+
+  // Saklar pemilik: saat "Koneksi Penjualan Online" mati, kolom FEE ONLINE
+  // disembunyikan (permintaan pemilik, 29 Des 2026).
+  const { onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
 
   useEffect(() => {
     if (!bulan) return
@@ -269,7 +274,7 @@ export default function PenerimaanFeeDemoPage() {
                     <tr>
                       <th className="px-6 py-4">Penyewa Demo</th>
                       <th className="px-6 py-4 text-right">Tiket</th>
-                      <th className="px-6 py-4 text-right">Fee Online</th>
+                      {saklarOnlineAktif && <th className="px-6 py-4 text-right">Fee Online</th>}
                       <th className="px-6 py-4 text-right">Fee Offline</th>
                       <th className="px-6 py-4 text-right">Fee</th>
                     </tr>
@@ -277,7 +282,7 @@ export default function PenerimaanFeeDemoPage() {
                   <tbody className="divide-y divide-gray-700">
                     {!hasil || hasil.penyewa.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-6 py-10 text-center text-gray-500 italic">
+                        <td colSpan={saklarOnlineAktif ? 5 : 4} className="px-6 py-10 text-center text-gray-500 italic">
                           Belum ada transaksi demo pada {labelBulan(bulan)}. Database demo masih bersih.
                         </td>
                       </tr>
@@ -286,7 +291,9 @@ export default function PenerimaanFeeDemoPage() {
                         <tr key={p.operatorId} className="hover:bg-gray-750 transition">
                           <td className="px-6 py-4 font-bold text-white">{p.namaPenyewa}</td>
                           <td className="px-6 py-4 text-right">{p.tiket}</td>
-                          <td className="px-6 py-4 text-right text-gray-400">{formatAngka(p.feeOnline)}</td>
+                          {saklarOnlineAktif && (
+                            <td className="px-6 py-4 text-right text-gray-400">{formatAngka(p.feeOnline)}</td>
+                          )}
                           <td className="px-6 py-4 text-right text-gray-400">{formatAngka(p.feeOffline)}</td>
                           <td className="px-6 py-4 text-right font-bold text-amber-300">{formatAngka(p.total)}</td>
                         </tr>
@@ -299,7 +306,7 @@ export default function PenerimaanFeeDemoPage() {
                         <td className="px-6 py-4 font-bold text-white">Total</td>
                         <td className="px-6 py-4 text-right font-bold text-white">{hasil.totalTiket}</td>
                         <td className="px-6 py-4 text-right text-gray-400"></td>
-                        <td className="px-6 py-4 text-right text-gray-400"></td>
+                        {saklarOnlineAktif && <td className="px-6 py-4 text-right text-gray-400"></td>}
                         <td className="px-6 py-4 text-right font-bold text-amber-300">{formatAngka(hasil.totalFee)}</td>
                       </tr>
                     </tfoot>

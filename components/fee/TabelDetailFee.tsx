@@ -61,8 +61,13 @@ export default function TabelDetailFee({
   // mode presentasi langsung menyembunyikan fee platform di semua laporan.
   tampilkanFeePlatform: izinRole = true
 }: Props) {
-  const { feeTampil: saklarFeeTampil } = useSaklarPlatform()
+  const { feeTampil: saklarFeeTampil, onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
   const tampilkanFeePlatform = izinRole && saklarFeeTampil
+  // Tabel ini TIDAK punya kolom FEE ONLINE, jadi saat saklar "Koneksi Penjualan
+  // Online" mati potongan online juga tidak boleh mengurangi NET yang tercetak
+  // (permintaan pemilik, 29 Des 2026: setiap NET harus cocok dengan kolom yang
+  // terlihat). Karena kolom online tidak pernah tampil, izinnya ikut PLTFRM.
+  const tampilkanFeeOnline = tampilkanFeePlatform && saklarOnlineAktif
   const adaLain = blok.lain.tiket > 0
 
   return (
@@ -75,7 +80,7 @@ export default function TabelDetailFee({
         <span className="text-[10px] md:text-xs font-bold text-red-700">
           Fee agen {formatAngka(blok.total)}
           {tampilkanFeePlatform && <> &bull; Fee pltfrm {formatAngka(blok.feePlatform)}</>}
-          {' '}&bull; NET {formatAngka(netTampil(blok, tampilkanFeePlatform))}
+          {' '}&bull; NET {formatAngka(netTampil(blok, tampilkanFeePlatform, tampilkanFeeOnline))}
         </span>
         <span className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rp (Rupiah)</span>
       </div>
@@ -155,10 +160,22 @@ export default function TabelDetailFee({
                             onClick={() => onRinci(baris)}
                             judul={`Rincian penjualan ${teksKapal} ${labelWaktu}`}
                           >
-                            {formatAngka(netTampil({ net: s.uang.bersih, feePlatform: s.uang.feePlatform }, tampilkanFeePlatform))}
+                            {formatAngka(
+                              netTampil(
+                                { net: s.uang.bersih, feePlatform: s.uang.feePlatform, feeOnline: s.uang.feeOnline },
+                                tampilkanFeePlatform,
+                                tampilkanFeeOnline
+                              )
+                            )}
                           </TotalKlik>
                         ) : (
-                          formatAngka(netTampil({ net: s.uang.bersih, feePlatform: s.uang.feePlatform }, tampilkanFeePlatform))
+                          formatAngka(
+                            netTampil(
+                              { net: s.uang.bersih, feePlatform: s.uang.feePlatform, feeOnline: s.uang.feeOnline },
+                              tampilkanFeePlatform,
+                              tampilkanFeeOnline
+                            )
+                          )
                         )}
                       </td>
                     </tr>
@@ -172,7 +189,7 @@ export default function TabelDetailFee({
                       {tampilkanFeePlatform && (
                         <td className="px-2 py-1 text-right font-bold text-red-700">{formatAngka(baris.feePlatform)}</td>
                       )}
-                      <td className="px-2 py-1 text-right font-bold text-gray-900">{formatAngka(netTampil(baris, tampilkanFeePlatform))}</td>
+                      <td className="px-2 py-1 text-right font-bold text-gray-900">{formatAngka(netTampil(baris, tampilkanFeePlatform, tampilkanFeeOnline))}</td>
                     </tr>
                   )}
                 </Fragment>
@@ -198,7 +215,7 @@ export default function TabelDetailFee({
               {tampilkanFeePlatform && (
                 <td className="px-2 py-1.5 text-right font-bold text-red-700">{formatAngka(blok.feePlatform)}</td>
               )}
-              <td className="px-2 py-1.5 text-right font-bold text-gray-900">{formatAngka(netTampil(blok, tampilkanFeePlatform))}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900">{formatAngka(netTampil(blok, tampilkanFeePlatform, tampilkanFeeOnline))}</td>
             </tr>
           </tbody>
         </table>

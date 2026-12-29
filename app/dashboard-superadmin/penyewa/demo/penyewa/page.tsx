@@ -11,6 +11,7 @@ import { supabase } from '@/lib/supabase'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import { keJudul } from '@/lib/teks'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 
 type PenyewaDemo = {
   id: string
@@ -33,6 +34,11 @@ export default function DaftarPenyewaDemoPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [penyewaList, setPenyewaList] = useState<PenyewaDemo[]>([])
+
+  // Saklar pemilik: saat "Koneksi Penjualan Online" mati, kolom FEE ONLINE di
+  // daftar disembunyikan (permintaan pemilik, 29 Des 2026). Isian form tetap
+  // ada supaya angka fee online yang tersimpan tidak ikut terhapus saat edit.
+  const { onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
   const [demoUrl, setDemoUrl] = useState('')
   const [token, setToken] = useState('')
 
@@ -506,7 +512,7 @@ export default function DaftarPenyewaDemoPage() {
                     <th className="px-4 py-4 text-center">No</th>
                     <th className="px-6 py-4">Nama Pemilik / PT</th>
                     <th className="px-6 py-4">Kontak</th>
-                    <th className="px-6 py-4">Fee Online</th>
+                    {saklarOnlineAktif && <th className="px-6 py-4">Fee Online</th>}
                     <th className="px-6 py-4">Fee Offline</th>
                     <th className="px-6 py-4">Status</th>
                     <th className="px-6 py-4">Terdaftar</th>
@@ -516,7 +522,7 @@ export default function DaftarPenyewaDemoPage() {
                 <tbody className="divide-y divide-gray-700">
                   {penyewaList.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-6 py-10 text-center text-gray-500 italic">
+                      <td colSpan={saklarOnlineAktif ? 8 : 7} className="px-6 py-10 text-center text-gray-500 italic">
                         Belum ada penyewa demo. Database demo masih bersih.
                       </td>
                     </tr>
@@ -532,15 +538,17 @@ export default function DaftarPenyewaDemoPage() {
                           <p>{p.email}</p>
                           <p className="text-xs text-green-400">{p.nomor_hp || 'Belum ada WA'}</p>
                         </td>
-                        <td className="px-6 py-4">
-                          {Number(p.fee_online ?? p.fee) > 0 ? (
-                            <span className="font-medium text-white">
-                              Rp {new Intl.NumberFormat('id-ID').format(Number(p.fee_online ?? p.fee))}
-                            </span>
-                          ) : (
-                            <span className="text-xs italic text-gray-500">0</span>
-                          )}
-                        </td>
+                        {saklarOnlineAktif && (
+                          <td className="px-6 py-4">
+                            {Number(p.fee_online ?? p.fee) > 0 ? (
+                              <span className="font-medium text-white">
+                                Rp {new Intl.NumberFormat('id-ID').format(Number(p.fee_online ?? p.fee))}
+                              </span>
+                            ) : (
+                              <span className="text-xs italic text-gray-500">0</span>
+                            )}
+                          </td>
+                        )}
                         <td className="px-6 py-4">
                           {Number(p.fee_offline) > 0 ? (
                             <span className="font-medium text-white">

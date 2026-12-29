@@ -10,6 +10,7 @@ import { muatRincianPlatform, type RincianPlatform } from '@/lib/laporanFee'
 import { formatAngka, formatTanggalPendek } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak from '@/components/JudulCetak'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 
 function RinciPlatformContent() {
   const router = useRouter()
@@ -18,11 +19,17 @@ function RinciPlatformContent() {
   const operatorParam = searchParams.get('operator') || ''
   const jamParam = searchParams.get('jam') || ''
   const kapalParam = searchParams.get('kapal') || ''
-  const kanal: 'offline' | 'online' = searchParams.get('kanal') === 'online' ? 'online' : 'offline'
+  const kanalDiminta: 'offline' | 'online' = searchParams.get('kanal') === 'online' ? 'online' : 'offline'
 
   const [siap, setSiap] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  // Saklar "Koneksi Penjualan Online" mati: kanal online tidak boleh dibuka
+  // walau lewat tautan langsung (?kanal=online) — dialihkan ke kanal offline
+  // (permintaan pemilik, 29 Des 2026).
+  const { onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
+  const kanal: 'offline' | 'online' = kanalDiminta === 'online' && saklarOnlineAktif ? 'online' : 'offline'
   const [baris, setBaris] = useState<RincianPlatform[]>([])
 
   useEffect(() => {

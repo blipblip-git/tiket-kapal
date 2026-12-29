@@ -40,7 +40,13 @@ export type BarisPerTanggalFee = {
   fee: number
   /** Total fee PLTFRM (offline). */
   feePlatform: number
-  /** NET = penjualan − fee agen − fee pltfrm. */
+  /**
+   * Total fee ONLINE (web). OPSIONAL: tabel ini tidak punya kolom online, jadi
+   * nilainya hanya dipakai untuk mengembalikan potongan ke NET saat saklar
+   * "Koneksi Penjualan Online" mati (permintaan pemilik, 29 Des 2026).
+   */
+  feeOnline?: number
+  /** NET = penjualan − fee agen − fee pltfrm − fee online. */
   net: number
   /** Komposisi penumpang tanggal ini (DEWASA L/P/T + ANAK > 3Th/< 3Th/T). */
   penumpang: HitungPenumpang
@@ -94,8 +100,12 @@ export default function TabelPerTanggalFee({
   // akhirnya dipotong lagi oleh SAKLAR PEMILIK di Pusat Kontrol Website.
   tampilkanFeePlatform: izinRole = true
 }: Props) {
-  const { feeTampil: saklarFeeTampil } = useSaklarPlatform()
+  const { feeTampil: saklarFeeTampil, onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
   const tampilkanFeePlatform = izinRole && saklarFeeTampil
+  // Tabel ini TIDAK punya kolom FEE ONLINE, jadi saat saklar "Koneksi Penjualan
+  // Online" mati potongan online tidak boleh mengurangi NET yang tercetak
+  // (permintaan pemilik, 29 Des 2026: NET harus cocok dengan kolom yang tampil).
+  const tampilkanFeeOnline = tampilkanFeePlatform && saklarOnlineAktif
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 mb-4 overflow-hidden">
@@ -185,10 +195,10 @@ export default function TabelPerTanggalFee({
                       onClick={() => onRinci(b.tanggal)}
                       judul={`Rincian penjualan ${formatTanggalPendek(b.tanggal)}`}
                     >
-                      {formatAngka(netTampil(b, tampilkanFeePlatform))}
+                      {formatAngka(netTampil(b, tampilkanFeePlatform, tampilkanFeeOnline))}
                     </TotalKlik>
                   ) : (
-                    formatAngka(netTampil(b, tampilkanFeePlatform))
+                    formatAngka(netTampil(b, tampilkanFeePlatform, tampilkanFeeOnline))
                   )}
                 </td>
               </tr>
@@ -218,7 +228,7 @@ export default function TabelPerTanggalFee({
                   {formatAngka(total.feePlatform)}
                 </td>
               )}
-              <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(netTampil(total, tampilkanFeePlatform))}</td>
+              <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">{formatAngka(netTampil(total, tampilkanFeePlatform, tampilkanFeeOnline))}</td>
             </tr>
           </tbody>
         </table>

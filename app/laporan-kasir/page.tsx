@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
 import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
-import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
+import { hitungBiayaBaris, muatPetaPenjual, netTampil } from '@/lib/laporanFee'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import { kelompokMetodePesanan } from '@/lib/fee'
 import { petaFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
@@ -56,6 +57,12 @@ export default function LaporanKasirPage() {
 
   const [kunciTerpilih, setKunciTerpilih] = useState<string | null>(null)
   const [printMode, setPrintMode] = useState<'rekap' | 'rincian'>('rekap')
+
+  // Saklar pemilik: saat "Koneksi Penjualan Online" mati, kolom FEE ONLINE
+  // disembunyikan — potongan online ditambahkan kembali ke NET lewat netTampil
+  // supaya NET tetap cocok dengan kolom yang terlihat (permintaan pemilik,
+  // 29 Des 2026).
+  const { onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
 
   useEffect(() => {
     async function init() {
@@ -329,8 +336,11 @@ export default function LaporanKasirPage() {
 
   // NET yang DICETAK: petugas/loket tidak boleh melihat FEE PLTFRM, jadi
   // potongan platform tidak dikurangkan dari angka yang mereka lihat
-  // (permintaan pemilik, 7 Des 2026).
-  const netBaris = (net: number, feePlatform: number) => (tampilkanFee ? net : net + feePlatform)
+  // (permintaan pemilik, 7 Des 2026). Potongan online ikut ditambahkan kembali
+  // saat kolom FEE ONLINE disembunyikan (saklar mati) — lewat netTampil.
+  const tampilFeeOnline = tampilkanFee && saklarOnlineAktif
+  const netBaris = (net: number, feePlatform: number, feeOnline: number) =>
+    netTampil({ net, feePlatform, feeOnline }, tampilkanFee, tampilFeeOnline)
 
   const grandTotal = laporan.reduce(
     (acc, curr) => ({
@@ -482,7 +492,7 @@ export default function LaporanKasirPage() {
                             <>
                               <td className="px-4 py-3 text-right text-gray-700">{formatAngka(l.total_fee_agen)}</td>
                               <td className="px-4 py-3 text-right text-gray-700">{formatAngka(l.total_fee_platform)}</td>
-                              <td className="px-4 py-3 text-right font-bold text-green-700">{formatAngka(netBaris(l.total_net, l.total_fee_platform))}</td>
+                              <td className="px-4 py-3 text-right font-bold text-green-700">{formatAngka(netBaris(l.total_net, l.total_fee_platform, l.total_fee_online))}</td>
                             </>
                           )}
                         </tr>
@@ -506,7 +516,7 @@ export default function LaporanKasirPage() {
                           <>
                             <td className="px-4 py-3 border text-right">{formatAngka(grandTotal.agen)}</td>
                             <td className="px-4 py-3 border text-right">{formatAngka(grandTotal.platform)}</td>
-                            <td className="px-4 py-3 border text-right">{formatAngka(netBaris(grandTotal.net, grandTotal.platform))}</td>
+                            <td className="px-4 py-3 border text-right">{formatAngka(netBaris(grandTotal.net, grandTotal.platform, grandTotal.online))}</td>
                           </>
                         )}
                       </tr>
@@ -638,7 +648,7 @@ export default function LaporanKasirPage() {
                     <>
                       <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(l.total_fee_agen)}</td>
                       <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(l.total_fee_platform)}</td>
-                      <td className="border border-gray-400 px-2 py-1 text-right font-bold">{formatAngka(netBaris(l.total_net, l.total_fee_platform))}</td>
+                      <td className="border border-gray-400 px-2 py-1 text-right font-bold">{formatAngka(netBaris(l.total_net, l.total_fee_platform, l.total_fee_online))}</td>
                     </>
                   )}
                 </tr>
@@ -660,7 +670,7 @@ export default function LaporanKasirPage() {
                   <>
                     <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(grandTotal.agen)}</td>
                     <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(grandTotal.platform)}</td>
-                    <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(netBaris(grandTotal.net, grandTotal.platform))}</td>
+                    <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(netBaris(grandTotal.net, grandTotal.platform, grandTotal.online))}</td>
                   </>
                 )}
               </tr>

@@ -7,7 +7,7 @@ import { idOperator, cocokOperator } from '@/lib/tenant'
 import { muatRutePemilik, ujungRute, type RuteKapal } from '@/lib/rute'
 import { urutkanLokasi } from '@/lib/lokasi'
 import { kodeDaerah } from '@/lib/fee'
-import { hitungBiayaBaris, muatPetaPenjual } from '@/lib/laporanFee'
+import { hitungBiayaBaris, muatPetaPenjual, netTampil } from '@/lib/laporanFee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { tanggalCetakSekarang, formatAngka } from '@/lib/periode'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
@@ -188,8 +188,12 @@ function LaporanGabunganContent() {
   // Saklar pemilik (Pusat Kontrol Website): saat FEE PLTFRM/ONLINE disembunyikan,
   // kepala grup FEE hanya selebar 1 kolom (AGEN) — kalau colSpan tetap 3 tabel
   // jadi bergeser (lihat lib/sembunyiKolomFee.ts).
-  const { feeTampil: saklarFeeTampil } = useSaklarPlatform()
-  const kolomFee = saklarFeeTampil ? 3 : 1
+  const { feeTampil: saklarFeeTampil, onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
+  // Kolom FEE: AGEN selalu tampil; PLTFRM ikut saklar fee; ONLINE ikut saklar
+  // fee + "Koneksi Penjualan Online". Saat ONLINE disembunyikan, fee online
+  // yang dipotong dikembalikan ke NET supaya angka di layar tetap menjumlah.
+  const tampilFeeOnline = saklarFeeTampil && saklarOnlineAktif
+  const kolomFee = 1 + (saklarFeeTampil ? 1 : 0) + (tampilFeeOnline ? 1 : 0)
   const [ruteList, setRuteList] = useState<RuteKapal[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -450,6 +454,13 @@ function LaporanGabunganContent() {
   const totalFeePlatform = daerahList.reduce((sum, d) => sum + (ringkasan[d]?.feePlatform || 0), 0)
   const totalFeeOnline = daerahList.reduce((sum, d) => sum + (ringkasan[d]?.feeOnline || 0), 0)
   const totalNet = daerahList.reduce((sum, d) => sum + (ringkasan[d]?.net || 0), 0)
+  // NET yang BOLEH DICETAK: mengembalikan fee yang disembunyikan saklar supaya
+  // NET tetap = SALES − fee yang terlihat (lihat netTampil di lib/laporanFee).
+  const totalNetTampil = netTampil(
+    { net: totalNet, feePlatform: totalFeePlatform, feeOnline: totalFeeOnline },
+    saklarFeeTampil,
+    tampilFeeOnline
+  )
 
   const totalDewasa = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.dewasa || 0), 0)
   const totalDewasaL = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.dewasaL || 0), 0)
@@ -565,10 +576,10 @@ function LaporanGabunganContent() {
                   <KepalaSubPenumpang kelas="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" />
                   <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap">AGEN</th>
                   {saklarFeeTampil && (
-                    <>
-                      <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap">PLTFRM</th>
-                      <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap">ONLINE</th>
-                    </>
+                    <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap">PLTFRM</th>
+                  )}
+                  {tampilFeeOnline && (
+                    <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap">ONLINE</th>
                   )}
                 </tr>
               </thead>
@@ -590,14 +601,14 @@ function LaporanGabunganContent() {
                       <td className="border p-1 text-[10px] md:text-sm text-right font-bold whitespace-nowrap">{formatAngka(sel.pendapatan)}</td>
                       <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{formatAngka(sel.feeAgen)}</td>
                       {saklarFeeTampil && (
-                        <>
-                          <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{formatAngka(sel.feePlatform)}</td>
-                          <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{formatAngka(sel.feeOnline)}</td>
-                        </>
+                        <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{formatAngka(sel.feePlatform)}</td>
+                      )}
+                      {tampilFeeOnline && (
+                        <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{formatAngka(sel.feeOnline)}</td>
                       )}
                       <td className="border p-1 text-[10px] md:text-sm text-right font-bold whitespace-nowrap">
                         <TotalKlik onClick={bukaRinci} judul={`Buka laporan penjualan ${daerah}`}>
-                          {formatAngka(sel.net)}
+                          {formatAngka(netTampil(sel, saklarFeeTampil, tampilFeeOnline))}
                         </TotalKlik>
                       </td>
                     </tr>
@@ -618,12 +629,12 @@ function LaporanGabunganContent() {
                   <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalKeseluruhan)}</td>
                   <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalFeeAgen)}</td>
                   {saklarFeeTampil && (
-                    <>
-                      <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalFeePlatform)}</td>
-                      <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalFeeOnline)}</td>
-                    </>
+                    <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalFeePlatform)}</td>
                   )}
-                  <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalNet)}</td>
+                  {tampilFeeOnline && (
+                    <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalFeeOnline)}</td>
+                  )}
+                  <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalNetTampil)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -741,10 +752,10 @@ function LaporanGabunganContent() {
                         <KepalaSubPenumpang kelas="border border-gray-400 px-1 py-1 whitespace-nowrap" />
                         <th className="border border-gray-400 px-1 py-1 text-center whitespace-nowrap" style={{ width: '86px' }}>AGEN</th>
                         {saklarFeeTampil && (
-                          <>
-                            <th className="border border-gray-400 px-1 py-1 text-center whitespace-nowrap" style={{ width: '86px' }}>PLTFRM</th>
-                            <th className="border border-gray-400 px-1 py-1 text-center whitespace-nowrap" style={{ width: '86px' }}>ONLINE</th>
-                          </>
+                          <th className="border border-gray-400 px-1 py-1 text-center whitespace-nowrap" style={{ width: '86px' }}>PLTFRM</th>
+                        )}
+                        {tampilFeeOnline && (
+                          <th className="border border-gray-400 px-1 py-1 text-center whitespace-nowrap" style={{ width: '86px' }}>ONLINE</th>
                         )}
                       </tr>
                     </thead>
@@ -768,12 +779,12 @@ function LaporanGabunganContent() {
                             <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(sel.pendapatan)}</td>
                             <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(sel.feeAgen)}</td>
                             {saklarFeeTampil && (
-                              <>
-                                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(sel.feePlatform)}</td>
-                                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(sel.feeOnline)}</td>
-                              </>
+                              <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(sel.feePlatform)}</td>
                             )}
-                            <td className="border border-gray-400 px-1 py-1 text-right font-bold whitespace-nowrap">{formatAngka(sel.net)}</td>
+                            {tampilFeeOnline && (
+                              <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(sel.feeOnline)}</td>
+                            )}
+                            <td className="border border-gray-400 px-1 py-1 text-right font-bold whitespace-nowrap">{formatAngka(netTampil(sel, saklarFeeTampil, tampilFeeOnline))}</td>
                           </tr>
                         )
                       })}
@@ -791,12 +802,12 @@ function LaporanGabunganContent() {
                           <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalKeseluruhan)}</td>
                           <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalFeeAgen)}</td>
                           {saklarFeeTampil && (
-                            <>
-                              <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalFeePlatform)}</td>
-                              <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalFeeOnline)}</td>
-                            </>
+                            <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalFeePlatform)}</td>
                           )}
-                          <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalNet)}</td>
+                          {tampilFeeOnline && (
+                            <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalFeeOnline)}</td>
+                          )}
+                          <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalNetTampil)}</td>
                         </tr>
                       )}
                     </tbody>

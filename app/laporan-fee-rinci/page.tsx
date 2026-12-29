@@ -35,7 +35,7 @@ function LaporanFeeRinciContent() {
   // disembunyikan walau yang membuka Superadmin/Admin Utama (mode presentasi).
   // Dipanggil paling atas supaya urutan hook tetap sama di semua render
   // (di bawah ada early-return loading/error).
-  const { feeTampil: saklarFeeTampil } = useSaklarPlatform()
+  const { feeTampil: saklarFeeTampil, onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
 
   const [profile, setProfile] = useState<Profile | null>(null)
   const [penjual, setPenjual] = useState<PenjualFee | null>(null)
@@ -131,6 +131,12 @@ function LaporanFeeRinciContent() {
   const tampilkanFeePlatform =
     (profile?.role === 'admin_utama' || profile?.role === 'superadmin') && saklarFeeTampil
 
+  // Tabel ini TIDAK punya kolom FEE ONLINE, jadi saat saklar "Koneksi
+  // Penjualan Online" mati potongan online juga tidak boleh mengurangi NET
+  // yang tercetak (kalau tidak, NET lebih kecil dari angka yang terlihat).
+  // Karena kolom online tidak pernah tampil, izinnya ikut PLTFRM.
+  const tampilkanFeeOnline = tampilkanFeePlatform && saklarOnlineAktif
+
   // Pisahkan uang CASH (tunai) & QRIS (non-tunai) per tiket.
   // Setiap tiket hanya mengisi salah satu kolom; tiket tanpa metode bayar
   // tetap dihitung di NET SALES tapi diberi tanda "*".
@@ -144,7 +150,7 @@ function LaporanFeeRinciContent() {
   const totalFeePlatform = baris.reduce((sum, b) => sum + b.feePlatform, 0)
   // NET yang dicetak: kalau FEE PLTFRM disembunyikan (agen/petugas), potongan
   // platform TIDAK dikurangkan lagi -> 315.000 − 5.000 = 310.000.
-  const totalNet = baris.reduce((sum, b) => sum + netTampil(b, tampilkanFeePlatform), 0)
+  const totalNet = baris.reduce((sum, b) => sum + netTampil(b, tampilkanFeePlatform, tampilkanFeeOnline), 0)
   const feeMin = baris.length > 0 ? Math.min(...baris.map((b) => b.fee)) : penjual.fee
   const feeMax = baris.length > 0 ? Math.max(...baris.map((b) => b.fee)) : penjual.fee
   const adaTanpaMetode = baris.some((b) => b.kelompok === 'lain')
@@ -278,7 +284,7 @@ function LaporanFeeRinciContent() {
                       <td className="px-2 py-1.5 text-right text-gray-700 whitespace-nowrap">{formatAngka(item.feePlatform)}</td>
                     )}
                     <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">
-                      {formatAngka(netTampil(item, tampilkanFeePlatform))}
+                      {formatAngka(netTampil(item, tampilkanFeePlatform, tampilkanFeeOnline))}
                       {item.kelompok === 'lain' && <span className="text-red-600">*</span>}
                     </td>
                   </tr>

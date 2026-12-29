@@ -204,4 +204,26 @@ body {
 .tanpa-fee-platform .kolom-pltfrm-otomatis {
   display: none !important;
 }
+.tanpa-fee-platform .kolom-pltfrm,
+.tanpa-fee-platform .kolom-pltfrm-otomatis {
+  display: none !important;
+}
+
+/* 7. SAKLAR KONEKSI PENJUALAN ONLINE (mode presentasi milik pemilik)
+   Kelas `tanpa-fee-online` dipasang di <body> oleh
+   components/PenjagaSaklarPlatform.tsx saat saklar `online_aktif` dimatikan
+   (lihat lib/saklarPlatform.ts). Selama kelas itu ada, HANYA kolom & angka
+   FEE ONLINE yang disembunyikan — di layar maupun saat dicetak/PDF:
+
+   - .kolom-online          : sel yang ditandai manual di halaman
+   - .kolom-online-otomatis : sel yang ditandai otomatis oleh
+                              lib/sembunyiKolomFee.ts di laporan lain
+
+   FEE PLTFRM dan FEE AGEN tetap tampil (permintaan pemilik, 29 Des 2026):
+   saklar online hanya soal penjualan lewat web, bukan fee offline. */
+.tanpa-fee-online .kolom-online,
+.tanpa-fee-online .kolom-online-otomatis {
+  display: none !important;
+}
+
 

@@ -1,25 +1,39 @@
 // lib/sembunyiKolomFee.ts
 //
-// Menyembunyikan kolom tabel "FEE PLTFRM / Fee Platform / Fee Online" di
-// SEMUA laporan sekaligus saat saklar `fee_platform_tampil` dimatikan
-// (lihat lib/saklarPlatform.ts).
+// Menyembunyikan kolom tabel FEE lewat kelas di <body> (lihat lib/saklarPlatform.ts):
+//
+//   1. saklar `fee_platform_tampil` mati  -> `.tanpa-fee-platform`
+//      kolom "FEE PLTFRM / Fee Platform" + "Fee Online" disembunyikan
+//      (fee online = fee platform untuk penjualan web, ikut aturan lama).
+//   2. saklar `online_aktif` mati         -> `.tanpa-fee-online`
+//      HANYA kolom "FEE ONLINE / Fee Online" yang disembunyikan; FEE PLTFRM
+//      dan FEE AGEN tetap tampil (permintaan pemilik, 29 Des 2026).
 //
 // Cara kerjanya: setiap tabel dibaca sebagai GRID (colspan/rowspan dihitung),
-// lalu setiap kolom yang kepala tabelnya berlabel fee platform ditandai
-// dengan kelas KELAS_KOLOM. Tampil/tidaknya diatur CSS di app/globals.css:
+// lalu setiap kolom yang kepala tabelnya berlabel fee ditandai dengan kelas
+// kolom masing-masing mode. Tampil/tidaknya diatur CSS di app/globals.css:
 //
 //   .tanpa-fee-platform .kolom-pltfrm,
 //   .tanpa-fee-platform .kolom-pltfrm-otomatis { display: none !important; }
+//   .tanpa-fee-online .kolom-online-otomatis   { display: none !important; }
 //
 // Jadi kelas boleh menempel terus di sel (aman, tidak merusak React) dan
-// ketika saklar dinyalakan lagi cukup kelas `tanpa-fee-platform` di <body>
-// yang dilepas — kolom langsung tampil kembali tanpa render ulang.
+// ketika saklar dinyalakan lagi cukup kelas `tanpa-...` di <body> yang
+// dilepas — kolom langsung tampil kembali tanpa render ulang.
+//
+// Tabel BERKEPALA GANDA (grup "FEE" dengan colSpan) TIDAK ditangani di sini
+// karena menyembunyikan kolom lewat CSS akan menggeser colSpan grup; halaman
+// seperti app/laporan, app/laporan-gabungan, laporan-semua dan komponen
+// components/fee/* mengatur sendiri kolomnya lewat React.
 //
 // PENTING: yang disembunyikan hanya kolom fee MILIK PLATFORM. Fee Agen (fee
-// penjual) tetap tampil karena itu bagian dari penawaran penjualan offline.
+// penjual) tidak pernah ikut tersembunyi karena itu bagian dari penawaran
+// penjualan offline.
 
 export const KELAS_TANPA_FEE = 'tanpa-fee-platform'
 export const KELAS_KOLOM = 'kolom-pltfrm-otomatis'
+export const KELAS_TANPA_ONLINE = 'tanpa-fee-online'
+export const KELAS_KOLOM_ONLINE = 'kolom-online-otomatis'
 
 /**
  * Label kepala kolom yang dianggap "fee platform".
@@ -32,13 +46,33 @@ const POLA_FEE_PLATFORM: RegExp[] = [
   /^fee\s*online\b/i,
 ]
 
-/** Apakah teks kepala kolom berisi fee platform? */
-export function labelFeePlatform(teks: string | null | undefined): boolean {
-  const bersih = String(teks ?? '')
+/**
+ * Label kepala kolom yang dianggap "fee online" saja.
+ * Sengaja TIDAK memuat /^online$/i: di laporan kanal, "ONLINE" bisa berarti
+ * kolom PENJUALAN online (bukan fee), jadi hanya label yang menyebut "fee"
+ * yang ditandai otomatis. Kolom berlabel "ONLINE" pada tabel berkepala ganda
+ * diatur halaman masing-masing.
+ */
+const POLA_FEE_ONLINE: RegExp[] = [/^fee\s*online\b/i]
+
+function rapikanTeks(teks: string | null | undefined): string {
+  return String(teks ?? '')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+/** Apakah teks kepala kolom berisi fee platform (termasuk fee online)? */
+export function labelFeePlatform(teks: string | null | undefined): boolean {
+  const bersih = rapikanTeks(teks)
   if (!bersih) return false
   return POLA_FEE_PLATFORM.some((pola) => pola.test(bersih))
+}
+
+/** Apakah teks kepala kolom berisi fee online (fee platform kanal web)? */
+export function labelFeeOnline(teks: string | null | undefined): boolean {
+  const bersih = rapikanTeks(teks)
+  if (!bersih) return false
+  return POLA_FEE_ONLINE.some((pola) => pola.test(bersih))
 }
 
 type SelGrid = {
@@ -74,14 +108,15 @@ function susunGrid(tabel: HTMLTableElement): SelGrid[] {
 }
 
 function teksSel(sel: HTMLTableCellElement): string {
-  return (sel.textContent || '').replace(/\s+/g, ' ').trim()
+  return rapikanTeks(sel.textContent)
 }
 
-/**
- * Tandai semua sel pada kolom fee platform. Mengembalikan jumlah sel yang
- * baru ditandai (0 = tidak ada tabel berlabel fee platform di halaman).
- */
-export function tandaiKolomFeePlatform(akar: ParentNode | null = null): number {
+/** Tandai semua sel pada kolom yang kepala tabelnya cocok dengan `pola`. */
+function tandaiKolom(
+  akar: ParentNode | null,
+  pola: (teks: string | null | undefined) => boolean,
+  kelas: string
+): number {
   if (typeof document === 'undefined') return 0
   const induk = akar || document.body
   if (!induk) return 0
@@ -95,7 +130,7 @@ export function tandaiKolomFeePlatform(akar: ParentNode | null = null): number {
 
     for (const s of sel) {
       if (String(s.sel.tagName).toUpperCase() !== 'TH') continue
-      if (!labelFeePlatform(teksSel(s.sel))) continue
+      if (!pola(teksSel(s.sel))) continue
       for (let i = 0; i < s.rentang; i++) kolomSembunyi.add(s.kolom + i)
     }
 
@@ -109,8 +144,8 @@ export function tandaiKolomFeePlatform(akar: ParentNode | null = null): number {
           break
         }
       }
-      if (!kena || s.sel.classList.contains(KELAS_KOLOM)) continue
-      s.sel.classList.add(KELAS_KOLOM)
+      if (!kena || s.sel.classList.contains(kelas)) continue
+      s.sel.classList.add(kelas)
       jumlah++
     }
   }
@@ -118,10 +153,36 @@ export function tandaiKolomFeePlatform(akar: ParentNode | null = null): number {
   return jumlah
 }
 
-/** Lepas semua tanda kolom (dipakai saat saklar dinyalakan kembali). */
+/**
+ * Tandai semua sel pada kolom fee platform. Mengembalikan jumlah sel yang
+ * baru ditandai (0 = tidak ada tabel berlabel fee platform di halaman).
+ */
+export function tandaiKolomFeePlatform(akar: ParentNode | null = null): number {
+  return tandaiKolom(akar, labelFeePlatform, KELAS_KOLOM)
+}
+
+/**
+ * Tandai semua sel pada kolom FEE ONLINE saja (dipakai saat saklar
+ * "Koneksi Penjualan Online" mati). Mengembalikan jumlah sel yang ditandai.
+ */
+export function tandaiKolomFeeOnline(akar: ParentNode | null = null): number {
+  return tandaiKolom(akar, labelFeeOnline, KELAS_KOLOM_ONLINE)
+}
+
+/** Lepas semua tanda kolom fee platform (dipakai saat saklar dinyalakan lagi). */
 export function bersihkanTandaKolom(akar: ParentNode | null = null): void {
   if (typeof document === 'undefined') return
   const induk = akar || document.body
   if (!induk) return
   induk.querySelectorAll(`.${KELAS_KOLOM}`).forEach((el) => el.classList.remove(KELAS_KOLOM))
+}
+
+/** Lepas semua tanda kolom fee online. */
+export function bersihkanTandaKolomOnline(akar: ParentNode | null = null): void {
+  if (typeof document === 'undefined') return
+  const induk = akar || document.body
+  if (!induk) return
+  induk
+    .querySelectorAll(`.${KELAS_KOLOM_ONLINE}`)
+    .forEach((el) => el.classList.remove(KELAS_KOLOM_ONLINE))
 }

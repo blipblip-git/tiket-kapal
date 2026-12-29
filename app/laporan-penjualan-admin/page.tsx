@@ -7,6 +7,7 @@ import { bulanSekarang } from '@/lib/periode'
 import { muatLokasiAgen } from '@/lib/laporanFee'
 import { muatRutePemilik, urutkanRute, ujungRute, type RuteKapal } from '@/lib/rute'
 import { urutkanLokasi } from '@/lib/lokasi'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 type Kartu = {
@@ -38,6 +39,10 @@ function LaporanPenjualanAdminContent() {
   const [ruteList, setRuteList] = useState<RuteKapal[]>([])
   const [ruteLoading, setRuteLoading] = useState(true)
   const [lokasiFee, setLokasiFee] = useState<string[]>([])
+
+  // Saklar pemilik: saat "Koneksi Penjualan Online" mati, kartu "Laporan Fee
+  // Online" disembunyikan (permintaan pemilik, 29 Des 2026).
+  const { onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
 
   useEffect(() => {
     async function init() {
@@ -203,11 +208,15 @@ function LaporanPenjualanAdminContent() {
         color: WARNA_FEE[0],
         link: '/laporan-fee-platform?kanal=offline&mode=harian'
       },
-      {
-        label: 'Laporan Fee Online',
-        color: WARNA_FEE[1],
-        link: '/laporan-fee-platform?kanal=online&mode=harian'
-      }
+      // Kartu online ikut hilang saat saklar "Koneksi Penjualan Online" mati
+      // (permintaan pemilik, 29 Des 2026).
+      ...(saklarOnlineAktif
+        ? [{
+            label: 'Laporan Fee Online',
+            color: WARNA_FEE[1],
+            link: '/laporan-fee-platform?kanal=online&mode=harian'
+          }]
+        : [])
     ]
   }
 

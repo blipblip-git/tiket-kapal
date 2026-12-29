@@ -266,6 +266,7 @@ function LaporanFeeDaerahContent() {
               qris: hasil.qris,
               fee: totalFee,
               feePlatform: totalFeePlatform,
+              feeOnline: totalFeeOnline,
               net: totalBersih,
               penumpang: hasil.penumpang
             }}

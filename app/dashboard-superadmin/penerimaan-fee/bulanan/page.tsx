@@ -11,13 +11,14 @@ import { NAMA_BULAN, bulanSekarang, formatAngka, formatTanggalPendek, labelBulan
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak from '@/components/JudulCetak'
 import { TotalKlik, KELAS_BARIS_KLIK_GELAP } from '@/components/TotalKlik'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 
 function FeePlatformBulananContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const bulanParam = searchParams.get('bulan') || ''
   const bulanAktif = parseBulan(bulanParam) ? bulanParam : bulanSekarang()
-  const kanal: 'offline' | 'online' = searchParams.get('kanal') === 'online' ? 'online' : 'offline'
+  const kanalDiminta: 'offline' | 'online' = searchParams.get('kanal') === 'online' ? 'online' : 'offline'
   const infoBulan = parseBulan(bulanAktif)
   const tahunAktif = infoBulan ? infoBulan.tahun : new Date().getFullYear()
   const nomorBulanAktif = infoBulan ? infoBulan.bulan : new Date().getMonth() + 1
@@ -26,6 +27,12 @@ function FeePlatformBulananContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [hasil, setHasil] = useState<HasilLaporanPlatform | null>(null)
+
+  // Saklar "Koneksi Penjualan Online" mati: kanal online tidak boleh dibuka
+  // walau lewat tautan langsung (?kanal=online) — dialihkan ke kanal offline
+  // (permintaan pemilik, 29 Des 2026).
+  const { onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
+  const kanal: 'offline' | 'online' = kanalDiminta === 'online' && saklarOnlineAktif ? 'online' : 'offline'
 
   useEffect(() => {
     async function cekAkses() {
@@ -110,12 +117,14 @@ function FeePlatformBulananContent() {
             >
               Offline
             </button>
-            <button
-              onClick={() => router.replace(`/dashboard-superadmin/penerimaan-fee/bulanan?bulan=${bulanAktif}&kanal=online`)}
-              className={`px-3 py-1.5 text-xs font-bold ${kanal === 'online' ? 'bg-red-600 text-white' : 'bg-gray-900 text-gray-300 hover:bg-gray-700'}`}
-            >
-              Online
-            </button>
+            {saklarOnlineAktif && (
+              <button
+                onClick={() => router.replace(`/dashboard-superadmin/penerimaan-fee/bulanan?bulan=${bulanAktif}&kanal=online`)}
+                className={`px-3 py-1.5 text-xs font-bold ${kanal === 'online' ? 'bg-red-600 text-white' : 'bg-gray-900 text-gray-300 hover:bg-gray-700'}`}
+              >
+                Online
+              </button>
+            )}
           </div>
           <label htmlFor="nomor-bulan-aktif" className="text-sm font-medium text-gray-300">Periode:</label>
           <select id="nomor-bulan-aktif" value={nomorBulanAktif} onChange={(e) => gantiBulan(Number(e.target.value), tahunAktif)} className="border border-gray-600 bg-gray-900 text-white rounded px-2 py-1 text-sm">
@@ -142,7 +151,10 @@ function FeePlatformBulananContent() {
             <div className="bg-red-950 px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 print:bg-white">
               <p className="text-sm font-bold text-white print:text-black">{blok.namaPenyewa}</p>
               <span className="text-xs text-red-200 print:text-gray-700">
-                Fee online {formatAngka(blok.feeOnline)} &bull; offline {formatAngka(blok.feeOffline)} / tiket
+                {/* Fee online hanya ditulis saat saklar "Koneksi Penjualan
+                    Online" hidup (permintaan pemilik, 29 Des 2026). */}
+                {saklarOnlineAktif && <>Fee online {formatAngka(blok.feeOnline)} &bull; </>}
+                offline {formatAngka(blok.feeOffline)} / tiket
               </span>
               <span className="ml-auto text-xs font-bold text-red-200 print:text-black">
                 {blok.tiket} tiket &bull; {formatAngka(blok.total)}

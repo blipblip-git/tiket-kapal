@@ -7,6 +7,7 @@ import { idOperator, ambilOperatorKapal, cocokOperator } from '@/lib/tenant'
 import { rekapNetPenjualan, muatPetaPenjual } from '@/lib/laporanFee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { formatAngka } from '@/lib/periode'
+import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import DashboardHeader from '@/components/DashboardHeader'
 import PenandaHanyaLihat from '@/components/PenandaHanyaLihat'
 import MemuatPenuh from '@/components/MemuatPenuh'
@@ -56,6 +57,10 @@ type PesananDashboard = {
 function DashboardAdminContent() {
   const router = useRouter()
   const inputTanggalRef = useRef<HTMLInputElement | null>(null)
+  // Saklar pemilik: saat "Koneksi Penjualan Online" mati, kartu FEE ONLINE
+  // disembunyikan dan potongannya tidak lagi mengurangi NET yang terlihat
+  // (permintaan pemilik, 29 Des 2026). FEE AGEN & FEE PLTFRM tetap tampil.
+  const { onlineAktif: saklarOnlineAktif } = useSaklarPlatform()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [namaPerusahaan, setNamaPerusahaan] = useState('')
   const [loading, setLoading] = useState(true)
@@ -409,8 +414,11 @@ function DashboardAdminContent() {
           </div>
 
           {/* NET = SALES − FEE AGEN − FEE PLTFRM − FEE ONLINE. Semua potongan
-              ditampilkan terpisah supaya admin bisa mencocokkan sendiri. */}
-          <div className="mt-2 md:mt-3 grid grid-cols-2 md:grid-cols-4 gap-1.5 md:gap-2">
+              ditampilkan terpisah supaya admin bisa mencocokkan sendiri.
+              Saat saklar "Koneksi Penjualan Online" mati, kartu FEE ONLINE
+              disembunyikan dan NET kembali = SALES − AGEN − PLTFRM supaya
+              angka di layar tetap menjumlah (permintaan pemilik, 29 Des 2026). */}
+          <div className={`mt-2 md:mt-3 grid grid-cols-2 ${saklarOnlineAktif ? 'md:grid-cols-4' : 'md:grid-cols-3'} gap-1.5 md:gap-2`}>
             <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 md:px-3 md:py-2">
               <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Fee Agen</p>
               <p className="text-sm md:text-lg font-bold text-red-700 whitespace-nowrap">{rupiah(totalFeeAgen)}</p>
@@ -419,13 +427,17 @@ function DashboardAdminContent() {
               <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Fee Pltfrm</p>
               <p className="text-sm md:text-lg font-bold text-red-700 whitespace-nowrap">{rupiah(totalFeePlatform)}</p>
             </div>
-            <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 md:px-3 md:py-2">
-              <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Fee Online</p>
-              <p className="text-sm md:text-lg font-bold text-red-700 whitespace-nowrap">{rupiah(totalFeeOnline)}</p>
-            </div>
+            {saklarOnlineAktif && (
+              <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 md:px-3 md:py-2">
+                <p className="text-[9px] md:text-[11px] font-bold text-gray-500 uppercase tracking-wide">Fee Online</p>
+                <p className="text-sm md:text-lg font-bold text-red-700 whitespace-nowrap">{rupiah(totalFeeOnline)}</p>
+              </div>
+            )}
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 md:px-3 md:py-2">
               <p className="text-[9px] md:text-[11px] font-bold text-emerald-700 uppercase tracking-wide">Net</p>
-              <p className="text-sm md:text-lg font-extrabold text-emerald-800 whitespace-nowrap">{rupiah(totalNet)}</p>
+              <p className="text-sm md:text-lg font-extrabold text-emerald-800 whitespace-nowrap">
+                {rupiah(saklarOnlineAktif ? totalNet : totalNet + totalFeeOnline)}
+              </p>
             </div>
           </div>
         </div>
