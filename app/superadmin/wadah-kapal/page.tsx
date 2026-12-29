@@ -255,10 +255,6 @@ export default function WadahKapalPage() {
         <div className="flex flex-wrap justify-between items-start gap-3 mb-6">
           <div>
             <h1 className="text-xl md:text-2xl font-bold text-white">Closing Wadah Kapal</h1>
-            <p className="text-xs md:text-sm text-gray-400 max-w-2xl">
-              Satu baris = satu kapal pada satu tanggal. Tutup wadah untuk mengunci angkanya;
-              uang baru dikirim di halaman Transfer Pemilik (semua wadah satu PT digabung jadi satu transfer).
-            </p>
           </div>
           <div className="flex gap-2">
             <button
@@ -421,11 +417,6 @@ export default function WadahKapalPage() {
             </table>
           </div>
         </div>
-
-        <p className="text-[11px] text-gray-500 mt-3">
-          Angka diambil dari tagihan <b>lunas</b> saja. Baris yang sudah <b>Siap transfer</b> tidak perlu
-          ditutup lagi — buka halaman <b>Transfer Pemilik</b> untuk menggabungkannya per PT.
-        </p>
       </div>
     </div>
   )

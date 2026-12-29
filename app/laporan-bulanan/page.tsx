@@ -15,7 +15,7 @@ import TombolUnduhCsv from '@/components/TombolUnduhCsv'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
 import { hitungPenumpang, kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
-import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
+import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type BarisBulanan = {
   tanggal: string
@@ -375,10 +375,6 @@ function LaporanBulananContent() {
 
         <div className="print-hidden mb-3">
           <RingkasanPenumpang hitung={hitung} className="max-w-[340px]" />
-        </div>
-
-        <div className="print-hidden mb-1 px-1">
-          <PetunjukKlik />
         </div>
 
         <div className="print-hidden bg-white rounded shadow border border-gray-200 overflow-hidden flex flex-col">

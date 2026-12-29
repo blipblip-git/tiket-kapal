@@ -107,10 +107,7 @@ export default function TombolNikAsli({ pesananId, nama }: { pesananId: string; 
               <p className="mt-3 text-center text-[11px] text-gray-500">Memuat identitas...</p>
             )}
 
-            <p className="mt-3 text-[10px] leading-snug text-gray-500">
-              Akses ini dicatat di audit log (siapa, kapan, penumpang mana). Identitas tertutup otomatis
-              setelah 60 detik.
-            </p>
+
 
             <button
               type="button"

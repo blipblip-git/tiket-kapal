@@ -20,7 +20,7 @@ import { muatLaporanSemuaKapal, type HasilLaporanSemua, type UangSemua } from '@
 import { bulanSekarang, formatAngka, labelBulan, formatTanggalPendek } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak from '@/components/JudulCetak'
-import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK_GELAP } from '@/components/TotalKlik'
+import { TotalKlik, KELAS_BARIS_KLIK_GELAP } from '@/components/TotalKlik'
 
 function tanggalHariIni(): string {
   const now = new Date()
@@ -268,7 +268,7 @@ export default function LaporanSemuaKapalPage() {
 
         {hasil?.terpotong && (
           <p className="mb-3 text-xs text-amber-200 bg-amber-950 border border-amber-800 rounded p-2 print-hidden">
-            Data terlalu banyak untuk sekali muat (batas pengaman 200.000 tiket). Pilih HARIAN atau bulan yang lebih sempit supaya angkanya utuh.
+            Data terlalu banyak untuk sekali muat (batas pengaman 200.000 tiket).
           </p>
         )}
 
@@ -282,9 +282,6 @@ export default function LaporanSemuaKapalPage() {
 
         {penyewaTampil.length > 0 && (
           <div className="overflow-x-auto bg-gray-800 border border-red-800 rounded-xl print:bg-white print:border-gray-400">
-            <div className="px-3 pt-2 print-hidden">
-              <PetunjukKlik kelas="!text-gray-400" />
-            </div>
             <table className="w-full text-[11px] md:text-xs border-collapse">
               <thead className="bg-gray-900 text-gray-300 print:bg-gray-100 print:text-black">
                 <tr>
@@ -354,7 +351,6 @@ export default function LaporanSemuaKapalPage() {
                       </td>
                     </tr>
 
-
                     {/* Baris per kapal */}
                     {blok.kapal.map((k, idx) => (
                       <tr
@@ -410,7 +406,6 @@ export default function LaporanSemuaKapalPage() {
           </div>
         )}
 
-
         {/* TOTAL SEMUA PENYEWA */}
         <div className="mt-3 bg-red-950 border border-red-700 rounded-xl p-3 print:bg-white print:border-gray-400">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -447,16 +442,6 @@ export default function LaporanSemuaKapalPage() {
           </div>
         </div>
 
-        <div className="mt-3 text-[11px] text-gray-400 leading-relaxed print:text-gray-700">
-          <p>
-            TIKET = tiket lunas menurut <span className="font-bold">tanggal keberangkatan</span> (bukan tanggal pembelian). Bayi &lt; 3 th tidak dihitung karena gratis.
-            PENJUALAN = harga tiket milik penyewa (tanpa markup pembeli). FEE = fee platform per tiket yang dibekukan saat transaksi; tiket lama tanpa catatan fee dihitung memakai tarif penyewa yang berlaku sekarang.
-          </p>
-          <p className="mt-1">
-            Cara memeriksa kecurangan: jumlah tiket pada kolom <span className="font-bold">PENJUALAN</span> dan kolom <span className="font-bold">FEE</span> dalam satu sel harus SAMA.
-            Kalau jumlah tiket fee lebih kecil dari tiket penjualan, ada tiket yang belum ditagihkan fee-nya — buka tombol RINCI untuk melihat tiket satu per satu.
-          </p>
-        </div>
       </div>
     </div>
   )

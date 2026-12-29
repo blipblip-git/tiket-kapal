@@ -233,9 +233,7 @@ export default function ApprovalManifest({
         <div className="max-w-md mx-auto flex justify-between items-start">
           <div>
             <h1 className="text-xl font-bold text-gray-900 leading-tight">{judul}</h1>
-            <p className="text-sm text-gray-600 mt-0.5">
-              {subjudul || 'Arsip PDF manifest bertanda tangan petugas.'}
-            </p>
+            {subjudul ? <p className="text-sm text-gray-600 mt-0.5">{subjudul}</p> : null}
           </div>
           <button
             type="button"

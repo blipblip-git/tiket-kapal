@@ -8,7 +8,7 @@ import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import { formatAngka } from '@/lib/periode'
-import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
+import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type LaporanBulanan = {
   bulan: string
@@ -40,7 +40,7 @@ function RekapBagiHasilKapalContent() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  
+
   const [laporanBulanan, setLaporanBulanan] = useState<LaporanBulanan[]>([])
   const [bulanDipilih, setBulanDipilih] = useState<string | null>(null)
   const [laporanHarian, setLaporanHarian] = useState<LaporanHarian[]>([])
@@ -83,7 +83,7 @@ function RekapBagiHasilKapalContent() {
         router.push('/login')
         return
       }
-      
+
       setProfile(p)
       await fetchLaporanBulanan(p)
       setLoading(false)
@@ -129,7 +129,7 @@ function RekapBagiHasilKapalContent() {
         if (!pItem.jadwal || !pItem.jadwal.tanggal) return
         if (pItem.is_balita) return // Balita gratis, tidak kena fee
         const tgl = pItem.jadwal.tanggal
-        
+
         if (tgl > batasTanggal) return
 
         const bulan = tgl.substring(0, 7)
@@ -182,7 +182,7 @@ function RekapBagiHasilKapalContent() {
 
     const [tahun, bln] = bulan.split('-').map(Number)
     const lastDay = new Date(tahun, bln, 0).getDate()
-    
+
     for (let i = 1; i <= lastDay; i++) {
       const tglStr = `${bulan}-${String(i).padStart(2, '0')}`
       if (tglStr <= batasTanggal) {
@@ -215,7 +215,7 @@ function RekapBagiHasilKapalContent() {
   async function handleLihatTanggal(tanggal: string) {
     if (!profile) return
     setTanggalDipilih(tanggal)
-    
+
     const operatorId = profile.operator_id || profile.id
     const feeMilik = await ambilFeePenyewa(operatorId)
     const tarif = { offline: feeMilik.offline, online: feeMilik.online }
@@ -343,11 +343,10 @@ function RekapBagiHasilKapalContent() {
       `}} />
 
       <div className="max-w-4xl mx-auto">
-        
+
         <div className="flex justify-between items-center mb-6 bg-white p-4 rounded shadow-sm border border-gray-200 print-hidden">
           <div>
             <h1 className="text-xl font-bold text-gray-900">Rekap Fee Platform</h1>
-            <p className="text-sm text-gray-600">Laporan pendapatan fee sistem</p>
           </div>
           <div className="flex flex-col items-end gap-1">
             {/* Satuan uang sudah ada di atas tiap tabel di bawah. */}
@@ -361,7 +360,6 @@ function RekapBagiHasilKapalContent() {
         <div className="bg-white p-8 rounded shadow print:shadow-none print:p-0 mb-8 print-semua">
           <h2 className="text-xl font-bold text-center text-gray-900">REKAPAN FEE PLATFORM (BULANAN)</h2>
           <p className="mb-2 text-right text-[10px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
-          <div className="mb-2 print-hidden"><PetunjukKlik /></div>
 
           <table className="w-full text-sm border-collapse border border-gray-400">
             <thead>
@@ -422,12 +420,11 @@ function RekapBagiHasilKapalContent() {
                 </button>
               </div>
             </div>
-            
+
             <p className="mb-2 text-right text-[10px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
             <div className="mb-2 text-sm grid grid-cols-[80px_10px_1fr] gap-y-1 text-gray-800">
               <span>Bulan</span><span>:</span><span className="font-bold">{bulanDipilih}</span>
             </div>
-            <div className="mb-2 print-hidden"><PetunjukKlik /></div>
 
             <table className="w-full text-sm border-collapse border border-gray-400">
               <thead>
@@ -489,7 +486,7 @@ function RekapBagiHasilKapalContent() {
                 </button>
               </div>
             </div>
-            
+
             <p className="mb-2 text-right text-[10px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
             <div className="mb-6 text-sm grid grid-cols-[80px_10px_1fr] gap-y-1 text-gray-800">
               <span>Tanggal</span><span>:</span><span className="font-bold">{tanggalDipilih}</span>

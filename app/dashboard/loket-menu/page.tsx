@@ -42,7 +42,7 @@ export default function DashboardLoketMenuPage() {
   return (
     <div className="min-h-screen bg-gray-100 p-6">
       <div className="max-w-4xl mx-auto">
-        
+
         {/* HEADER */}
         <div className="flex justify-between items-center mb-8 bg-white p-6 rounded-xl shadow-sm border border-gray-200">
           <div>
@@ -60,7 +60,7 @@ export default function DashboardLoketMenuPage() {
 
         {/* MENU UTAMA */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          
+
           {/* MENU JUAL TIKET */}
           <button 
             onClick={() => router.push('/dashboard/loket')} 
@@ -68,7 +68,6 @@ export default function DashboardLoketMenuPage() {
           >
             <div className="text-5xl mb-4">💵</div>
             <h2 className="text-xl font-bold text-gray-900 mb-2">Jual Tiket</h2>
-            <p className="text-sm text-gray-600">Layani penjualan tiket tunai di loket atau secara mobile.</p>
           </button>
 
           {/* MENU LAPORAN PENJUALAN (DIREVISI) */}
@@ -78,7 +77,6 @@ export default function DashboardLoketMenuPage() {
           >
             <div className="text-5xl mb-4">📊</div>
             <h2 className="text-xl font-bold text-gray-900 mb-2">Laporan Penjualan</h2>
-            <p className="text-sm text-gray-600">Lihat dan cetak rekap penjualan tiket Anda hari ini.</p>
           </button>
 
           {/* MENU CETAK ULANG TIKET */}
@@ -88,7 +86,6 @@ export default function DashboardLoketMenuPage() {
           >
             <div className="text-5xl mb-4">🖨️</div>
             <h2 className="text-xl font-bold text-gray-900 mb-2">Cetak Ulang Tiket</h2>
-            <p className="text-sm text-gray-600">Cari dan simpan ulang e-tiket penumpang jika gagal unduh.</p>
           </button>
 
         </div>

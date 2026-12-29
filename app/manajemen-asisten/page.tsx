@@ -178,7 +178,6 @@ export default function ManajemenAsistenPage() {
     setAksiLoading(null)
   }
 
-
   async function handleTambah(e: React.FormEvent) {
     e.preventDefault()
     if (!me) return
@@ -299,7 +298,7 @@ export default function ManajemenAsistenPage() {
         <div className="max-w-md text-center">
           <h1 className="text-xl font-bold text-gray-800 mb-2">Akses ditolak</h1>
           <p className="text-sm text-gray-600 mb-4">
-            Halaman ini hanya untuk Admin Utama penyewa. Akun asisten dikelola oleh admin masing-masing penyewa.
+            Halaman ini hanya untuk Admin Utama penyewa.
           </p>
           <button onClick={() => router.push('/dashboard')} className="text-sm text-blue-600 hover:underline">
             &larr; Kembali
@@ -342,23 +341,6 @@ export default function ManajemenAsistenPage() {
           </div>
         </div>
 
-        {/* KOTAK WEWENANG: pembeda tampilan + penjelasan batas akun asisten. */}
-        <div className="mb-4 rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-3 md:px-4">
-          <p className="text-[11px] md:text-xs font-bold uppercase tracking-wide text-indigo-800 mb-1">
-            Wewenang akun asisten
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1 text-[11px] md:text-xs text-indigo-900 leading-snug">
-            <p>✅ Bisa melihat dashboard Admin Utama: Sales, Fee Agen, Fee Pltfrm, Fee Online, Net, jumlah tiket &amp; balita.</p>
-            <p>✅ Bisa melihat daftar menu dan membuka tanggal lain di dashboard.</p>
-            <p>❌ Tidak bisa membuka menu apa pun (tombol menu dikunci).</p>
-            <p>❌ Tidak bisa menambah, mengubah, menghapus, mengirim, menyimpan, menyalin, atau mencetak data.</p>
-          </div>
-          <p className="mt-1 text-[10px] md:text-[11px] text-indigo-700 leading-snug">
-            Kunci ini dipasang di database, bukan hanya di layar — jadi tetap berlaku walau aplikasinya diakali.
-            Catatan: tangkapan layar dari tombol HP/kamera perangkat lain tidak bisa dicegah oleh aplikasi web mana pun.
-          </p>
-        </div>
-
         {pesan && (
           <div className={`mb-4 px-4 py-3 rounded-lg text-sm ${pesan.tipe === 'ok' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
             {pesan.teks}
@@ -383,7 +365,6 @@ export default function ManajemenAsistenPage() {
             </p>
           </div>
         )}
-
 
         {/* DAFTAR ASISTEN */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
@@ -462,11 +443,9 @@ export default function ManajemenAsistenPage() {
             {daftar.length === 0 && (
               <div className="text-center py-8">
                 <p className="text-sm text-gray-500">Belum ada akun asisten.</p>
-                <p className="text-[11px] text-gray-400 mt-1">Tekan &quot;+ Tambah Asisten&quot; untuk membuat akun hanya-lihat.</p>
               </div>
             )}
           </div>
-
 
           {/* Desktop: tabel lengkap */}
           <div className="hidden lg:block overflow-x-auto">
@@ -546,15 +525,11 @@ export default function ManajemenAsistenPage() {
         </div>
       </div>
 
-
       {/* MODAL TAMBAH */}
       {modalTambah && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-lg shadow-xl max-w-sm w-full p-6 max-h-[90dvh] overflow-y-auto">
             <h3 className="text-lg font-bold mb-1 text-gray-800">Tambah Asisten</h3>
-            <p className="text-[11px] text-gray-500 mb-4 leading-snug">
-              Akun ini hanya bisa melihat dashboard. Login lewat halaman Login memakai No HP + Password.
-            </p>
             <form onSubmit={handleTambah}>
               <label htmlFor="asisten-nama" className="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label>
               <input id="asisten-nama" type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" required />

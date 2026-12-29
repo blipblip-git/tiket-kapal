@@ -66,7 +66,7 @@ export default function MotherFileAdminPage() {
         .eq('role', 'admin_utama')
 
       if (error) throw error
-      
+
       setPesan('Berhasil disimpan! Semua kamar Admin sudah berubah.')
     } catch (err: any) {
       setPesan('Error: ' + err.message)
@@ -80,12 +80,11 @@ export default function MotherFileAdminPage() {
   return (
     <div className="min-h-screen bg-gray-900 p-6 text-white">
       <div className="max-w-3xl mx-auto">
-        
+
         {/* HEADER */}
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-2xl font-bold text-white">Mother File: Admin Utama</h1>
-            <p className="text-sm text-gray-400">Atur teks & tombol untuk semua kamar Admin Utama.</p>
           </div>
           <button onClick={() => router.push('/superadmin/pusat-kontrol')} className="bg-gray-700 text-white px-4 py-2 rounded hover:bg-gray-600 text-sm font-medium">
             &larr; Kembali
@@ -94,7 +93,7 @@ export default function MotherFileAdminPage() {
 
         {/* FORM EDIT */}
         <div className="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700 space-y-4">
-          
+
           <div>
             <label htmlFor="judul_dashboard" className="block text-xs font-bold text-gray-400 mb-1">Judul Dashboard</label>
             <input id="judul_dashboard" type="text" name="judul_dashboard" value={teks.judul_dashboard} onChange={handleChange} className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none" />

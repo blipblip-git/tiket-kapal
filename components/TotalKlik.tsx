@@ -42,12 +42,3 @@ export function TotalKlik({ onClick, children, judul = 'Klik untuk melihat rinci
     </button>
   )
 }
-
-/** Keterangan kecil di atas tabel: menjelaskan angka total bisa diklik. */
-export function PetunjukKlik({ kelas = '' }: { kelas?: string }) {
-  return (
-    <p className={`text-[9px] md:text-[11px] text-gray-500 ${kelas}`}>
-      Klik angka total (atau barisnya) untuk melihat rincian.
-    </p>
-  )
-}

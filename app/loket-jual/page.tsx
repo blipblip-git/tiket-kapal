@@ -84,7 +84,6 @@ type Penumpang = {
   balita: string[]
 }
 
-
 function LoketJualContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -104,7 +103,7 @@ function LoketJualContent() {
   /** Popup peringatan (mis. Nomor HP belum diisi) — transaksi ditahan. */
   const [peringatan, setPeringatan] = useState<{ judul: string; pesan: string } | null>(null)
   const [step, setStep] = useState<'pilih-kursi' | 'form'>('pilih-kursi')
-  
+
   const [metodeBayar, setMetodeBayar] = useState<'cash' | 'qris'>('cash')
   const [showQrisModal, setShowQrisModal] = useState(false)
   const [showCashModal, setShowCashModal] = useState(false)
@@ -116,7 +115,7 @@ function LoketJualContent() {
     async function init() {
       setKursiDipilih([])
       setPenumpangList([])
-      
+
       const sesi = localStorage.getItem('petugas_session')
       if (!sesi) {
         router.push('/login')
@@ -612,7 +611,7 @@ function LoketJualContent() {
       const waktuKonfirmasi = sekarang.toISOString()
       const jamTransaksi = getJamTransaksi(sekarang)
       const grupId = generateUuid()
-      
+
       // Semua akun staf (petugas loket/mobile/keberangkatan) memakai satu kanal:
       // 'petugas'. Label lama ('loket','mobile','keberangkatan') hanya dipakai
       // untuk membaca data historis.
@@ -821,7 +820,7 @@ function LoketJualContent() {
       // (mis. habis logout/login ulang), /etiket tetap tahu ini tiket loket
       // dan mengarahkannya ke halaman pusat-kontrol yang punya cetak thermal.
       router.push(`/etiket?pesanan=${ids}&dari=petugas`)
-      
+
     } catch (err: any) {
       setError(
         pesanTolakLintasPenyewa(err?.message) ||
@@ -843,7 +842,7 @@ function LoketJualContent() {
       const disabled = isHold || isTerisi
 
       let bg = 'bg-green-100 text-green-800 border-green-300 hover:bg-green-200' 
-      
+
       if (dipilih) {
         bg = 'bg-blue-600 text-white border-blue-700 shadow-md'
       } else if (isTerisi) {
@@ -908,7 +907,7 @@ function LoketJualContent() {
 
   return (
     <div className="min-h-[100dvh] w-full bg-gray-50 flex flex-col relative">
-      
+
       <div className="flex-shrink-0 bg-white shadow-sm z-10 p-3 md:p-4">
         <div className="max-w-md mx-auto">
           <div className="flex justify-between items-start mb-2">
@@ -1275,11 +1274,6 @@ function LoketJualContent() {
                             : '16 digit KTP — boleh dikosongkan'
                         }
                       />
-                      <p className="mt-0.5 text-[9px] md:text-[10px] text-gray-500">
-                        {p.jenis_identitas === 'paspor'
-                          ? 'Belum wajib. Paspor untuk warga negara asing: 6–9 karakter huruf/angka.'
-                          : 'Belum wajib (Syahbandar belum aktif). Kalau diisi harus 16 digit.'}
-                      </p>
                     </div>
 
                   </div>
@@ -1300,7 +1294,6 @@ function LoketJualContent() {
                   className="w-full border border-gray-300 rounded px-3 py-1.5 md:py-2 text-xs md:text-sm text-gray-900"
                   placeholder="08xxxxxxxxxx"
                 />
-                <p className="mt-0.5 text-[9px] md:text-[10px] text-gray-500">Wajib diisi — tanpa nomor HP tiket tidak bisa diproses.</p>
               </div>
 
               {error && <p className="text-red-600 text-xs md:text-sm font-bold bg-red-50 p-2 rounded">{error}</p>}
@@ -1340,19 +1333,19 @@ function LoketJualContent() {
               <h3 className="font-bold text-sm">Pembayaran QRIS</h3>
               <p className="text-[10px] opacity-90 mt-1">Total: Rp {totalHarga.toLocaleString('id-ID')}</p>
             </div>
-            
+
             <div className="p-4 flex flex-col items-center justify-center text-center">
               <p className="text-[10px] text-gray-600 mb-3">Pastikan pembeli sudah membayar dengan QRIS baru cetak e-tiket.</p>
-              
+
               <div className="w-40 h-40 bg-gray-100 border-2 border-dashed border-gray-400 rounded-lg flex flex-col items-center justify-center mb-3">
                 <span className="text-3xl mb-1">🏦</span>
                 <span className="text-[10px] font-bold text-gray-500">QR CODE</span>
                 <span className="text-[10px] font-bold text-gray-500">SIMULASI</span>
               </div>
-              
+
               <p className="text-[9px] text-gray-500">Pastikan notifikasi transfer/saldo sudah masuk ke rekening Anda.</p>
             </div>
-            
+
             <div className="p-3 bg-gray-50 border-t flex flex-col gap-2">
               <button 
                 type="button"
@@ -1383,7 +1376,7 @@ function LoketJualContent() {
               <h3 className="font-bold text-sm">Pembayaran Tunai</h3>
               <p className="text-[10px] opacity-90 mt-1">Total: Rp {totalHarga.toLocaleString('id-ID')}</p>
             </div>
-            
+
             <div className="p-4 flex flex-col items-center justify-center text-center">
               <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mb-3">
                 <span className="text-3xl">💵</span>
@@ -1391,7 +1384,7 @@ function LoketJualContent() {
               <p className="text-sm font-bold text-gray-900 mb-1">Pastikan Uang Diterima Utuh!</p>
               <p className="text-[11px] text-gray-600">Pastikan pembeli sudah membayar sebesar <b>Rp {totalHarga.toLocaleString('id-ID')}</b> baru cetak e-tiket.</p>
             </div>
-            
+
             <div className="p-3 bg-gray-50 border-t flex flex-col gap-2">
               <button 
                 type="button"

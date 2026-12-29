@@ -22,7 +22,7 @@ import {
   KepalaSubPenumpang,
   SelPenumpang
 } from '@/components/KolomPenumpang'
-import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
+import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type Props = {
   blok: BlokFee
@@ -79,10 +79,6 @@ export default function TabelDetailFee({
         </span>
         <span className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rp (Rupiah)</span>
       </div>
-
-      {onRinci && (
-        <div className="px-3 pt-2 print-hidden"><PetunjukKlik /></div>
-      )}
 
       <div className="overflow-x-auto">
         <table className="w-full text-[10px] md:text-sm border-collapse">

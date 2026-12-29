@@ -47,11 +47,10 @@ function OperatorContent() {
   return (
     <div className="min-h-screen bg-gray-100 p-6">
       <div className="max-w-4xl mx-auto">
-        
+
         <div className="flex justify-between items-center mb-8 bg-white p-4 rounded shadow-sm border border-gray-200">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Pusat Laporan Operator</h1>
-            <p className="text-sm text-gray-700">Pilih kota untuk melihat seluruh aktivitas operator.</p>
           </div>
           <button 
             onClick={() => router.push('/dashboard')}
@@ -63,7 +62,7 @@ function OperatorContent() {
 
         {/* 2 KARTU BESAR */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          
+
           {/* KARTU TARAKAN */}
           <button 
             onClick={() => router.push('/laporan?lokasi=Tarakan')}
@@ -71,7 +70,7 @@ function OperatorContent() {
           >
             <div className="text-5xl mb-4">⛴️</div>
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Operator Tarakan</h2>
-            <p className="text-sm text-gray-600">Lihat rekap penjualan tiket (Online, Loket, Mobile, Keberangkatan) dan hasil scan boarding.</p>
+
           </button>
 
           {/* KARTU TANJUNG SELOR */}
@@ -81,7 +80,7 @@ function OperatorContent() {
           >
             <div className="text-5xl mb-4">⛴️</div>
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Operator Tanjung Selor</h2>
-            <p className="text-sm text-gray-600">Lihat rekap penjualan tiket (Online, Loket, Mobile, Keberangkatan) dan hasil scan boarding.</p>
+
           </button>
 
         </div>

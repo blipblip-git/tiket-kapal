@@ -17,7 +17,6 @@ type Kartu = {
   path: string
   ikon: string
   judul: string
-  ket: string
 }
 
 const KARTU: Kartu[] = [
@@ -25,31 +24,26 @@ const KARTU: Kartu[] = [
     path: '/superadmin/pusat-kontrol/kota',
     ikon: '📍',
     judul: 'Master Rute (Daerah)',
-    ket: 'Daftar daerah tujuan untuk semua penyewa + singkatan cetak.',
   },
   {
     path: '/superadmin/pusat-kontrol/admin',
     ikon: '👨‍💼',
     judul: 'Teks: Admin Utama',
-    ket: 'Atur judul, tombol, dan nama menu di dashboard Admin Utama.',
   },
   {
     path: '/superadmin/pusat-kontrol/petugas',
     ikon: '📷',
     judul: 'Teks: Petugas',
-    ket: 'Judul dashboard dan nama menu untuk semua Petugas Keberangkatan.',
   },
   {
     path: '/superadmin/pusat-kontrol/agen',
     ikon: '🤝',
     judul: 'Teks: Agen',
-    ket: 'Atur judul, ikon, dan nama menu dashboard Agen.',
   },
   {
     path: '/superadmin/pusat-kontrol/petugas/akun',
     ikon: '📝',
     judul: 'Teks: Akun Petugas',
-    ket: 'Tulisan halaman Akun Petugas (judul, keterangan, 3 kartu: Keberangkatan, Kolektor, Asisten Admin). Hanya teks, bukan pembuatan akun.',
   },
 ]
 
@@ -110,7 +104,6 @@ export default function PusatKontrolPage() {
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-2xl font-bold text-white">Pusat Kontrol Website</h1>
-            <p className="text-sm text-gray-400">Mother File: atur teks & akun untuk semua kamar penyewa.</p>
           </div>
           <button onClick={() => router.push('/dashboard-superadmin')} className="bg-gray-700 text-white px-4 py-2 rounded hover:bg-gray-600 text-sm font-medium">
             &larr; Kembali
@@ -125,7 +118,6 @@ export default function PusatKontrolPage() {
         <div className="mb-6">
           <SaklarToggle
             judul="Tampilkan Fee Platform di Semua Laporan"
-            ket="Matikan saat presentasi supaya fee milik platform tidak terlihat. Kolom FEE AGEN tetap tampil."
             status={labelSejak(
               feeSejak,
               feeTampil,
@@ -155,7 +147,6 @@ export default function PusatKontrolPage() {
             >
               <div className="text-4xl mb-3 group-hover:scale-110 transition">{k.ikon}</div>
               <h2 className="text-lg font-bold text-white mb-1">{k.judul}</h2>
-              <p className="text-xs text-gray-400">{k.ket}</p>
               <span className="mt-2 text-[10px] font-bold px-2 py-0.5 rounded-full border bg-blue-900/60 text-blue-200 border-blue-700">
                 Editor Teks
               </span>
@@ -163,10 +154,6 @@ export default function PusatKontrolPage() {
           ))}
 
         </div>
-
-        <p className="text-xs text-gray-500 mt-6">
-          Catatan: semua kartu di sini hanya mengubah tulisan/tampilan. Akun syahbandar + jam kerjanya dikelola di <b>Data Penyewa → Daftar Penyewa Real → Daftar Syahbandar</b>. Akun petugas dibuat oleh Admin Utama masing-masing penyewa.
-        </p>
       </div>
     </div>
   )

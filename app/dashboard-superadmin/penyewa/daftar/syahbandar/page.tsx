@@ -35,7 +35,7 @@ export default function DaftarSyahbandarMenuPage() {
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-2xl font-bold text-white">Daftar Syahbandar</h1>
-            <p className="text-sm text-gray-400">Akun lintas penyewa (platform). Kelola akun dan jam kerjanya di sini.</p>
+
           </div>
           <button onClick={() => router.push('/dashboard-superadmin/penyewa/daftar')} className="bg-gray-700 text-white px-4 py-2 rounded hover:bg-gray-600 text-sm font-medium">
             &larr; Kembali
@@ -50,7 +50,6 @@ export default function DaftarSyahbandarMenuPage() {
           >
             <div className="text-5xl mb-4 group-hover:scale-110 transition">⚓</div>
             <h2 className="text-xl font-bold text-white mb-2">1. Akun Syahbandar</h2>
-            <p className="text-sm text-gray-400">Tambah, edit, nonaktifkan, dan hapus akun login syahbandar.</p>
           </button>
 
           <button
@@ -59,7 +58,6 @@ export default function DaftarSyahbandarMenuPage() {
           >
             <div className="text-5xl mb-4 group-hover:scale-110 transition">⏰</div>
             <h2 className="text-xl font-bold text-white mb-2">2. Setting Jam Kerja Syahbandar</h2>
-            <p className="text-sm text-gray-400">Jam mulai-selesai kerja dan auto-logout untuk semua akun syahbandar.</p>
           </button>
 
         </div>

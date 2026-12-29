@@ -451,7 +451,6 @@ function buatBarisPlatform(data: DataPlatform): Record<string, Record<string, un
   }
 }
 
-
 export default function BackupDataPage() {
   const router = useRouter()
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -839,24 +838,6 @@ export default function BackupDataPage() {
         </div>
 
         <div className="bg-white rounded-xl shadow-md p-4 md:p-6 border border-gray-200 space-y-4">
-          <p className="text-sm md:text-base text-gray-800">
-            {superadmin ? (
-              <>
-                Backup data <strong>milik platform</strong> jadi satu file Excel (.xlsx) berisi{' '}
-                {DAFTAR_LEMBAR_PLATFORM.length} sheet. Data penjualan, penumpang, kapal, dan jadwal tenant
-                <strong> tidak ikut</strong> — operasional tenant tetap aman.
-              </>
-            ) : (
-              <>
-                Semua data perusahaan Anda jadi <strong>satu file Excel (.xlsx)</strong> berisi{' '}
-                {DAFTAR_LEMBAR.length} sheet, lengkap dengan <strong>Rekap Harian</strong> &amp;{' '}
-                <strong>Rekap Bulanan</strong> yang siap dibaca. File bisa langsung disimpan ke folder{' '}
-                <strong>Desktop</strong> di laptop ini, dan bisa dijadwalkan otomatis tiap hari pada jam
-                pilihan Anda.
-              </>
-            )}
-          </p>
-
           {/* ===== SIMPAN MANUAL ===== */}
           <div className="space-y-2">
             {bisaFolder && folder && (
@@ -935,8 +916,7 @@ export default function BackupDataPage() {
                   </>
                 ) : (
                   <>
-                    Belum ada folder. Klik <strong>Pilih Folder Tujuan</strong>, lalu pilih{' '}
-                    <strong>Desktop</strong> supaya file langsung masuk ke sana.
+                    Belum ada folder.
                   </>
                 )}
               </p>
@@ -1009,23 +989,6 @@ export default function BackupDataPage() {
               ))}
             </div>
           </div>
-
-          <p className="text-[11px] md:text-xs text-gray-500">
-            {superadmin ? (
-              <>
-                Catatan: backup platform TIDAK memuat data penjualan/penumpang/kapal tenant — hanya data
-                milik platform. Setiap backup tercatat di Audit Log. Setelan folder &amp; jam otomatis
-                tersimpan di laptop ini saja.
-              </>
-            ) : (
-              <>
-                Catatan: password petugas/agen tidak pernah ikut diekspor. Setiap backup tercatat di Audit
-                Log. Setelan folder &amp; jam otomatis tersimpan <strong>di laptop ini saja</strong> (tidak
-                di server), jadi laptop lain perlu mengatur ulang. Simpan file di tempat aman karena file
-                ini berisi data penumpang.
-              </>
-            )}
-          </p>
         </div>
       </div>
     </div>

@@ -631,12 +631,6 @@ function EtiketPublikContent() {
             )}
           </button>
 
-          {/* HP & tablet: PDF tidak masuk Galeri. Tekan-lama gambar etiket tetap
-              jadi jalan untuk menyimpan gambar / membagikannya ke WhatsApp. */}
-          <p className="text-[10px] md:text-[11px] text-gray-500 text-center leading-snug">
-            {tiketList.length > 1 ? `${tiketList.length} e-tiket disimpan dalam 1 file PDF. ` : ''}
-            PDF masuk folder Unduhan/File. Di HP/tablet, tekan &amp; tahan gambar etiket untuk simpan gambar atau bagikan.
-          </p>
         </div>
       </div>
 
@@ -661,10 +655,4 @@ export default function EtiketPage() {
     </Suspense>
   )
 }
-
-
-
-
-
-
 

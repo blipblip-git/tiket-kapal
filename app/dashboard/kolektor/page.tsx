@@ -63,18 +63,10 @@ export default function DashboardKolektorPage() {
             <span className="text-3xl bg-emerald-50 w-14 h-14 flex items-center justify-center rounded-lg">📊</span>
             <span className="flex-1">
               <span className="block text-base font-bold text-gray-900">Laporan Penjualan Harian</span>
-              <span className="block text-xs text-gray-600 mt-1">
-                Penjualan agen &amp; petugas di lokasi {profil.lokasi || '-'} (cash / QRIS per petugas).
-              </span>
             </span>
             <span className="text-gray-400 text-xl font-light">&rsaquo;</span>
           </button>
         </div>
-
-        <p className="text-[11px] text-gray-500 mt-4 leading-snug">
-          Data laporan diambil dari server dan hanya mencakup penjualan agen/petugas yang bertugas di lokasi Anda.
-          Tekan tombol 🖨️ Cetak untuk mencetak langsung ke printer (atau simpan sebagai PDF).
-        </p>
 
       </div>
     </div>

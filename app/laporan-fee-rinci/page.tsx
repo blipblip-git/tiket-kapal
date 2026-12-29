@@ -312,7 +312,6 @@ function LaporanFeeRinciContent() {
   )
 }
 
-
 export default function LaporanFeeRinciPage() {
   return (
     <Suspense fallback={<MemuatPenuh />}>

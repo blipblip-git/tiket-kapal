@@ -75,7 +75,7 @@ export default function ManajemenPetugasPage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
         <div className="max-w-md text-center">
           <h1 className="text-xl font-bold text-gray-800 mb-2">Akses ditolak</h1>
-          <p className="text-sm text-gray-600 mb-4">Halaman ini hanya untuk Admin Utama penyewa. Akun petugas dikelola oleh admin masing-masing penyewa.</p>
+          <p className="text-sm text-gray-600 mb-4">Halaman ini hanya untuk Admin Utama penyewa.</p>
           <button onClick={() => router.push('/dashboard')} className="text-sm text-blue-600 hover:underline">&larr; Kembali</button>
         </div>
       </div>

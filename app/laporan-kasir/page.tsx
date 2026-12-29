@@ -15,7 +15,7 @@ import { formatAngka } from '@/lib/periode'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
 import { dariHitung, KepalaGrupPenumpang, KepalaSubPenumpang, SelPenumpang } from '@/components/KolomPenumpang'
 import { kosongPenumpang, tambahBaris, tambahPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
-import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
+import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type RincianPenumpang = {
   id: string
@@ -50,7 +50,7 @@ export default function LaporanKasirPage() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  
+
   const [laporan, setLaporan] = useState<LaporanPerJam[]>([])
   const [tanggal, setTanggal] = useState('')
 
@@ -60,7 +60,7 @@ export default function LaporanKasirPage() {
   useEffect(() => {
     async function init() {
       let currentProfile = getOperatorSession()
-      
+
       if (!currentProfile) {
         const adminProfile = await getProfile()
         if (adminProfile) currentProfile = adminProfile
@@ -99,7 +99,7 @@ export default function LaporanKasirPage() {
   useEffect(() => {
     async function fetchLaporan() {
       if (!profile || !tanggal) return
-      
+
       const operatorId = idOperator(profile)
 
       // 1. Ambil jadwal tanggal ini, lalu saring pemiliknya (data lama bisa
@@ -190,7 +190,7 @@ export default function LaporanKasirPage() {
           .range(dari, sampai)
       )
       const kursiData = hasilKursi.data
-      
+
       const kursiMap = new Map(kursiData?.map(k => [k.id, k.nomor_kursi]) || [])
       const jadwalMap = new Map(jadwalData?.map(j => [j.id, j]) || [])
 
@@ -381,7 +381,7 @@ export default function LaporanKasirPage() {
       `}} />
 
       <div className="max-w-5xl mx-auto">
-        
+
         <div className="flex justify-between items-start mb-6 print-hidden">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Laporan Penjualan</h1>
@@ -413,7 +413,7 @@ export default function LaporanKasirPage() {
         </div>
 
         <div className="print-hidden">
-          
+
           {!kunciTerpilih && (
             <div className="bg-white rounded shadow overflow-hidden">
               {laporan.length === 0 ? (
@@ -434,7 +434,6 @@ export default function LaporanKasirPage() {
                   <div className="px-4 py-3 border-b bg-gray-50">
                     <RingkasanPenumpang hitung={hitungTotal} className="max-w-[340px]" />
                   </div>
-                  <div className="px-4 py-2 print-hidden"><PetunjukKlik /></div>
                   <table className="w-full text-sm">
                     <thead className="bg-gray-200 border-b text-center text-gray-900">
                       <tr>

@@ -613,7 +613,7 @@ function SyahbandarContent() {
               <div className="text-3xl bg-orange-50 w-14 h-14 flex items-center justify-center rounded-lg">📋</div>
               <div>
                 <h2 className="text-base font-bold text-gray-900">Laporan Manifest {lokasi}</h2>
-                <p className="text-xs text-gray-500 mt-0.5">Lihat, tanda tangani, dan cetak manifest penumpang.</p>
+
               </div>
             </button>
 
@@ -624,9 +624,7 @@ function SyahbandarContent() {
               <div className="text-3xl bg-emerald-50 w-14 h-14 flex items-center justify-center rounded-lg">🗂️</div>
               <div>
                 <h2 className="text-base font-bold text-gray-900">Approval Manifest</h2>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Arsip PDF manifest bertanda tangan{adalahPimpinan ? ` semua petugas ${lokasi}` : ''}.
-                </p>
+
               </div>
             </button>
 
@@ -638,7 +636,7 @@ function SyahbandarContent() {
                 <div className="text-3xl bg-blue-50 w-14 h-14 flex items-center justify-center rounded-lg">👤</div>
                 <div>
                   <h2 className="text-base font-bold text-gray-900">Akun Petugas</h2>
-                  <p className="text-xs text-gray-500 mt-0.5">Tambah dan kelola akun petugas daerah {lokasi}.</p>
+
                 </div>
               </button>
             )}
@@ -949,7 +947,6 @@ function SyahbandarContent() {
               <div className="max-w-md mx-auto flex justify-between items-start">
                 <div>
                   <h1 className="text-xl font-bold text-gray-900 leading-tight">Portal Syahbandar</h1>
-                  <p className="text-sm text-gray-600 mt-0.5">Pilih daerah untuk melihat dan mencetak manifest penumpang.</p>
                 </div>
                 <button onClick={() => logoutOperator()} className="text-xs text-blue-600 hover:underline bg-gray-50 px-2 py-1.5 rounded border border-gray-200 mt-1">
                   &larr; Keluar

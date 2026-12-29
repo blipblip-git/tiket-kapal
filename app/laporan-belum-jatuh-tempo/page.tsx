@@ -220,11 +220,6 @@ function LaporanBelumJatuhTempoContent() {
             </div>
           )}
 
-          <p className="text-[10px] text-gray-600 mt-3 leading-snug">
-            Catatan: uang ini SUDAH diterima pada tanggal beli, tetapi pendapatannya diakui pada
-            tanggal keberangkatan (basis semua laporan &amp; rekap fee). Rekap fee &amp; bagi hasil
-            tidak memakai halaman ini.
-          </p>
         </div>
       </div>
     </div>

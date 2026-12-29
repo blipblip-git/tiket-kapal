@@ -305,10 +305,6 @@ export default function TransferPemilikPage() {
         <div className="flex flex-wrap justify-between items-start gap-3 mb-6">
           <div>
             <h1 className="text-xl md:text-2xl font-bold text-white">Transfer ke Pemilik (per PT)</h1>
-            <p className="text-xs md:text-sm text-gray-400 max-w-2xl">
-              Wadah kapal yang sudah ditutup digabung jadi <b>satu transfer per PT</b>, supaya biaya
-              transfer bank tidak dikali jumlah kapal. Rekening diambil dari rekening aktif milik PT.
-            </p>
           </div>
           <div className="flex gap-2">
             <button
@@ -368,7 +364,6 @@ export default function TransferPemilikPage() {
             {galat}
           </p>
         )}
-
 
         {/* ---------- antrean: siap disiapkan ---------- */}
         <div className="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden mb-6">
@@ -435,8 +430,6 @@ export default function TransferPemilikPage() {
             </table>
           </div>
         </div>
-
-
 
         {/* ---------- daftar transfer ---------- */}
         <div className="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden">
@@ -525,7 +518,6 @@ export default function TransferPemilikPage() {
                           {formatAngka(Number(t.nominal || 0))}
                         </td>
 
-
                         <td className="px-3 py-2 text-center">
                           <span className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap ${label.kelas}`}>
                             {label.teks}
@@ -564,11 +556,6 @@ export default function TransferPemilikPage() {
             </table>
           </div>
         </div>
-
-        <p className="text-[11px] text-gray-500 mt-3">
-          Status <b>Selesai</b> membuat wadah di dalamnya ikut selesai. Status <b>Gagal</b> membatalkan
-          wadahnya supaya bisa disiapkan ulang (mis. salah rekening).
-        </p>
       </div>
 
       {/* ---------- form catat bukti ---------- */}
@@ -642,11 +629,6 @@ export default function TransferPemilikPage() {
                 />
               </label>
 
-              <p className="text-[10px] text-gray-500">
-                Mengubah status ke <b>Gagal</b> membatalkan wadah di dalam transfer ini. Wadah yang
-                dibatalkan <b>tidak</b> otomatis masuk antrean baru — tutup ulang di halaman Closing
-                setelah masalahnya diperbaiki.
-              </p>
             </div>
 
             <div className="p-4 border-t border-gray-700 flex justify-end gap-2">

@@ -24,7 +24,7 @@ import {
 } from '@/components/KolomPenumpang'
 import { hitungPenumpang, kategoriBaris, kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
-import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
+import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 // Penumpang dipisah Laki-laki / Perempuan / Total (L/P/T) mengikuti kepala
 // tabel bersama di components/KolomPenumpang.tsx: DEWASA (L|P|T) lalu
@@ -551,7 +551,6 @@ function LaporanGabunganContent() {
             </div>
           </div>
           <div className="overflow-x-auto print-area">
-            <div className="px-3 md:px-4 py-2 print-hidden"><PetunjukKlik /></div>
             <table className="w-full border-collapse text-gray-900">
               <thead className="bg-gray-100 border-b">
                 <tr>

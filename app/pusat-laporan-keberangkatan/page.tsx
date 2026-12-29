@@ -96,7 +96,6 @@ export default function PusatLaporanPage() {
             <div className="text-3xl bg-blue-50 w-14 h-14 flex items-center justify-center rounded-lg">💰</div>
             <div>
               <h2 className="text-base font-bold text-gray-900">Laporan Penjualan</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Rekap uang tunai &amp; QRIS yang Anda jual.</p>
             </div>
           </button>
 
@@ -107,7 +106,6 @@ export default function PusatLaporanPage() {
             <div className="text-3xl bg-orange-50 w-14 h-14 flex items-center justify-center rounded-lg">📋</div>
             <div>
               <h2 className="text-base font-bold text-gray-900">Laporan Manifest</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Cetak daftar penumpang untuk Syahbandar.</p>
             </div>
           </button>
 
@@ -119,7 +117,6 @@ export default function PusatLaporanPage() {
             <div className="text-3xl bg-emerald-50 w-14 h-14 flex items-center justify-center rounded-lg">🗂️</div>
             <div>
               <h2 className="text-base font-bold text-gray-900">Approval Manifest</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Unduh PDF manifest yang sudah ditandatangani Syahbandar.</p>
             </div>
           </button>
         </div>

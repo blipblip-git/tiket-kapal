@@ -11,7 +11,6 @@ import MemuatPenuh from '@/components/MemuatPenuh'
 type KartuAnalisa = {
   menu: string
   label: string
-  deskripsi: string
   color: string
 }
 
@@ -70,18 +69,15 @@ function LaporanAnalisaContent() {
   }
 
   let judul = 'Laporan Analisa Penjualan'
-  let deskripsi = 'Pilih jenis analisa penjualan yang ingin dilihat'
   let kartu: KartuAnalisa[] = [
     {
       menu: 'penjualan',
       label: 'Laporan Analisa Penjualan',
-      deskripsi: 'Analisa penjualan harian & bulanan per daerah untuk mengetahui jenis penjualan tertinggi dan terendah.',
       color: WARNA_KARTU[0]
     },
     {
       menu: 'kapal',
       label: 'Laporan Analisa Penjualan Kapal',
-      deskripsi: 'Perbandingan penjualan setiap kapal, lengkap dengan rute dan kontribusinya.',
       color: WARNA_KARTU[1]
     }
   ]
@@ -89,19 +85,16 @@ function LaporanAnalisaContent() {
 
   if (menu === 'penjualan') {
     judul = 'Laporan Analisa Penjualan'
-    deskripsi = 'Pilih periode analisa penjualan'
     induk = '/laporan-analisa'
     kartu = [
       {
         menu: 'penjualan-harian',
         label: 'Analisa Penjualan Harian',
-        deskripsi: 'Rekap semua penjualan daerah per jenis penjualan untuk 1 tanggal.',
         color: WARNA_KARTU[0]
       },
       {
         menu: 'penjualan-bulanan',
         label: 'Analisa Penjualan Bulanan',
-        deskripsi: 'Matriks penjualan semua daerah dalam 1 bulan beserta persentasenya.',
         color: WARNA_KARTU[2]
       }
     ]
@@ -109,19 +102,16 @@ function LaporanAnalisaContent() {
 
   if (menu === 'kapal') {
     judul = 'Laporan Analisa Penjualan Kapal'
-    deskripsi = 'Pilih periode analisa penjualan kapal'
     induk = '/laporan-analisa'
     kartu = [
       {
         menu: 'kapal-harian',
         label: 'Analisa Penjualan Kapal Harian',
-        deskripsi: 'Peringkat penjualan kapal pada 1 tanggal.',
         color: WARNA_KARTU[1]
       },
       {
         menu: 'kapal-bulanan',
         label: 'Analisa Penjualan Kapal Bulanan',
-        deskripsi: 'Peringkat penjualan kapal dalam 1 bulan.',
         color: WARNA_KARTU[3]
       }
     ]
@@ -134,7 +124,6 @@ function LaporanAnalisaContent() {
           <div className="flex flex-wrap justify-between items-start gap-3">
             <div>
               <h1 className="text-xl md:text-2xl font-bold text-gray-900">{judul}</h1>
-              <p className="text-xs md:text-sm text-gray-600 mt-0.5">{deskripsi}</p>
             </div>
             <button
               onClick={() => router.push(induk)}
@@ -153,7 +142,6 @@ function LaporanAnalisaContent() {
               className={`flex flex-col items-start p-5 rounded-xl border-2 transition-all shadow-sm text-left ${item.color}`}
             >
               <h2 className="text-base md:text-lg font-bold mb-1.5">{item.label}</h2>
-              <p className="text-xs md:text-sm opacity-80">{item.deskripsi}</p>
             </button>
           ))}
         </div>

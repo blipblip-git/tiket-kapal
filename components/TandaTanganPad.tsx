@@ -152,7 +152,6 @@ export default function TandaTanganPad({
     titikTerakhir.current = null
   }
 
-
   function hapus() {
     const kanvas = kanvasRef.current
     const ctx = kanvas?.getContext('2d')

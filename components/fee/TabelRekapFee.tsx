@@ -17,7 +17,7 @@
 // (lihat components/KolomPenumpang.tsx).
 import { angkaTarif } from '@/lib/fee'
 import { formatAngka } from '@/lib/periode'
-import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
+import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 import { kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 import {
   dariHitung,
@@ -127,9 +127,6 @@ export default function TabelRekapFee({
         <p className="text-[10px] md:text-xs font-bold text-red-700 uppercase tracking-wide">{judul}</p>
         <p className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rp (Rupiah)</p>
       </div>
-      {onRinci && (
-        <div className="px-3 pt-2 print-hidden"><PetunjukKlik /></div>
-      )}
       <div className="overflow-x-auto">
         <table className="w-full text-[10px] md:text-sm border-collapse">
           <thead>

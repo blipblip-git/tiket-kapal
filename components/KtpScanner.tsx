@@ -421,10 +421,6 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
           >
             🖼️ Pilih Foto dari Galeri
           </button>
-          <p className="text-[10px] text-gray-500 text-center leading-snug">
-            Foto diproses di HP ini. Kalau mesin AI aktif, yang dikirim hanya potongan baris NIK &amp;
-            Nama — bukan foto KTP utuh.
-          </p>
         </div>
       )}
 
@@ -454,11 +450,6 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
             </div>
           </div>
 
-          <p className="text-[11px] text-gray-600 text-center leading-snug">
-            Letakkan KTP di meja, masukkan seluruh kartu ke dalam kotak putih (baris NIK ke garis kuning,
-            baris Nama ke garis biru), lalu tahan HP dengan mantap. Hindari pantulan cahaya.
-          </p>
-
           {error && <p className="text-xs text-red-600 text-center">{error}</p>}
 
           <div className="flex gap-2">
@@ -487,12 +478,6 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
             alt="Pratinjau foto KTP"
             className="w-full h-auto max-h-48 object-contain rounded-md border bg-white"
           />
-
-          <p className="text-[11px] text-gray-600 text-center leading-snug">
-            {kartu
-              ? 'Foto siap dibaca: mesin memotong baris NIK (garis kuning) & baris Nama (garis biru).'
-              : 'Foto dari galeri: mesin membaca baris NIK & Nama pada posisi yang sama seperti di kotak kamera. Kalau hasilnya salah, foto ulang lewat kamera supaya KTP pas di kotak.'}
-          </p>
 
           {peringatanFoto && !loading && (
             <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-300 rounded-md px-2 py-1.5 leading-snug">
@@ -541,11 +526,6 @@ export default function KtpScanner({ onScanSuccess }: KtpScannerProps) {
       {mode === 'hasil' && (
         <div className="space-y-3">
           <div className="bg-blue-50 border border-blue-200 p-2.5 rounded-md space-y-2.5">
-            <p className="text-[11px] text-blue-900 leading-snug">
-              <b>Hasil baca mesin (hanya Nama &amp; NIK) — cek dulu sebelum dipakai.</b> Huruf/angka
-              yang salah bisa langsung dibetulkan di kolom di bawah.
-            </p>
-
             {mesinBaca && (
               <p className="text-[10px] text-gray-600 leading-snug">Dibaca dengan: {mesinBaca}</p>
             )}

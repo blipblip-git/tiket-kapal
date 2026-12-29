@@ -78,7 +78,6 @@ type Penumpang = {
   balita: string[]
 }
 
-
 function LoketJualAgenContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -98,12 +97,12 @@ function LoketJualAgenContent() {
   /** Popup peringatan (mis. Nomor HP belum diisi) — transaksi ditahan. */
   const [peringatan, setPeringatan] = useState<{ judul: string; pesan: string } | null>(null)
   const [step, setStep] = useState<'pilih-kursi' | 'form'>('pilih-kursi')
-  
+
   // Indeks penumpang yang panel "Scan KTP"-nya terbuka. Selalu `null` selama
   // lib/fiturKtp: SCAN_KTP_AKTIF = false (NIK & Nama diisi manual).
   const [showScannerIndex, setShowScannerIndex] = useState<number | null>(null)
   const [metodeBayar, setMetodeBayar] = useState<'cash' | 'qris'>('cash')
-  
+
   const [showQrisModal, setShowQrisModal] = useState(false)
   const [showCashModal, setShowCashModal] = useState(false)
 
@@ -500,7 +499,7 @@ function LoketJualAgenContent() {
 
   async function handleTombolBayar(e: React.FormEvent) {
     e.preventDefault()
-    
+
     for (let i = 0; i < penumpangList.length; i++) {
       if (!penumpangList[i].nama) {
         setError(`Nama penumpang ${i + 1} wajib diisi`)
@@ -613,7 +612,7 @@ function LoketJualAgenContent() {
   async function prosesPesanan() {
     if (!profile || !jadwal) return
     setError('')
-    
+
     setLoadingSubmit(true)
 
     // Penjaga terakhir sebelum uang benar-benar diterima.
@@ -636,7 +635,7 @@ function LoketJualAgenContent() {
       const waktuKonfirmasi = sekarang.toISOString()
       const jamTransaksi = getJamTransaksi(sekarang)
       const grupId = generateUuid()
-      
+
       const metodePembayaran = metodeBayar === 'cash' ? 'cash_loket' : 'simulasi_online'
       const identitasPenjual = profile.nomor_hp || profile.email
 
@@ -846,7 +845,7 @@ function LoketJualAgenContent() {
       // lambat/gagal dimuat, tombol tidak berputar selamanya.
       setLoadingSubmit(false)
       router.push(`/etiket?pesanan=${ids}&dari=agen`)
-      
+
     } catch (err: any) {
       // Kunci kursi sudah tertulis tetapi pesanan gagal tersimpan → lepas lagi
       // supaya kursi tidak "nyangkut" dan memblokir penjualan berikutnya.
@@ -942,7 +941,7 @@ function LoketJualAgenContent() {
 
   return (
     <div className="min-h-[100dvh] w-full bg-gray-50 flex flex-col relative">
-      
+
       <div className="flex-shrink-0 bg-white shadow-sm z-10 p-3 md:p-4">
         <div className="max-w-md mx-auto">
           <div className="flex justify-between items-start mb-2">
@@ -1013,10 +1012,10 @@ function LoketJualAgenContent() {
         </>
       ) : (
         <form onSubmit={handleTombolBayar} className="flex-1 flex flex-col overflow-hidden">
-          
+
           <div className="flex-1 overflow-y-auto p-2 md:p-4 w-full">
             <div className="max-w-md mx-auto space-y-2 md:space-y-3 pb-4">
-              
+
               <div className="bg-blue-50 border border-blue-200 p-2 rounded-lg text-center flex-shrink-0">
                 <p className="text-xs md:text-sm text-blue-900"><b>{totalKursi}</b> kursi • Total <b>Rp {totalHarga.toLocaleString('id-ID')}</b></p>
               </div>
@@ -1058,7 +1057,7 @@ function LoketJualAgenContent() {
                         )}
                       </div>
                     </div>
-                    
+
                     {/* Panel Scan KTP: mati selama lib/fiturKtp:
                         SCAN_KTP_AKTIF = false (NIK & Nama diisi manual). */}
                     {SCAN_KTP_AKTIF && showScannerIndex === idx && (
@@ -1302,11 +1301,6 @@ function LoketJualAgenContent() {
                             : '16 digit KTP — boleh dikosongkan'
                         }
                       />
-                      <p className="mt-0.5 text-[9px] text-gray-500">
-                        {p.jenis_identitas === 'paspor'
-                          ? 'Belum wajib. Paspor untuk warga negara asing: 6–9 karakter huruf/angka.'
-                          : 'Belum wajib (Syahbandar belum aktif). Kalau diisi harus 16 digit.'}
-                      </p>
                     </div>
 
                   </div>
@@ -1327,17 +1321,16 @@ function LoketJualAgenContent() {
                   className="w-full border border-gray-300 rounded px-2 py-1 md:py-1.5 text-xs text-gray-900 focus:ring-blue-500 focus:border-blue-500"
                   placeholder="08xxxxxxxxxx"
                 />
-                <p className="mt-0.5 text-[9px] text-gray-500">Wajib diisi — tanpa nomor HP tiket tidak bisa diproses.</p>
               </div>
 
               {error && <p className="text-red-600 text-[10px] md:text-xs font-bold bg-red-50 p-1.5 rounded flex-shrink-0">{error}</p>}
-              
+
             </div>
           </div>
 
           <div className="flex-shrink-0 bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-10 p-2 md:p-3">
             <div className="max-w-md mx-auto space-y-1.5">
-              
+
               <div className="bg-gray-50 p-2 rounded-lg border border-gray-200">
                 <p className="text-[9px] md:text-[10px] font-bold text-gray-700 mb-1">Metode Pembayaran:</p>
                 <div className="flex gap-4">
@@ -1360,7 +1353,7 @@ function LoketJualAgenContent() {
                 <p className="text-[9px] md:text-[10px] text-yellow-900 font-bold">⚠️ UANG HARUS DITERIMA UTUH (Rp {totalHarga.toLocaleString('id-ID')})</p>
               </div>
               <div className={`bg-blue-50 border border-blue-300 p-1.5 rounded-lg ${metodeBayar === 'qris' ? '' : 'hidden'}`} translate="no">
-                <p className="text-[9px] md:text-[10px] text-blue-900 font-bold">📱 Mode Simulasi QRIS (QR muncul saat klik bayar)</p>
+                <p className="text-[9px] md:text-[10px] text-blue-900 font-bold">📱 Mode Simulasi QRIS</p>
               </div>
 
               <button type="submit" disabled={loadingSubmit} className="w-full bg-green-600 text-white py-2 md:py-2.5 rounded-lg hover:bg-green-700 disabled:bg-gray-400 font-bold text-xs md:text-sm shadow-sm transition-colors">
@@ -1383,19 +1376,19 @@ function LoketJualAgenContent() {
               <h3 className="font-bold text-sm">Pembayaran QRIS</h3>
               <p className="text-[10px] opacity-90 mt-1">Total: Rp {totalHarga.toLocaleString('id-ID')}</p>
             </div>
-            
+
             <div className="p-4 flex flex-col items-center justify-center text-center">
               <p className="text-[10px] text-gray-600 mb-3">Pastikan pembeli sudah membayar dengan QRIS baru cetak e-tiket.</p>
-              
+
               <div className="w-40 h-40 bg-gray-100 border-2 border-dashed border-gray-400 rounded-lg flex flex-col items-center justify-center mb-3">
                 <span className="text-3xl mb-1">🏦</span>
                 <span className="text-[10px] font-bold text-gray-500">QR CODE</span>
                 <span className="text-[10px] font-bold text-gray-500">SIMULASI</span>
               </div>
-              
+
               <p className="text-[9px] text-gray-500">Pastikan notifikasi transfer/saldo sudah masuk ke rekening Anda.</p>
             </div>
-            
+
             <div className="p-3 bg-gray-50 border-t flex flex-col gap-2">
               <button 
                 type="button"
@@ -1426,7 +1419,7 @@ function LoketJualAgenContent() {
               <h3 className="font-bold text-sm">Pembayaran Tunai</h3>
               <p className="text-[10px] opacity-90 mt-1">Total: Rp {totalHarga.toLocaleString('id-ID')}</p>
             </div>
-            
+
             <div className="p-4 flex flex-col items-center justify-center text-center">
               <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mb-3">
                 <span className="text-3xl">💵</span>
@@ -1434,7 +1427,7 @@ function LoketJualAgenContent() {
               <p className="text-sm font-bold text-gray-900 mb-1">Pastikan Uang Diterima Utuh!</p>
               <p className="text-[11px] text-gray-600">Pastikan pembeli sudah membayar sebesar <b>Rp {totalHarga.toLocaleString('id-ID')}</b> baru cetak e-tiket.</p>
             </div>
-            
+
             <div className="p-3 bg-gray-50 border-t flex flex-col gap-2">
               <button 
                 type="button"

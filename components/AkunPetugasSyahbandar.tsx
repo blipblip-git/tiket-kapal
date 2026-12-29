@@ -311,10 +311,7 @@ export default function AkunPetugasSyahbandar({ lokasi, unitDefault, namaPimpina
 
           <form onSubmit={buatPetugas} className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
             <h2 className="text-sm font-bold text-gray-900 mb-1">Tambah Petugas</h2>
-            <p className="text-[11px] text-gray-500 mb-3">
-              Petugas login di tab Syahbandar memakai No. HP + password, dan hanya bisa melihat manifest
-              daerah {lokasi}.
-            </p>
+
 
             <label htmlFor="nama-petugas" className="block text-xs font-bold text-gray-700 mb-1">
               Nama Petugas

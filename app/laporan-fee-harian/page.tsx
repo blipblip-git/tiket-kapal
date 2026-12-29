@@ -249,7 +249,6 @@ function LaporanFeeContent() {
           </div>
         </div>
 
-
         <div className="bg-white p-2 md:p-3 rounded shadow mb-3 flex flex-wrap items-center gap-2 print-hidden">
           <div className="flex rounded overflow-hidden border border-gray-300">
             <button

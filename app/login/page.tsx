@@ -72,7 +72,7 @@ function LoginContent() {
     const inputLogin = noHp.trim()
     const akunIdKirim = akunId || akunDipilih
     if (akunId) setAkunDipilih(akunId)
-    
+
     // Login diproses di server (/api/auth/login) — password dicek ke hash di server.
     try {
       const response = await fetch('/api/auth/login', {
@@ -197,7 +197,7 @@ function LoginContent() {
           window.location.href = '/pilih-mode';
         }
       }, 500);
-      
+
     } catch (err) {
       setPesan('Error: ' + (err instanceof Error ? err.message : 'Terjadi kesalahan'))
       setLoading(false)
@@ -224,12 +224,7 @@ function LoginContent() {
 
         <div className="bg-white rounded shadow-md overflow-hidden">
           <form onSubmit={handleLogin} className="p-6" autoComplete="off">
-            {/* Label "User Login" (permintaan pemilik, 29 Des 2026). Sistem tidak
-                punya kolom username: server mencocokkan email ATAU nomor HP
-                yang terdaftar, jadi keterangan kecil di bawah label tetap
-                menyebut keduanya supaya petugas tidak bingung. */}
-            <label htmlFor="login-hp" className="block text-sm font-medium text-gray-900">User Login</label>
-            <p className="mb-2 mt-0.5 text-[11px] leading-snug text-gray-500">Isi email atau nomor HP yang terdaftar.</p>
+            <label htmlFor="login-hp" className="mb-2 block text-sm font-medium text-gray-900">User Login</label>
             <input id="login-hp" type="text" name="operator_hp_no_autofill" value={noHp} onChange={(e) => setNoHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-4 text-gray-900 focus:ring-blue-500 focus:border-blue-500" required autoComplete="off" />
 
             <label htmlFor="login-password" className="block mb-2 text-sm font-medium text-gray-900">Password</label>
@@ -253,9 +248,6 @@ function LoginContent() {
                 <label htmlFor="login-kode-mfa" className="mb-1 block text-sm font-medium text-gray-900">
                   Kode 2FA
                 </label>
-                <p className="mb-2 text-[11px] leading-snug text-gray-600">
-                  Buka aplikasi authenticator (Google Authenticator / Authy), lalu ketik kode 6 digit untuk akun ini. Bisa juga memakai salah satu kode cadangan.
-                </p>
                 <div className="flex gap-2">
                   <input
                     id="login-kode-mfa"

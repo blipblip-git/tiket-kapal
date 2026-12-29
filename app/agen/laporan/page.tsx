@@ -17,7 +17,7 @@ import { hitungPenumpang, kategoriBaris } from '@/lib/ringkasanPenumpang'
 import { formatAngka } from '@/lib/periode'
 import { cocokPenjual, identitasProfil } from '@/lib/laporanFee'
 import { kelompokMetodePesanan } from '@/lib/fee'
-import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
+import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type LaporanDetail = {
   id: string
@@ -59,7 +59,7 @@ export default function LaporanAgenPage() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [tanggal, setTanggal] = useState('')
-  
+
   const [laporan, setLaporan] = useState<LaporanJam[]>([])
   const [kunciTerpilih, setKunciTerpilih] = useState<string | null>(null)
   const [printMode, setPrintMode] = useState<'rekap' | 'rincian'>('rekap')
@@ -71,7 +71,7 @@ export default function LaporanAgenPage() {
       return
     }
     setProfile(sesi)
-    
+
     const d = new Date()
     const offset = d.getTimezoneOffset()
     const localDate = new Date(d.getTime() - offset * 60 * 1000)
@@ -145,11 +145,11 @@ export default function LaporanAgenPage() {
       // KUNCI BARIS = jam + kapal + rute. Dulu hanya jam, sehingga dua kapal /
       // rute berbeda di jam yang sama tergabung jadi satu baris.
       const kunci = `${jamStr}|${jadwal.kapal_id || '-'}|${jadwal.rute_asal || '-'}|${jadwal.rute_tujuan || '-'}`
-      
+
       const hargaAsli = jadwal.harga || 0
       const harga = item.is_balita ? 0 : hargaAsli
       const kursi = item.kursi?.nomor_kursi || '-'
-      
+
       let metode = 'cash'
       if (Array.isArray(item.pembayaran) && item.pembayaran.length > 0) {
         metode = item.pembayaran[0].metode
@@ -191,9 +191,9 @@ export default function LaporanAgenPage() {
       }
       grouped[kunci].total_penumpang =
         grouped[kunci].total_dewasa + grouped[kunci].total_anak + grouped[kunci].total_balita
-      
+
       grouped[kunci].total_pendapatan += harga
-      
+
       // Aturan bersama lib/fee: kanal 'online' selalu QRIS (metode gateway
       // 'online_gopay'/'online_bni_va'/tanpa pembayaran).
       const kelompokBayar = kelompokMetodePesanan(metode, item.kanal)
@@ -304,12 +304,12 @@ export default function LaporanAgenPage() {
           .print-hidden { display: none !important; }
           .print-rekap-only { display: ${printMode === 'rekap' ? 'block' : 'none'} !important; }
           .print-rincian-only { display: ${printMode === 'rincian' ? 'block' : 'none'} !important; }
-          
+
           html, body {
             height: auto !important;
             overflow: visible !important;
           }
-          
+
           table { font-size: 9px !important; }
           th, td { padding: 2px 4px !important; }
           tr { page-break-inside: avoid; }
@@ -350,7 +350,7 @@ export default function LaporanAgenPage() {
           laporan bisa dinaikkan/diturunkan dan bagian bawahnya tidak terpotong. */}
       <div className="w-full p-3 md:p-6 print-hidden">
         <div className="max-w-md md:max-w-5xl mx-auto">
-          
+
           {!kunciTerpilih && (
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden flex flex-col">
               {loading ? (
@@ -367,9 +367,8 @@ export default function LaporanAgenPage() {
                       <button onClick={() => handlePrint('rekap')} className="bg-white text-blue-700 px-2 py-0.5 md:px-4 md:py-1.5 rounded text-[9px] md:text-sm font-bold hover:bg-gray-100">🖨️ Cetak</button>
                     </div>
                   </div>
-                  
+
                   <div className="overflow-x-auto">
-                    <div className="px-2 py-1 print-hidden"><PetunjukKlik /></div>
                     <table className="w-full text-[9px] md:text-sm">
                       <thead className="bg-gray-200 border-b text-center text-gray-900">
                         <tr>
@@ -515,7 +514,7 @@ export default function LaporanAgenPage() {
       </div>
 
       {/* ================= TAMPILAN PRINT ================= */}
-      
+
       {/* PRINT REKAP */}
       <div className="hidden print-rekap-only">
         <div className="mb-4">
@@ -585,7 +584,7 @@ export default function LaporanAgenPage() {
         <div className="hidden print-rincian-only">
           <div className="text-center mb-6">
             <JudulCetak>Rincian Laporan Penjualan {teksRute}</JudulCetak>
-            
+
             {/* Identitas laporan (kiri) berdampingan dengan KOTAK REKAP
                 PENUMPANG di sisi KANAN (rata kanan), sesuai koreksi pemilik
                 6 Des 2026. Baris "TOTAL PENUMPANG : n ORANG" yang dulu ada di

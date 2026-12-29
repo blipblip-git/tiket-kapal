@@ -126,12 +126,11 @@ export default function KamusKotaPage() {
   return (
     <div className="min-h-screen bg-gray-900 p-6 text-white">
       <div className="max-w-4xl mx-auto">
-        
+
         {/* HEADER */}
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-2xl font-bold text-white">Master Rute (Daerah) &amp; Singkatan</h1>
-            <p className="text-sm text-gray-400">Daftar daerah tujuan kapal untuk SEMUA penyewa. Dipakai di form Manajemen Jadwal dan cetak thermal.</p>
           </div>
           <button onClick={() => router.push('/superadmin/pusat-kontrol')} className="bg-gray-700 text-white px-4 py-2 rounded hover:bg-gray-600 text-sm font-medium">
             &larr; Kembali
@@ -201,7 +200,7 @@ export default function KamusKotaPage() {
               <h3 className="font-bold text-lg text-white">{editingId ? 'Edit Daerah' : 'Tambah Daerah Baru'}</h3>
               <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-white">&times;</button>
             </div>
-            
+
             <form onSubmit={handleSimpan} className="p-4 space-y-4">
               <div>
                 <label htmlFor="input-nama" className="block text-xs font-bold text-gray-400 mb-1">Nama Kota / Daerah</label>
@@ -223,7 +222,6 @@ export default function KamusKotaPage() {
                   className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none font-mono"
                   placeholder="Contoh: TRK"
                 />
-                <p className="text-[10px] text-gray-500 mt-1">*Singkatan ini akan muncul di cetak thermal.</p>
               </div>
 
               <div className="flex justify-end gap-2 mt-4 pt-2">

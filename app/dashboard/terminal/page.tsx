@@ -55,7 +55,6 @@ export default function DashboardTerminalPage() {
         <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200 text-center">
           <span className="text-6xl mb-4 block">🚪</span>
           <h2 className="text-xl font-bold text-gray-800 mb-2">Halaman Terminal Keberangkatan</h2>
-          <p className="text-gray-600 mb-6">Di sini nanti tempat untuk Scan QR Boarding dan Jual Tiket Darurat.</p>
           <button
             onClick={() => router.push('/scan')}
             className="bg-blue-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-blue-700 shadow-md"

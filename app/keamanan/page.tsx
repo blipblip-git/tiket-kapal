@@ -234,9 +234,6 @@ export default function KeamananPage() {
 
               {mfaAktif && (
                 <div className="space-y-3 rounded-lg border p-4">
-                  <p className="text-sm leading-snug text-gray-600">
-                    Untuk mematikan 2FA atau membuat kode cadangan baru, masukkan kode 6 digit dari aplikasi authenticator (atau salah satu kode cadangan).
-                  </p>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -279,9 +276,6 @@ export default function KeamananPage() {
                       </code>
                     ))}
                   </div>
-                  <p className="mt-2 text-[11px] leading-snug text-gray-600">
-                    Pakai salah satu kode ini kalau HP/aplikasi authenticator hilang. Setiap kode hanya berlaku sekali dan tidak akan ditampilkan lagi.
-                  </p>
                 </div>
               )}
 

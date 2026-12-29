@@ -10,7 +10,7 @@ import { muatLaporanFeePlatform, type HasilLaporanPlatform } from '@/lib/laporan
 import { formatAngka, formatTanggalPendek } from '@/lib/periode'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak from '@/components/JudulCetak'
-import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK_GELAP } from '@/components/TotalKlik'
+import { TotalKlik, KELAS_BARIS_KLIK_GELAP } from '@/components/TotalKlik'
 
 function tanggalHariIni(): string {
   const now = new Date()
@@ -140,7 +140,6 @@ function FeePlatformHarianContent() {
               </span>
             </div>
             <div className="overflow-x-auto">
-              <div className="px-3 pt-2 print-hidden"><PetunjukKlik /></div>
               <table className="w-full text-[11px] md:text-sm">
                 <thead className="bg-gray-900 text-gray-300 print:bg-gray-100 print:text-black">
                   <tr>

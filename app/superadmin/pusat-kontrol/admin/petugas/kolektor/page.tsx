@@ -432,8 +432,6 @@ export default function AdminPetugasKolektorPage() {
                       )
                     }
 
-
-
                     return (
                       <tr key={p.id} className="border-t border-gray-100 hover:bg-gray-50">
                         <td className="px-4 py-3 text-center font-bold text-gray-500">{idx + 1}</td>
@@ -462,7 +460,6 @@ export default function AdminPetugasKolektorPage() {
           </div>
         </div>
       </div>
-
 
       {modalTambah && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">

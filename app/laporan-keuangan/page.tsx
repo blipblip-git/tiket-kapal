@@ -11,13 +11,13 @@ import JudulCetak from '@/components/JudulCetak'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
 import { hitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { formatAngka } from '@/lib/periode'
-import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
+import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 function LaporanKeuanganContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const view = searchParams.get('view') // 'tarakan' atau 'tanjung'
-  
+
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -159,7 +159,7 @@ function LaporanKeuanganContent() {
             >
               <div className="text-5xl mb-4">⛴️</div>
               <h2 className="text-2xl font-bold text-gray-900">Tarakan</h2>
-              <p className="text-sm text-gray-600 mt-2">Lihat rekap penjualan tiket dari Tarakan.</p>
+
             </button>
 
             <button 
@@ -168,7 +168,7 @@ function LaporanKeuanganContent() {
             >
               <div className="text-5xl mb-4">⛴️</div>
               <h2 className="text-2xl font-bold text-gray-900">Tanjung Selor</h2>
-              <p className="text-sm text-gray-600 mt-2">Lihat rekap penjualan tiket dari Tanjung Selor.</p>
+
             </button>
           </div>
         </div>
@@ -178,7 +178,7 @@ function LaporanKeuanganContent() {
 
   const asalRute = view === 'tarakan' ? 'Tarakan' : 'Tanjung Selor'
   const grouped: { [key: string]: any } = {}
-  
+
   data.forEach((item: any) => {
     if (filterKanal !== 'semua' && item.kanal !== filterKanal) return
     if (!item.jadwal || !item.jadwal.jam_berangkat) return
@@ -326,7 +326,7 @@ function LaporanKeuanganContent() {
               className="border rounded px-3 py-1 text-gray-900"
             />
           </div>
-          
+
           <div className="flex gap-2 flex-wrap">
             <button onClick={() => setFilterKanal('semua')} className={`px-3 py-1 rounded text-xs font-bold border ${filterKanal === 'semua' ? 'bg-gray-800 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>Semua</button>
             <button onClick={() => setFilterKanal('online')} className={`px-3 py-1 rounded text-xs font-bold border ${filterKanal === 'online' ? 'bg-green-600 text-white' : 'bg-white text-green-700 hover:bg-green-50'}`}>Online</button>
@@ -386,9 +386,6 @@ function LaporanKeuanganContent() {
           </div>
           <div className="px-4 py-3 border-b bg-gray-50">
             <RingkasanPenumpang hitung={hitungTotal} className="max-w-[340px]" />
-          </div>
-          <div className="px-4 py-2 print-hidden">
-            <PetunjukKlik />
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 tabel-cetak">

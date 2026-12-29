@@ -23,7 +23,7 @@ import MemuatPenuh from '@/components/MemuatPenuh'
 import JudulCetak, { SatuanRupiah } from '@/components/JudulCetak'
 import TombolUnduhCsv from '@/components/TombolUnduhCsv'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
-import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
+import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 import {
   KepalaGrupPenumpang,
   KepalaSubPenumpang,
@@ -109,7 +109,7 @@ function LaporanContent() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  
+
   const [laporan, setLaporan] = useState<LaporanPerJam[]>([])
   const [tanggal, setTanggal] = useState('')
 
@@ -165,7 +165,7 @@ function LaporanContent() {
   useEffect(() => {
     async function fetchLaporan() {
       if (!profile || !view || !tanggal) return
-      
+
       const isAdmin = profile.role === 'admin_utama'
       const isKolektor = adalahKolektor(profile)
       const lokasiTarget = isAdmin ? (lokasiParam || profile.lokasi) : profile.lokasi
@@ -373,7 +373,7 @@ function LaporanContent() {
           if (!groupedByJam[kunci]) groupedByJam[kunci] = barisKosong(item.jadwal)
 
           const group = groupedByJam[kunci]
-          
+
           const jenisKelamin = String(item.jenis_kelamin || '').trim().toUpperCase()
           // ANAK (> 3 th) dihitung TERPISAH dari DEWASA: bayar penuh & punya
           // kursi sendiri, tetapi bukan dewasa. Data lama tanpa kolom is_anak
@@ -434,7 +434,7 @@ function LaporanContent() {
           else if (kelompokBayar === 'qris') group.total_qris += hargaAktual
 
           const dataKapal = kapalMap.get(item.jadwal.kapal_id)
-          
+
           const namaPetugas = namaPenjual(item.petugas_jual, item.kanal || 'loket')
 
           group.rincian.push({
@@ -608,7 +608,7 @@ function LaporanContent() {
 
   const laporanBelumClosed = laporan.filter(l => tanggal === hariIniStr && l.jam > jamSekarang)
   const laporanSudahClosed = laporan.filter(l => tanggal !== hariIniStr || l.jam <= jamSekarang)
-  
+
   const rincianAktif = expandedKunci ? laporan.find(l => l.kunci === expandedKunci) : null
 
   // Kode tiket ditampilkan UTUH (TKT-1796014938212-A0-523) supaya sama dengan
@@ -716,7 +716,7 @@ function LaporanContent() {
   const totalBoarding = laporan.reduce((sum, item) => sum + item.rincian.filter(p => p.status_boarding === 'sudah').length, 0)
 
   const isOperator = profile.role === 'terminal_keberangkatan' || profile.role === 'agen'
-  
+
   const tanggalFormatHeader = new Date(tanggal).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })
 
   const dataRincianAktif = selectedKunci && selectedPetugas ? getRincianPenumpang(selectedKunci, selectedPetugas) : []
@@ -786,7 +786,6 @@ function LaporanContent() {
     kanalRincian === 'online' ? 'Penjual' : kanalRincian === 'agen' ? 'Agen' : 'Petugas'
   const namaPemilikRincian = kanalRincian === 'online' ? 'ONLINE' : selectedPetugas || '-'
 
-
   // Enam kolom komposisi penumpang (format terbaru pemilik, 7 Des 2026).
   const angkaJam = (l: LaporanPerJam): AngkaPenumpang => ({
     dewasaL: l.total_dewasa_l,
@@ -853,7 +852,7 @@ function LaporanContent() {
           .print-rekap-boarding { display: ${printMode === 'rekap-boarding' ? 'block' : 'none'} !important; }
           .print-rincian-boarding { display: ${printMode === 'rincian-boarding' ? 'block' : 'none'} !important; }
           .print-manifest { display: ${printMode === 'manifest' ? 'block' : 'none'} !important; }
-          
+
           /* Tinggi mengikuti isi dan luapannya DILIHATKAN (bukan hidden):
              laporan panjang harus tersambung ke halaman kertas berikutnya,
              bukan terpotong di halaman pertama. Senada dengan
@@ -863,7 +862,7 @@ function LaporanContent() {
             overflow: visible !important;
           }
           .no-print { display: none !important; }
-          
+
           table { font-size: 9px !important; }
           th, td { padding: 2px 4px !important; }
           tr { page-break-inside: avoid; }
@@ -874,7 +873,7 @@ function LaporanContent() {
       `}} />
 
       <div className="max-w-6xl w-full mx-auto flex flex-col">
-        
+
         <div className="flex justify-between items-start gap-3 mb-4 bg-white p-3 md:p-4 rounded shadow-sm border border-gray-200 print-hidden flex-shrink-0">
           <div>
             <h1 className="text-lg md:text-2xl font-bold text-gray-900">Laporan Rekapan{judulDaerah}</h1>
@@ -969,12 +968,10 @@ function LaporanContent() {
                       <button onClick={() => handlePrint('rekap-harian')} className="bg-white text-blue-700 px-2 md:px-3 py-1 rounded text-[10px] md:text-sm font-bold hover:bg-gray-100">🖨️ Cetak</button>
                     </div>
                   </div>
-                  
+
                   <div className="px-3 py-2 border-b bg-gray-50">
                     <RingkasanPenumpang hitung={hitungHarian} className="max-w-[340px]" />
                   </div>
-
-                  <div className="px-3 py-1 print-hidden"><PetunjukKlik /></div>
 
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-gray-900">
@@ -1075,7 +1072,6 @@ function LaporanContent() {
                   </div>
                 </div>
               )}
-
 
               {/* LEVEL 2: REKAP PETUGAS */}
               {selectedKunci && !selectedPetugas && (
@@ -1198,7 +1194,7 @@ function LaporanContent() {
               {/* LEVEL 3: RINCIAN PENUMPANG */}
               {selectedKunci && selectedPetugas && (
                 <div className="bg-white rounded shadow border border-gray-200 overflow-hidden mb-6 flex flex-col">
-                  
+
                   <div className="bg-blue-600 px-3 md:px-4 py-2 md:py-3 border-b flex justify-between items-center flex-wrap gap-2 flex-shrink-0">
                     <div>
                       <h2 className="text-white font-bold text-xs md:text-base truncate">Rincian {selectedPetugas} - Jam {jamTerpilih}</h2>
@@ -1266,7 +1262,7 @@ function LaporanContent() {
                       <button onClick={() => setSelectedPetugas(null)} className="bg-blue-700 text-white px-2 md:px-3 py-1 rounded text-[10px] md:text-sm hover:bg-blue-800">&larr; Kembali</button>
                     </div>
                   </div>
-                  
+
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-gray-900">
                       <thead className="bg-gray-200 border-b sticky top-0 z-10">
@@ -1508,7 +1504,7 @@ function LaporanContent() {
         </div>
 
         {/* ================= TAMPILAN PRINT ================= */}
-        
+
         <div className="hidden print-rekap-harian mt-8">
           {/* Judul (tengah). Kotak TOTAL PENUMPANG menempel di sisi KANAN kepala
               dan catatan "Semua angka dalam Rp (Rupiah)" diletakkan PALING
@@ -1719,7 +1715,7 @@ function LaporanContent() {
           <div className="hidden print-rincian-penumpang mt-8">
             <div className="mb-6">
               <JudulCetak>Rincian Laporan Penjualan - {namaPemilikRincian}</JudulCetak>
-              
+
               {/* Identitas laporan (kiri) berdampingan dengan KOTAK REKAP
                   PENUMPANG di sisi KANAN (rata kanan), sesuai koreksi pemilik
                   6 Des 2026. Baris "TOTAL PENUMPANG : n ORANG" yang dulu ada di

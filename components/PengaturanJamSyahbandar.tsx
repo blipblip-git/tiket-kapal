@@ -162,9 +162,6 @@ export default function PengaturanJamSyahbandar({ mode, kembaliKe }: Props) {
                 </span>
               )}
             </h1>
-            <p className="text-sm text-gray-400">
-              Setelan platform untuk semua akun syahbandar ({mode === 'demo' ? 'database demo' : 'database real'}). Hanya Superadmin yang bisa mengubah.
-            </p>
           </div>
           <button
             onClick={() => router.push(kembaliKe)}
@@ -196,7 +193,6 @@ export default function PengaturanJamSyahbandar({ mode, kembaliKe }: Props) {
             </div>
             <p className="text-xs text-gray-400 mt-2">
               Berlaku sekarang: <span className="font-bold text-white">{rentangJamKerja(jamMulai, jamSelesai)}</span>.
-              Di luar jam ini akun syahbandar ditolak login dan sesi yang sedang berjalan otomatis logout.
             </p>
           </div>
 
@@ -214,9 +210,6 @@ export default function PengaturanJamSyahbandar({ mode, kembaliKe }: Props) {
                 Aktifkan pembatasan jam kerja &amp; auto-logout untuk semua akun syahbandar
               </span>
             </label>
-            <p className="text-xs text-gray-400 mt-2 ml-8">
-              Kalau dimatikan, syahbandar bisa login kapan saja (tidak disarankan karena manifest memuat data pribadi penumpang).
-            </p>
           </div>
 
           <p className="text-xs text-gray-500">

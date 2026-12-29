@@ -106,8 +106,7 @@ function LaporanFeePlatformContent() {
             Laporan Fee Platform Sedang Disembunyikan
           </h1>
           <p className="text-sm text-gray-600 leading-relaxed">
-            Saklar <b>Fee Platform</b> sedang dimatikan dari Pusat Kontrol Website. Nyalakan
-            kembali saklar tersebut kalau laporan ini memang perlu dibuka.
+            Saklar <b>Fee Platform</b> sedang dimatikan dari Pusat Kontrol Website.
           </p>
         </div>
       </div>
@@ -215,7 +214,6 @@ function LaporanFeePlatformContent() {
             Fee mengikuti setelan tiap penyewa (bukan tarif global)
           </p>
         </div>
-
 
         {(hasil?.blok.length || 0) === 0 ? (
           <div className="bg-white border border-gray-200 rounded-xl p-8 text-center shadow-sm">

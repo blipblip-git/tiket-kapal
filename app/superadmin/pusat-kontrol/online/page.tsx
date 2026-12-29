@@ -70,7 +70,6 @@ export default function OnlineSuperadminPage() {
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-2xl font-bold text-white">Pusat Kendali Lintasair</h1>
-            <p className="text-sm text-gray-400">Koneksi Penjualan Online (Web)</p>
           </div>
           <button
             onClick={() => router.push('/dashboard-superadmin')}
@@ -88,7 +87,6 @@ export default function OnlineSuperadminPage() {
 
         <SaklarToggle
           judul="Koneksi Penjualan Online"
-          ket="Matikan = pembelian tiket lewat web diputus (pembeli melihat pemberitahuan ditutup sementara). Penjualan offline petugas, agen, dan loket tetap jalan seperti biasa."
           status={labelSejak(onlineSejak, onlineAktif, 'Online tersambung', 'Online diputus')}
           aktif={onlineAktif}
           sibuk={sibukSaklar || !saklarMuat}
@@ -110,23 +108,12 @@ export default function OnlineSuperadminPage() {
             <p className={`text-sm font-bold ${onlineAktif ? 'text-emerald-400' : 'text-red-400'}`}>
               {onlineAktif ? 'Penjualan online TERSAMBUNG' : 'Penjualan online DIPUTUS'}
             </p>
-            <ul className="text-xs text-gray-400 mt-3 space-y-1.5 leading-relaxed">
-              <li>Daftar jadwal &amp; form pesan web {onlineAktif ? 'terbuka untuk pembeli' : 'ditutup untuk pembeli'}.</li>
-              <li>Pesanan online baru {onlineAktif ? 'diterima server' : 'ditolak server'}.</li>
-              <li>Penjualan petugas / agen / loket tidak terpengaruh.</li>
-              <li>Tiket online yang sudah dibeli tetap bisa dicek &amp; dicetak ulang.</li>
-            </ul>
           </div>
 
           <div className="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700 flex flex-col justify-center">
             <div className="text-center">
               <div className="text-6xl mb-4">🛥️</div>
               <h2 className="text-lg font-bold text-white mb-2">Etalase Publik</h2>
-              <p className="text-sm text-gray-400 leading-relaxed mb-4">
-                Halaman yang dilihat pembeli adalah beranda{' '}
-                <code className="bg-gray-900 px-1 rounded text-blue-300">/</code> (pilih rute &amp; tanggal,
-                lalu daftar jadwal).
-              </p>
               <button
                 onClick={() => router.push('/')}
                 className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-bold transition-colors"

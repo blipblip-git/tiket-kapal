@@ -87,9 +87,7 @@ export default function LaporanAnalisaPenjualanBulanan({ profile }: { profile: P
           <div className="flex flex-wrap justify-between items-start gap-3">
             <div>
               <h1 className="text-xl md:text-2xl font-bold text-gray-900">Laporan Analisa Penjualan Bulanan</h1>
-              <p className="text-xs md:text-sm text-gray-600 mt-0.5">
-                Perbandingan penjualan online, agen, dan petugas di semua daerah.
-              </p>
+
             </div>
             <div className="flex flex-col items-end gap-1">
               <p className="text-[9px] md:text-[11px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>

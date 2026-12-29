@@ -473,15 +473,9 @@ export default function JadwalKapalPage() {
           <div className="bg-white rounded-2xl shadow-lg px-4 py-10 text-center">
             <IkonKapal variant="garis" className="w-[70px] h-auto mx-auto mb-3 text-aqua-garis" />
             <p className="text-sm text-gray-600">Belum ada jadwal kapal untuk hari ini.</p>
-            <p className="text-xs text-gray-400 mt-1">
-              Jadwal muncul otomatis setelah pemilik kapal menambah rute di Manajemen Jadwal.
-            </p>
           </div>
         ) : (
           <>
-            <p className="mb-3 text-[11px] sm:text-xs text-gray-900/80">
-              Klik Rute untuk semua kapal atau Nama Kapal untuk pilih kursi
-            </p>
             <div className="space-y-4">
               {grup.map((g) => (
                 <KartuRute

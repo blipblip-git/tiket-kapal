@@ -58,7 +58,6 @@ type Penumpang = {
   anak: string[]
 }
 
-
 // Catatan: /form dipakai PEMBELI (bukan petugas), jadi NIK di sini WAJIB dan
 // tidak pernah ditampilkan tersamar di layar pembeli — pembeli sedang mengisi
 // KTP-nya sendiri. Yang tersamar adalah tampilan di sisi petugas/laporan.
@@ -119,14 +118,14 @@ function FormContent() {
     const fetchData = async () => {
       setLoading(true)
       setError('')
-      
+
       try {
         const { data: jData, error: errJ } = await supabase
           .from('jadwal')
           .select(`*, kapal:kapal_id (nama, layout_kursi)`)
           .eq('id', jadwalId)
           .single()
-        
+
         const { data: kData, error: errK } = await supabase
           .from('kursi')
           .select('*')
@@ -326,12 +325,12 @@ function FormContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorForm('')
-    
+
     if (!jadwal || kursiList.length === 0) {
       setErrorForm('Data jadwal atau kursi belum siap. Muat ulang halaman ini.')
       return
     }
-    
+
     for (let i = 0; i < penumpangList.length; i++) {
       if (!penumpangList[i].nama.trim()) {
         setErrorForm(`Nama penumpang #${i + 1} wajib diisi.`)
@@ -634,7 +633,7 @@ function FormContent() {
                       placeholder="Sesuai KTP"
                     />
                   </div>
-                  
+
                   {/* Jenis kelamin DEWASA tepat di bawah Nama Lengkap, sama
                       dengan urutan form offline (petugas & agen): Nama ->
                       Jenis Kelamin -> bawa anak/balita -> NIK. Sebelumnya
@@ -753,11 +752,6 @@ function FormContent() {
                         </div>
                       </button>
                     </div>
-                    <p className="mt-1 text-[10px] leading-snug text-gray-500">
-                      Centang <b>Anak</b> kalau ikut membawa anak &gt; 3 th: isi namanya di kotak aqua.
-                      Anak &gt; 3 th bayar penuh dan otomatis mendapat kursi di sebelah kursi Anda.
-                      Bayi &lt; 3 th gratis, dipangku bersama penumpang ini.
-                    </p>
                   </div>
                 </div>
 
@@ -899,11 +893,6 @@ function FormContent() {
                         : 'Pastikan 16 digit angka sesuai KTP anda'
                     }
                   />
-                  {p.jenis_identitas === 'paspor' && (
-                    <p className="mt-1 text-[10px] leading-snug text-gray-500">
-                      Warga negara asing: tulis nomor paspor (6–9 karakter huruf/angka, otomatis huruf besar).
-                    </p>
-                  )}
                 </div>
               </div>
             </div>
@@ -980,10 +969,6 @@ function FormContent() {
                 {pesan}
               </p>
             ))}
-            <p className="text-[11px] text-gray-600 leading-snug">
-              Pesanan tetap dilanjutkan. Perlihatkan e-tiket ini ke petugas/pramugara untuk menukar
-              kursi bila perlu.
-            </p>
             <button
               type="button"
               onClick={() => {

@@ -51,7 +51,6 @@ export type BarisManifest = {
   jenis_identitas?: 'ktp' | 'paspor'
 }
 
-
 export type KepalaManifest = {
   jam: string
   tanggal: string
@@ -252,7 +251,6 @@ export function TabelManifestLayar({
     </div>
   )
 }
-
 
 /** Satu halaman manifest versi cetak (A4). Dipakai di dalam `.page-break`. */
 export function BlokCetakManifest({

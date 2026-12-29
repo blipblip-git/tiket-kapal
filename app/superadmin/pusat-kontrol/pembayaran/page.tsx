@@ -30,7 +30,7 @@ function PembayaranSuperadminContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const pesananParam = searchParams.get('pesanan')
-  
+
   // --- INI YANG DIPERBAIKI: Prioritas ambil dari 'dari', fallback ke 'kanal' ---
   const dariParam = searchParams.get('dari')
   const kanalParam = searchParams.get('kanal')
@@ -120,7 +120,7 @@ function PembayaranSuperadminContent() {
 
   const handleKonfirmasi = async () => {
     if (!profile || !detail) return
-    
+
     if (sisaWaktu <= 0) {
       alert('Waktu pembayaran sudah habis. Silakan ulangi transaksi.')
       return
@@ -147,7 +147,7 @@ function PembayaranSuperadminContent() {
       const kursiIds = pesananList
         .filter((p) => !p.is_balita && p.kursi_id)
         .map((p) => p.kursi_id)
-      
+
       if (kursiIds.length > 0) {
         const { error: errKursi } = await supabase
           .from('kursi')
@@ -203,7 +203,7 @@ function PembayaranSuperadminContent() {
   return (
     <div className="min-h-screen bg-gray-50 py-8 px-4 flex flex-col items-center">
       <div className="max-w-md w-full space-y-4">
-        
+
         <div className="text-center">
           <h1 className="text-2xl font-bold text-gray-900">Konfirmasi Pembayaran</h1>
           <p className="text-sm text-gray-600 mt-1">
@@ -295,9 +295,6 @@ function PembayaranSuperadminContent() {
           {metode === 'qris' && (
             <div className="mt-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-center">
               <p className="text-xs text-yellow-800 font-bold">Simulasi QRIS</p>
-              <p className="text-[10px] text-yellow-700 mt-1">
-                * Di produksi, ini akan muncul QR Code asli. Untuk sekarang, klik tombol Konfirmasi untuk simulasi sukses.
-              </p>
             </div>
           )}
         </div>

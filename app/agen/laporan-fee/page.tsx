@@ -53,7 +53,6 @@ export default function MenuLaporanFeeAgenPage() {
           >
             <div className="text-4xl mb-3">📅</div>
             <h2 className="text-lg font-bold text-gray-900 mb-1">Fee Harian</h2>
-            <p className="text-xs md:text-sm text-gray-500">Rekap fee per jam &amp; kapal untuk satu tanggal.</p>
           </button>
 
           <button
@@ -62,13 +61,11 @@ export default function MenuLaporanFeeAgenPage() {
           >
             <div className="text-4xl mb-3">🗓️</div>
             <h2 className="text-lg font-bold text-gray-900 mb-1">Fee Bulanan</h2>
-            <p className="text-xs md:text-sm text-gray-500">Rekap fee per tanggal &amp; kapal dalam satu bulan.</p>
           </button>
         </div>
 
         <p className="mt-4 text-[11px] md:text-xs text-gray-500">
           Fee Anda saat ini: <span className="font-bold text-gray-900">Rp {fee.toLocaleString('id-ID')}</span> per tiket.
-          Hubungi Admin Utama kalau nilainya perlu diubah.
         </p>
       </div>
     </div>

@@ -211,7 +211,6 @@ function RinciSemuaContent() {
           </div>
         )}
 
-
         {adaTiket && (
           <div className="overflow-x-auto bg-gray-800 border border-red-800 rounded-xl print:bg-white print:border-gray-400">
             <table className="w-full text-[11px] md:text-xs border-collapse">
@@ -275,7 +274,6 @@ function RinciSemuaContent() {
             </table>
           </div>
         )}
-
 
         {/* DAFTAR TIKET per kapal yang dibuka (level penumpang) */}
         {kapalTampil
@@ -341,7 +339,6 @@ function RinciSemuaContent() {
             </div>
           ))}
 
-
         {/* RINGKASAN PENYEWA */}
         {adaTiket && (
           <div className="mt-3 bg-red-950 border border-red-700 rounded-xl p-3 print:bg-white print:border-gray-400">
@@ -380,11 +377,6 @@ function RinciSemuaContent() {
           </div>
         )}
 
-        <p className="mt-3 text-[11px] text-gray-400 leading-relaxed print:text-gray-700">
-          Fee dihitung per tiket yang dibekukan saat transaksi (kolom <span className="font-bold">pesanan.fee_platform</span>).
-          Tiket lama tanpa catatan fee memakai tarif penyewa yang berlaku sekarang — karena itu tiket lama bisa terlihat memakai tarif baru.
-          Kalau jumlah tiket per kapal di sini berbeda dengan laporan penyewa, bandingkan daftar tiket (tombol TIKET) dengan laporan mereka.
-        </p>
       </div>
     </div>
   )

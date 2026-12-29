@@ -36,7 +36,7 @@ export default function ManajemenAgenPage() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  
+
   const [agenList, setAgenList] = useState<Agen[]>([])
   const [tenanList, setTenanList] = useState<Tenan[]>([])
   const [pesan, setPesan] = useState<{ tipe: 'ok' | 'err'; teks: string } | null>(null)
@@ -45,7 +45,7 @@ export default function ManajemenAgenPage() {
   // State Modal
   const [modalTambah, setModalTambah] = useState(false)
   const [modalEdit, setModalEdit] = useState<Agen | null>(null)
-  
+
   const [inputNama, setInputNama] = useState('')
   const [inputHp, setInputHp] = useState('')
   const [inputPass, setInputPass] = useState('')
@@ -66,7 +66,7 @@ export default function ManajemenAgenPage() {
   useEffect(() => {
     async function init() {
       const { data: { user } } = await supabase.auth.getUser()
-      
+
       if (!user) {
         router.push('/superadmin')
         return
@@ -291,12 +291,12 @@ export default function ManajemenAgenPage() {
   return (
     <div className="min-h-screen bg-gray-900 p-6 text-white">
       <div className="max-w-6xl mx-auto">
-        
+
         {/* HEADER */}
         <div className="flex justify-between items-center mb-8 bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700">
           <div>
             <h1 className="text-2xl font-bold tracking-wider">MANAJEMEN AGEN</h1>
-            <p className="text-sm text-gray-400 mt-1">Kelola akun agen khusus penjualan offline.</p>
+
           </div>
           <div className="flex gap-3">
             <button

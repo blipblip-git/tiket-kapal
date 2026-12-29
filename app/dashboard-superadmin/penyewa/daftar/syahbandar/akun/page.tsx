@@ -337,9 +337,6 @@ export default function AdminSyahbandarPage() {
                 <span className="w-2 h-2 rounded-full bg-green-500"></span> Data Penyewa Real
               </span>
             </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Satu akun = satu petugas/daerah (No. HP petugas + password). Akun hanya bisa membuka manifest daerahnya sendiri. Login lewat halaman Login (tab Syahbandar) dengan nomor HP yang didaftarkan di sini + password.
-            </p>
           </div>
           <div className="flex gap-2 w-full md:w-auto">
             <button onClick={() => setModalTambah(true)} className="flex-1 md:flex-none whitespace-nowrap bg-green-600 text-white px-4 py-2 rounded shadow hover:bg-green-700 text-sm font-medium">
@@ -461,14 +458,6 @@ export default function AdminSyahbandarPage() {
             </div>
           )}
         </div>
-
-        <p className="mt-4 text-xs text-gray-500">
-          Tips: kirim link <span className="font-mono">{URL_LOGIN}</span> dan sampaikan password secara langsung (bukan lewat WA/chat).
-          Tombol <span className="font-semibold text-red-600">Hapus</span> bersifat permanen; pakai <span className="font-semibold">Nonaktifkan</span> kalau hanya ingin menutup akses sementara.
-        </p>
-        <p className="mt-2 text-xs text-gray-500">
-          Akun yang masih bertanda <span className="font-semibold text-red-600">Belum diisi — semua daerah</span> adalah akun lama. Klik <span className="font-semibold">Edit</span> dan pilih daerahnya supaya akun itu hanya membuka manifest daerah sendiri.
-        </p>
       </div>
 
       {modalTambah && (
@@ -502,21 +491,19 @@ export default function AdminSyahbandarPage() {
                   <option key={`tambah-${d}`} value={d}>{d}</option>
                 ))}
               </select>
-              <p className="text-[11px] text-gray-500 mb-3">Akun ini hanya bisa membuka manifest daerah yang dipilih. Daftar diambil dari Master Rute (Daerah).</p>
+              <div className="mb-3" />
 
               <label htmlFor="input-nama" className="block text-sm font-medium text-gray-700 mb-1">Nama Akun</label>
               <input id="input-nama" type="text" value={inputNama} onChange={(e) => setInputNama(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="Syahbandar Tarakan" required />
 
               <label htmlFor="input-hp" className="block text-sm font-medium text-gray-700 mb-1">No. HP Petugas (dipakai untuk login)</label>
-              <input id="input-hp" type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-1 text-gray-900" placeholder="0810xxxxxxxx" required />
-              <p className="text-[11px] text-gray-500 mb-3">Nomor ini menjadi identitas login petugas di tab Syahbandar (bersama password). Harus unik — 1 nomor HP untuk 1 akun.</p>
+              <input id="input-hp" type="tel" value={inputHp} onChange={(e) => setInputHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="0810xxxxxxxx" required />
 
               <label htmlFor="input-unit" className="block text-sm font-medium text-gray-700 mb-1">Instansi</label>
               <input id="input-unit" type="text" value={inputUnit} onChange={(e) => setInputUnit(keJudul(e.target.value))} className="w-full border rounded px-3 py-2 mb-3 text-gray-900" placeholder="Contoh: KSOP Tarakan" required />
 
               <label htmlFor="input-pass" className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-              <input id="input-pass" type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border rounded px-3 py-2 mb-1 text-gray-900" required />
-              <p className="text-[11px] text-gray-500 mb-4">Password akun Syahbandar (minimal 8 karakter). Login petugas: No. HP di atas + password ini. Catat dan serahkan langsung ke petugas syahbandar — password tidak dikirim lewat chat.</p>
+              <input id="input-pass" type="text" value={inputPass} onChange={(e) => setInputPass(e.target.value)} className="w-full border rounded px-3 py-2 mb-4 text-gray-900" required />
 
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setModalTambah(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded">Batal</button>

@@ -307,12 +307,6 @@ export default function PenerimaanFeeDemoPage() {
                 </table>
               </div>
             </div>
-
-            <p className="mt-4 text-[11px] text-gray-400 print:text-black">
-              Fee demo memakai snapshot fee di setiap transaksi demo. Kalau snapshot belum ada,
-              fee penyewa demo yang berlaku sekarang dipakai (bukan tarif global). Tidak ada data
-              real yang dibaca atau ditampilkan di halaman ini.
-            </p>
           </>
         )}
       </div>

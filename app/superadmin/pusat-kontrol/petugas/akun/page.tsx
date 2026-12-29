@@ -157,7 +157,6 @@ export default function MotherFileAkunPetugasPage() {
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-2xl font-bold text-white">Mother File: Teks Akun Petugas</h1>
-            <p className="text-sm text-gray-400">Atur tulisan halaman Akun Petugas. Hanya teks — bukan untuk membuat akun.</p>
           </div>
           <button onClick={() => router.push('/superadmin/pusat-kontrol')} className="bg-gray-700 text-white px-4 py-2 rounded hover:bg-gray-600 text-sm font-medium">
             &larr; Kembali
@@ -166,12 +165,6 @@ export default function MotherFileAkunPetugasPage() {
 
         {/* FORM EDIT */}
         <div className="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700 space-y-4">
-
-          <div className="bg-blue-900/40 border border-blue-700 rounded-lg p-3">
-            <p className="text-xs text-blue-200">
-              Akun petugas (keberangkatan &amp; kolektor) dibuat dan dikelola oleh <b>Admin Utama masing-masing penyewa</b>. Di sini hanya mengubah tulisan yang mereka lihat.
-            </p>
-          </div>
 
           <div>
             <label htmlFor="judul_akun_petugas" className="block text-xs font-bold text-gray-400 mb-1">Judul Halaman</label>
@@ -212,10 +205,7 @@ export default function MotherFileAkunPetugasPage() {
           </div>
 
           <div className="border-t border-gray-700 pt-4 mt-2">
-            <h3 className="text-sm font-bold text-white mb-1">Kartu Asisten Admin</h3>
-            <p className="text-[11px] text-gray-400 mb-3">
-              Nama kartu ini juga dipakai sebagai judul halaman Asisten Admin yang dibuka Admin Utama, dan keterangannya sebagai kalimat pembuka halaman itu.
-            </p>
+            <h3 className="text-sm font-bold text-white mb-3">Kartu Asisten Admin</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="menu_akun_asisten" className="block text-xs font-bold text-gray-400 mb-1">Nama Kartu</label>

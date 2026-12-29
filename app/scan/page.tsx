@@ -298,7 +298,7 @@ function ScanContent() {
           if (videoElement && videoElement.srcObject) {
             const stream = videoElement.srcObject as MediaStream;
             const track = stream.getVideoTracks()[0];
-            
+
             if (track && track.getCapabilities) {
               // `zoom` belum ada di tipe bawaan TS, jadi dibaca sebagai bentuk sendiri.
               const capabilities = track.getCapabilities() as { zoom?: { min?: number } }
@@ -329,7 +329,7 @@ function ScanContent() {
       } else if (e?.message) {
         pesanError = e.message
       }
-      
+
       setError(pesanError)
       setScanning(false)
     }
@@ -683,37 +683,6 @@ function ScanContent() {
               Proses
             </button>
           </form>
-          <details className="mt-2 text-[11px] text-gray-600">
-            <summary className="cursor-pointer font-bold text-gray-700">Cara menyambung ke HP / tablet</summary>
-            <ul className="mt-1 space-y-1 list-disc pl-4 leading-relaxed">
-              <li>
-                <b>Bluetooth (paling praktis):</b> nyalakan alat → mode Bluetooth (scan barcode setelan di buku manual kalau perlu) →
-                Pengaturan HP → Bluetooth → pilih nama alat (mis. <i>EZCODE…</i> / <i>Barcode Scanner</i>). Kalau diminta PIN: <b>0000</b> atau <b>1234</b>.
-              </li>
-              <li>
-                <b>Dongle 2.4G:</b> colok dongle ke HP/tablet lewat <b>adapter OTG</b> (USB-C / micro-USB). Alat langsung terbaca seperti keyboard USB.
-              </li>
-              <li>
-                <b>Keyboard layar hilang setelah pairing?</b> Itu NORMAL: HP menganggap alat = <b>keyboard fisik</b>, jadi keyboard layar
-                disembunyikan. Pilih salah satu:
-                <span className="block mt-1">
-                  <b>Android:</b> Pengaturan → Sistem → Bahasa &amp; masukan → <b>Keyboard fisik</b> → nama alat → nyalakan
-                  <b> “Tampilkan keyboard virtual”</b>.
-                </span>
-                <span className="block">
-                  <b>Samsung:</b> Pengaturan → Manajemen umum → <b>Keyboard fisik</b> → nyalakan <b>“Tampilkan keyboard di layar”</b>.
-                </span>
-                <span className="block">
-                  <b>iPad/iPhone:</b> tombol ⌨ di kanan bawah (iPad), atau matikan Bluetooth sebentar / lepaskan pairing saat perlu mengetik.
-                </span>
-                <span className="block">
-                  <b>Cara paling aman:</b> login dulu (sebelum alat dipasangkan) — sesi petugas tetap tersimpan di perangkat ini,
-                  jadi pairing cukup dilakukan setelah masuk.
-                </span>
-              </li>
-              <li>Alat tetap bisa dipakai bergantian dengan kamera HP: kolom kode sudah difokuskan, jadi tinggal tembak.</li>
-            </ul>
-          </details>
         </div>
 
         <div className="bg-white p-3 rounded shadow">

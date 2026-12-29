@@ -340,13 +340,6 @@ function LaporanGabunganBulananContent() {
           <RingkasanPenumpang hitung={hitung} className="max-w-[340px]" />
         </div>
 
-        <div className="print-hidden mb-1 px-1">
-          <p className="text-[9px] md:text-[11px] text-gray-500">
-            Klik <b>Net</b> daerah untuk membuka Laporan Penjualan Harian daerah itu, atau klik{' '}
-            <b>Total</b> (atau barisnya) untuk membuka <b>Laporan Gabungan Harian</b> tanggal tersebut.
-          </p>
-        </div>
-
         <div className="print-hidden bg-white rounded shadow border border-gray-200 overflow-hidden flex flex-col">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-gray-900">

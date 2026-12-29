@@ -40,7 +40,6 @@ export default function SyahbandarDemoPage() {
   // dengan form Agen/Syahbandar). Nama daerah platform memang sama di demo.
   const { lokasiList, memuatLokasi } = useLokasiOperasional()
 
-
   // Form tambah (terbuka di atas tabel, sama seperti Daftar Penyewa Demo).
   const [formTerbuka, setFormTerbuka] = useState(false)
   const [simpan, setSimpan] = useState(false)
@@ -70,7 +69,6 @@ export default function SyahbandarDemoPage() {
   const [hapusTarget, setHapusTarget] = useState<AkunSyahbandarDemo | null>(null)
   const [hapusLoading, setHapusLoading] = useState(false)
   const [hapusGagal, setHapusGagal] = useState('')
-
 
   async function muatAkun(tokenSesi: string) {
     const response = await fetch('/api/superadmin/demo/syahbandar', {
@@ -276,7 +274,6 @@ export default function SyahbandarDemoPage() {
     }
   }
 
-
   if (loading) {
     return <MemuatPenuh gelap teks="Memuat akun syahbandar demo..." />
   }
@@ -288,7 +285,7 @@ export default function SyahbandarDemoPage() {
         <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
           <div>
             <h1 className="text-2xl font-bold text-white">Akun Syahbandar Demo</h1>
-            <p className="text-sm text-gray-400">Dibaca langsung dari database demo. Database REAL tidak disentuh.</p>
+
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <button
@@ -698,5 +695,4 @@ export default function SyahbandarDemoPage() {
     </div>
   )
 }
-
 

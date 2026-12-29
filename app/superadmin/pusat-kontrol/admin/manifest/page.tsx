@@ -269,7 +269,7 @@ function ManifestSuperadminContent() {
           <div className="flex justify-between items-start gap-2 px-4 py-3 border-b border-gray-200">
             <div>
               <h1 className="text-xl font-bold text-gray-900">Manifest Kapal</h1>
-              <p className="text-sm text-gray-600">Pilih daerah keberangkatan</p>
+
             </div>
             <button onClick={() => router.push('/laporan-penjualan-admin?menu=manifest')} className="text-xs text-blue-600 hover:underline bg-gray-50 px-2 py-1.5 rounded border border-gray-200">
               &larr; Kembali

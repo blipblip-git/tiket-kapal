@@ -19,7 +19,7 @@ import { angkaTarif } from '@/lib/fee'
 import { netTampil, type KelompokUang } from '@/lib/laporanFee'
 import { formatAngka, formatTanggalPendek } from '@/lib/periode'
 import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
-import { TotalKlik, PetunjukKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
+import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 import type { HitungPenumpang } from '@/lib/ringkasanPenumpang'
 import {
   dariHitung,
@@ -104,10 +104,6 @@ export default function TabelPerTanggalFee({
         {info && <span className="text-[10px] md:text-xs font-bold text-gray-900">{info}</span>}
         <span className="text-[9px] md:text-[11px] text-gray-600 ml-auto">Semua angka dalam Rp (Rupiah)</span>
       </div>
-
-      {onRinci && (
-        <div className="px-3 pt-2 print-hidden"><PetunjukKlik /></div>
-      )}
 
       <div className="overflow-x-auto">
         <table className="w-full text-[10px] md:text-sm border-collapse">

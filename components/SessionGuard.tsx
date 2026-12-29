@@ -185,6 +185,5 @@ export default function SessionGuard() {
     }
   }, [pathname, router, searchParams])
 
-
   return null
 }

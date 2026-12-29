@@ -41,7 +41,6 @@ type Penumpang = {
   balita: string[]
 }
 
-
 function FormAgenSuperadminContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -88,7 +87,7 @@ function FormAgenSuperadminContent() {
           .select(`*, kapal:kapal_id (nama, layout_kursi)`)
           .eq('id', jadwalId)
           .maybeSingle()
-        
+
         const { data: kData, error: errK } = await supabase
           .from('kursi')
           .select('*')
@@ -285,12 +284,12 @@ function FormAgenSuperadminContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!profile) return
-    
+
     if (!jadwal || kursiList.length === 0) {
       setError('Data jadwal atau kursi belum siap.')
       return
     }
-    
+
     for (let i = 0; i < penumpangList.length; i++) {
       if (!penumpangList[i].nama) {
         setError(`Nama penumpang #${i + 1} wajib diisi.`)
@@ -775,11 +774,6 @@ function FormAgenSuperadminContent() {
                         : '16 digit KTP — boleh dikosongkan'
                     }
                   />
-                  <p className="mt-1 text-[11px] text-gray-500">
-                    {p.jenis_identitas === 'paspor'
-                      ? 'Belum wajib. Paspor untuk warga negara asing: 6–9 karakter huruf/angka.'
-                      : 'Belum wajib (Syahbandar belum aktif). Kalau diisi harus 16 digit.'}
-                  </p>
                 </div>
               </div>
             </div>
@@ -799,7 +793,6 @@ function FormAgenSuperadminContent() {
               onChange={(e) => setNoHp(e.target.value.replace(/\D/g, '').slice(0, 15))}
               placeholder="Contoh: 081234567890"
             />
-            <p className="mt-1 text-[11px] text-gray-500">Wajib diisi — tanpa nomor HP tiket tidak bisa diproses.</p>
           </div>
 
           {error && <p className="text-red-500 text-sm">{error}</p>}

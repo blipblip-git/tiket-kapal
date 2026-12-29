@@ -196,7 +196,7 @@ function EtiketSuperadminContent() {
         allProfiles = data
       }
       const { data: allKota } = await supabase.from('master_kota').select('nama_kota, singkatan')
-      
+
       const kotaMap = new Map()
       allKota?.forEach(k => kotaMap.set(k.nama_kota, k.singkatan))
 
@@ -228,7 +228,7 @@ function EtiketSuperadminContent() {
           const nomorHpMurni = psn.petugas_jual.includes('@') 
             ? psn.petugas_jual.split('@')[0] 
             : psn.petugas_jual;
-          
+
           const bersihHp = nomorHpMurni.replace(/\D/g, '')
 
           const profilPenjual = allProfiles?.find(
@@ -238,7 +238,7 @@ function EtiketSuperadminContent() {
               return profHp === bersihHp || profEmail === psn.petugas_jual || profEmail === nomorHpMurni
             }
           )
-          
+
           if (profilPenjual) {
             let singkatanKota = ''
             if (profilPenjual.lokasi) {
@@ -247,7 +247,7 @@ function EtiketSuperadminContent() {
 
             const labelRole = profilPenjual.role === 'agen' ? 'Agen' : 'Petugas'
             const teksGabung = singkatanKota ? `${labelRole} : ${profilPenjual.nama} - ${singkatanKota}` : `${labelRole} : ${profilPenjual.nama}`
-            
+
             teksLoketLayar = teksGabung
             teksLoketPrint = teksGabung
 
@@ -476,13 +476,13 @@ function EtiketSuperadminContent() {
           </p>
           <p className="font-bold text-xs md:text-sm thermal-title">{tiket.pesanan.kode_tiket}</p>
         </div>
-        
+
         <div className="flex justify-center mb-2 md:mb-4">
           <img src={tiket.qrUrl} alt="QR Code" className="w-28 h-28 md:w-40 md:h-40 thermal-qr object-contain" />
         </div>
-        
+
         <hr className="my-2 md:my-4 border-dashed border-gray-300" />
-        
+
         <div className="text-[11px] md:text-sm space-y-1 md:space-y-2 thermal-text">
           <div className="flex justify-between">
             <span className="text-gray-500">Nama / Kursi</span>
@@ -508,9 +508,9 @@ function EtiketSuperadminContent() {
             <span className="font-medium text-gray-900">{detail?.tanggal}/{String(detail?.jam_berangkat || '').substring(0, 5)}</span>
           </div>
         </div>
-        
+
         <hr className="my-2 md:my-4 border-dashed border-gray-300" />
-        
+
         <div className="flex justify-between items-center gap-2 thermal-text">
           <span className="font-bold text-gray-900 text-xs md:text-sm">
             {tiket.pesanan.is_balita ? 'GRATIS (Bayi < 3 th, dipangku)' : `TOTAL: Rp ${hargaTampil.toLocaleString('id-ID')}`}
@@ -519,7 +519,7 @@ function EtiketSuperadminContent() {
             <span className="font-bold text-gray-900 text-xs md:text-sm whitespace-nowrap">{labelBayar}</span>
           )}
         </div>
-        
+
         <div className="mt-2 md:mt-4 text-center text-[9px] md:text-xs text-gray-400 border-t pt-1 md:pt-2 thermal-text">
           Perlihatkan e-tiket ke petugas<br/>
           {tiket.pesanan.teks_loket_layar}
@@ -530,7 +530,7 @@ function EtiketSuperadminContent() {
 
   return (
     <div className="h-[100dvh] w-full bg-gray-100 flex flex-col overflow-hidden">
-      
+
       <style dangerouslySetInnerHTML={{__html: `
         @keyframes heartbeat-pink {
           0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(236, 72, 153, 0.7); }
@@ -571,7 +571,7 @@ function EtiketSuperadminContent() {
 
       <div className="flex-1 overflow-y-auto w-full pb-24 print:pb-0 print:overflow-visible">
         <div className="max-w-md mx-auto p-3 md:p-4 space-y-3 md:space-y-6">
-          
+
           {pesanShare && (
             <p className="text-[10px] md:text-sm text-center text-gray-900 mb-2 bg-yellow-100 p-2 rounded print-hidden">{pesanShare}</p>
           )}
@@ -615,7 +615,7 @@ function EtiketSuperadminContent() {
 
       <div className="flex-shrink-0 bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-20 print-hidden relative">
         <div className="max-w-md mx-auto p-3 md:p-4 space-y-2">
-          
+
           {!isOnline && (
             <button
               onClick={() => handleCetakThermal(t)}
@@ -652,11 +652,6 @@ function EtiketSuperadminContent() {
             </button>
           </div>
 
-          <p className="text-[9px] md:text-[11px] text-gray-500 text-center leading-snug">
-            Kirim E-Tiket &rarr; pilih WhatsApp atau Telegram. Simpan PDF masuk ke folder
-            Unduhan/File.
-          </p>
-
         </div>
       </div>
 
@@ -681,11 +676,6 @@ function EtiketSuperadminContent() {
           aria-modal="true"
         >
           <div className="bg-white rounded-lg p-3 w-full max-w-md mt-6">
-            <p className="text-[12px] text-gray-900 font-medium text-center leading-snug">
-              Kirim lewat WhatsApp / Telegram: tekan &amp; tahan gambar di bawah, pilih
-              Simpan gambar, lalu kirim dari Galeri.
-            </p>
-
             <img
               src={pratinjau.dataUrl}
               alt={`E-Tiket ${pratinjau.kodeTiket}`}
@@ -707,11 +697,6 @@ function EtiketSuperadminContent() {
                 Tutup
               </button>
             </div>
-
-            <p className="text-[10px] text-gray-500 text-center mt-2 leading-snug">
-              Tekan &amp; tahan gambar = cara paling cepat menyimpan ke Galeri; tombol Unduh
-              Gambar menyimpan ke folder Unduhan/File.
-            </p>
           </div>
         </div>
       )}

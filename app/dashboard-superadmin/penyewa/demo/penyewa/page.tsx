@@ -611,11 +611,6 @@ export default function DaftarPenyewaDemoPage() {
             </div>
 
             <form onSubmit={handleSimpanEdit} className="space-y-4 p-4">
-              <p className="text-xs text-gray-400">
-                Perubahan langsung ditulis ke database demo. Kalau email atau password diganti, login
-                pemilik di deployment demo ikut berubah.
-              </p>
-
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="text-xs font-bold text-gray-300">Nama Pemilik *</span>

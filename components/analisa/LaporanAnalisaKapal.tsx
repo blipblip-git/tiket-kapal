@@ -96,9 +96,7 @@ export default function LaporanAnalisaKapal({
           <div className="flex flex-wrap justify-between items-start gap-3">
             <div>
               <h1 className="text-xl md:text-2xl font-bold text-gray-900">Laporan Analisa Penjualan Kapal {judulMode}</h1>
-              <p className="text-xs md:text-sm text-gray-600 mt-0.5">
-                Peringkat penjualan setiap kapal beserta kontribusinya.
-              </p>
+
             </div>
             <div className="flex flex-col items-end gap-1">
               <p className="text-[9px] md:text-[11px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>

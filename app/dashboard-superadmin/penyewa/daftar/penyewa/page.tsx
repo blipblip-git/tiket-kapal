@@ -32,7 +32,7 @@ export default function DaftarPenyewaPage() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [penyewaList, setPenyewaList] = useState<Penyewa[]>([])
-  
+
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [formData, setFormData] = useState({
@@ -266,11 +266,11 @@ export default function DaftarPenyewaPage() {
   return (
     <div className="min-h-screen bg-gray-900 p-6 text-white">
       <div className="max-w-6xl mx-auto">
-        
+
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-2xl font-bold text-white">Daftar Penyewa</h1>
-            <p className="text-sm text-gray-400">Pemilik Kapal yang terdaftar di platform.</p>
+
           </div>
           <button onClick={() => router.push('/dashboard-superadmin/penyewa/daftar')} className="bg-gray-700 text-white px-4 py-2 rounded hover:bg-gray-600 text-sm font-medium">
             &larr; Kembali
@@ -360,7 +360,7 @@ export default function DaftarPenyewaPage() {
               <h3 className="font-bold text-lg text-white">{editingId ? 'Edit Penyewa' : 'Tambah Penyewa Baru'}</h3>
               <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-white">&times;</button>
             </div>
-            
+
             <form onSubmit={handleSimpan} className="p-4 space-y-4">
               <div>
                 <label htmlFor="penyewa-nama" className="block text-xs font-bold text-gray-400 mb-1">Nama Pemilik</label>
@@ -390,9 +390,6 @@ export default function DaftarPenyewaPage() {
                     placeholder="0"
                     className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none"
                   />
-                  <p className="text-[11px] text-gray-500 mt-1">
-                    Ditambahkan ke harga tiket yang dibeli online. 0 / kosong = tanpa biaya.
-                  </p>
                 </div>
                 <div>
                   <label htmlFor="penyewa-fee-offline" className="block text-xs font-bold text-gray-400 mb-1">Fee Offline (Rp / tiket dewasa)</label>
@@ -406,9 +403,6 @@ export default function DaftarPenyewaPage() {
                     placeholder="0"
                     className="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:border-blue-500 outline-none"
                   />
-                  <p className="text-[11px] text-gray-500 mt-1">
-                    Potongan penjualan offline pemilik (net = penjualan - fee). 0 / kosong = tanpa potongan.
-                  </p>
                 </div>
               </div>
 

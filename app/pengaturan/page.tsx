@@ -251,7 +251,6 @@ export default function PengaturanPage() {
   if (loading) return <MemuatPenuh teks="Memuat pengaturan..." />
 
   const batasHariTampil = rapikanBatasJualOffline(batasJual)
-  const tanggalMaksTampil = tanggalPanjangMaksJualOffline(batasHariTampil)
 
   return (
     <div className="min-h-screen bg-gray-100 p-6">
@@ -274,7 +273,7 @@ export default function PengaturanPage() {
 
         <div className="bg-white rounded-lg shadow p-6">
           <form onSubmit={handleSimpan}>
-            
+
             <div className="mb-6">
               <h3 className="text-lg font-bold text-gray-900 mb-3 border-b pb-2">Jam Kerja Petugas</h3>
               <div className="grid grid-cols-2 gap-4">
@@ -287,7 +286,6 @@ export default function PengaturanPage() {
                   <Jam24 value={jamSelesai} onChange={setJamSelesai} ariaLabel="Jam selesai kerja" />
                 </div>
               </div>
-              <p className="text-xs text-gray-500 mt-2">Di luar jam mulai-selesai, petugas/agen/kolektor tidak bisa login dan sesi yang masih berjalan otomatis logout. Hanya Admin Utama yang dapat mengubah jam ini. Jam kerja akun Syahbandar TIDAK memakai setelan ini — diatur Superadmin di Data Penyewa → Daftar Syahbandar → Setting Jam Kerja Syahbandar.</p>
             </div>
 
             <div className="mb-6">
@@ -296,7 +294,6 @@ export default function PengaturanPage() {
                 <input name="auto-logout" type="checkbox" checked={autoLogoutAktif} onChange={(e) => setAutoLogoutAktif(e.target.checked)} className="w-5 h-5 text-blue-600 rounded" />
                 <span className="text-sm text-gray-800 font-medium">Aktifkan pembatasan jam operasional &amp; auto-logout untuk semua petugas lapangan</span>
               </label>
-              <p className="text-xs text-gray-500 mt-2 ml-8">Kalau dimatikan, petugas bisa login di luar jam kerja. Admin Utama tidak akan terkena auto-logout.</p>
             </div>
 
             <div className="mb-6">
@@ -329,13 +326,6 @@ export default function PengaturanPage() {
                   />
                 </div>
               </div>
-              <p className="text-xs text-gray-500 mt-2">
-                Petugas hanya bisa scan tiket dalam rentang ini. Bawaan 30 menit sebelum berangkat s/d 5 menit sesudah jam berangkat.
-                Toleransi sesudah berangkat <strong>maksimal {TUTUP_SESUDAH_MENIT_MAKS} menit</strong> — angka lebih besar otomatis dipotong ke {TUTUP_SESUDAH_MENIT_MAKS}.
-              </p>
-              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 mt-2">
-                Tiket yang baru discan lebih dari {TUTUP_SESUDAH_MENIT_MAKS} menit sesudah jam berangkat akan <strong>ditolak</strong> oleh /scan dan boarding-nya tidak tercatat di laporan manifest. Itu memang aturannya, bukan kerusakan alat.
-              </p>
             </div>
 
             <div className="border-t pt-4 flex justify-end">
@@ -349,11 +339,6 @@ export default function PengaturanPage() {
         <div className="bg-white rounded-lg shadow p-6 mt-6">
           <form onSubmit={handleSimpanBatas}>
             <h3 className="text-lg font-bold text-gray-900 mb-3 border-b pb-2">Batas Penjualan Tiket Offline</h3>
-            <p className="text-xs text-gray-600 mb-3">
-              Petugas loket, agen, dan petugas keberangkatan hanya bisa memilih tanggal dan menjual tiket mulai hari ini
-              sampai <strong>{batasHariTampil} hari kedepan</strong> (sampai {tanggalMaksTampil}). Penjualan online
-              (pembeli lewat web) tidak dibatasi setelan ini.
-            </p>
 
             <div className="flex flex-wrap gap-2 mb-4">
               {PILIHAN_BATAS_JUAL_OFFLINE.map((n) => (
@@ -390,10 +375,6 @@ export default function PengaturanPage() {
                   className="w-full border border-gray-300 rounded px-3 py-2 text-sm text-gray-900"
                 />
               </div>
-              <p className="text-xs text-gray-600">
-                Rentang {BATAS_JUAL_OFFLINE_MIN}–{BATAS_JUAL_OFFLINE_MAKS} hari (maksimal 1 tahun). Angka kosong atau di
-                luar rentang otomatis dirapikan (bawaan {BATAS_JUAL_OFFLINE_BAWAAN} hari).
-              </p>
             </div>
 
             <div className="border-t pt-4 flex justify-end mt-4">

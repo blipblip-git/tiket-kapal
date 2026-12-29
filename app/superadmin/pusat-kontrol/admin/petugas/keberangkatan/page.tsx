@@ -81,7 +81,7 @@ export default function AdminPetugasPage() {
 
       // Simulasi profil "me" biar filter jalan
       setMe({ ...profile, operator_id: targetOperatorId, id: targetOperatorId } as Profile)
-      
+
       await loadPetugas(targetOperatorId)
       setLoading(false)
     }
@@ -257,11 +257,11 @@ export default function AdminPetugasPage() {
     if (!noHpMurni && p.email) {
       noHpMurni = p.email.replace('@petugas.local', '').replace(/\D/g, '')
     }
-    
+
     if (noHpMurni.startsWith('0')) {
       noHpMurni = '62' + noHpMurni.slice(1)
     }
-    
+
     const pesan = `Halo ${p.nama}, ini pesan dari Admin. Berikut informasi akun Anda:\n\nNo HP: ${p.nomor_hp || noHpMurni}\nRole: Petugas Keberangkatan\nUnit: ${p.unit || '-'}\nLokasi: ${p.lokasi || '-'}\n\nPassword TIDAK dikirim lewat chat demi keamanan. Minta Admin mereset password bila lupa.`
     const url = `https://wa.me/${noHpMurni}?text=${encodeURIComponent(pesan)}`
     window.open(url, '_blank')
@@ -282,14 +282,14 @@ export default function AdminPetugasPage() {
   return (
     <div className="min-h-screen bg-gray-50 py-8 px-4">
       <div className="max-w-6xl mx-auto">
-        
+
         {/* HEADER */}
         <div className="mb-6 flex flex-col md:flex-row md:items-start md:justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-xl md:text-2xl font-bold text-gray-800">
               Manajemen Petugas
             </h1>
-            <p className="text-sm text-gray-500 mt-1">Kelola akun petugas keberangkatan (Scan & Manifest) untuk kapal Anda.</p>
+
           </div>
           <div className="flex gap-2 w-full md:w-auto">
             <button onClick={() => setModalTambah(true)} className="flex-1 md:flex-none whitespace-nowrap bg-green-600 text-white px-4 py-2 rounded shadow hover:bg-green-700 text-sm font-medium">

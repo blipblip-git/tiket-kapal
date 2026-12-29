@@ -43,15 +43,15 @@ function TemplateJadwalContent() {
   const router = useRouter()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
-  
+
   const [templateList, setTemplateList] = useState<TemplateJadwal[]>([])
   const [kapalList, setKapalList] = useState<Kapal[]>([])
   const [kotaList, setKotaList] = useState<Kota[]>([])
-  
+
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const formEditRef = useRef<HTMLDivElement>(null)
-  
+
   // Form state (Tambah/Edit)
   const [kapalId, setKapalId] = useState('')
   const [ruteAsal, setRuteAsal] = useState('')
@@ -63,7 +63,7 @@ function TemplateJadwalContent() {
   const [aktif, setAktif] = useState(true)
   // Hari operasi kapal (default semua hari tercentang)
   const [hariOperasi, setHariOperasi] = useState<NamaHari[]>([...SEMUA_HARI])
-  
+
   const [proses, setProses] = useState(false)
   const [error, setError] = useState('')
   const [aksesError, setAksesError] = useState('')
@@ -100,7 +100,7 @@ function TemplateJadwalContent() {
   async function fetchData(p: Profile) {
     setLoading(true)
     const operatorId = idOperator(p)
-    
+
     // Fetch Kapal — kapasitas kursi HANYA diisi di Manajemen Kapal
     let qKapal = supabase.from('kapal').select('id, nama, kapasitas').order('nama')
     if (operatorId) qKapal = qKapal.eq('operator_id', operatorId)
@@ -119,7 +119,7 @@ function TemplateJadwalContent() {
     let qTemplate = supabase.from('template_jadwal').select('*').order('jam_berangkat')
     if (operatorId) qTemplate = qTemplate.eq('operator_id', operatorId)
     const { data: tData } = await qTemplate
-    
+
     const tDataWithKapal = (tData || []).map(t => {
       const kapal = kList.find(k => k.id === t.kapal_id)
       return {
@@ -127,7 +127,7 @@ function TemplateJadwalContent() {
         kapal: kapal ? { nama: kapal.nama, kapasitas: kapal.kapasitas } : null
       }
     })
-    
+
     setTemplateList(tDataWithKapal)
     setLoading(false)
   }
@@ -361,7 +361,6 @@ function TemplateJadwalContent() {
     }, {} as Record<string, KelompokKapal>)
   ).sort((a, b) => a.nama.localeCompare(b.nama))
 
-
   const renderFormJadwal = (inline: boolean) => (
     <div
       ref={inline ? formEditRef : undefined}
@@ -382,7 +381,7 @@ function TemplateJadwalContent() {
         )}
       </div>
             <form onSubmit={handleSubmit} className="space-y-4">
-              
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="jadwal-kapal" className="block text-sm font-medium text-gray-700 mb-1">Pilih Kapal *</label>
@@ -441,7 +440,6 @@ function TemplateJadwalContent() {
                     className="w-full border rounded-md px-3 py-2 text-gray-900 focus:ring-blue-500 focus:border-blue-500"
                     placeholder="Contoh: Pelabuhan Tanjung Priok"
                   />
-                  <p className="text-xs text-gray-500 mt-1">Nama pelabuhan yang tercetak di manifest syahbandar.</p>
                 </div>
                 <div>
                   <label htmlFor="jadwal-pelabuhan-tujuan" className="block text-sm font-medium text-gray-700 mb-1">Pelabuhan Tujuan</label>
@@ -457,7 +455,6 @@ function TemplateJadwalContent() {
                 <div>
                   <span id="jadwal-jam-label" className="block text-sm font-medium text-gray-700 mb-1">Jam Berangkat *</span>
                   <Jam24 value={jamBerangkat} onChange={setJamBerangkat} required ariaLabel="Jam berangkat" />
-                  <p className="text-xs text-gray-500 mt-1">Pilih jam lalu menit. Format 24 jam, contoh 15 : 00 = jam 3 sore.</p>
                 </div>
                 <div>
                   <label htmlFor="jadwal-harga" className="block text-sm font-medium text-gray-700 mb-1">Harga (Rp) *</label>
@@ -492,19 +489,8 @@ function TemplateJadwalContent() {
                       )
                     })}
                   </div>
-                  <p className="text-xs text-gray-500 mt-2">
-                    Klik hari untuk mengaktifkan/menonaktifkan. Contoh kapal yang hanya jalan 3x seminggu: pilih <b>Senin</b>, <b>Rabu</b>, <b>Jumat</b>.
-                    Jadwal otomatis hanya dibuat pada hari yang dipilih.
-                  </p>
                 </div>
               </div>
-
-              <p className="text-xs text-gray-500">
-                Kapasitas kursi otomatis mengikuti isian &quot;Kapasitas Kursi&quot; di Manajemen Kapal.
-                Harga tiket HANYA bisa diubah di halaman ini (Manajemen Jadwal).
-                Kalau harga diubah, jadwal mendatang yang belum ada penjualan otomatis ikut menyesuaikan;
-                tiket yang sudah terjual tidak berubah.
-              </p>
 
               {kotaList.length === 0 && (
                 <p className="text-sm text-orange-800 bg-orange-50 border border-orange-200 rounded-md px-3 py-2">
@@ -531,7 +517,6 @@ function TemplateJadwalContent() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-6">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Manajemen Jadwal</h1>
-            <p className="text-sm text-gray-600">Atur template jadwal keberangkatan kapal</p>
           </div>
           <div className="flex gap-2 w-full md:w-auto">
             <button
@@ -565,7 +550,6 @@ function TemplateJadwalContent() {
               const jamB = b[1][0]?.jam_berangkat || ''
               return jamA.localeCompare(jamB) || a[0].localeCompare(b[0])
             })
-
 
   return (
               <div key={kapal.nama} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
