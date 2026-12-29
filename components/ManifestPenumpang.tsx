@@ -19,6 +19,7 @@
 // diperbesar supaya jelas terbaca).
 
 import { formatNomorHalaman } from '@/lib/laporanCetak'
+import { formatWaktuTtd, rapikanAlasanRevisi } from '@/lib/waktuTtd'
 import { maskIdentitas } from '@/lib/nik'
 import TombolNikAsli from '@/components/TombolNikAsli'
 
@@ -267,6 +268,7 @@ export function BlokCetakManifest({
   mulaiNo,
   tampilkanNik = false,
   ttd = null,
+  revisi = null,
 }: {
   kepala: KepalaManifest
   halaman: BarisManifest[]
@@ -290,8 +292,21 @@ export function BlokCetakManifest({
    * Tanda tangan digital petugas Syahbandar (PNG data URL dari
    * components/TandaTanganPad.tsx). Dicetak di bawah label
    * "Diperiksa / Diketahui Oleh" halaman terakhir (tanpa garis).
+   *
+   * `waktu` = waktu petugas menandatangani (ISO). Ikut dicetak sebagai
+   * "Ditandatangani: 29 Des 2026 14:05 WITA" (permintaan pemilik 29 Des 2026).
    */
-  ttd?: { gambar: string; nama?: string | null; jabatan?: string | null } | null
+  ttd?: {
+    gambar: string
+    nama?: string | null
+    jabatan?: string | null
+    waktu?: string | Date | null
+  } | null
+  /**
+   * Kotak "REVISI KE-N — Alasan revisi" di ATAS tanda tangan. Diisi kalau
+   * manifest dicetak ulang (revisi).
+   */
+  revisi?: { ke?: number; alasan?: string | null } | null
 }) {
   const jumlahKolom = tampilkanNik ? 7 : 6
   const barisTerakhir = nomorHalaman === jumlahHalaman
@@ -304,6 +319,12 @@ export function BlokCetakManifest({
   const gambarTtd = String(ttd?.gambar || '').trim()
   const namaTtd = String(ttd?.nama || '').trim()
   const jabatanTtd = String(ttd?.jabatan || '').trim() || JABATAN_TTD
+  const waktuTtd = formatWaktuTtd(
+    ttd?.waktu instanceof Date ? ttd.waktu.toISOString() : ttd?.waktu || ''
+  )
+  const revisiKe = Number(revisi?.ke || 0)
+  const alasanRevisi = rapikanAlasanRevisi(revisi?.alasan)
+  const adaRevisi = revisiKe > 0 || Boolean(alasanRevisi)
 
   return (
     <>
@@ -420,6 +441,27 @@ export function BlokCetakManifest({
             color: '#111827',
           }}
         >
+          {/* Kotak alasan revisi — SELALU di atas tanda tangan (permintaan
+              pemilik 29 Des 2026). Selebar dua kolom. */}
+          {adaRevisi && (
+            <div
+              style={{
+                gridColumn: '1 / -1',
+                border: '1px solid #d97706',
+                background: '#fffbeb',
+                borderRadius: '4px',
+                padding: '4px 6px',
+                marginBottom: '6px',
+                fontSize: '10px',
+                color: '#78350f',
+                lineHeight: 1.35,
+              }}
+            >
+              <strong>{revisiKe > 0 ? `REVISI KE-${revisiKe}` : 'ALASAN REVISI'}</strong>
+              {alasanRevisi ? ` — ${alasanRevisi}` : ''}
+            </div>
+          )}
+
           {/* Baris 1: hanya kolom kiri. */}
           <div>Dibuat di&nbsp;&nbsp;&nbsp;: {daerah}</div>
           <div />
@@ -450,9 +492,21 @@ export function BlokCetakManifest({
                 <>
                   <div style={{ paddingTop: '2px', whiteSpace: 'nowrap' }}>{namaTtd}</div>
                   <div style={{ paddingTop: '1px', whiteSpace: 'nowrap', fontSize: '10px' }}>{jabatanTtd}</div>
+                  {waktuTtd && (
+                    <div style={{ paddingTop: '1px', whiteSpace: 'nowrap', fontSize: '9px' }}>
+                      Ditandatangani: {waktuTtd}
+                    </div>
+                  )}
                 </>
               ) : (
-                <div style={{ paddingTop: '2px', whiteSpace: 'nowrap' }}>{jabatanTtd}</div>
+                <>
+                  <div style={{ paddingTop: '2px', whiteSpace: 'nowrap' }}>{jabatanTtd}</div>
+                  {waktuTtd && (
+                    <div style={{ paddingTop: '1px', whiteSpace: 'nowrap', fontSize: '9px' }}>
+                      Ditandatangani: {waktuTtd}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>

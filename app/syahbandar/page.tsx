@@ -23,6 +23,7 @@ import ApprovalManifest, { type ArsipManifest, type FilterArsipManifest } from '
 import { namaFileManifest, buatPetaSingkatanKota, type PetaSingkatanKota } from '@/lib/namaFileManifest'
 import { buatBlobPdfManifest } from '@/lib/pdfManifest'
 import { unduhBlob } from '@/lib/pdfTiket'
+import { ALASAN_REVISI_MAKS, formatWaktuTtd, rapikanAlasanRevisi } from '@/lib/waktuTtd'
 
 // Satu baris manifest = satu keberangkatan (jam + kapal + rute).
 // Dulu hanya jam yang jadi kunci, sehingga dua kapal pada jam yang sama
@@ -169,6 +170,12 @@ function SyahbandarContent() {
   const kunciArsipRef = useRef('')
   const [sedangSimpanPdf, setSedangSimpanPdf] = useState(false)
   const [errorSimpanPdf, setErrorSimpanPdf] = useState('')
+  // REVISI MANIFEST (cetak ulang): alasan revisi + tanda tangan ulang. Lihat
+  // supabase/manifest-revisi-alasan.sql.
+  const [bukaRevisiPad, setBukaRevisiPad] = useState(false)
+  const [alasanRevisi, setAlasanRevisi] = useState('')
+  const [errorRevisi, setErrorRevisi] = useState('')
+  const [revisiKeTarget, setRevisiKeTarget] = useState(0)
   // Peta singkatan kota (master_kota) untuk nama berkas otomatis, mis. trk-bny.
   const [petaSingkatan, setPetaSingkatan] = useState<PetaSingkatanKota>({})
 
@@ -731,9 +738,15 @@ function SyahbandarContent() {
   // Disimpan per (jadwal_id, tanggal) sehingga cetak ulang di perangkat lain
   // tetap membawa tanda tangan yang sama.
   const bolehTandaTangan = Boolean(rincianAktif?.jadwal_id)
-  const waktuTtd = ttd?.diperbarui
-    ? new Date(ttd.diperbarui).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-    : ''
+  // Tanggal & jam tanda tangan (WITA) — ASLI dari manifest_ttd.diperbarui, yang
+  // terisi otomatis saat petugas menekan "Simpan Tanda Tangan". Ikut tercetak
+  // di PDF + blok cetak supaya bisa dibandingkan dengan jam keberangkatan.
+  const waktuTtd = formatWaktuTtd(ttd?.diperbarui)
+  // Jejak revisi terakhir di arsip (alasan + waktu tanda tangan ulang).
+  const revisiTerakhir = Number(arsip?.revisi_ke || 0)
+  const alasanRevisiArsip = rapikanAlasanRevisi(arsip?.alasan_revisi)
+  const waktuTtdUlang = formatWaktuTtd(arsip?.ttd_pada)
+  const adaKotakRevisi = revisiTerakhir > 0 || Boolean(alasanRevisiArsip)
 
   async function simpanTandaTangan(gambar: string) {
     const jadwalId = rincianAktif?.jadwal_id || ''
@@ -746,6 +759,9 @@ function SyahbandarContent() {
     setErrorTtd('')
     const namaPetugas = profilAktif?.nama || 'Petugas Syahbandar'
     const jabatan = profilAktif?.unit || 'Petugas Syahbandar / KSOP'
+    // Satu waktu dipakai untuk DB, state, dan PDF: tanggal & jam tanda tangan
+    // tercatat OTOMATIS begitu petugas menekan "Simpan Tanda Tangan".
+    const waktuSimpan = new Date().toISOString()
     const { error } = await supabase
       .from('manifest_ttd')
       .upsert(
@@ -757,7 +773,7 @@ function SyahbandarContent() {
           jabatan,
           gambar,
           profil_id: profilAktif?.id || null,
-          diperbarui: new Date().toISOString()
+          diperbarui: waktuSimpan
         },
         { onConflict: 'jadwal_id,tanggal' }
       )
@@ -768,7 +784,7 @@ function SyahbandarContent() {
       return
     }
 
-    setTtd({ gambar, nama: namaPetugas, jabatan, diperbarui: new Date().toISOString() })
+    setTtd({ gambar, nama: namaPetugas, jabatan, diperbarui: waktuSimpan })
     setBukaPadTtd(false)
   }
 
@@ -796,41 +812,32 @@ function SyahbandarContent() {
   //     minsenexpress14.00-25122026trk-bny.pdf
   //   - PDF langsung diarsipkan (Storage + tabel manifest_approval) lalu
   //     diunduh ke perangkat petugas.
-  //   - CETAK ULANG terdeteksi dari arsip (jadwal_id + tanggal):
-  //       sudah ada  -> konfirmasi "SUDAH DICETAK, MAU REVISI?"
-  //       setuju     -> berkas baru berakhiran Rev-1 / Rev-2 / ... (baris arsip
-  //                     baru dengan revisi_ke = revisi terakhir + 1)
-  //       batal      -> tidak ada berkas baru yang dibuat
-  async function cetakPdfManifest() {
-    if (!rincianAktif || !kepalaAktif) return
+  //   - TANGGAL & JAM TANDA TANGAN selalu ikut tercetak di manifest (permintaan
+  //     pemilik 29 Des 2026) — sumbernya manifest_ttd.diperbarui.
+  //   - SUDAH PERNAH DICETAK (arsip ada) -> WAJIB REVISI: petugas menulis
+  //     ALASAN REVISI + TANDA TANGAN ULANG; berkas baru Rev-1 / Rev-2 / ...
+  //     (baris arsip baru, revisi_ke = revisi terakhir + 1) dengan kotak alasan
+  //     revisi di ATAS tanda tangan.
+  async function terbitkanPdfManifest(opsi: {
+    revisiKe: number
+    alasanRevisi?: string
+    ttdPakai: { gambar: string; nama: string | null; jabatan: string | null; waktu: string }
+  }): Promise<{ ok: boolean; pesan: string }> {
+    if (!rincianAktif || !kepalaAktif) return { ok: false, pesan: '' }
     const jadwalId = rincianAktif.jadwal_id || ''
     if (!jadwalId) {
       // Masih template (belum ada baris jadwal): tidak bisa diarsipkan, jadi
       // dicetak lewat dialog cetak browser seperti sebelumnya.
       handlePrint()
-      return
+      return { ok: true, pesan: '' }
     }
-    if (!ttd) {
-      setErrorSimpanPdf('Tanda tangani manifest dulu — tanpa tanda tangan petugas, manifest TIDAK bisa dicetak.')
-      return
-    }
+
+    const { revisiKe, ttdPakai } = opsi
+    const alasan = rapikanAlasanRevisi(opsi.alasanRevisi)
 
     setSedangSimpanPdf(true)
     setErrorSimpanPdf('')
     try {
-      const terakhir = await muatArsipTerakhir(jadwalId, tanggal)
-      if (terakhir.error) throw new Error('Gagal memeriksa arsip: ' + terakhir.error)
-
-      const revisiKe = terakhir.data ? Number(terakhir.data.revisi_ke || 0) + 1 : 0
-      if (terakhir.data) {
-        const lanjut = window.confirm(
-          'LAPORAN MANIFEST INI SUDAH DICETAK, APAKAH ANDA INGIN MEREVISI?\n\n' +
-            `Berkas sebelumnya : ${terakhir.data.nama_file}.pdf\n` +
-            `Berkas revisi     : Rev-${revisiKe}`
-        )
-        if (!lanjut) return
-      }
-
       const namaDasar = namaFileManifest({
         namaKapal: rincianAktif.nama_kapal,
         jam: rincianAktif.jam,
@@ -852,7 +859,14 @@ function SyahbandarContent() {
         totalAnak,
         totalBalita,
         tampilkanNik: true,
-        ttd: { gambar: ttd.gambar, nama: ttd.nama, jabatan: ttd.jabatan },
+        ttd: {
+          gambar: ttdPakai.gambar,
+          nama: ttdPakai.nama,
+          jabatan: ttdPakai.jabatan,
+          waktu: ttdPakai.waktu,
+        },
+        // Kotak alasan revisi di ATAS tanda tangan (hanya saat revisi).
+        revisi: revisiKe > 0 || alasan ? { ke: revisiKe, alasan } : null,
       })
 
       let storagePath = `${tanggal}/${namaFile}.pdf`
@@ -885,12 +899,25 @@ function SyahbandarContent() {
         storage_path: storagePath,
         ukuran: blob.size,
         profil_id: profilAktif?.id || null,
-        nama_petugas: ttd.nama || profilAktif?.nama || 'Petugas Syahbandar',
-        jabatan: ttd.jabatan || profilAktif?.unit || null,
+        nama_petugas: ttdPakai.nama || profilAktif?.nama || 'Petugas Syahbandar',
+        jabatan: ttdPakai.jabatan || profilAktif?.unit || null,
       }
+      // Kolom revisi (revisi_ke / alasan_revisi / ttd_pada) bisa belum ada di
+      // database yang migrasinya belum dijalankan -> coba bertahap, jangan gagal total.
       let { error: errArsip } = await supabase
         .from('manifest_approval')
-        .insert({ ...dataArsip, revisi_ke: revisiKe })
+        .insert({
+          ...dataArsip,
+          revisi_ke: revisiKe,
+          alasan_revisi: alasan || null,
+          ttd_pada: ttdPakai.waktu || null,
+        })
+      if (errArsip && /alasan_revisi|ttd_pada/i.test(errArsip.message || '')) {
+        const ulang = await supabase
+          .from('manifest_approval')
+          .insert({ ...dataArsip, revisi_ke: revisiKe })
+        errArsip = ulang.error
+      }
       if (errArsip && /revisi_ke/i.test(errArsip.message || '')) {
         // Kolom revisi_ke belum ada (migrasi belum dijalankan) -> simpan seperti dulu.
         const ulang = await supabase.from('manifest_approval').insert(dataArsip)
@@ -907,10 +934,87 @@ function SyahbandarContent() {
       if (!baru.error && baru.data) setArsip(baru.data)
 
       unduhBlob(blob, `${namaFile}.pdf`)
+      return { ok: true, pesan: '' }
     } catch (e) {
-      setErrorSimpanPdf(e instanceof Error ? e.message : 'Gagal mencetak PDF manifest.')
+      const pesan = e instanceof Error ? e.message : 'Gagal mencetak PDF manifest.'
+      setErrorSimpanPdf(pesan)
+      return { ok: false, pesan }
     } finally {
       setSedangSimpanPdf(false)
+    }
+  }
+
+  async function cetakPdfManifest() {
+    if (!rincianAktif || !kepalaAktif) return
+    const jadwalId = rincianAktif.jadwal_id || ''
+    if (!jadwalId) {
+      // Masih template (belum ada baris jadwal): tidak bisa diarsipkan, jadi
+      // dicetak lewat dialog cetak browser seperti sebelumnya.
+      handlePrint()
+      return
+    }
+    if (!ttd) {
+      setErrorSimpanPdf('Tanda tangani manifest dulu — tanpa tanda tangan petugas, manifest TIDAK bisa dicetak.')
+      return
+    }
+
+    // Periksa arsip: sudah pernah dicetak -> buka alur REVISI (alasan revisi +
+    // tanda tangan ulang), belum -> langsung cetak pertama.
+    setSedangSimpanPdf(true)
+    setErrorSimpanPdf('')
+    const terakhir = await muatArsipTerakhir(jadwalId, tanggal)
+    setSedangSimpanPdf(false)
+    if (terakhir.error) {
+      setErrorSimpanPdf('Gagal memeriksa arsip: ' + terakhir.error)
+      return
+    }
+    if (terakhir.data) {
+      setRevisiKeTarget(Number(terakhir.data.revisi_ke || 0) + 1)
+      setAlasanRevisi('')
+      setErrorRevisi('')
+      setBukaRevisiPad(true)
+      return
+    }
+
+    await terbitkanPdfManifest({
+      revisiKe: 0,
+      ttdPakai: {
+        gambar: ttd.gambar,
+        nama: ttd.nama,
+        jabatan: ttd.jabatan,
+        // Tanggal & jam tanda tangan yang tersimpan di manifest_ttd (terisi
+        // otomatis saat petugas menandatangani).
+        waktu: ttd.diperbarui || new Date().toISOString(),
+      },
+    })
+  }
+
+  // REVISI MANIFEST: petugas WAJIB menulis alasan revisi + TANDA TANGAN ULANG.
+  // Waktu tanda tangan ulang dicatat otomatis (ttd_pada) dan tercetak di
+  // manifest bersama kotak alasan revisi di atas tanda tangan.
+  async function kirimRevisi(dataUrl: string) {
+    const alasan = rapikanAlasanRevisi(alasanRevisi)
+    if (!alasan) {
+      setErrorRevisi('Alasan revisi wajib diisi — tulis alasan merevisi laporan manifest.')
+      return
+    }
+    const waktuTtdUlangBaru = new Date().toISOString()
+    setErrorRevisi('')
+    const hasil = await terbitkanPdfManifest({
+      revisiKe: revisiKeTarget,
+      alasanRevisi: alasan,
+      ttdPakai: {
+        gambar: dataUrl,
+        nama: profilAktif?.nama || ttd?.nama || 'Petugas Syahbandar',
+        jabatan: profilAktif?.unit || ttd?.jabatan || null,
+        waktu: waktuTtdUlangBaru,
+      },
+    })
+    if (hasil.ok) {
+      setBukaRevisiPad(false)
+      setAlasanRevisi('')
+    } else {
+      setErrorRevisi(hasil.pesan || 'Gagal menyimpan revisi manifest.')
     }
   }
 
@@ -1218,16 +1322,43 @@ function SyahbandarContent() {
                     )}
                   </div>
 
+                  {/* KOTAK REVISI — selalu DI ATAS tanda tangan (permintaan pemilik
+                      29 Des 2026): alasan revisi + waktu tanda tangan ulang. */}
+                  {arsip && adaKotakRevisi && (
+                    <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-[10px] text-amber-900">
+                      <p className="font-bold">
+                        {revisiTerakhir > 0 ? `REVISI KE-${revisiTerakhir} — ALASAN REVISI` : 'ALASAN REVISI'}
+                      </p>
+                      <p className="mt-0.5 break-words">{alasanRevisiArsip || '—'}</p>
+                      {waktuTtdUlang && (
+                        <p className="mt-0.5 font-medium">Ditandatangani ulang: {waktuTtdUlang}</p>
+                      )}
+                    </div>
+                  )}
+
                   {ttd ? (
                     <div className="mt-2">
                       <img src={ttd.gambar} alt="Tanda tangan petugas" className="h-20 w-auto max-w-full rounded border border-gray-100 bg-white" />
                       <p className="mt-1 text-[11px] font-bold text-gray-900">{ttd.nama || profilAktif?.nama || 'Petugas Syahbandar'}</p>
                       <p className="text-[10px] text-gray-500">{ttd.jabatan || profilAktif?.unit || 'Petugas Syahbandar / KSOP'}</p>
-                      {waktuTtd && <p className="text-[10px] text-gray-400">Ditandatangani {waktuTtd}</p>}
+                      {waktuTtd && (
+                        <p className="text-[10px] font-medium text-gray-500">Ditandatangani: {waktuTtd}</p>
+                      )}
                       {arsip ? (
-                        <p className="mt-2 rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[10px] font-bold text-amber-800">
-                          Tersimpan di arsip — tanda tangan terkunci, tidak bisa diganti/dihapus.
-                        </p>
+                        <>
+                          <p className="mt-2 rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[10px] font-bold text-amber-800">
+                            Tersimpan di arsip — tanda tangan terkunci. Untuk mengubah laporan, tekan
+                            &quot;Revisi Laporan Manifest&quot;: alasan revisi + tanda tangan ulang wajib.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => void cetakPdfManifest()}
+                            disabled={sedangSimpanPdf}
+                            className="mt-2 w-full rounded-lg border border-amber-400 bg-amber-50 py-1.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                          >
+                            ✏️ Revisi Laporan Manifest (tanda tangan ulang)
+                          </button>
+                        </>
                       ) : (
                         <button
                           type="button"
@@ -1290,12 +1421,16 @@ function SyahbandarContent() {
                     bolehTandaTangan && !ttd
                       ? 'Tanda tangani manifest dulu'
                       : arsip
-                      ? 'Manifest ini sudah pernah dicetak — klik untuk mencetak ulang (revisi)'
+                      ? 'Manifest ini sudah pernah dicetak — klik untuk revisi (alasan revisi + tanda tangan ulang)'
                       : 'Cetak PDF manifest — nama berkas dibuat otomatis'
                   }
                   className="w-full bg-green-600 text-white py-2.5 rounded-lg text-xs font-bold hover:bg-green-700 shadow-sm transition-colors disabled:bg-gray-400"
                 >
-                  {sedangSimpanPdf ? 'Menyiapkan PDF…' : '📋 Cetak Manifest (PDF)'}
+                  {sedangSimpanPdf
+                    ? 'Menyiapkan PDF…'
+                    : arsip
+                    ? '📋 Cetak Ulang / Revisi Manifest (PDF)'
+                    : '📋 Cetak Manifest (PDF)'}
                 </button>
               </div>
             </div>
@@ -1306,10 +1441,48 @@ function SyahbandarContent() {
       {bukaPadTtd && (
         <TandaTanganPad
           judul={`Tanda Tangan Manifest Jam ${rincianAktif?.jam || ''}`}
+          keterangan={
+            <p className="mb-2 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1.5 text-[10px] text-blue-800">
+              Tanggal &amp; jam tanda tangan dicatat OTOMATIS saat Anda menekan &quot;Simpan Tanda Tangan&quot; dan
+              ikut tercetak di manifest PDF.
+            </p>
+          }
           onSimpan={(dataUrl) => { void simpanTandaTangan(dataUrl) }}
           onBatal={() => setBukaPadTtd(false)}
           sedangSimpan={sedangSimpanTtd}
           pesanError={errorTtd}
+        />
+      )}
+
+      {bukaRevisiPad && (
+        <TandaTanganPad
+          judul={`Revisi Laporan Manifest — Rev-${revisiKeTarget} (tanda tangan ulang)`}
+          keterangan={
+            <div className="mb-2 rounded-lg border border-amber-200 bg-amber-50 p-2">
+              <label htmlFor="alasan-revisi" className="mb-1 block text-[11px] font-bold text-amber-900">
+                Alasan merevisi laporan manifest (wajib)
+              </label>
+              <textarea
+                id="alasan-revisi"
+                value={alasanRevisi}
+                onChange={(e) => setAlasanRevisi(e.target.value.slice(0, ALASAN_REVISI_MAKS))}
+                rows={3}
+                maxLength={ALASAN_REVISI_MAKS}
+                placeholder="mis. tambah 2 penumpang yang terlewat di-scan"
+                className="w-full rounded-lg border border-amber-300 bg-white px-2 py-1.5 text-xs text-gray-900 focus:border-blue-500 focus:ring-blue-500"
+              />
+              <p className="mt-1 text-[10px] text-amber-800">
+                Alasan ini dicetak di kotak di atas tanda tangan. Tanggal &amp; jam tanda tangan ulang dicatat
+                otomatis. {alasanRevisi.length}/{ALASAN_REVISI_MAKS}
+              </p>
+            </div>
+          }
+          labelSimpan="Simpan & Cetak Revisi"
+          terblokir={!alasanRevisi.trim()}
+          onSimpan={(dataUrl) => { void kirimRevisi(dataUrl) }}
+          onBatal={() => { setBukaRevisiPad(false); setErrorRevisi('') }}
+          sedangSimpan={sedangSimpanPdf}
+          pesanError={errorRevisi}
         />
       )}
 
@@ -1330,7 +1503,16 @@ function SyahbandarContent() {
                 jumlahHalaman={halamanData.length}
                 mulaiNo={pageIdx * barisPerHalaman + 1}
                 tampilkanNik
-                ttd={ttd ? { gambar: ttd.gambar, nama: ttd.nama, jabatan: ttd.jabatan } : null}
+                ttd={
+                  ttd
+                    ? { gambar: ttd.gambar, nama: ttd.nama, jabatan: ttd.jabatan, waktu: ttd.diperbarui }
+                    : null
+                }
+                revisi={
+                  revisiTerakhir > 0 || alasanRevisiArsip
+                    ? { ke: revisiTerakhir, alasan: alasanRevisiArsip }
+                    : null
+                }
               />
             </div>
           ))}

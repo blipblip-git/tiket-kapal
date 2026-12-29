@@ -14,6 +14,7 @@
 
 import { jsPDF } from 'jspdf'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
+import { formatWaktuTtd, rapikanAlasanRevisi } from '@/lib/waktuTtd'
 import {
   formatDaftarAbk,
   jamScanManifest,
@@ -36,6 +37,18 @@ export type TandaTanganManifest = {
   gambar: string
   nama?: string | null
   jabatan?: string | null
+  /**
+   * Waktu petugas menandatangani (ISO / Date). WAJIB diisi supaya tanggal & jam
+   * tanda tangan ikut tercetak di manifest (bisa dibandingkan dengan jam
+   * keberangkatan). Lihat lib/waktuTtd.ts.
+   */
+  waktu?: string | Date | null
+}
+
+/** Kotak "REVISI KE-N" di atas tanda tangan (alasan revisi + waktu TT ulang). */
+export type RevisiManifest = {
+  ke: number
+  alasan?: string | null
 }
 
 export type DataPdfManifest = {
@@ -50,6 +63,8 @@ export type DataPdfManifest = {
   totalBalita: number
   tampilkanNik?: boolean
   ttd?: TandaTanganManifest | null
+  /** Diisi kalau manifest ini dicetak ulang (revisi). */
+  revisi?: RevisiManifest | null
 }
 
 type JenisKolom = 'no' | 'nama' | 'jk' | 'nik' | 'tiket' | 'telp' | 'scan'
@@ -60,6 +75,8 @@ type InfoTtd = {
   ukuran: { w: number; h: number } | null
   nama: string | null
   jabatan: string | null
+  /** '29 Des 2026 14:05 WITA' — tanggal & jam tanda tangan. */
+  waktu: string
 } | null
 
 function definisiKolom(denganNik: boolean): Kolom[] {
@@ -106,7 +123,13 @@ async function siapkanTtd(ttd?: TandaTanganManifest | null): Promise<InfoTtd> {
   } catch {
     ukuran = null
   }
-  return { gambar, ukuran, nama: ttd?.nama || null, jabatan: ttd?.jabatan || null }
+  return {
+    gambar,
+    ukuran,
+    nama: ttd?.nama || null,
+    jabatan: ttd?.jabatan || null,
+    waktu: formatWaktuTtd(ttd?.waktu instanceof Date ? ttd.waktu.toISOString() : ttd?.waktu || '')
+  }
 }
 
 function gambarJudul(doc: jsPDF, kepala: KepalaManifest, lanjutan = false) {
@@ -320,6 +343,40 @@ function gambarBarisTotal(doc: jsPDF, kolom: Kolom[], y: number, data: DataPdfMa
   })
 }
 
+/**
+ * Kotak "REVISI KE-N — Alasan revisi: ..." di ATAS tanda tangan (permintaan
+ * pemilik 29 Des 2026). Ditaruh di pita kosong antara batas tabel (238 mm) dan
+ * blok tanda tangan (250 mm), jadi tidak menimpa baris penumpang.
+ */
+function gambarKotakRevisi(doc: jsPDF, revisi: RevisiManifest | null | undefined) {
+  const ke = Number(revisi?.ke || 0)
+  const alasan = rapikanAlasanRevisi(revisi?.alasan)
+  if (ke <= 0 && !alasan) return
+
+  const y = 238.5
+  const h = 10
+  doc.setDrawColor(217, 119, 6)
+  doc.setLineWidth(0.2)
+  doc.setFillColor(255, 251, 235)
+  doc.rect(MARGIN, y, KONTEN, h, 'FD')
+
+  doc.setTextColor(120, 53, 15)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(7.5)
+  const judul = ke > 0 ? `REVISI KE-${ke} — ALASAN REVISI` : 'ALASAN REVISI'
+  doc.text(judul, MARGIN + 2, y + 3.6)
+
+  if (alasan) {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7)
+    const potong = doc.splitTextToSize(alasan, KONTEN - 4) as string[]
+    const duaBaris = (potong.length ? potong : [alasan]).slice(0, 2)
+    duaBaris.forEach((baris, i) => {
+      doc.text(i === 1 && potong.length > 2 ? `${baris}…` : baris, MARGIN + 2, y + 7 + i * 3)
+    })
+  }
+}
+
 /** Blok tanda tangan di dasar halaman terakhir (TANPA garis, sesuai cetak). */
 function gambarBlokTtd(doc: jsPDF, data: DataPdfManifest, ttd: InfoTtd) {
   const kepala = data.kepala
@@ -328,11 +385,15 @@ function gambarBlokTtd(doc: jsPDF, data: DataPdfManifest, ttd: InfoTtd) {
   const kaptenTampil = namaKapten && namaKapten !== '-' ? namaKapten : '................................'
   const namaTtd = String(ttd?.nama || '').trim()
   const jabatanTtd = String(ttd?.jabatan || '').trim() || 'Petugas Syahbandar / KSOP'
+  const waktuTtd = String(ttd?.waktu || '').trim()
 
   const xKiri = MARGIN
   const xKanan = MARGIN + 90
   const y1 = 250
   const y2 = 254.5
+
+  // Kotak alasan revisi selalu di ATAS tanda tangan.
+  gambarKotakRevisi(doc, data.revisi)
 
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(8.5)
@@ -367,10 +428,16 @@ function gambarBlokTtd(doc: jsPDF, data: DataPdfManifest, ttd: InfoTtd) {
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(7.5)
     doc.text(jabatanTtd, xKanan, yLanjut + 3.5)
+    // Tanggal & jam tanda tangan WAJIB tercetak (permintaan pemilik 29 Des 2026).
+    if (waktuTtd) doc.text(`Ditandatangani: ${waktuTtd}`, xKanan, yLanjut + 6.8)
   } else {
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8.5)
     doc.text(jabatanTtd, xKanan, yLanjut + 1)
+    if (waktuTtd) {
+      doc.setFontSize(7.5)
+      doc.text(`Ditandatangani: ${waktuTtd}`, xKanan, yLanjut + 4.5)
+    }
   }
 }
 

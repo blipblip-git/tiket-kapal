@@ -9,7 +9,7 @@
 // layar beresolusi tinggi, dan `touchAction: 'none'` mencegah halaman ikut
 // menggulir saat jari menggores tanda tangan.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 const TINGGI_KANVAS = 200
 const LEBAR_GARIS = 2.4
@@ -71,13 +71,25 @@ export default function TandaTanganPad({
   onSimpan,
   onBatal,
   sedangSimpan = false,
-  pesanError = ''
+  pesanError = '',
+  keterangan = null,
+  labelSimpan = 'Simpan Tanda Tangan',
+  terblokir = false
 }: {
   judul?: string
   onSimpan: (dataUrl: string) => void
   onBatal: () => void
   sedangSimpan?: boolean
   pesanError?: string
+  /**
+   * Isian tambahan di ATAS kotak tanda tangan (mis. kolom "alasan revisi"
+   * saat petugas menandatangani ulang manifest — permintaan pemilik 29 Des 2026).
+   */
+  keterangan?: ReactNode
+  /** Label tombol simpan (mis. "Simpan & Cetak Revisi"). */
+  labelSimpan?: string
+  /** true = tombol simpan dimatikan (mis. alasan revisi belum diisi). */
+  terblokir?: boolean
 }) {
   const kanvasRef = useRef<HTMLCanvasElement | null>(null)
   const menggambar = useRef(false)
@@ -194,6 +206,8 @@ export default function TandaTanganPad({
           </button>
         </div>
 
+        {keterangan}
+
         <div className="overflow-hidden rounded-lg border-2 border-dashed border-blue-300 bg-white">
           <canvas
             ref={kanvasRef}
@@ -222,10 +236,10 @@ export default function TandaTanganPad({
           <button
             type="button"
             onClick={simpan}
-            disabled={sedangSimpan || !adaGoresan}
+            disabled={sedangSimpan || !adaGoresan || terblokir}
             className="flex-[2] rounded-lg bg-blue-600 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:bg-gray-400"
           >
-            {sedangSimpan ? 'Menyimpan…' : 'Simpan Tanda Tangan'}
+            {sedangSimpan ? 'Menyimpan…' : labelSimpan}
           </button>
         </div>
       </div>

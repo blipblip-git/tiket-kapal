@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { unduhBlob } from '@/lib/pdfTiket'
 import { formatAngka } from '@/lib/periode'
+import { formatWaktuTtd, rapikanAlasanRevisi } from '@/lib/waktuTtd'
 
 /** Lingkup arsip yang boleh dilihat akun yang sedang login. */
 export type FilterArsipManifest =
@@ -40,6 +41,10 @@ export type ArsipManifest = {
   jabatan: string | null
   /** 0 = cetak pertama, 1 = Rev-1, 2 = Rev-2, ... (kosong bila migrasi belum jalan). */
   revisi_ke?: number | null
+  /** Alasan petugas merevisi manifest (lihat supabase/manifest-revisi-alasan.sql). */
+  alasan_revisi?: string | null
+  /** Waktu (UTC) petugas melakukan tanda tangan ulang untuk revisi ini. */
+  ttd_pada?: string | null
   dibuat: string
 }
 
@@ -211,6 +216,16 @@ export default function ApprovalManifest({
             Petugas: {a.nama_petugas || '-'}
             {a.daerah ? ` (${a.daerah})` : ''}
           </p>
+          {/* Tanggal & jam tanda tangan (revisi memakai waktu tanda tangan ulang). */}
+          <p className="text-[10px] font-medium text-gray-500">
+            Ditandatangani: {formatWaktuTtd(a.ttd_pada || a.dibuat) || '-'}
+          </p>
+          {rapikanAlasanRevisi(a.alasan_revisi) ? (
+            <p className="mt-1 break-words rounded border border-amber-200 bg-amber-50 px-1.5 py-1 text-[10px] text-amber-900">
+              <span className="font-bold">Revisi ke-{Number(a.revisi_ke || 0)} — alasan:</span>{' '}
+              {rapikanAlasanRevisi(a.alasan_revisi)}
+            </p>
+          ) : null}
           <p className="text-[9px] text-gray-400 mt-0.5 break-all">{a.nama_file}.pdf</p>
         </div>
         <button
