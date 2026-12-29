@@ -17,9 +17,53 @@
 //
 // Kolom NIK offline statusnya OPSIONAL (sistem Syahbandar belum aktif penuh):
 // kosong boleh, tetapi kalau diisi harus tepat 16 digit angka.
+//
+// SEJAK 29 DES 2026 ada JENIS IDENTITAS (permintaan pemilik):
+//   - 'ktp'    -> NIK 16 digit angka (aturan lama, TIDAK dilonggarkan);
+//   - 'paspor' -> nomor paspor penumpang warga negara asing: 6–9 karakter
+//                 huruf besar + angka (ICAO Doc 9303: nomor dokumen maksimal
+//                 9 karakter alfanumerik). Contoh: A1234567.
+// Isiannya TETAP SATU KOLOM ("No. Identitas") dengan pilihan jenis, bukan dua
+// kolom terpisah, supaya tidak ada kolom yang selalu kosong. Versi tersamar
+// paspor: A1****67 (2 karakter awal + bintang + 2 karakter akhir).
 
 
 export const PANJANG_NIK = 16
+
+/** Panjang nomor paspor: 6–9 karakter (ICAO Doc 9303). */
+export const PANJANG_PASPOR_MIN = 6
+export const PANJANG_PASPOR_MAKS = 9
+
+export type JenisIdentitas = 'ktp' | 'paspor'
+
+/** 'paspor' hanya kalau isinya memang 'paspor'; selain itu 'ktp' (bawaan). */
+export function normalisasiJenisIdentitas(nilai: unknown): JenisIdentitas {
+  return String(nilai ?? '').trim().toLowerCase() === 'paspor' ? 'paspor' : 'ktp'
+}
+
+/** Huruf besar + angka saja, maksimal 9 karakter (dipakai saat mengetik paspor). */
+export function bersihkanPaspor(nilai: unknown): string {
+  return String(nilai ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, PANJANG_PASPOR_MAKS)
+}
+
+/** Nomor identitas bersih sesuai jenisnya (NIK angka / paspor alfanumerik). */
+export function bersihkanIdentitas(jenis: unknown, nilai: unknown): string {
+  return normalisasiJenisIdentitas(jenis) === 'paspor' ? bersihkanPaspor(nilai) : bersihkanNik(nilai)
+}
+
+/** Nomor paspor sah: 6–9 karakter A–Z0–9, atau null kalau belum sah. */
+export function pasporUtuh(nilai: unknown): string | null {
+  const bersih = bersihkanPaspor(nilai)
+  return /^[A-Z0-9]{6,9}$/.test(bersih) ? bersih : null
+}
+
+/** Identitas utuh sesuai jenisnya (NIK 16 digit / paspor 6–9), atau null. */
+export function identitasUtuh(jenis: unknown, nilai: unknown): string | null {
+  return normalisasiJenisIdentitas(jenis) === 'paspor' ? pasporUtuh(nilai) : nikUtuh(nilai)
+}
 
 /** Sisakan angka saja dan potong maksimal 16 digit (dipakai saat mengetik). */
 export function bersihkanNik(nilai: unknown): string {
@@ -45,6 +89,10 @@ export function nikUtuh(nilai: unknown): string | null {
 export function maskNikLayar(nilai: unknown): string {
   const teks = String(nilai ?? '').trim()
   if (!teks) return ''
+
+  // Nomor paspor (mengandung huruf / sudah tersamar A1****67) tidak boleh
+  // diperlakukan sebagai NIK — tanpa ini ekornya jadi "XXXX...4567".
+  if (tampakNomorPaspor(teks)) return maskPaspor(teks)
 
   const digit = teks.replace(/\D/g, '')
 
@@ -105,4 +153,75 @@ export function pesanNomorHpWajib(nilai: unknown): string | null {
     return `Nomor HP yang diisi ${digit.length} digit. Nomor HP harus 8–15 digit angka.`
   }
   return null
+}
+
+/**
+ * Apakah teks ini nomor paspor (bukan NIK)?
+ *
+ * Dipakai `maskNikLayar` untuk pemanggil lama yang belum tahu jenis identitas:
+ *  - NIK asli hanya angka; NIK tersamar hanya angka + X (1234XXXX5678XXXX);
+ *  - paspor selalu berisi huruf/angka, dan versi tersamarnya memakai '*'.
+ * NIK asli tidak pernah mengandung huruf, jadi keberadaan huruf (atau tanda
+ * '*') sudah cukup untuk mengenali paspor.
+ */
+function tampakNomorPaspor(teks: string): boolean {
+  if (/^\d{4}[*Xx]{4}\d{4}[*Xx]{4}$/.test(teks)) return false
+  if (/^\d{4}[*Xx]{8}\d{4}$/.test(teks)) return false
+  if (/^[*Xx\d]+$/.test(teks)) return false
+  return /[A-Za-z]/.test(teks) || /\*/.test(teks)
+}
+
+/**
+ * Samaran nomor paspor untuk layar & cetak: 2 karakter awal + bintang +
+ * 2 karakter akhir  ->  A1234567 menjadi A1****67.
+ * Nilai yang sudah tersamar (A1****67) dikembalikan apa adanya.
+ * Nilai sangat pendek (< 5 karakter) disamarkan sebagian supaya tidak bocor.
+ */
+export function maskPaspor(nilai: unknown): string {
+  const teks = String(nilai ?? '').trim().toUpperCase()
+  if (!teks) return ''
+  if (/^[A-Z0-9]{2}\*+[A-Z0-9]{2}$/.test(teks)) return teks
+
+  const bersih = teks.replace(/[^A-Z0-9]/g, '')
+  if (!bersih) return ''
+  if (bersih.length < 5) return `${bersih.slice(0, 1)}${'*'.repeat(Math.max(bersih.length - 1, 0))}`
+  return `${bersih.slice(0, 2)}${'*'.repeat(bersih.length - 4)}${bersih.slice(-2)}`
+}
+
+/**
+ * Samaran identitas untuk layar & cetak sesuai jenisnya:
+ *   - 'ktp'    -> 1234XXXX5678XXXX (lihat maskNikLayar)
+ *   - 'paspor' -> A1****67
+ */
+export function maskIdentitas(nilai: unknown, jenis: unknown = 'ktp'): string {
+  return normalisasiJenisIdentitas(jenis) === 'paspor' ? maskPaspor(nilai) : maskNikLayar(nilai)
+}
+
+/**
+ * Identitas siap simpan ke kolom `pesanan.nik` (versi TERSAMAR), atau null:
+ *   - kosong / belum sah -> null (jalur offline boleh kosong),
+ *   - KTP 16 digit       -> 1234XXXX5678XXXX,
+ *   - paspor 6–9 karakter -> A1****67.
+ */
+export function identitasTersamar(jenis: unknown, nilai: unknown): string | null {
+  const utuh = identitasUtuh(jenis, nilai)
+  if (!utuh) return null
+  return maskIdentitas(utuh, jenis)
+}
+
+/**
+ * Pesan galat bila identitas diisi tetapi tidak sah menurut jenisnya.
+ * Kosong = boleh (opsional, jalur offline) -> tidak ada pesan.
+ * NIK tetap WAJIB tepat 16 digit angka; paspor 6–9 karakter huruf/angka.
+ */
+export function pesanIdentitasTidakValid(jenis: unknown, nilai: unknown, sebutan: string): string | null {
+  if (normalisasiJenisIdentitas(jenis) === 'paspor') {
+    const bersih = bersihkanPaspor(nilai)
+    if (!bersih || /^[A-Z0-9]{6,9}$/.test(bersih)) return null
+    return (
+      `No. Paspor ${sebutan} harus ${PANJANG_PASPOR_MIN}–${PANJANG_PASPOR_MAKS} karakter huruf/angka ` +
+      `(sekarang ${bersih.length} karakter). Contoh: A1234567.`
+    )
+  }
+  return pesanNikTidakValid(nilai, sebutan)
 }

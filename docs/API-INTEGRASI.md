@@ -11,7 +11,9 @@ x-api-key: la_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 - Kunci terikat 1 tenant (`operator_id`). Hanya bisa melihat/menjual jadwal milik tenant itu.
 - Harga **selalu** diambil dari database (`jadwal.harga`) — body request tidak bisa
   menurunkan/menaikkan harga. Kanal dipaksa `online` (kena fee online, bukan fee offline).
-- NIK disamarkan (`****************1234`) di dashboard, nomor HP dipakai untuk cek tiket.
+- Identitas penumpang (NIK KTP / nomor paspor) disamarkan di dashboard & cetak
+  (`1234XXXX5678XXXX` untuk NIK, `A1****67` untuk paspor); versi utuh hanya disimpan di
+  tabel tertutup `pesanan_nik`. Nomor HP dipakai untuk cek tiket.
 - Pesanan `sudah_dibayar:false` kedaluwarsa **15 menit**; setelah itu buat pesanan baru.
 - Balasan error selalu `{ "error": "..." }` dengan status 400/401/403/404/500.
 
@@ -115,13 +117,17 @@ Body:
   "kursi_ids": ["uuid-kursi-1", "uuid-kursi-2"],
   "penumpang": [
     { "nama": "Budi Santoso", "nik": "1234567890123456", "balita": ["Adik Budi"] },
-    { "nama": "Siti Aminah", "nik": "6543210987654321", "balita": [] }
+    { "nama": "John Smith", "nik": "A1234567", "jenis_identitas": "paspor", "balita": [] }
   ],
   "nomor_hp": "081234567890",
   "sudah_dibayar": true
 }
 ```
 
+- `jenis_identitas` opsional: `ktp` (bawaan) atau `paspor` (penumpang warga negara asing).
+  - `ktp` → `nik` **wajib tepat 16 digit angka**.
+  - `paspor` → `nik` berisi nomor paspor: **6–9 karakter huruf/angka** (huruf besar),
+    sesuai ICAO Doc 9303 (nomor dokumen maksimal 9 karakter alfanumerik). Contoh: `A1234567`.
 - `kursi_ids` dan `penumpang` harus jumlahnya sama, maks 8 dewasa, tanpa kursi dobel.
 - `balita` tidak butuh kursi (dibuat sebagai tiket `BALITA-...`, `is_balita: true`).
 - `sudah_dibayar: true` → langsung `paid`, kursi jadi `terisi`, `pembayaran.metode='integrasi_api'`.

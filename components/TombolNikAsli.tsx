@@ -60,7 +60,7 @@ export default function TombolNikAsli({ pesananId, nama }: { pesananId: string; 
 
       const hasil = await respon.json().catch(() => ({}))
       if (!respon.ok) {
-        setGalat(hasil?.error || 'NIK gagal dibuka.')
+        setGalat(hasil?.error || 'Identitas gagal dibuka.')
         return
       }
 
@@ -71,7 +71,7 @@ export default function TombolNikAsli({ pesananId, nama }: { pesananId: string; 
         setNik('')
       }, LAMA_TAMPIL_MS)
     } catch (err) {
-      setGalat(err instanceof Error ? err.message : 'NIK gagal dibuka.')
+      setGalat(err instanceof Error ? err.message : 'Identitas gagal dibuka.')
     } finally {
       setMemuat(false)
     }
@@ -84,15 +84,15 @@ export default function TombolNikAsli({ pesananId, nama }: { pesananId: string; 
         onClick={buka}
         disabled={memuat}
         className="mt-0.5 inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50 print:hidden"
-        title="Buka NIK asli (tercatat di audit log)"
+        title="Buka NIK / No. Paspor asli (tercatat di audit log)"
       >
-        {memuat ? '...' : '🔓 NIK Asli'}
+        {memuat ? '...' : '🔓 NIK / Paspor'}
       </button>
 
       {terbuka && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
           <div className="w-full max-w-xs rounded-xl bg-white p-4 shadow-xl">
-            <p className="text-xs font-bold text-gray-900">NIK Asli Penumpang</p>
+            <p className="text-xs font-bold text-gray-900">Identitas Asli Penumpang (NIK / No. Paspor)</p>
             <p className="mt-0.5 text-[11px] text-gray-600 break-words">{nama || '-'}</p>
 
             {galat ? (
@@ -104,11 +104,11 @@ export default function TombolNikAsli({ pesananId, nama }: { pesananId: string; 
                 {nik}
               </p>
             ) : (
-              <p className="mt-3 text-center text-[11px] text-gray-500">Memuat NIK...</p>
+              <p className="mt-3 text-center text-[11px] text-gray-500">Memuat identitas...</p>
             )}
 
             <p className="mt-3 text-[10px] leading-snug text-gray-500">
-              Akses ini dicatat di audit log (siapa, kapan, penumpang mana). NIK tertutup otomatis
+              Akses ini dicatat di audit log (siapa, kapan, penumpang mana). Identitas tertutup otomatis
               setelah 60 detik.
             </p>
 

@@ -9,7 +9,7 @@ import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import OnlineDitutup from '@/components/OnlineDitutup'
 import { keJudul } from '@/lib/teks'
-import { bersihkanNik } from '@/lib/nik'
+import { bersihkanIdentitas, bersihkanNik, identitasUtuh, normalisasiJenisIdentitas, type JenisIdentitas } from '@/lib/nik'
 import { SCAN_KTP_AKTIF } from '@/lib/fiturKtp'
 import { nomorKursiTerpakai } from '@/lib/segmen'
 import { pilihKursiAnak } from '@/lib/kursiAnak'
@@ -49,7 +49,10 @@ type Kursi = {
  */
 type Penumpang = {
   nama: string
+  /** NIK 16 digit (KTP) atau nomor paspor 6–9 karakter, sesuai `jenis_identitas`. */
   nik: string
+  /** 'ktp' = WNI (NIK 16 digit), 'paspor' = warga negara asing. */
+  jenis_identitas: JenisIdentitas
   jenis_kelamin: string
   balita: string[]
   anak: string[]
@@ -139,7 +142,7 @@ function FormContent() {
         // blok orang tuanya, jadi bentuk awal cukup 1 blok (bukan sebanyak
         // kursi); penumpang dewasa berikutnya ditambah lewat tombol
         // "+ Tambah Penumpang Dewasa" (maksimal sebanyak kursi yang dipilih).
-        setPenumpangList([{ nama: '', nik: '', jenis_kelamin: '', balita: [], anak: [] }])
+        setPenumpangList([{ nama: '', nik: '', jenis_identitas: 'ktp', jenis_kelamin: '', balita: [], anak: [] }])
         // Urutkan kursi sesuai urutan pilih di halaman /kursi (hasil
         // `.in('id', ...)` tidak dijamin urut). Kursi ke-1 -> dewasa ke-1,
         // kursi berikutnya dipakai anak, jadi urutan ini juga yang dipakai
@@ -221,6 +224,18 @@ function FormContent() {
     setShowScannerIndex(null)
   }
 
+  /**
+   * Ganti jenis identitas penumpang (KTP <-> Paspor). Isian identitas
+   * dikosongkan karena formatnya berbeda (NIK 16 digit vs paspor 6–9 karakter),
+   * jadi angka/huruf lama tidak boleh tertinggal di kolom yang salah aturan.
+   */
+  const gantiJenisIdentitas = (idx: number, jenis: JenisIdentitas) => {
+    if (penumpangList[idx]?.jenis_identitas === jenis) return
+    const baru = [...penumpangList]
+    baru[idx] = { ...baru[idx], jenis_identitas: jenis, nik: '' }
+    setPenumpangList(baru)
+  }
+
   const toggleBalita = (idx: number) => {
     const baru = [...penumpangList]
     baru[idx] = {
@@ -289,7 +304,7 @@ function FormContent() {
     if (penumpangList.length >= kursiList.length) return
     setPenumpangList([
       ...penumpangList,
-      { nama: '', nik: '', jenis_kelamin: '', balita: [], anak: [] }
+      { nama: '', nik: '', jenis_identitas: 'ktp', jenis_kelamin: '', balita: [], anak: [] }
     ])
   }
 
@@ -323,10 +338,16 @@ function FormContent() {
         fokusKolom(`nama-${i}`)
         return
       }
-      if (penumpangList[i].nik.length !== 16) {
+      // Identitas: KTP wajib tepat 16 digit angka; paspor 6–9 karakter
+      // huruf/angka (untuk penumpang warga negara asing).
+      const jenisIdentitas = normalisasiJenisIdentitas(penumpangList[i].jenis_identitas)
+      if (!identitasUtuh(jenisIdentitas, penumpangList[i].nik)) {
+        const sebutan = jenisIdentitas === 'paspor' ? 'No. Paspor' : 'NIK'
+        const aturan = jenisIdentitas === 'paspor' ? 'harus 6–9 karakter huruf/angka' : 'harus 16 digit'
+        const satuan = jenisIdentitas === 'paspor' ? 'karakter' : 'digit'
         setErrorForm(
-          `NIK penumpang #${i + 1} harus 16 digit, sekarang ${penumpangList[i].nik.length} digit. ` +
-            `Isian lain tetap tersimpan - perbaiki NIK-nya lalu tekan tombol lagi.`
+          `${sebutan} penumpang #${i + 1} ${aturan}, sekarang ${bersihkanIdentitas(jenisIdentitas, penumpangList[i].nik).length} ${satuan}. ` +
+            `Isian lain tetap tersimpan - perbaiki ${sebutan}-nya lalu tekan tombol lagi.`
         )
         fokusKolom(`nik-${i}`)
         return
@@ -387,6 +408,7 @@ function FormContent() {
       const penumpangDewasa = penumpangList.map((p) => ({
         nama: p.nama,
         nik: p.nik,
+        jenis_identitas: p.jenis_identitas,
         jenis_kelamin: p.jenis_kelamin,
         kategori: 'dewasa',
         balita: p.balita
@@ -835,21 +857,53 @@ function FormContent() {
                 )}
 
                 <div>
-                  <label
-                    htmlFor={`nik-${idx}`}
-                    className="block text-xs font-medium text-gray-700"
-                  >NIK (16 digit)</label>
+                  <div className="flex items-end justify-between gap-2">
+                    <label
+                      htmlFor={`nik-${idx}`}
+                      className="block text-xs font-medium text-gray-700"
+                    >{p.jenis_identitas === 'paspor' ? 'No. Paspor' : 'NIK (16 digit)'}</label>
+                    {/* Pilihan jenis identitas: KTP untuk WNI (NIK 16 digit),
+                        Paspor untuk warga negara asing (6–9 huruf/angka).
+                        Permintaan pemilik, 29 Des 2026. */}
+                    <div className="flex overflow-hidden rounded-md border border-gray-300 text-[10px] font-bold">
+                      {(['ktp', 'paspor'] as const).map((jenis) => (
+                        <button
+                          key={jenis}
+                          type="button"
+                          onClick={() => gantiJenisIdentitas(idx, jenis)}
+                          aria-pressed={p.jenis_identitas === jenis}
+                          className={`px-2 py-0.5 ${
+                            p.jenis_identitas === jenis
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-white text-gray-600 hover:bg-gray-50'
+                          }`}
+                        >
+                          {jenis === 'ktp' ? 'KTP' : 'Paspor'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <input
                     type="text"
                     required
-                    maxLength={16}
+                    maxLength={p.jenis_identitas === 'paspor' ? 9 : 16}
                     className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-gray-900 focus:ring-blue-500 focus:border-blue-500 text-sm"
                     id={`nik-${idx}`}
-                    inputMode="numeric"
+                    inputMode={p.jenis_identitas === 'paspor' ? 'text' : 'numeric'}
+                    autoCapitalize={p.jenis_identitas === 'paspor' ? 'characters' : 'off'}
                     value={p.nik}
-                    onChange={(e) => updatePenumpang(idx, 'nik', e.target.value.replace(/\D/g, '').slice(0, 16))}
-                    placeholder="Pastikan 16 digit angka sesuai KTP anda"
+                    onChange={(e) => updatePenumpang(idx, 'nik', bersihkanIdentitas(p.jenis_identitas, e.target.value))}
+                    placeholder={
+                      p.jenis_identitas === 'paspor'
+                        ? '6–9 huruf/angka, contoh: A1234567'
+                        : 'Pastikan 16 digit angka sesuai KTP anda'
+                    }
                   />
+                  {p.jenis_identitas === 'paspor' && (
+                    <p className="mt-1 text-[10px] leading-snug text-gray-500">
+                      Warga negara asing: tulis nomor paspor (6–9 karakter huruf/angka, otomatis huruf besar).
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

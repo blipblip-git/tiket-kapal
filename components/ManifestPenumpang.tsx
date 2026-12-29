@@ -19,7 +19,7 @@
 // diperbesar supaya jelas terbaca).
 
 import { formatNomorHalaman } from '@/lib/laporanCetak'
-import { maskNikLayar, maskNikCetak } from '@/lib/nik'
+import { maskIdentitas } from '@/lib/nik'
 import TombolNikAsli from '@/components/TombolNikAsli'
 
 /** Teks jabatan di bawah garis tanda tangan; juga jadi patokan panjang garis. */
@@ -40,12 +40,15 @@ export type BarisManifest = {
   grup_transaksi_id: string | null
   waktu_boarding: string | null
   /**
-   * NIK versi TERSAMAR LAYAR (1234XXXXXXXX9012) dari RPC manifest.
-   * NIK mentah tidak pernah sampai ke browser — lihat supabase/nik-aman.sql.
+   * NIK / nomor paspor versi TERSAMAR LAYAR (1234XXXX5678XXXX atau A1****67)
+   * dari RPC manifest. Versi utuh tidak pernah sampai ke browser — lihat
+   * supabase/nik-aman.sql + supabase/identitas-paspor.sql.
    */
   nik: string | null
-  /** NIK versi TERSAMAR CETAK (1234XXXX9012XXXX) untuk laporan Syahbandar. */
+  /** Versi TERSAMAR CETAK untuk laporan Syahbandar. */
   nik_cetak: string | null
+  /** 'ktp' (bawaan) atau 'paspor' — menentukan aturan samaran & label. */
+  jenis_identitas?: 'ktp' | 'paspor'
 }
 
 
@@ -94,7 +97,7 @@ export function nomorTeleponManifest(baris: BarisManifest): string {
 export function nikCetakManifest(baris: BarisManifest): string {
   const dariRpc = String(baris.nik_cetak || '').trim()
   if (dariRpc) return dariRpc
-  return maskNikCetak(baris.nik) || '-'
+  return maskIdentitas(baris.nik, baris.jenis_identitas) || '-'
 }
 
 /**
@@ -194,8 +197,9 @@ export function urutkanManifest(baris: BarisManifest[]): BarisManifest[] {
 
 /**
  * Tabel manifest untuk layar HP (7 kolom, termasuk jam scan tiket).
- * Kolom NIK SELALU tersamar. Tombol "Lihat NIK Asli" hanya dirender untuk
- * Superadmin (`bolehLihatNik`), dan server tetap memeriksa ulang izinnya.
+ * Kolom NIK / No. Paspor SELALU tersamar (1234XXXX5678XXXX / A1****67).
+ * Tombol "Lihat NIK / Paspor Asli" hanya dirender untuk Superadmin
+ * (`bolehLihatNik`), dan server tetap memeriksa ulang izinnya.
  */
 export function TabelManifestLayar({
   baris,
@@ -214,7 +218,7 @@ export function TabelManifestLayar({
             <th className="px-1 py-3 text-[10px] font-bold" style={{ width: '28px' }}>No</th>
             <th className="px-1 py-3 text-[10px] font-bold text-left">Nama</th>
             <th className="px-1 py-3 text-[10px] font-bold" style={{ width: '48px' }}>L/P/A/B</th>
-            <th className="px-1 py-3 text-[10px] font-bold">NIK</th>
+            <th className="px-1 py-3 text-[10px] font-bold">NIK / Paspor</th>
             <th className="px-1 py-3 text-[10px] font-bold">No Tiket</th>
             <th className="px-1 py-3 text-[10px] font-bold">No Telp</th>
             <th className="px-1 py-3 text-[10px] font-bold" style={{ width: '44px' }}>Scan</th>
@@ -234,7 +238,7 @@ export function TabelManifestLayar({
                 <td className="px-1 py-3 text-[11px] font-bold text-left break-words">{p.nama}</td>
                 <td className="px-1 py-3 text-[11px] font-bold">{labelKelamin(p)}</td>
                 <td className="px-1 py-3 text-[10px] whitespace-nowrap font-mono">
-                  {maskNikLayar(p.nik) || '-'}
+                  {maskIdentitas(p.nik, p.jenis_identitas) || '-'}
                   {bolehLihatNik && p.nik && <TombolNikAsli pesananId={p.id} nama={p.nama} />}
                 </td>
                 <td className="px-1 py-3 text-[9px] whitespace-nowrap">{nomorTiketManifest(p)}</td>
@@ -352,7 +356,7 @@ export function BlokCetakManifest({
             <th className="border border-gray-400 px-2 py-2 text-center">NAMA</th>
             <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '62px' }}>L/P/A/B</th>
             {tampilkanNik && (
-              <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '110px' }}>NIK</th>
+              <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '110px' }}>NIK / PASPOR</th>
             )}
             <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '32%' }}>NO TIKET</th>
             <th className="border border-gray-400 px-2 py-2 text-center" style={{ width: '105px' }}>NO TELP</th>

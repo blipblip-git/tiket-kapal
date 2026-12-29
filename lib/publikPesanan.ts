@@ -197,14 +197,18 @@ async function cariLewatApi(hp: string, nik4: string): Promise<TiketPublik[] | n
   }
 }
 
-/** Tiket milik satu nomor HP (halaman cek tiket). NIK 4 digit terakhir opsional. */
+/**
+ * Tiket milik satu nomor HP (halaman cek tiket). 4 karakter terakhir identitas
+ * pemesan opsional — bisa NIK (angka) atau ekor nomor paspor (huruf + angka).
+ */
 export async function cariTiketPublik(
   noHp: string,
   nik4 = ''
 ): Promise<{ data: TiketPublik[]; error: string | null }> {
   const hp = String(noHp || '').replace(/\D/g, '')
   if (!hp) return { data: [], error: null }
-  const nikTerakhir = String(nik4 || '').replace(/\D/g, '').slice(-4)
+  // Huruf besar + angka: ekor nomor paspor bisa berisi huruf (mis. A67B).
+  const nikTerakhir = String(nik4 || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(-4)
 
   const viaApi = await cariLewatApi(hp, nikTerakhir)
   if (viaApi) return { data: viaApi, error: null }

@@ -86,10 +86,19 @@ function masihAktif(baris: BarisPesanan, sekarang: number): boolean {
   return Number.isFinite(waktu) && waktu > sekarang - MENIT_BAYAR * 60 * 1000
 }
 
-/** NIK tersamar (`8928XXXX8793XXXX`) tidak cocok kalau ekornya bukan angka. */
+/**
+ * NIK tersamar (`8928XXXX8793XXXX`) atau paspor tersamar (`A1****67`) tidak
+ * cocok kalau ekornya bukan 4 karakter huruf/angka. Ekor paspor bisa berisi
+ * huruf (mis. A1234B67), jadi pemeriksanya alfanumerik, bukan angka saja.
+ */
 function nikCocokDariKolom(nik: string | null, nik4: string): boolean {
-  const ekor = String(nik || '').slice(-4)
-  return /^[0-9]{4}$/.test(ekor) && ekor === nik4
+  const ekor = String(nik || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(-4)
+  return /^[A-Z0-9]{4}$/.test(ekor) && ekor === nik4
+}
+
+/** 4 karakter terakhir nomor identitas: huruf besar + angka saja. */
+function alnum(nilai: unknown): string {
+  return String(nilai ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 }
 
 export async function GET(request: Request) {
@@ -109,14 +118,16 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url)
   const hpMentah = angka(url.searchParams.get('hp'))
-  const nik4 = angka(url.searchParams.get('nik4')).slice(-4)
+  // 4 karakter terakhir identitas pemesan: NIK (angka semua) atau 4 karakter
+  // terakhir nomor paspor (bisa huruf + angka).
+  const nik4 = alnum(url.searchParams.get('nik4')).slice(-4)
 
   if (!hpMentah) {
     return NextResponse.json({ error: 'Nomor HP wajib diisi.' }, { status: 400 })
   }
   if (nik4.length !== 4) {
     return NextResponse.json(
-      { error: 'Masukkan 4 digit terakhir NIK pemesan (sesuai KTP).' },
+      { error: 'Masukkan 4 karakter terakhir NIK (KTP) atau nomor paspor pemesan.' },
       { status: 400 }
     )
   }
@@ -189,7 +200,8 @@ export async function GET(request: Request) {
 
     for (const n of (barisNik || []) as Array<{ pesanan_id?: string | null; nik?: string | null }>) {
       const id = String(n.pesanan_id || '')
-      const utuh = angka(n.nik)
+      // Huruf besar + angka: paspor bisa berakhiran huruf.
+      const utuh = alnum(n.nik)
       if (id && utuh.length >= 4) nikUtuh.set(id, utuh.slice(-4))
     }
   }

@@ -278,11 +278,11 @@ export async function POST(request: Request) {
     }
   } else {
     if (!identifier || !password) {
-      return NextResponse.json({ error: 'Nomor HP/Email dan password wajib diisi.' }, { status: 400 })
+      return NextResponse.json({ error: 'User Login dan password wajib diisi.' }, { status: 400 })
     }
 
     if (identifier.length > 120 || password.length > 200) {
-      return NextResponse.json({ error: 'Nomor HP/Email atau password tidak valid.' }, { status: 400 })
+      return NextResponse.json({ error: 'User Login atau password tidak valid.' }, { status: 400 })
     }
   }
 
@@ -434,7 +434,7 @@ export async function POST(request: Request) {
           aksi: 'login_gagal',
           detail: { mode: 'umum', alasan: 'password_atau_akun_salah', ip: ipPemanggil(request) }
         })
-        return NextResponse.json({ error: 'Nomor HP/Email atau password salah.' }, { status: 401 })
+        return NextResponse.json({ error: 'User Login atau password salah.' }, { status: 401 })
       }
 
       if (cocokPassword.length > 1) {

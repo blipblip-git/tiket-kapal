@@ -57,7 +57,7 @@ function LoginContent() {
     // Daftar Syahbandar → Akun Syahbandar. Nomor HP menentukan akun & daerah
     // tugas, jadi petugas langsung masuk beranda daerahnya.
     if (!noHp.trim() && !akunId) {
-      setPesan('Nomor HP / Email wajib diisi.')
+      setPesan('User Login wajib diisi.')
       return
     }
     if (!password) {
@@ -224,7 +224,12 @@ function LoginContent() {
 
         <div className="bg-white rounded shadow-md overflow-hidden">
           <form onSubmit={handleLogin} className="p-6" autoComplete="off">
-            <label htmlFor="login-hp" className="block mb-2 text-sm font-medium text-gray-900">Nomor HP / Email</label>
+            {/* Label "User Login" (permintaan pemilik, 29 Des 2026). Sistem tidak
+                punya kolom username: server mencocokkan email ATAU nomor HP
+                yang terdaftar, jadi keterangan kecil di bawah label tetap
+                menyebut keduanya supaya petugas tidak bingung. */}
+            <label htmlFor="login-hp" className="block text-sm font-medium text-gray-900">User Login</label>
+            <p className="mb-2 mt-0.5 text-[11px] leading-snug text-gray-500">Isi email atau nomor HP yang terdaftar.</p>
             <input id="login-hp" type="text" name="operator_hp_no_autofill" value={noHp} onChange={(e) => setNoHp(e.target.value)} className="w-full border rounded px-3 py-2 mb-4 text-gray-900 focus:ring-blue-500 focus:border-blue-500" required autoComplete="off" />
 
             <label htmlFor="login-password" className="block mb-2 text-sm font-medium text-gray-900">Password</label>

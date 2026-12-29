@@ -6,28 +6,36 @@
 // {
 //   "jadwal_id": "uuid",
 //   "kursi_ids": ["uuid", ...],
-//   "penumpang": [{ "nama": "...", "nik": "16 digit", "jenis_kelamin": "L|P (opsional)",
+//   "penumpang": [{ "nama": "...", "nik": "16 digit atau nomor paspor",
+//                   "jenis_identitas": "ktp|paspor (opsional, bawaan ktp)",
+//                   "jenis_kelamin": "L|P (opsional)",
 //                   "kategori": "dewasa|anak (opsional)", "balita": ["nama"] }],
 //   "nomor_hp": "08...",
 //   "sudah_dibayar": true|false   // true kalau tenant sudah menerima uang
 // }
 //
 // Aturan tetap dipegang platform: harga dari database (bukan dari tenant),
-// kanal 'online' (kena fee platform), NIK disamarkan, tiket belum bayar
+// kanal 'online' (kena fee platform), identitas disamarkan, tiket belum bayar
 // kedaluwarsa 15 menit.
+//
+// Identitas penumpang (permintaan pemilik, 29 Des 2026):
+//   - jenis_identitas 'ktp'    -> NIK, WAJIB tepat 16 digit angka (aturan lama);
+//   - jenis_identitas 'paspor' -> nomor paspor 6–9 karakter huruf/angka
+//                                 (ICAO Doc 9303), untuk warga negara asing.
+// Klien lama yang tidak mengirim `jenis_identitas` tetap divalidasi sebagai NIK.
 
 import { NextResponse } from 'next/server'
 import { wajibApiKey, catatIntegrasi, jadwalMilikTenant } from '@/lib/integrasiAuth'
 import { sudahBerangkat } from '@/lib/hariIni'
 import { kunciKursi, lepasKunciKursi, lepasKunciKedaluwarsa, nomorKursiTerpakai } from '@/lib/segmen'
 import { keJudul } from '@/lib/teks'
-import { maskNikLayar } from '@/lib/nik'
+import { bersihkanIdentitas, identitasTersamar, identitasUtuh, normalisasiJenisIdentitas } from '@/lib/nik'
 
 const MAKS_PENUMPANG = 8
 
 
-// NIK: kolom `pesanan.nik` menyimpan versi TERSAMAR (4 depan & 4 belakang),
-// NIK utuh 16 digit disimpan di tabel tertutup public.pesanan_nik.
+// Identitas: kolom `pesanan.nik` menyimpan versi TERSAMAR, versi UTUH (NIK 16
+// digit / nomor paspor) disimpan di tabel tertutup public.pesanan_nik.
 
 const ALFABET_KODE = 'ABCDEFGHIJKLMNPQRSTUVWXYZ0123456789'
 
@@ -74,8 +82,11 @@ export async function POST(request: Request) {
 
   let dataPenumpang: {
     nama: string
+    /** Versi TERSAMAR untuk kolom pesanan.nik. */
     nik: string
+    /** Versi UTUH (NIK 16 digit / paspor 6–9 karakter) untuk pesanan_nik. */
     nikUtuh: string
+    jenis_identitas: 'ktp' | 'paspor'
     jenis_kelamin: string | null
     is_anak: boolean
     balita: string[]
@@ -83,7 +94,9 @@ export async function POST(request: Request) {
   try {
     dataPenumpang = penumpang.map((p, i) => {
       const nama = String(p?.nama || '').trim()
-      const nik = String(p?.nik || '').replace(/\D/g, '')
+      // 'paspor' hanya kalau dikirim eksplisit; klien lama tetap NIK 16 digit.
+      const jenisIdentitas = normalisasiJenisIdentitas(p?.jenis_identitas)
+      const nik = bersihkanIdentitas(jenisIdentitas, p?.nik)
       const jenisKelamin = String(p?.jenis_kelamin || '').trim().toUpperCase()
       const balita = Array.isArray(p?.balita)
         ? (p.balita as unknown[]).map((b) => String(b || '').trim()).filter(Boolean)
@@ -93,7 +106,13 @@ export async function POST(request: Request) {
       const isAnak = String(p?.kategori || '').trim().toLowerCase() === 'anak'
 
       if (nama.length < 2 || nama.length > 100) throw new Error(`Nama penumpang #${i + 1} tidak valid.`)
-      if (nik.length !== 16) throw new Error(`NIK penumpang #${i + 1} harus 16 digit.`)
+      if (!identitasUtuh(jenisIdentitas, nik)) {
+        throw new Error(
+          jenisIdentitas === 'paspor'
+            ? `No. Paspor penumpang #${i + 1} harus 6–9 karakter huruf/angka.`
+            : `NIK penumpang #${i + 1} harus 16 digit.`
+        )
+      }
       if (jenisKelamin && jenisKelamin !== 'L' && jenisKelamin !== 'P') {
         throw new Error(`Jenis kelamin penumpang #${i + 1} harus L atau P.`)
       }
@@ -101,8 +120,9 @@ export async function POST(request: Request) {
 
       return {
         nama: keJudul(nama),
-        nik: maskNikLayar(nik),
+        nik: identitasTersamar(jenisIdentitas, nik) || '',
         nikUtuh: nik,
+        jenis_identitas: jenisIdentitas,
         jenis_kelamin: jenisKelamin || null,
         is_anak: isAnak,
         balita,
@@ -182,8 +202,8 @@ export async function POST(request: Request) {
     const rows: any[] = []
     const ringkas: any[] = []
     const idDewasa: string[] = []
-    // NIK utuh disimpan terpisah di tabel tertutup setelah pesanan tersimpan.
-    const daftarNik: { pesanan_id: string; nik: string }[] = []
+    // Identitas utuh disimpan terpisah di tabel tertutup setelah pesanan tersimpan.
+    const daftarNik: { pesanan_id: string; nik: string; jenis: 'ktp' | 'paspor' }[] = []
 
     // Kolom is_anak baru ada setelah supabase/kategori-penumpang.sql dijalankan.
     // Dicek sekali di awal supaya pesanan tetap bisa masuk di database lama
@@ -196,7 +216,7 @@ export async function POST(request: Request) {
       const indukId = crypto.randomUUID()
       const kode = kodeAcak(p.is_anak ? 'ANK' : 'TKT')
       idDewasa.push(indukId)
-      if (p.nikUtuh) daftarNik.push({ pesanan_id: indukId, nik: p.nikUtuh })
+      if (p.nikUtuh) daftarNik.push({ pesanan_id: indukId, nik: p.nikUtuh, jenis: p.jenis_identitas })
 
       rows.push({
         id: indukId,
@@ -204,6 +224,7 @@ export async function POST(request: Request) {
         kursi_id: kursiId,
         nama_penumpang: p.nama,
         nik: p.nik,
+        jenis_identitas: p.jenis_identitas,
         jenis_kelamin: p.jenis_kelamin,
         nomor_hp: nomorHp,
         kanal: 'online',
@@ -334,7 +355,7 @@ export async function POST(request: Request) {
   } catch (err: any) {
     console.error('API integrasi pesan:', err)
     const pesan = String(err?.message || 'Gagal memproses pesanan.')
-    const status = /tidak valid|harus 16 digit|tidak cocok|tidak ditemukan|sudah terisi|sudah ditutup|bukan milik|terlalu banyak|dobel/i.test(pesan)
+    const status = /tidak valid|harus 16 digit|harus 6–9 karakter|tidak cocok|tidak ditemukan|sudah terisi|sudah ditutup|bukan milik|terlalu banyak|dobel/i.test(pesan)
       ? 400
       : 500
     return NextResponse.json({ error: pesan }, { status })

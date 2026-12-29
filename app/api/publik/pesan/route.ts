@@ -13,7 +13,7 @@ import { biayaAdminPenyewa } from '@/lib/payment/biayaAdmin'
 import { sudahBerangkat } from '@/lib/hariIni'
 import { varianNomorHp } from '@/lib/nomorHp'
 import { keJudul } from '@/lib/teks'
-import { maskNikLayar } from '@/lib/nik'
+import { bersihkanIdentitas, identitasTersamar, identitasUtuh, normalisasiJenisIdentitas } from '@/lib/nik'
 import { muatSaklarPlatform } from '@/lib/saklarPlatform'
 
 const BATAS = 20
@@ -29,7 +29,10 @@ const BATAS_PENDING_PER_HP = Math.max(1, Number(process.env.BATAS_PENDING_PER_HP
 
 type PenumpangMasuk = {
   nama?: unknown
+  /** NIK (16 digit) atau nomor paspor, tergantung `jenis_identitas`. */
   nik?: unknown
+  /** 'ktp' (bawaan) atau 'paspor' (penumpang warga negara asing). */
+  jenis_identitas?: unknown
   jenis_kelamin?: unknown
   /** 'dewasa' (bawaan) atau 'anak' (> 3 th: bayar penuh, kursi & tiket sendiri). */
   kategori?: unknown
@@ -42,8 +45,9 @@ type PenumpangMasuk = {
   balita?: unknown
 }
 
-// NIK disimpan TERSAMAR di kolom pesanan.nik (4 depan & 4 belakang) dan UTUH
-// (16 digit) di tabel tertutup public.pesanan_nik — lihat supabase/nik-aman.sql.
+// Identitas penumpang (NIK 16 digit / nomor paspor 6–9 karakter) disimpan
+// TERSAMAR di kolom pesanan.nik dan UTUH di tabel tertutup public.pesanan_nik
+// — lihat supabase/nik-aman.sql + supabase/identitas-paspor.sql.
 
 const ALFABET_KODE = 'ABCDEFGHIJKLMNPQRSTUVWXYZ0123456789'
 
@@ -123,8 +127,12 @@ export async function POST(request: Request) {
 
   let dataPenumpang: {
     nama: string
+    /** Versi TERSAMAR untuk kolom pesanan.nik. */
     nik: string
+    /** Versi UTUH (NIK 16 digit / paspor 6–9 karakter) untuk pesanan_nik. */
     nikUtuh: string
+    /** 'ktp' (bawaan) atau 'paspor' — penumpang warga negara asing. */
+    jenis_identitas: 'ktp' | 'paspor'
     jenis_kelamin: string
     is_anak: boolean
     /** Indeks orang tua (khusus anak) di array ini; undefined = tidak dikirim. */
@@ -134,7 +142,14 @@ export async function POST(request: Request) {
   try {
     dataPenumpang = penumpang.map((p, i) => {
       const nama = String(p?.nama || '').trim()
-      const nik = String(p?.nik || '').replace(/\D/g, '')
+      // Jenis identitas: 'paspor' hanya kalau dikirim eksplisit. Aplikasi lama
+      // yang belum mengirimnya tetap divalidasi sebagai NIK 16 digit.
+      const jenisIdentitas = normalisasiJenisIdentitas(p?.jenis_identitas)
+      const nik = bersihkanIdentitas(jenisIdentitas, p?.nik)
+      const nikSah = Boolean(identitasUtuh(jenisIdentitas, nik))
+      const sebutanIdentitas = jenisIdentitas === 'paspor' ? 'No. Paspor' : 'NIK'
+      const aturanIdentitas =
+        jenisIdentitas === 'paspor' ? 'harus 6–9 karakter huruf/angka' : 'harus 16 digit'
       const jenisKelamin = String(p?.jenis_kelamin || '').trim().toUpperCase()
       const balita = Array.isArray(p?.balita)
         ? (p.balita as unknown[]).map((b) => String(b || '').trim()).filter(Boolean)
@@ -148,15 +163,15 @@ export async function POST(request: Request) {
 
       if (nama.length < 2 || nama.length > 100) throw new Error(`Nama penumpang #${i + 1} tidak valid.`)
       if (isAnak) {
-        // ANAK (> 3 th) diisi dari form orang tuanya: cukup NAMA. NIK dan
+        // ANAK (> 3 th) diisi dari form orang tuanya: cukup NAMA. Identitas dan
         // jenis kelamin boleh kosong (anak kecil belum tentu punya KTP), jadi
         // tidak boleh menahan pembelian tiket anak.
-        if (nik && nik.length !== 16) throw new Error(`NIK anak #${i + 1} harus 16 digit.`)
+        if (nik && !nikSah) throw new Error(`${sebutanIdentitas} anak #${i + 1} ${aturanIdentitas}.`)
         if (jenisKelamin && jenisKelamin !== 'L' && jenisKelamin !== 'P') {
           throw new Error(`Jenis kelamin anak #${i + 1} harus L atau P.`)
         }
       } else {
-        if (nik.length !== 16) throw new Error(`NIK penumpang #${i + 1} harus 16 digit.`)
+        if (!nikSah) throw new Error(`${sebutanIdentitas} penumpang #${i + 1} ${aturanIdentitas}.`)
         if (jenisKelamin !== 'L' && jenisKelamin !== 'P') {
           throw new Error(`Jenis kelamin penumpang #${i + 1} wajib dipilih (L/P).`)
         }
@@ -165,9 +180,10 @@ export async function POST(request: Request) {
 
       return {
         nama: keJudul(nama),
-        // NIK kosong (anak) disimpan null supaya layar menampilkan "-".
-        nik: nik.length === 16 ? maskNikLayar(nik) : '',
-        nikUtuh: nik,
+        // Identitas kosong (anak) disimpan kosong supaya layar menampilkan "-".
+        nik: identitasTersamar(jenisIdentitas, nik) || '',
+        nikUtuh: nikSah ? nik : '',
+        jenis_identitas: jenisIdentitas,
         jenis_kelamin: jenisKelamin,
         is_anak: isAnak,
         induk: isAnak ? induk : undefined,
@@ -446,14 +462,14 @@ export async function POST(request: Request) {
     const bangunBaris = (petaKursiPenumpang: Map<number, string>) => {
       const rows: any[] = []
       const daftarKunci: { nomor_kursi: string; pesanan_id: string }[] = []
-      // NIK utuh disimpan terpisah di tabel tertutup setelah pesanan tersimpan.
-      const daftarNik: { pesanan_id: string; nik: string }[] = []
+      // Identitas utuh disimpan terpisah di tabel tertutup setelah pesanan tersimpan.
+      const daftarNik: { pesanan_id: string; nik: string; jenis: 'ktp' | 'paspor' }[] = []
 
       dataPenumpang.forEach((p, idx) => {
         const kursiId = petaKursiPenumpang.get(idx) || null
         const indukId = crypto.randomUUID()
 
-        if (p.nikUtuh) daftarNik.push({ pesanan_id: indukId, nik: p.nikUtuh })
+        if (p.nikUtuh) daftarNik.push({ pesanan_id: indukId, nik: p.nikUtuh, jenis: p.jenis_identitas })
 
         rows.push({
           id: indukId,
@@ -461,6 +477,7 @@ export async function POST(request: Request) {
           kursi_id: kursiId,
           nama_penumpang: p.nama,
           nik: p.nik || null,
+          jenis_identitas: p.jenis_identitas,
           jenis_kelamin: p.jenis_kelamin || null,
           nomor_hp: nomorHp,
           kanal: 'online',
@@ -559,7 +576,7 @@ export async function POST(request: Request) {
       peringatan: daftarPeringatan
     })
   } catch (err: any) {
-    if (/tidak valid|harus 16 digit|tidak cocok|tidak ditemukan|sudah terisi|sudah ditutup|bukan milik|terlalu banyak|dobel|kursi penuh/i.test(err?.message || '')) {
+    if (/tidak valid|harus 16 digit|harus 6–9 karakter|tidak cocok|tidak ditemukan|sudah terisi|sudah ditutup|bukan milik|terlalu banyak|dobel|kursi penuh/i.test(err?.message || '')) {
       return NextResponse.json({ error: err.message }, { status: 400 })
     }
     console.error('API publik pesan:', err)

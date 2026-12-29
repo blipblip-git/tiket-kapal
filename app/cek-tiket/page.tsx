@@ -156,7 +156,7 @@ function CekTiketContent() {
     e.preventDefault()
     if (!noHp) return
     if (nik4.length !== 4) {
-      setError('Masukkan 4 digit terakhir NIK pemesan (sesuai KTP) untuk membuka tiket.')
+      setError('Masukkan 4 karakter terakhir NIK (KTP) atau nomor paspor pemesan untuk membuka tiket.')
       return
     }
 
@@ -208,7 +208,7 @@ function CekTiketContent() {
         <div className="text-center mb-6">
           <h1 className="text-2xl font-bold text-gray-900">Cek Tiket</h1>
           <p className="text-sm text-gray-600 mt-2">
-            Masukkan Nomor HP dan 4 digit terakhir NIK yang digunakan saat pembelian.
+            Masukkan Nomor HP dan 4 karakter terakhir NIK (KTP) atau nomor paspor yang digunakan saat pembelian.
           </p>
         </div>
 
@@ -228,22 +228,23 @@ function CekTiketContent() {
           </div>
           <div>
             <label htmlFor="cek-nik-4" className="block text-sm font-medium text-gray-700 mb-1">
-              4 Digit Terakhir NIK
+              4 Karakter Terakhir NIK / Paspor
             </label>
             <input
               id="cek-nik-4"
               name="nik_4"
               type="text"
               required
-              inputMode="numeric"
+              inputMode="text"
+              autoCapitalize="characters"
               maxLength={4}
               className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-gray-900 focus:ring-blue-500 focus:border-blue-500 tracking-[0.4em] font-mono"
               value={nik4}
-              onChange={(e) => setNik4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              onChange={(e) => setNik4(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))}
               placeholder="1234"
             />
             <p className="text-[11px] text-gray-500 mt-1">
-              Dipakai untuk memastikan tiket hanya bisa dibuka oleh pemilik NIK.
+              Dipakai untuk memastikan tiket hanya bisa dibuka oleh pemilik identitas (NIK / No. Paspor).
             </p>
           </div>
           <button

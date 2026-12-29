@@ -11,7 +11,7 @@
 
 import { NextResponse } from 'next/server'
 import { wajibSuperadmin, uuidValid } from '@/lib/serverAuth'
-import { maskNikLayar } from '@/lib/nik'
+import { maskIdentitas } from '@/lib/nik'
 
 export async function POST(request: Request) {
   const auth = await wajibSuperadmin(request)
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   // 1. Pastikan baris pesanannya ada (nama dipakai di catatan audit).
   const { data: pesananData, error: errPesanan } = await admin
     .from('pesanan')
-    .select('id, nama_penumpang, nik')
+    .select('id, nama_penumpang, nik, jenis_identitas')
     .eq('id', pesananId)
     .maybeSingle()
 
@@ -47,7 +47,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Pesanan tidak ditemukan.' }, { status: 404 })
   }
 
-  const pesanan = pesananData as { id: string; nama_penumpang: string | null; nik: string | null }
+  const pesanan = pesananData as {
+    id: string
+    nama_penumpang: string | null
+    nik: string | null
+    jenis_identitas: string | null
+  }
 
   // 2. Catat audit LEBIH DULU. Gagal mencatat = NIK tidak dibuka (fail closed).
   const { error: errAudit } = await admin.from('audit_log').insert({
@@ -57,7 +62,7 @@ export async function POST(request: Request) {
     detail: {
       pesanan_id: pesananId,
       nama_penumpang: pesanan.nama_penumpang || null,
-      nik_tersamar: maskNikLayar(pesanan.nik) || null,
+      nik_tersamar: maskIdentitas(pesanan.nik, pesanan.jenis_identitas) || null,
       alasan: alasan || null,
     },
     operator_id: null,

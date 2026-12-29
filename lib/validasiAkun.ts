@@ -17,7 +17,7 @@ export function pesanGagalSimpanAkun(err: unknown): string {
     kesalahan?.code === '23505' ||
     /profiles_nomor_hp_unik|duplicate key|sudah ada|already exists/i.test(pesan)
   ) {
-    return 'Nomor HP/Email sudah dipakai akun lain. Satu nomor HP hanya boleh untuk satu login. Silakan ganti nomor HP.'
+    return 'User Login sudah dipakai akun lain. Satu nomor HP hanya boleh untuk satu login. Silakan ganti nomor HP.'
   }
 
   // 23514 = aturan CHECK di database dilanggar. Di aplikasi ini penyebab
