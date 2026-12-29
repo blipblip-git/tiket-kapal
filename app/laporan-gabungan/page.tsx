@@ -1,12 +1,11 @@
 'use client'
 
-import { Fragment, Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { idOperator, cocokOperator } from '@/lib/tenant'
 import { muatRutePemilik, ujungRute, type RuteKapal } from '@/lib/rute'
 import { urutkanLokasi } from '@/lib/lokasi'
-import { kodeDaerah } from '@/lib/fee'
 import { hitungBiayaBaris, muatPetaPenjual, netTampil } from '@/lib/laporanFee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { tanggalCetakSekarang, formatAngka } from '@/lib/periode'
@@ -79,15 +78,6 @@ type KapalRingkas = {
   id: string
   nama: string | null
   operator_id: string | null
-}
-
-type BarisKeberangkatan = {
-  kunci: string
-  jam: string
-  kapal: string
-  rute: string
-  perDaerah: { [daerah: string]: SelDaerah }
-  total: number
 }
 
 function tanggalWITA(): string {
@@ -177,7 +167,6 @@ function bagiHalaman<T>(daftar: T[], kapasitas: number): T[][] {
 // TIDAK pernah terdorong ke lembar berikutnya — dulu di laporan bulanan bug ini
 // membuat "TOTAL" pindah halaman sementara nomor "1" tertinggal di bawahnya.
 const BARIS_RINGKASAN_PER_HALAMAN = 18
-const BARIS_RINCIAN_PER_HALAMAN = 15
 
 function LaporanGabunganContent() {
   const router = useRouter()
@@ -194,6 +183,10 @@ function LaporanGabunganContent() {
   // yang dipotong dikembalikan ke NET supaya angka di layar tetap menjumlah.
   const tampilFeeOnline = saklarFeeTampil && saklarOnlineAktif
   const kolomFee = 1 + (saklarFeeTampil ? 1 : 0) + (tampilFeeOnline ? 1 : 0)
+  // Kolom TOTAL ikut di grup FEE (permintaan pemilik, 30 Des 2026). Isinya
+  // jumlah fee yang TERLIHAT saja: kolom yang disembunyikan saklar juga tidak
+  // mengurangi NET, jadi SALES − FEE TOTAL = NET tetap pas di atas kertas.
+  const kolomFeeTotal = kolomFee + 1
   const [ruteList, setRuteList] = useState<RuteKapal[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -201,13 +194,6 @@ function LaporanGabunganContent() {
   const [ringkasan, setRingkasan] = useState<{ [daerah: string]: SelDaerah }>({})
   /** Komposisi penumpang gabungan: DEWASA (L/P), ANAK, BAYI. */
   const [hitung, setHitung] = useState<HitungPenumpang>(kosongPenumpang())
-  const [keberangkatan, setKeberangkatan] = useState<BarisKeberangkatan[]>([])
-  // Cetak ringkasan dan rincian dipisah supaya PDF ringkasan tidak ikut
-  // membawa tabel rincian yang lebar, dan rincian bisa dicetak landscape.
-  const [printMode, setPrintMode] = useState<'ringkasan' | 'rincian'>('ringkasan')
-  // printTick memicu window.print() SETELAH mode cetak benar-benar ter-render,
-  // supaya orientasi kertas dan isi lembar tidak tertinggal satu langkah.
-  const [printTick, setPrintTick] = useState(0)
 
   useEffect(() => {
     async function init() {
@@ -259,7 +245,6 @@ function LaporanGabunganContent() {
         if (!masihAktif) return
         setError('Gagal memuat laporan: ' + hasilPesanan.error.message)
         setRingkasan({})
-        setKeberangkatan([])
         setLoading(false)
         return
       }
@@ -272,7 +257,6 @@ function LaporanGabunganContent() {
         ...jadwalData.map((j) => j.kapal_id),
       ].filter(Boolean) as string[]))
 
-      const kapalMap = new Map<string, KapalRingkas>()
       const petaOperatorKapal = new Map<string, string | null>()
       if (kapalIds.length > 0) {
         const { data: kapalData } = await supabase
@@ -280,7 +264,6 @@ function LaporanGabunganContent() {
           .select('id, nama, operator_id')
           .in('id', kapalIds)
         ;(kapalData || []).forEach((k: KapalRingkas) => {
-          kapalMap.set(k.id, k)
           petaOperatorKapal.set(k.id, k.operator_id || null)
         })
       }
@@ -289,9 +272,6 @@ function LaporanGabunganContent() {
         if (!item.jadwal) return false
         return cocokOperator(item.jadwal, operatorId, petaOperatorKapal)
       })
-      const jadwalCocok = jadwalData.filter((j) =>
-        cocokOperator(j, operatorId, petaOperatorKapal)
-      )
 
       // Fee & NET memakai aturan yang sama dengan laporan lain:
       // NET = SALES − FEE AGEN − FEE PLTFRM − FEE ONLINE.
@@ -304,50 +284,14 @@ function LaporanGabunganContent() {
       const mapRingkasan: { [daerah: string]: SelDaerah } = {}
       daerahAwal.forEach((daerah) => { mapRingkasan[daerah] = selKosong() })
 
-      const mapBaris: { [kunci: string]: BarisKeberangkatan } = {}
-
-      function pastikanBaris(jadwal: JadwalRingkas): BarisKeberangkatan {
-        const jam = String(jadwal.jam_berangkat || '').slice(0, 5)
-        const kapalId = String(jadwal.kapal_id || '-')
-        // Kunci baris = jam + kapal + rute supaya satu kapal yang melayani dua
-        // rute pada jam sama tidak digabung jadi satu baris.
-        const kunci = `${jam}|${kapalId}|${jadwal.rute_asal || '-'}|${jadwal.rute_tujuan || '-'}`
-
-        if (!mapBaris[kunci]) {
-          mapBaris[kunci] = {
-            kunci,
-            jam,
-            kapal: kapalMap.get(jadwal.kapal_id || '')?.nama || '-',
-            rute: '',
-            perDaerah: {},
-            total: 0,
-          }
-        }
-
-        const baris = mapBaris[kunci]
-        // Singkatan daerah dipakai di kolom rute agar tabel rincian tetap
-        // ringkas saat dicetak landscape (Tarakan - Sungai Nyamuk -> TRK - SNK).
-        const teksRute = `${kodeDaerah(jadwal.rute_asal || '-')} - ${kodeDaerah(jadwal.rute_tujuan || '-')}`
-        const ruteUnik = new Set(baris.rute.split(', ').filter(Boolean))
-        ruteUnik.add(teksRute)
-        baris.rute = Array.from(ruteUnik).join(', ')
-        return baris
-      }
-
-      // Jadwal tetap ditampilkan walau belum ada penjualan (0 penumpang).
-      jadwalCocok.forEach((jadwal) => pastikanBaris(jadwal))
-
       pesananCocok.forEach((item) => {
         const jadwal = item.jadwal
         if (!jadwal) return
-        const baris = pastikanBaris(jadwal)
         const daerah = String(jadwal.rute_asal || 'Lainnya').trim() || 'Lainnya'
 
         if (!mapRingkasan[daerah]) mapRingkasan[daerah] = selKosong()
-        if (!baris.perDaerah[daerah]) baris.perDaerah[daerah] = selKosong()
 
         const sel = mapRingkasan[daerah]
-        const selBaris = baris.perDaerah[daerah]
         const jenisKelamin = String(item.jenis_kelamin || '').trim().toUpperCase()
 
         // Penggolong DEWASA / ANAK / BAYI memakai aturan bersama
@@ -357,7 +301,6 @@ function LaporanGabunganContent() {
         if (kategori === 'bayi') {
           // Bayi (< 3 th): gratis, tidak menambah SALES/FEE.
           sel.bayi += 1
-          selBaris.bayi += 1
         } else {
           const harga = Number(jadwal.harga || 0)
           const biaya = hitungBiayaBaris(
@@ -379,16 +322,12 @@ function LaporanGabunganContent() {
           if (kategori === 'anak') {
             // Anak > 3 th: bayar penuh seperti dewasa, tetapi masuk kolom ANAK.
             sel.anak += 1
-            selBaris.anak += 1
           } else {
             sel.dewasa += 1
-            selBaris.dewasa += 1
             if (jenisKelamin === 'L') {
               sel.dewasaL += 1
-              selBaris.dewasaL += 1
             } else if (jenisKelamin === 'P') {
               sel.dewasaP += 1
-              selBaris.dewasaP += 1
             }
           }
           sel.pendapatan += harga
@@ -396,12 +335,6 @@ function LaporanGabunganContent() {
           sel.feePlatform += biaya.feePlatform
           sel.feeOnline += biaya.feeOnline
           sel.net += biaya.net
-          selBaris.pendapatan += harga
-          selBaris.feeAgen += biaya.feeAgen
-          selBaris.feePlatform += biaya.feePlatform
-          selBaris.feeOnline += biaya.feeOnline
-          selBaris.net += biaya.net
-          baris.total += harga
         }
       })
 
@@ -409,11 +342,6 @@ function LaporanGabunganContent() {
       setRingkasan(mapRingkasan)
       // Komposisi penumpang gabungan (DEWASA L/P, ANAK, BAYI) dari baris mentah.
       setHitung(hitungPenumpang(pesananCocok))
-      setKeberangkatan(
-        Object.values(mapBaris).sort((a, b) =>
-          a.jam.localeCompare(b.jam) || a.kapal.localeCompare(b.kapal) || a.rute.localeCompare(b.rute)
-        )
-      )
       setLoading(false)
     }
 
@@ -424,16 +352,7 @@ function LaporanGabunganContent() {
     }
   }, [profile, tanggal, ruteList])
 
-  useEffect(() => {
-    if (printTick === 0) return
-    const timer = window.setTimeout(() => window.print(), 200)
-    return () => window.clearTimeout(timer)
-  }, [printTick])
 
-  const handlePrint = (mode: 'ringkasan' | 'rincian') => {
-    setPrintMode(mode)
-    setPrintTick((n) => n + 1)
-  }
 
   if (loading) return <MemuatPenuh />
   if (error) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
@@ -442,7 +361,6 @@ function LaporanGabunganContent() {
   const daerahList = urutkanLokasi(Array.from(new Set([
     ...ujungRute(ruteList),
     ...Object.keys(ringkasan),
-    ...keberangkatan.flatMap((b) => Object.keys(b.perDaerah)),
   ])))
 
   const totalKeseluruhan = daerahList.reduce((sum, daerah) => {
@@ -461,6 +379,15 @@ function LaporanGabunganContent() {
     saklarFeeTampil,
     tampilFeeOnline
   )
+  // FEE TOTAL = hanya kolom fee yang terlihat (AGEN selalu ada) → sama dengan
+  // jumlah kolom FEE di layar, sehingga NET = SALES − FEE TOTAL.
+  const feeTotal = (sel: { feeAgen: number; feePlatform: number; feeOnline: number }) =>
+    sel.feeAgen + (saklarFeeTampil ? sel.feePlatform : 0) + (tampilFeeOnline ? sel.feeOnline : 0)
+  const totalFeeTampil = feeTotal({
+    feeAgen: totalFeeAgen,
+    feePlatform: totalFeePlatform,
+    feeOnline: totalFeeOnline
+  })
 
   const totalDewasa = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.dewasa || 0), 0)
   const totalDewasaL = daerahList.reduce((sum, daerah) => sum + (ringkasan[daerah]?.dewasaL || 0), 0)
@@ -478,17 +405,15 @@ function LaporanGabunganContent() {
 
   // Satu lembar cetak = satu halaman; nomor halaman ditulis manual di bawah.
   const halamanRingkasan = bagiHalaman(daerahList, BARIS_RINGKASAN_PER_HALAMAN)
-  const halamanRincian = bagiHalaman(keberangkatan, BARIS_RINCIAN_PER_HALAMAN)
   const tanggalCetak = tanggalCetakSekarang()
 
   return (
     <div className="min-h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white">
       <style dangerouslySetInnerHTML={{__html: `
-        /* Orientasi ditentukan tombol cetak yang dipakai. Ringkasan & rincian
-           SAMA-SAMA landscape: ringkasan punya kolom uang SALES/FEE/NET yang
+        /* Ringkasan dicetak landscape karena kolom uangnya (SALES/FEE/NET SALES)
            tidak muat di portrait. Aturan @page ditulis langsung di sini — bukan
            named page — supaya Chrome/Edge/Safari menghormati orientasinya. */
-        @page { size: A4 landscape; margin: ${printMode === 'rincian' ? '8mm' : '10mm'}; }
+        @page { size: A4 landscape; margin: 10mm; }
         @media print {
           body { background: white; margin: 0; }
           .print-hidden { display: none !important; }
@@ -500,7 +425,6 @@ function LaporanGabunganContent() {
           }
           .lembar:last-child { page-break-after: auto; break-after: auto; }
           .lembar-ringkasan { min-height: 185mm; }
-          .lembar-rincian { min-height: 185mm; }
           .nomor-halaman {
             position: absolute;
             bottom: 0;
@@ -515,8 +439,6 @@ function LaporanGabunganContent() {
           thead { display: table-header-group; }
           tr, td, th { page-break-inside: avoid; break-inside: avoid; }
           .tabel-ringkasan { font-size: 11px; }
-          .tabel-rincian { font-size: 7.5px; }
-          .tabel-rincian th, .tabel-rincian td { padding: 1px 2px !important; }
           th, td { padding: 2px 4px !important; }
         }
       `}} />
@@ -529,7 +451,9 @@ function LaporanGabunganContent() {
           </div>
           <div className="flex flex-col items-end gap-2">
             {/* Satuan uang sudah ada di kepala tiap tabel di bawah. */}
-            <button onClick={() => router.push('/dashboard')} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-xs md:text-sm font-bold transition">Kembali</button>
+            {/* Kembali ke menu Laporan Gabungan (sama seperti Laporan Gabungan
+                Bulanan); dulu tombol ini melempar ke /dashboard. */}
+            <button onClick={() => router.push('/laporan-penjualan-admin?menu=gabungan')} className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-xs md:text-sm font-bold transition">Kembali</button>
           </div>
         </div>
 
@@ -558,7 +482,7 @@ function LaporanGabunganContent() {
             </div>
             <div className="flex flex-col items-end gap-1">
               <span className="text-[9px] md:text-[11px] text-gray-500 whitespace-nowrap">Semua angka dalam Rp (Rupiah)</span>
-              <button onClick={() => handlePrint('ringkasan')} className="print-hidden bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded text-xs md:text-sm font-bold transition shadow-sm">🖨️ Cetak Ringkasan</button>
+              <button onClick={() => window.print()} className="print-hidden bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded text-xs md:text-sm font-bold transition shadow-sm">🖨️ Cetak Ringkasan</button>
             </div>
           </div>
           <div className="overflow-x-auto print-area">
@@ -569,8 +493,8 @@ function LaporanGabunganContent() {
                   <th className="border p-1 text-[10px] md:text-xs text-center" rowSpan={2}>Daerah</th>
                   <KepalaGrupPenumpang kelas="border p-1 text-[10px] md:text-xs text-center" />
                   <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>SALES</th>
-                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" colSpan={kolomFee}>FEE</th>
-                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>NET</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" colSpan={kolomFeeTotal}>FEE</th>
+                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>NET SALES</th>
                 </tr>
                 <tr className="bg-gray-100">
                   <KepalaSubPenumpang kelas="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" />
@@ -581,11 +505,12 @@ function LaporanGabunganContent() {
                   {tampilFeeOnline && (
                     <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap">ONLINE</th>
                   )}
+                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap">TOTAL</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {daerahList.length === 0 ? (
-                  <tr><td colSpan={2 + JUMLAH_KOLOM_PENUMPANG + kolomFee + 2} className="p-4 text-center text-xs text-gray-500">Belum ada rute/penjualan pada tanggal ini.</td></tr>
+                  <tr><td colSpan={2 + JUMLAH_KOLOM_PENUMPANG + kolomFeeTotal + 2} className="p-4 text-center text-xs text-gray-500">Belum ada rute/penjualan pada tanggal ini.</td></tr>
                 ) : daerahList.map((daerah, idx) => {
                   const sel = ringkasan[daerah] || selKosong()
                   const bukaRinci = () =>
@@ -606,6 +531,7 @@ function LaporanGabunganContent() {
                       {tampilFeeOnline && (
                         <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap text-red-700">{formatAngka(sel.feeOnline)}</td>
                       )}
+                      <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap font-bold text-red-700">{formatAngka(feeTotal(sel))}</td>
                       <td className="border p-1 text-[10px] md:text-sm text-right font-bold whitespace-nowrap">
                         <TotalKlik onClick={bukaRinci} judul={`Buka laporan penjualan ${daerah}`}>
                           {formatAngka(netTampil(sel, saklarFeeTampil, tampilFeeOnline))}
@@ -634,6 +560,7 @@ function LaporanGabunganContent() {
                   {tampilFeeOnline && (
                     <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalFeeOnline)}</td>
                   )}
+                  <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalFeeTampil)}</td>
                   <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap">{formatAngka(totalNetTampil)}</td>
                 </tr>
               </tfoot>
@@ -641,84 +568,7 @@ function LaporanGabunganContent() {
           </div>
         </section>
 
-        <section className="print-hidden bg-white rounded shadow border border-gray-200 overflow-hidden">
-          <div className="px-3 md:px-4 py-3 border-b bg-gray-50 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-sm md:text-base font-bold text-gray-900">Rincian per Jam &amp; Kapal</h2>
-              <p className="text-[10px] md:text-xs text-gray-600 mt-0.5">Tanggal : {labelTanggal(tanggal)}</p>
-            </div>
-            <div className="flex flex-col items-end gap-1">
-              <span className="text-[9px] md:text-[11px] text-gray-500 whitespace-nowrap">Semua angka dalam Rp (Rupiah)</span>
-              <button onClick={() => handlePrint('rincian')} className="print-hidden bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded text-xs md:text-sm font-bold transition shadow-sm">🖨️ Cetak Rincian</button>
-            </div>
-          </div>
-          <div className="overflow-x-auto print-area">
-            <table className="w-full min-w-[900px] border-collapse text-gray-900">
-              <thead className="bg-gray-100 border-b">
-                <tr>
-                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>Jam</th>
-                  <th className="border p-1 text-[10px] md:text-xs text-center" rowSpan={2}>Kapal</th>
-                  <th className="border p-1 text-[10px] md:text-xs text-center" rowSpan={2}>Rute</th>
-                  {daerahList.map((daerah) => (
-                    <th key={daerah} colSpan={3} className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap">{daerah}</th>
-                  ))}
-                  <th className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>TOTAL SALES</th>
-                </tr>
-                <tr className="bg-gray-100">
-                  {daerahList.map((daerah) => (
-                    <Fragment key={daerah}>
-                      <th className="border p-1 text-[9px] md:text-[11px] text-center leading-tight whitespace-nowrap">DEWASA<div className="text-[8px] md:text-[10px] text-gray-600">L/P/T</div></th>
-                      <th className="border p-1 text-[9px] md:text-[11px] text-center leading-tight whitespace-nowrap">ANAK<div className="text-[8px] md:text-[10px] text-gray-600">&gt;3Th / &lt;3Th / T</div></th>
-                      <th className="border p-1 text-[9px] md:text-[11px] text-center leading-tight whitespace-nowrap">Sales</th>
-                    </Fragment>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {keberangkatan.length === 0 ? (
-                  <tr><td colSpan={4 + daerahList.length * 3} className="p-4 text-center text-xs text-gray-500">Belum ada jadwal/penjualan pada tanggal ini.</td></tr>
-                ) : keberangkatan.map((baris) => (
-                  <tr key={baris.kunci} className="hover:bg-gray-50 text-center">
-                    <td className="border p-1 text-[10px] md:text-xs font-bold whitespace-nowrap">{baris.jam}</td>
-                    <td className="border p-1 text-[10px] md:text-xs font-medium text-left break-words">{baris.kapal}</td>
-                    <td className="border p-1 text-[10px] md:text-xs text-center whitespace-nowrap">{baris.rute || '-'}</td>
-                    {daerahList.map((daerah) => {
-                      const sel = baris.perDaerah[daerah] || selKosong()
-                      const ada = sel.dewasa > 0 || sel.anak > 0 || sel.bayi > 0
-                      return (
-                        <Fragment key={daerah}>
-                          <td className={`border p-1 text-[10px] md:text-xs whitespace-nowrap ${ada ? 'text-blue-700 font-bold' : 'text-gray-400'}`}>{sel.dewasaL}/{sel.dewasaP}/{sel.dewasa}</td>
-                          <td className={`border p-1 text-[10px] md:text-xs whitespace-nowrap ${ada ? 'text-blue-700 font-bold' : 'text-gray-400'}`}>{sel.anak}/{sel.bayi}/{sel.anak + sel.bayi}</td>
-                          <td className={`border p-1 text-[10px] md:text-xs text-right whitespace-nowrap ${sel.pendapatan > 0 ? '' : 'text-gray-400'}`}>{formatAngka(sel.pendapatan)}</td>
-                        </Fragment>
-                      )
-                    })}
-                    <td className={`border p-1 text-[10px] md:text-xs font-bold text-right whitespace-nowrap ${baris.total > 0 ? 'text-blue-700' : 'text-gray-400'}`}>{formatAngka(baris.total)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot className="bg-blue-600 text-white font-bold text-center">
-                <tr>
-                  <td colSpan={3} className="border p-1 text-[10px] md:text-xs">TOTAL</td>
-                  {daerahList.map((daerah) => {
-                    const sel = ringkasan[daerah] || selKosong()
-                    return (
-                      <Fragment key={daerah}>
-                        <td className="border p-1 text-[10px] md:text-xs whitespace-nowrap">{sel.dewasaL}/{sel.dewasaP}/{sel.dewasa}</td>
-                        <td className="border p-1 text-[10px] md:text-xs whitespace-nowrap">{sel.anak}/{sel.bayi}/{sel.anak + sel.bayi}</td>
-                        <td className="border p-1 text-[10px] md:text-xs text-right whitespace-nowrap">{formatAngka(sel.pendapatan)}</td>
-                      </Fragment>
-                    )
-                  })}
-                  <td className="border p-1 text-[10px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalKeseluruhan)}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </section>
-
         {/* AREA CETAK: satu section = satu halaman, nomor halaman manual */}
-        {printMode === 'ringkasan' && (
           <div className="hidden print:block">
             {halamanRingkasan.map((daftarDaerah, idxHalaman) => {
               const halamanTerakhir = idxHalaman === halamanRingkasan.length - 1
@@ -745,8 +595,8 @@ function LaporanGabunganContent() {
                         <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2}>DAERAH</th>
                         <KepalaGrupPenumpang kelas="border border-gray-400 px-1 py-1 whitespace-nowrap" />
                         <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2} style={{ width: '104px' }}>SALES</th>
-                        <th className="border border-gray-400 px-1 py-1 text-center whitespace-nowrap" colSpan={kolomFee}>FEE</th>
-                        <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2} style={{ width: '104px' }}>NET</th>
+                        <th className="border border-gray-400 px-1 py-1 text-center whitespace-nowrap" colSpan={kolomFeeTotal}>FEE</th>
+                        <th className="border border-gray-400 px-1 py-1 text-center" rowSpan={2} style={{ width: '104px' }}>NET SALES</th>
                       </tr>
                       <tr className="bg-gray-200 text-center text-gray-900">
                         <KepalaSubPenumpang kelas="border border-gray-400 px-1 py-1 whitespace-nowrap" />
@@ -757,12 +607,13 @@ function LaporanGabunganContent() {
                         {tampilFeeOnline && (
                           <th className="border border-gray-400 px-1 py-1 text-center whitespace-nowrap" style={{ width: '86px' }}>ONLINE</th>
                         )}
+                        <th className="border border-gray-400 px-1 py-1 text-center whitespace-nowrap" style={{ width: '86px' }}>TOTAL</th>
                       </tr>
                     </thead>
                     <tbody>
                       {daftarDaerah.length === 0 ? (
                         <tr>
-                          <td colSpan={2 + JUMLAH_KOLOM_PENUMPANG + kolomFee + 2} className="border border-gray-400 px-2 py-3 text-center italic text-gray-700">
+                          <td colSpan={2 + JUMLAH_KOLOM_PENUMPANG + kolomFeeTotal + 2} className="border border-gray-400 px-2 py-3 text-center italic text-gray-700">
                             Belum ada rute/penjualan pada tanggal ini.
                           </td>
                         </tr>
@@ -784,6 +635,7 @@ function LaporanGabunganContent() {
                             {tampilFeeOnline && (
                               <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(sel.feeOnline)}</td>
                             )}
+                            <td className="border border-gray-400 px-1 py-1 text-right font-bold whitespace-nowrap">{formatAngka(feeTotal(sel))}</td>
                             <td className="border border-gray-400 px-1 py-1 text-right font-bold whitespace-nowrap">{formatAngka(netTampil(sel, saklarFeeTampil, tampilFeeOnline))}</td>
                           </tr>
                         )
@@ -807,6 +659,7 @@ function LaporanGabunganContent() {
                           {tampilFeeOnline && (
                             <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalFeeOnline)}</td>
                           )}
+                          <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalFeeTampil)}</td>
                           <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalNetTampil)}</td>
                         </tr>
                       )}
@@ -817,90 +670,7 @@ function LaporanGabunganContent() {
               )
             })}
           </div>
-        )}
 
-        {printMode === 'rincian' && (
-          <div className="hidden print:block">
-            {halamanRincian.map((daftarBaris, idxHalaman) => {
-              const halamanTerakhir = idxHalaman === halamanRincian.length - 1
-              return (
-                <section key={`rincian-${idxHalaman}`} className="lembar lembar-rincian">
-                  <JudulCetak kelasJudul="text-lg" kelas="mb-3">LAPORAN RINCIAN PER JAM &amp; KAPAL</JudulCetak>
-                  <div className="mb-2 text-sm grid grid-cols-[110px_10px_1fr] gap-y-1 text-gray-900">
-                    <span>Tanggal</span><span>:</span><span>{labelTanggal(tanggal)}</span>
-                    <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>
-                  </div>
-                  <SatuanRupiah />
-                  <table className="tabel-rincian w-full border-collapse border border-gray-400">
-                    <thead>
-                      <tr className="bg-gray-200 text-center text-gray-900">
-                        <th className="border border-gray-400 px-1 py-1" rowSpan={2}>JAM</th>
-                        <th className="border border-gray-400 px-1 py-1 text-left" rowSpan={2}>KAPAL</th>
-                        <th className="border border-gray-400 px-1 py-1" rowSpan={2}>RUTE</th>
-                        {daerahList.map((daerah) => (
-                          <th key={daerah} colSpan={3} className="border border-gray-400 px-1 py-1 whitespace-nowrap">{daerah}</th>
-                        ))}
-                        <th className="border border-gray-400 px-1 py-1" rowSpan={2}>TOTAL</th>
-                      </tr>
-                      <tr className="bg-gray-200 text-center text-gray-900">
-                        {daerahList.map((daerah) => (
-                          <Fragment key={daerah}>
-                            <th className="border border-gray-400 px-1 py-1 leading-tight whitespace-nowrap">DEWASA<br />L/P/T</th>
-                            <th className="border border-gray-400 px-1 py-1 leading-tight whitespace-nowrap">ANAK<br />&gt;3Th / &lt;3Th / T</th>
-                            <th className="border border-gray-400 px-1 py-1">SALES</th>
-                          </Fragment>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {daftarBaris.length === 0 ? (
-                        <tr>
-                          <td colSpan={4 + daerahList.length * 3} className="border border-gray-400 px-2 py-3 text-center italic text-gray-700">
-                            Belum ada jadwal/penjualan pada tanggal ini.
-                          </td>
-                        </tr>
-                      ) : daftarBaris.map((baris) => (
-                        <tr key={baris.kunci} className="text-center text-gray-900">
-                          <td className="border border-gray-400 px-1 py-1 font-bold whitespace-nowrap">{baris.jam}</td>
-                          <td className="border border-gray-400 px-1 py-1 text-left break-words">{baris.kapal}</td>
-                          <td className="border border-gray-400 px-1 py-1 text-center whitespace-nowrap">{baris.rute || '-'}</td>
-                          {daerahList.map((daerah) => {
-                            const sel = baris.perDaerah[daerah] || selKosong()
-                            return (
-                              <Fragment key={daerah}>
-                                <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{sel.dewasaL}/{sel.dewasaP}/{sel.dewasa}</td>
-                                <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{sel.anak}/{sel.bayi}/{sel.anak + sel.bayi}</td>
-                                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(sel.pendapatan)}</td>
-                              </Fragment>
-                            )
-                          })}
-                          <td className="border border-gray-400 px-1 py-1 text-right font-bold whitespace-nowrap">{formatAngka(baris.total)}</td>
-                        </tr>
-                      ))}
-                      {halamanTerakhir && (
-                        <tr className="bg-gray-300 font-bold text-center text-gray-900">
-                          <td colSpan={3} className="border border-gray-400 px-1 py-1 text-left">TOTAL</td>
-                          {daerahList.map((daerah) => {
-                            const sel = ringkasan[daerah] || selKosong()
-                            return (
-                              <Fragment key={daerah}>
-                                <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{sel.dewasaL}/{sel.dewasaP}/{sel.dewasa}</td>
-                                <td className="border border-gray-400 px-1 py-1 whitespace-nowrap">{sel.anak}/{sel.bayi}/{sel.anak + sel.bayi}</td>
-                                <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(sel.pendapatan)}</td>
-                              </Fragment>
-                            )
-                          })}
-                          <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalKeseluruhan)}</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                  <div className="nomor-halaman">{formatNomorHalaman(idxHalaman + 1)}</div>
-                </section>
-              )
-            })}
-          </div>
-        )}
       </div>
     </div>
   )

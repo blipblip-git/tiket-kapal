@@ -304,6 +304,12 @@ export default function LaporanPenjualanKeberangkatanPage() {
   const tampilFeeOnline = tampilkanFee && saklarOnlineAktif
   const netBaris = (net: number, feePlatform: number, feeOnline: number) =>
     netTampil({ net, feePlatform, feeOnline }, tampilkanFee, tampilFeeOnline)
+  // Kolom FEE = AGEN | PLTFRM | (ONLINE) | TOTAL. TOTAL hanya menjumlah kolom
+  // fee yang TERLIHAT, jadi SALES − FEE TOTAL = NET SALES tetap pas di kertas
+  // (permintaan pemilik, 30 Des 2026).
+  const kolomFee = 3 + (tampilFeeOnline ? 1 : 0)
+  const feeTotal = (agen: number, platform: number, online: number) =>
+    agen + platform + (tampilFeeOnline ? online : 0)
 
   const grandTotal = laporan.reduce(
     (acc, curr) => ({
@@ -444,25 +450,30 @@ export default function LaporanPenjualanKeberangkatanPage() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-[9px] md:text-sm">
                       <thead className="bg-gray-200 border-b text-center text-gray-900">
-                        {/* Sama dengan rekap Admin Utama: DEWASA dipecah L/P/T,
-                            BALITA satu kolom, lalu PENDAPATAN CASH/QRIS/TOTAL. */}
+                        {/* Sama dengan rekap Admin Utama: DEWASA dipecah L/P/T lalu
+                            ANAK >3Th / <3Th / T, disusul SALES (Cash|Qris|TOTAL),
+                            FEE (AGEN|PLTFRM|ONLINE|TOTAL), dan NET SALES. */}
                         <tr>
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 w-6 md:w-auto" rowSpan={2}>No</th>
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap" rowSpan={2}>Jam / Kapal</th>
                           <KepalaGrupPenumpang kelas="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap" />
-                          <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap" colSpan={3}>Pendapatan</th>
-                          {tampilkanFee && <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300" colSpan={3}>Potongan</th>}
+                          <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap" colSpan={3}>SALES</th>
+                          {tampilkanFee && <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap" colSpan={kolomFee}>FEE</th>}
+                          {tampilkanFee && <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap" rowSpan={2}>NET SALES</th>}
                         </tr>
                         <tr>
                           <KepalaSubPenumpang kelas="px-1 py-1 md:px-2 md:py-1 border border-gray-300 whitespace-nowrap" />
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Cash</th>
                           <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Qris</th>
-                          <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Total</th>
+                          <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">TOTAL</th>
                           {tampilkanFee && (
                             <>
-                              <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Fee Agen</th>
-                              <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Fee Platform</th>
-                              <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300">Net</th>
+                              <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap">AGEN</th>
+                              <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap">PLTFRM</th>
+                              {tampilFeeOnline && (
+                                <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap">ONLINE</th>
+                              )}
+                              <th className="px-1 py-1 md:px-4 md:py-2 border border-gray-300 whitespace-nowrap">TOTAL</th>
                             </>
                           )}
                         </tr>
@@ -500,6 +511,10 @@ export default function LaporanPenjualanKeberangkatanPage() {
                               <>
                                 <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300 whitespace-nowrap text-right">{formatAngka(l.total_fee_agen)}</td>
                                 <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300 whitespace-nowrap text-right">{formatAngka(l.total_fee_platform)}</td>
+                                {tampilFeeOnline && (
+                                  <td className="px-1 py-1 md:px-4 md:py-2 text-gray-700 border border-gray-300 whitespace-nowrap text-right">{formatAngka(l.total_fee_online)}</td>
+                                )}
+                                <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-red-700 border border-gray-300 whitespace-nowrap text-right">{formatAngka(feeTotal(l.total_fee_agen, l.total_fee_platform, l.total_fee_online))}</td>
                                 <td className="px-1 py-1 md:px-4 md:py-2 font-bold text-green-700 border border-gray-300 whitespace-nowrap text-right">{formatAngka(netBaris(l.total_net, l.total_fee_platform, l.total_fee_online))}</td>
                               </>
                             )}
@@ -524,6 +539,10 @@ export default function LaporanPenjualanKeberangkatanPage() {
                             <>
                               <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 whitespace-nowrap text-right">{formatAngka(grandTotal.agen)}</td>
                               <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 whitespace-nowrap text-right">{formatAngka(grandTotal.platform)}</td>
+                              {tampilFeeOnline && (
+                                <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 whitespace-nowrap text-right">{formatAngka(grandTotal.online)}</td>
+                              )}
+                              <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 whitespace-nowrap text-right">{formatAngka(feeTotal(grandTotal.agen, grandTotal.platform, grandTotal.online))}</td>
                               <td className="px-1 py-1 md:px-4 md:py-2 border border-blue-700 whitespace-nowrap text-right">{formatAngka(netBaris(grandTotal.net, grandTotal.platform, grandTotal.online))}</td>
                             </>
                           )}
@@ -651,19 +670,23 @@ export default function LaporanPenjualanKeberangkatanPage() {
               <th className="border border-gray-400 px-1 py-2 whitespace-nowrap" rowSpan={2}>Jam</th>
               <th className="border border-gray-400 px-1 py-2" rowSpan={2}>Kapal</th>
               <KepalaGrupPenumpang kelas="border border-gray-400 px-1 py-2 whitespace-nowrap" />
-              <th className="border border-gray-400 px-1 py-2" colSpan={3}>PENJUALAN</th>
-              {tampilkanFee && <th className="border border-gray-400 px-1 py-2" colSpan={3}>POTONGAN</th>}
+              <th className="border border-gray-400 px-1 py-2" colSpan={3}>SALES</th>
+              {tampilkanFee && <th className="border border-gray-400 px-1 py-2" colSpan={kolomFee}>FEE</th>}
+              {tampilkanFee && <th className="border border-gray-400 px-1 py-2 whitespace-nowrap" rowSpan={2}>NET SALES</th>}
             </tr>
             <tr className="bg-gray-200 text-center text-gray-900">
               <KepalaSubPenumpang kelas="border border-gray-400 px-1 py-1 whitespace-nowrap" />
               <th className="border border-gray-400 px-1 py-1">Cash</th>
               <th className="border border-gray-400 px-1 py-1">Qris</th>
-              <th className="border border-gray-400 px-1 py-1">Total</th>
+              <th className="border border-gray-400 px-1 py-1">TOTAL</th>
               {tampilkanFee && (
                 <>
-                  <th className="border border-gray-400 px-1 py-1">Fee Agen</th>
-                  <th className="border border-gray-400 px-1 py-1">Fee Platform</th>
-                  <th className="border border-gray-400 px-1 py-1">Net</th>
+                  <th className="border border-gray-400 px-1 py-1 whitespace-nowrap">AGEN</th>
+                  <th className="border border-gray-400 px-1 py-1 whitespace-nowrap">PLTFRM</th>
+                  {tampilFeeOnline && (
+                    <th className="border border-gray-400 px-1 py-1 whitespace-nowrap">ONLINE</th>
+                  )}
+                  <th className="border border-gray-400 px-1 py-1 whitespace-nowrap">TOTAL</th>
                 </>
               )}
             </tr>
@@ -682,6 +705,10 @@ export default function LaporanPenjualanKeberangkatanPage() {
                   <>
                     <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(l.total_fee_agen)}</td>
                     <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(l.total_fee_platform)}</td>
+                    {tampilFeeOnline && (
+                      <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(l.total_fee_online)}</td>
+                    )}
+                    <td className="border border-gray-400 px-1 py-1 text-right font-bold whitespace-nowrap">{formatAngka(feeTotal(l.total_fee_agen, l.total_fee_platform, l.total_fee_online))}</td>
                     <td className="border border-gray-400 px-1 py-1 text-right font-bold whitespace-nowrap">{formatAngka(netBaris(l.total_net, l.total_fee_platform, l.total_fee_online))}</td>
                   </>
                 )}
@@ -704,6 +731,10 @@ export default function LaporanPenjualanKeberangkatanPage() {
                 <>
                   <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(grandTotal.agen)}</td>
                   <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(grandTotal.platform)}</td>
+                  {tampilFeeOnline && (
+                    <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(grandTotal.online)}</td>
+                  )}
+                  <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(feeTotal(grandTotal.agen, grandTotal.platform, grandTotal.online))}</td>
                   <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(netBaris(grandTotal.net, grandTotal.platform, grandTotal.online))}</td>
                 </>
               )}
