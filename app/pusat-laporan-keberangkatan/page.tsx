@@ -71,7 +71,7 @@ export default function PusatLaporanPage() {
   }
 
   return (
-    <div className="h-[100dvh] w-full bg-gray-50 flex flex-col overflow-hidden">
+    <div className="min-h-[100dvh] w-full bg-gray-50 flex flex-col">
       <div className="max-w-md w-full mx-auto p-4 flex-1 flex flex-col">
         <div className="bg-white p-4 rounded-xl shadow-md border border-gray-100 mb-4 flex-shrink-0">
           <div className="flex justify-between items-start">

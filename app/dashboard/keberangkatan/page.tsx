@@ -84,7 +84,7 @@ export default function DashboardKeberangkatanPage() {
   if (!profile) return null
 
   return (
-    <div className="h-[100dvh] bg-gray-50 flex flex-col overflow-hidden">
+    <div className="min-h-[100dvh] bg-gray-50 flex flex-col">
       <div className="max-w-md w-full mx-auto p-4 flex-1 flex flex-col">
 
         {/* HEADER (Format Seragam: Nama Perusahaan / Judul / Lokasi - Nama) */}

@@ -356,7 +356,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
   const jmlBalita = hitungRincian.bayi
 
   return (
-    <div className="h-[100dvh] w-full bg-gray-100 flex flex-col overflow-hidden print:h-auto print:overflow-visible print:bg-white print:block">
+    <div className="min-h-[100dvh] w-full bg-gray-100 flex flex-col print:min-h-0 print:bg-white print:block">
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
           @page { size: A4 portrait; margin: 15mm; }
@@ -406,12 +406,13 @@ export default function LaporanPenjualanKeberangkatanPage() {
         </div>
       </div>
 
-      {/* AREA TENGAH (Scrollable) */}
-      <div className="flex-1 overflow-y-auto w-full p-3 md:p-6 print-hidden">
+      {/* AREA TENGAH: ikut halaman (bukan kotak gulir sendiri) supaya di HP
+          laporan bisa dinaikkan/diturunkan dan bagian bawahnya tidak terpotong. */}
+      <div className="w-full p-3 md:p-6 print-hidden">
         <div className="max-w-md md:max-w-5xl mx-auto">
           
           {!kunciTerpilih && (
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden flex flex-col h-full">
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden flex flex-col">
               {loading ? (
                 <div className="flex justify-center py-4"><SpinWarna ukuran={28} teks="Memuat data..." /></div>
               ) : laporan.length === 0 ? (

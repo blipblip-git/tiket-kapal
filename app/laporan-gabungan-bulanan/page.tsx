@@ -281,7 +281,7 @@ function LaporanGabunganBulananContent() {
   const tanggalCetak = tanggalCetakSekarang()
 
   return (
-    <div className="print-container h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white flex flex-col overflow-hidden">
+    <div className="print-container min-h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white print:min-h-0 flex flex-col">
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
           @page { size: A4 landscape; margin: 10mm; }
@@ -300,7 +300,7 @@ function LaporanGabunganBulananContent() {
         }
       `}} />
 
-      <div className="w-full max-w-[1400px] mx-auto flex flex-col h-full">
+      <div className="w-full max-w-[1400px] mx-auto flex flex-col">
 
         <div className="flex justify-between items-start mb-3 bg-white p-3 rounded shadow-sm border border-gray-200 print-hidden flex-shrink-0">
           <div>
@@ -347,8 +347,8 @@ function LaporanGabunganBulananContent() {
           </p>
         </div>
 
-        <div className="print-hidden bg-white rounded shadow border border-gray-200 overflow-hidden flex-1 flex flex-col min-h-0">
-          <div className="overflow-auto flex-1">
+        <div className="print-hidden bg-white rounded shadow border border-gray-200 overflow-hidden flex flex-col">
+          <div className="overflow-x-auto">
             <table className="w-full border-collapse text-gray-900">
               <thead className="bg-gray-100 border-b sticky top-0 z-10">
                 <tr>

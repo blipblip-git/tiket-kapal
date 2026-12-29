@@ -131,7 +131,7 @@ function LoketJualSuperadminContent() {
         disabled={terisi && !terpilih}
         onClick={() => toggleKursi(k.id)}
         className={
-          'w-full h-full flex items-center justify-center rounded md:rounded-md font-medium text-[10px] md:text-sm transition-colors ' +
+          'w-full h-full min-h-[44px] md:min-h-[48px] flex items-center justify-center rounded md:rounded-md font-medium text-[10px] md:text-sm transition-colors ' +
           (terisi && !terpilih
             ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
             : terpilih
@@ -151,7 +151,7 @@ function LoketJualSuperadminContent() {
     }
 
     return (
-      <div className="flex flex-col h-full justify-between gap-1 md:gap-2">
+      <div className="flex flex-col flex-1 justify-between gap-1 md:gap-2">
         {baris.map((row, idx) => (
           <div key={idx} className="flex justify-center items-stretch gap-2 md:gap-4 flex-1">
             <div className="grid grid-cols-2 gap-1 md:gap-2 flex-1 max-w-[40%]">
@@ -174,7 +174,7 @@ function LoketJualSuperadminContent() {
     }
 
     return (
-      <div className="flex flex-col h-full justify-between gap-1 md:gap-2">
+      <div className="flex flex-col flex-1 justify-between gap-1 md:gap-2">
         {baris.map((row, idx) => (
           <div key={idx} className="flex justify-center items-stretch gap-2 md:gap-4 flex-1">
             <div className="grid grid-cols-2 gap-1 md:gap-2 flex-1 max-w-[40%]">
@@ -196,7 +196,7 @@ function LoketJualSuperadminContent() {
       baris.push(kursi.slice(i, i + 5))
     }
     return (
-      <div className="flex flex-col h-full justify-between gap-1 md:gap-2">
+      <div className="flex flex-col flex-1 justify-between gap-1 md:gap-2">
         {baris.map((row, idx) => (
           <div key={idx} className="flex justify-center items-stretch gap-2 md:gap-4 flex-1">
             <div className="grid grid-cols-3 gap-1 md:gap-2 flex-1 max-w-[55%]">
@@ -214,7 +214,7 @@ function LoketJualSuperadminContent() {
 
   function renderLayoutTanpa() {
     return (
-      <div className="grid grid-cols-6 md:grid-cols-8 gap-1 md:gap-2 h-full w-full">
+      <div className="grid grid-cols-6 md:grid-cols-8 gap-1 md:gap-2 flex-1 w-full">
         {kursi.map((k) => renderKursiButton(k))}
       </div>
     )
@@ -225,7 +225,7 @@ function LoketJualSuperadminContent() {
   if (!profile) return <LayarGalat pesan="Sesi tidak lengkap. Silakan login ulang." />
 
   return (
-    <div className="h-[100dvh] w-full bg-gray-50 flex flex-col overflow-hidden">
+    <div className="min-h-[100dvh] w-full bg-gray-50 flex flex-col">
       
       <div className="flex-shrink-0 p-3 md:p-6 pb-2 md:pb-4 bg-white shadow-sm z-10">
         <div className="max-w-md mx-auto">
@@ -264,8 +264,8 @@ function LoketJualSuperadminContent() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-hidden p-2 md:p-4 flex flex-col max-w-md mx-auto w-full">
-        <div className="bg-white p-2 md:p-6 rounded-lg shadow-sm border border-gray-200 flex-1 flex flex-col h-full overflow-hidden">
+      <div className="flex-1 p-3 md:p-4 flex flex-col max-w-md mx-auto w-full">
+        <div className="bg-white p-2 md:p-6 rounded-lg shadow-sm border border-gray-200 flex-1 flex flex-col">
           {layout === '2-3' && renderLayout23()}
           {layout === '2-2' && renderLayout22()}
           {layout === '3-2' && renderLayout32()}

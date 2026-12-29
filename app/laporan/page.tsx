@@ -825,8 +825,12 @@ function LaporanContent() {
     : 0
   const selisihCocok = kas ? Math.abs(selisihKas - selisihRumus) <= 1 : true
 
+  // Tinggi MINIMUM (bukan tinggi tetap): halaman ikut memanjang dan bisa
+  // digulir ke atas/bawah di HP, tablet, maupun desktop. Dulu `h-[100dvh]`
+  // + `overflow-hidden` memotong isi (badge DEMO + baris laporan) sehingga
+  // bagian bawah laporan tidak bisa dinaikkan sama sekali.
   return (
-    <div className={`h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white flex flex-col overflow-hidden print:h-auto print:overflow-visible ${bolehLihatFeePlatform ? '' : 'tanpa-fee-platform'}`}>
+    <div className={`min-h-[100dvh] w-full bg-gray-100 p-3 md:p-6 print:p-0 print:bg-white print:min-h-0 flex flex-col ${bolehLihatFeePlatform ? '' : 'tanpa-fee-platform'}`}>
       <style dangerouslySetInnerHTML={{__html: `
         /* FEE PLTFRM (fee platform) = pendapatan pemilik. Laporan ini dipakai
            petugas/operator/kolektor, jadi kolom fee platform dimatikan kecuali
@@ -850,9 +854,13 @@ function LaporanContent() {
           .print-rincian-boarding { display: ${printMode === 'rincian-boarding' ? 'block' : 'none'} !important; }
           .print-manifest { display: ${printMode === 'manifest' ? 'block' : 'none'} !important; }
           
+          /* Tinggi mengikuti isi dan luapannya DILIHATKAN (bukan hidden):
+             laporan panjang harus tersambung ke halaman kertas berikutnya,
+             bukan terpotong di halaman pertama. Senada dengan
+             app/globals.css (jaring pengaman cetak semua laporan). */
           html, body {
             height: auto !important;
-            overflow: hidden !important;
+            overflow: visible !important;
           }
           .no-print { display: none !important; }
           
@@ -865,7 +873,7 @@ function LaporanContent() {
         }
       `}} />
 
-      <div className="max-w-6xl w-full mx-auto flex flex-col h-full print:h-auto">
+      <div className="max-w-6xl w-full mx-auto flex flex-col">
         
         <div className="flex justify-between items-start gap-3 mb-4 bg-white p-3 md:p-4 rounded shadow-sm border border-gray-200 print-hidden flex-shrink-0">
           <div>
@@ -948,12 +956,12 @@ function LaporanContent() {
           </div>
         )}
 
-        <div className="print-hidden flex-1 flex flex-col min-h-0">
+        <div className="print-hidden flex flex-col">
           {view === 'penjualan' && (
             <>
               {/* LEVEL 1: REKAP HARIAN */}
               {!selectedKunci && (
-                <div className="bg-white rounded shadow border border-gray-200 overflow-hidden mb-6 flex flex-col flex-1 min-h-0">
+                <div className="bg-white rounded shadow border border-gray-200 overflow-hidden mb-6 flex flex-col">
                   <div className="bg-blue-600 px-3 md:px-4 py-2 md:py-3 border-b flex justify-between items-center flex-wrap gap-2 flex-shrink-0">
                     <h2 className="text-white font-bold text-xs md:text-base">Laporan Rekapan Harian{judulDaerah}</h2>
                     <div className="flex items-center gap-2">
@@ -968,7 +976,7 @@ function LaporanContent() {
 
                   <div className="px-3 py-1 print-hidden"><PetunjukKlik /></div>
 
-                  <div className="overflow-x-auto flex-1">
+                  <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-gray-900">
                       <thead className="bg-gray-200 text-gray-900">
                         {/* Komposisi penumpang: DEWASA (L/P/T) lalu ANAK
@@ -1189,7 +1197,7 @@ function LaporanContent() {
 
               {/* LEVEL 3: RINCIAN PENUMPANG */}
               {selectedKunci && selectedPetugas && (
-                <div className="bg-white rounded shadow border border-gray-200 overflow-hidden mb-6 flex flex-col flex-1 min-h-0">
+                <div className="bg-white rounded shadow border border-gray-200 overflow-hidden mb-6 flex flex-col">
                   
                   <div className="bg-blue-600 px-3 md:px-4 py-2 md:py-3 border-b flex justify-between items-center flex-wrap gap-2 flex-shrink-0">
                     <div>
@@ -1259,7 +1267,7 @@ function LaporanContent() {
                     </div>
                   </div>
                   
-                  <div className="overflow-y-auto flex-1">
+                  <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-gray-900">
                       <thead className="bg-gray-200 border-b sticky top-0 z-10">
                         <tr>
@@ -1354,7 +1362,7 @@ function LaporanContent() {
           )}
 
           {view === 'boarding' && (
-            <div className="space-y-4 overflow-y-auto">
+            <div className="space-y-4">
               <div>
                 <h2 className="text-sm md:text-lg font-bold text-gray-800 mb-2 border-b pb-1">JADWAL BELUM CLOSING</h2>
                 {laporanBelumClosed.length === 0 ? (
