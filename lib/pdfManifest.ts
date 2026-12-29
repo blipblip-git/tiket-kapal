@@ -354,7 +354,7 @@ function gambarKotakRevisi(doc: jsPDF, revisi: RevisiManifest | null | undefined
   if (ke <= 0 && !alasan) return
 
   const y = 238.5
-  const h = 10
+  const h = 11
   doc.setDrawColor(217, 119, 6)
   doc.setLineWidth(0.2)
   doc.setFillColor(255, 251, 235)
