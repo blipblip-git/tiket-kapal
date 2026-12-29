@@ -26,7 +26,7 @@ type Props = {
 }
 
 /** Angka total yang bisa diklik untuk membuka rincian. */
-export function TotalKlik({ onClick, children, judul = 'Klik untuk melihat rincian', kelas = '' }: Props) {
+export function TotalKlik({ onClick, children, judul = 'Lihat rincian', kelas = '' }: Props) {
   return (
     <button
       type="button"
