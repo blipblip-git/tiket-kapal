@@ -51,6 +51,109 @@ function selKosong(): SelLokasi {
   return { kursi: 0, tiket: 0, feeAgen: 0, feePlatform: 0, feeOnline: 0, net: 0 }
 }
 
+/** Angka satu sel yang sedang dibuka rinciannya. */
+type RincianSel = {
+  lokasi: string
+  /** null = baris TOTAL di bawah tabel (angka sebulan). */
+  tanggal: string | null
+  sel: SelLokasi
+}
+
+type PropsRincian = {
+  judul: string
+  periode: string
+  sales: number
+  feeAgen: number
+  /** null = kolom FEE PLATFORM disembunyikan saklar pemilik. */
+  feePlatform: number | null
+  /** null = kolom FEE ONLINE disembunyikan saklar pemilik. */
+  feeOnline: number | null
+  totalFee: number
+  net: number
+  onTutup: () => void
+  onPenjualan: (() => void) | null
+  onFee: (() => void) | null
+}
+
+/**
+ * Panel rincian yang terbuka saat angka SALES / FEE / NET SALES diklik
+ * (permintaan pemilik, 31 Des 2026). FEE dipecah menjadi FEE AGEN,
+ * FEE PLATFORM, dan FEE ONLINE supaya angka FEE tidak "gelap", lalu ada
+ * jalan pintas ke laporan hariannya.
+ */
+function PanelRincian(props: PropsRincian) {
+  const baris: Array<{ label: string; nilai: number; kelas?: string }> = [
+    { label: 'SALES', nilai: props.sales, kelas: 'font-bold text-gray-900' },
+    { label: 'FEE AGEN', nilai: props.feeAgen },
+  ]
+  if (props.feePlatform !== null) baris.push({ label: 'FEE PLATFORM', nilai: props.feePlatform })
+  if (props.feeOnline !== null) baris.push({ label: 'FEE ONLINE', nilai: props.feeOnline })
+  baris.push({ label: 'TOTAL FEE', nilai: props.totalFee, kelas: 'font-bold text-rose-700' })
+  baris.push({ label: 'NET SALES', nilai: props.net, kelas: 'font-bold text-emerald-700' })
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={props.judul}
+      className="print-hidden fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 md:items-center"
+      onClick={props.onTutup}
+    >
+      <div
+        className="w-full max-w-sm rounded-xl bg-white p-3 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-2 flex items-start justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-bold leading-tight text-gray-900">{props.judul}</p>
+            <p className="text-[10px] text-gray-500">{props.periode}</p>
+          </div>
+          <button
+            type="button"
+            onClick={props.onTutup}
+            aria-label="Tutup rincian"
+            className="px-1 text-sm font-bold leading-none text-gray-500 hover:text-gray-900"
+          >
+            ✕
+          </button>
+        </div>
+        <table className="w-full text-[11px] text-gray-900">
+          <tbody>
+            {baris.map((b) => (
+              <tr key={b.label} className="border-b border-gray-100 last:border-0">
+                <td className={`py-1 ${b.kelas ? '' : 'text-gray-600'}`}>{b.label}</td>
+                <td className={`py-1 text-right ${b.kelas || ''}`}>{formatAngka(b.nilai)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {(props.onPenjualan || props.onFee) && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {props.onPenjualan && (
+              <button
+                type="button"
+                onClick={props.onPenjualan}
+                className="rounded bg-blue-600 px-2 py-1.5 text-[10px] font-bold text-white transition hover:bg-blue-700"
+              >
+                Penjualan Harian
+              </button>
+            )}
+            {props.onFee && (
+              <button
+                type="button"
+                onClick={props.onFee}
+                className="rounded bg-gray-100 px-2 py-1.5 text-[10px] font-bold text-gray-700 transition hover:bg-gray-200"
+              >
+                Laporan Fee
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 /**
  * Potong data menjadi beberapa halaman cetak.
  * Pemotongan manual dipakai supaya tidak ada baris yang terbelah di batas
@@ -82,6 +185,11 @@ function LaporanGabunganBulananContent() {
   const tampilFeeOnline = saklarFeeTampil && saklarOnlineAktif
   const tampilNet = (sel: { net: number; feePlatform: number; feeOnline: number }) =>
     netTampil(sel, saklarFeeTampil, tampilFeeOnline)
+  // FEE satu sel = FEE AGEN + FEE PLATFORM (+ FEE ONLINE bila saklarnya hidup).
+  // Angka NET memakai aturan yang sama (lihat netTampil), jadi SALES − FEE = NET
+  // selalu cocok dengan angka yang tampil di kolom.
+  const tampilFee = (sel: SelLokasi) =>
+    sel.feeAgen + (saklarFeeTampil ? sel.feePlatform : 0) + (tampilFeeOnline ? sel.feeOnline : 0)
 
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
@@ -90,6 +198,8 @@ function LaporanGabunganBulananContent() {
   const [baris, setBaris] = useState<BarisGabungan[]>([])
   /** Komposisi penumpang bulan itu: DEWASA (L/P), ANAK, BAYI. */
   const [hitung, setHitung] = useState<HitungPenumpang>(kosongPenumpang())
+  /** Sel yang angkanya baru diklik (SALES / FEE / NET SALES) untuk dirinci. */
+  const [rinci, setRinci] = useState<RincianSel | null>(null)
 
   const bulanAktif = parseBulan(bulanParam) ? (bulanParam as string) : bulanSekarang()
   const infoBulan = parseBulan(bulanAktif)
@@ -254,6 +364,16 @@ function LaporanGabunganBulananContent() {
     router.push(`/laporan?view=penjualan&lokasi=${encodeURIComponent(lokasi)}&tanggal=${tanggal}`)
   }
 
+  // Angka FEE per daerah -> Laporan Fee Harian daerah itu.
+  const bukaFeeHarian = (lokasi: string, tanggal: string) => {
+    router.push(`/laporan-fee-harian?lokasi=${encodeURIComponent(lokasi)}&tanggal=${tanggal}`)
+  }
+
+  // Angka SALES / FEE / NET SALES per daerah -> panel rincian
+  // (permintaan pemilik, 31 Des 2026). `tanggal` null = baris TOTAL sebulan.
+  const bukaRincian = (lokasi: string, tanggal: string | null, sel: SelLokasi) =>
+    setRinci({ lokasi, tanggal, sel })
+
   // Angka TOTAL per tanggal (gabungan semua daerah) -> Laporan Gabungan Harian,
   // karena angka itu memang jumlah dari laporan harian gabungan.
   const bukaHarian = (tanggal: string) => {
@@ -290,6 +410,32 @@ function LaporanGabunganBulananContent() {
     grandFeeAgen + (saklarFeeTampil ? grandFeePlatform : 0) + (tampilFeeOnline ? grandFeeOnline : 0)
   const grandNetTampil = grandNet + (saklarFeeTampil ? 0 : grandFeePlatform) + (tampilFeeOnline ? 0 : grandFeeOnline)
   const daftarTahun = [tahunAktif - 2, tahunAktif - 1, tahunAktif, tahunAktif + 1]
+
+  // Isi panel rincian saat sebuah angka SALES / FEE / NET SALES diklik.
+  // Tanpa tanggal = baris TOTAL, jadi yang dibuka laporan mode bulanan.
+  const panel: PropsRincian | null = (() => {
+    if (!rinci) return null
+    const { lokasi, sel } = rinci
+    const tanggal = rinci.tanggal
+    return {
+      judul: `Rincian ${lokasi}`,
+      periode: tanggal ? formatTanggalPendek(tanggal) : `Total ${labelBulan(bulanAktif)}`,
+      sales: sel.tiket,
+      feeAgen: sel.feeAgen,
+      feePlatform: saklarFeeTampil ? sel.feePlatform : null,
+      feeOnline: tampilFeeOnline ? sel.feeOnline : null,
+      totalFee: tampilFee(sel),
+      net: tampilNet(sel),
+      onTutup: () => setRinci(null),
+      onPenjualan: tanggal ? () => bukaRinci(lokasi, tanggal) : null,
+      onFee: tanggal
+        ? () => bukaFeeHarian(lokasi, tanggal)
+        : () =>
+            router.push(
+              `/laporan-fee-harian?lokasi=${encodeURIComponent(lokasi)}&mode=bulanan&bulan=${bulanAktif}`
+            ),
+    }
+  })()
 
   // Satu lembar cetak = satu halaman; nomor halaman ditulis manual di bawah.
   const halamanCetak = bagiHalaman(baris, BARIS_CETAK_PER_HALAMAN)
@@ -369,9 +515,9 @@ function LaporanGabunganBulananContent() {
                 <tr className="bg-gray-100">
                   {lokasiList.map((lokasi) => (
                     <Fragment key={lokasi}>
-                      <th className="border p-1 text-[8px] md:text-xs text-center">Kursi</th>
                       <th className="border p-1 text-[8px] md:text-xs text-center whitespace-nowrap">Sales</th>
-                      <th className="border p-1 text-[8px] md:text-xs text-center">Net</th>
+                      <th className="border p-1 text-[8px] md:text-xs text-center whitespace-nowrap">Fee</th>
+                      <th className="border p-1 text-[8px] md:text-xs text-center whitespace-nowrap">Net Sales</th>
                     </Fragment>
                   ))}
                 </tr>
@@ -388,12 +534,26 @@ function LaporanGabunganBulananContent() {
                       const sel = b.perLokasi[lokasi] || selKosong()
                       return (
                         <Fragment key={lokasi}>
-                          <td className={`border p-1 text-[9px] md:text-xs font-bold ${sel.kursi > 0 ? 'text-blue-600' : 'text-gray-400'}`}>{sel.kursi}</td>
-                          <td className={`border p-1 text-[9px] md:text-xs text-right whitespace-nowrap ${sel.tiket > 0 ? '' : 'text-gray-400'}`}>{formatAngka(sel.tiket)}</td>
+                          <td className={`border p-1 text-[9px] md:text-xs text-right whitespace-nowrap ${sel.tiket > 0 ? '' : 'text-gray-400'}`}>
+                            <TotalKlik
+                              onClick={() => bukaRincian(lokasi, b.tanggal, sel)}
+                              judul={`Rincian penjualan ${lokasi} ${formatTanggalPendek(b.tanggal)}`}
+                            >
+                              {formatAngka(sel.tiket)}
+                            </TotalKlik>
+                          </td>
+                          <td className={`border p-1 text-[9px] md:text-xs text-right whitespace-nowrap ${tampilFee(sel) > 0 ? 'text-rose-700' : 'text-gray-400'}`}>
+                            <TotalKlik
+                              onClick={() => bukaRincian(lokasi, b.tanggal, sel)}
+                              judul={`Rincian fee ${lokasi} ${formatTanggalPendek(b.tanggal)}`}
+                            >
+                              {formatAngka(tampilFee(sel))}
+                            </TotalKlik>
+                          </td>
                           <td className={`border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap ${tampilNet(sel) > 0 ? 'text-emerald-700' : 'text-gray-400'}`}>
                             <TotalKlik
-                              onClick={() => bukaRinci(lokasi, b.tanggal)}
-                              judul={`Rinci penjualan ${lokasi} tanggal ini`}
+                              onClick={() => bukaRincian(lokasi, b.tanggal, sel)}
+                              judul={`Rincian NET SALES ${lokasi} ${formatTanggalPendek(b.tanggal)}`}
                             >
                               {formatAngka(tampilNet(sel))}
                             </TotalKlik>
@@ -417,9 +577,30 @@ function LaporanGabunganBulananContent() {
                   <td className="p-1 border text-[9px] md:text-xs">TOTAL</td>
                   {lokasiList.map((lokasi) => (
                     <Fragment key={lokasi}>
-                      <td className="p-1 border text-[9px] md:text-xs">{totalPerLokasi[lokasi].kursi}</td>
-                      <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalPerLokasi[lokasi].tiket)}</td>
-                      <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(tampilNet(totalPerLokasi[lokasi]))}</td>
+                      <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">
+                        <TotalKlik
+                          onClick={() => bukaRincian(lokasi, null, totalPerLokasi[lokasi])}
+                          judul={`Rincian penjualan ${lokasi} sebulan`}
+                        >
+                          {formatAngka(totalPerLokasi[lokasi].tiket)}
+                        </TotalKlik>
+                      </td>
+                      <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">
+                        <TotalKlik
+                          onClick={() => bukaRincian(lokasi, null, totalPerLokasi[lokasi])}
+                          judul={`Rincian fee ${lokasi} sebulan`}
+                        >
+                          {formatAngka(tampilFee(totalPerLokasi[lokasi]))}
+                        </TotalKlik>
+                      </td>
+                      <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">
+                        <TotalKlik
+                          onClick={() => bukaRincian(lokasi, null, totalPerLokasi[lokasi])}
+                          judul={`Rincian NET SALES ${lokasi} sebulan`}
+                        >
+                          {formatAngka(tampilNet(totalPerLokasi[lokasi]))}
+                        </TotalKlik>
+                      </td>
                     </Fragment>
                   ))}
                   <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(grandTotal)}</td>
@@ -456,9 +637,9 @@ function LaporanGabunganBulananContent() {
                     <tr className="bg-gray-200 text-center text-gray-900">
                       {lokasiList.map((lokasi) => (
                         <Fragment key={lokasi}>
-                          <th className="border border-gray-400 px-1 py-1" style={{ width: '42px' }}>KURSI</th>
                           <th className="border border-gray-400 px-1 py-1">SALES</th>
-                          <th className="border border-gray-400 px-1 py-1">NET</th>
+                          <th className="border border-gray-400 px-1 py-1">FEE</th>
+                          <th className="border border-gray-400 px-1 py-1">NET SALES</th>
                         </Fragment>
                       ))}
                     </tr>
@@ -471,8 +652,8 @@ function LaporanGabunganBulananContent() {
                           const sel = b.perLokasi[lokasi] || selKosong()
                           return (
                             <Fragment key={lokasi}>
-                              <td className="border border-gray-400 px-1 py-0.5">{sel.kursi}</td>
                               <td className="border border-gray-400 px-1 py-0.5 text-right whitespace-nowrap">{formatAngka(sel.tiket)}</td>
+                              <td className="border border-gray-400 px-1 py-0.5 text-right whitespace-nowrap">{formatAngka(tampilFee(sel))}</td>
                               <td className="border border-gray-400 px-1 py-0.5 text-right whitespace-nowrap">{formatAngka(tampilNet(sel))}</td>
                             </Fragment>
                           )
@@ -485,8 +666,8 @@ function LaporanGabunganBulananContent() {
                         <td className="border border-gray-400 px-1 py-1">TOTAL</td>
                         {lokasiList.map((lokasi) => (
                           <Fragment key={lokasi}>
-                            <td className="border border-gray-400 px-1 py-1">{totalPerLokasi[lokasi].kursi}</td>
                             <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(totalPerLokasi[lokasi].tiket)}</td>
+                            <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(tampilFee(totalPerLokasi[lokasi]))}</td>
                             <td className="border border-gray-400 px-1 py-1 text-right whitespace-nowrap">{formatAngka(tampilNet(totalPerLokasi[lokasi]))}</td>
                           </Fragment>
                         ))}
@@ -500,6 +681,8 @@ function LaporanGabunganBulananContent() {
             )
           })}
         </div>
+
+        {panel && <PanelRincian {...panel} />}
 
       </div>
     </div>

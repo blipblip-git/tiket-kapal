@@ -295,8 +295,18 @@ function LaporanBulananContent() {
   // Angka yang BOLEH DICETAK mengikuti saklar pemilik.
   const feePlatformTampil = (b: BarisBulanan) =>
     b.feePlatform + (tampilFeeOnline ? b.feeOnline : 0)
+  // FEE AGEN A/B/C dijumlahkan supaya kolom TOTAL FEE bisa dihitung
+  // (permintaan pemilik, 31 Des 2026): TOTAL FEE = FEE AGEN + FEE PLATFORM.
+  // Saat saklar fee platform mati, kolom FEE PLATFORM hilang dan TOTAL FEE
+  // hanya berisi fee agen — sama dengan angka yang tampil di layar.
+  const feeAgenBaris = (b: BarisBulanan) =>
+    daftarAgen.reduce((sum, nama) => sum + Number(b.feeAgen[nama] || 0), 0)
+  const totalFeeBaris = (b: BarisBulanan) =>
+    feeAgenBaris(b) + (saklarFeeTampil ? feePlatformTampil(b) : 0)
   const netTampilBaris = (b: BarisBulanan) => netTampil(b, saklarFeeTampil, tampilFeeOnline)
   const totalFeePlatformBulan = baris.reduce((sum, b) => sum + feePlatformTampil(b), 0)
+  const totalFeeAgenBulan = baris.reduce((sum, b) => sum + feeAgenBaris(b), 0)
+  const totalFeeBulan = totalFeeAgenBulan + (saklarFeeTampil ? totalFeePlatformBulan : 0)
   const totalNetBulan = baris.reduce((sum, b) => sum + netTampilBaris(b), 0)
   const daftarTahun = [tahunAktif - 2, tahunAktif - 1, tahunAktif, tahunAktif + 1]
 
@@ -369,6 +379,7 @@ function LaporanBulananContent() {
                   ...(saklarFeeTampil
                     ? [{ judul: 'Fee Platform', nilai: (b: BarisBulanan) => feePlatformTampil(b) }]
                     : []),
+                  { judul: 'Total Fee', nilai: (b: BarisBulanan) => totalFeeBaris(b) },
                   { judul: 'Net Penjualan', nilai: (b: BarisBulanan) => netTampilBaris(b) },
                 ]}
                 baris={baris}
@@ -404,26 +415,36 @@ function LaporanBulananContent() {
             <table className="w-full border-collapse text-gray-900">
               <thead className="bg-gray-100 border-b sticky top-0 z-10">
                 <tr>
-                  <th className="border p-1 text-[9px] md:text-xs text-center">Tanggal</th>
-                  <th className="border p-1 text-[8px] md:text-xs text-center">Kursi</th>
-                  <th className="border p-1 text-[8px] md:text-xs text-center">Total Penjualan</th>
-                  {daftarAgen.map((nama) => (
-                    <th key={nama} className="border p-1 text-[8px] md:text-xs text-center leading-tight">
-                      <div className="text-[7px] md:text-[9px] text-gray-500">FEE AGEN</div>
-                      <div>{nama}</div>
-                    </th>
-                  ))}
+                  <th className="border p-1 text-[9px] md:text-xs text-center" rowSpan={2}>Tanggal</th>
+                  <th className="border p-1 text-[8px] md:text-xs text-center" rowSpan={2}>Kursi</th>
+                  <th className="border p-1 text-[8px] md:text-xs text-center" rowSpan={2}>Total Penjualan</th>
+                  {daftarAgen.length > 0 && (
+                    <th className="border p-1 text-[8px] md:text-xs text-center" colSpan={daftarAgen.length}>FEE AGEN</th>
+                  )}
                   {saklarFeeTampil && (
-                    <th className="border p-1 text-[8px] md:text-xs text-center leading-tight">
+                    <th className="border p-1 text-[8px] md:text-xs text-center leading-tight" rowSpan={2}>
                       <div className="text-[7px] md:text-[9px] text-gray-500">FEE</div>
                       <div>Platform</div>
                     </th>
                   )}
-                  <th className="border p-1 text-[8px] md:text-xs text-center leading-tight">
+                  <th className="border p-1 text-[8px] md:text-xs text-center leading-tight" rowSpan={2}>
+                    <div className="text-[7px] md:text-[9px] text-gray-500">TOTAL</div>
+                    <div>Fee</div>
+                  </th>
+                  <th className="border p-1 text-[8px] md:text-xs text-center leading-tight" rowSpan={2}>
                     <div className="text-[7px] md:text-[9px] text-gray-500">NET</div>
                     <div>Penjualan</div>
                   </th>
                 </tr>
+                {daftarAgen.length > 0 && (
+                  <tr>
+                    {daftarAgen.map((nama) => (
+                      <th key={nama} className="border p-1 text-[8px] md:text-xs text-center leading-tight whitespace-nowrap">
+                        {nama}
+                      </th>
+                    ))}
+                  </tr>
+                )}
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {baris.map((b) => (
@@ -448,6 +469,14 @@ function LaporanBulananContent() {
                         {feePlatformTampil(b) > 0 ? formatAngka(feePlatformTampil(b)) : '-'}
                       </td>
                     )}
+                    <td className="border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap text-rose-700">
+                      <TotalKlik
+                        onClick={() => bukaPerincian(b.tanggal)}
+                        judul={`Rincian fee ${formatTanggalPendek(b.tanggal)}`}
+                      >
+                        {totalFeeBaris(b) > 0 ? formatAngka(totalFeeBaris(b)) : '-'}
+                      </TotalKlik>
+                    </td>
                     <td className="border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap">
                       <TotalKlik
                         onClick={() => bukaPerincian(b.tanggal)}
@@ -475,6 +504,7 @@ function LaporanBulananContent() {
                   {saklarFeeTampil && (
                     <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalFeePlatformBulan)}</td>
                   )}
+                  <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalFeeBulan)}</td>
                   <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">{formatAngka(totalNetBulan)}</td>
                 </tr>
               </tfoot>
@@ -517,6 +547,10 @@ function LaporanBulananContent() {
                         </th>
                       )}
                       <th className="border border-gray-400 px-2 py-1 leading-tight" rowSpan={2}>
+                        <div>TOTAL</div>
+                        <div>Fee</div>
+                      </th>
+                      <th className="border border-gray-400 px-2 py-1 leading-tight" rowSpan={2}>
                         <div>NET</div>
                         <div>Penjualan</div>
                       </th>
@@ -548,6 +582,7 @@ function LaporanBulananContent() {
                             {feePlatformTampil(b) > 0 ? formatAngka(feePlatformTampil(b)) : '-'}
                           </td>
                         )}
+                        <td className="border border-gray-400 px-2 py-1 text-right font-bold">{totalFeeBaris(b) > 0 ? formatAngka(totalFeeBaris(b)) : '-'}</td>
                         <td className="border border-gray-400 px-2 py-1 text-right font-bold">{formatAngka(netTampilBaris(b))}</td>
                       </tr>
                     ))}
@@ -567,6 +602,7 @@ function LaporanBulananContent() {
                         {saklarFeeTampil && (
                           <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalFeePlatformBulan)}</td>
                         )}
+                        <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalFeeBulan)}</td>
                         <td className="border border-gray-400 px-2 py-1 text-right">{formatAngka(totalNetBulan)}</td>
                       </tr>
                     )}
