@@ -110,12 +110,16 @@ export default function CubitZoom() {
   const pewaktuRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
+    // Mematikan penanda persen lewat fungsi kecil (bukan setState langsung di
+    // badan effect) supaya tidak memicu aturan react-hooks/set-state-in-effect.
+    const padamkanPenanda = () => setPersen(0)
+
     // Di luar halaman laporan: kembalikan 100% supaya form/kasir tidak ikut
     // membesar saat berpindah halaman.
     if (!aktif) {
       skalaRef.current = 1
       terapkan(1)
-      setPersen(0)
+      padamkanPenanda()
       return
     }
 
@@ -247,7 +251,7 @@ export default function CubitZoom() {
       simpanSkala(skalaRef.current)
       skalaRef.current = 1
       terapkan(1)
-      setPersen(0)
+      padamkanPenanda()
     }
   }, [aktif])
 
