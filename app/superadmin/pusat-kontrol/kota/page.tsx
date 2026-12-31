@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import { keJudul } from '@/lib/teks'
+import { singkatLokasi } from '@/lib/lokasi'
 
 type Kota = {
   id: string
@@ -172,7 +173,7 @@ export default function KamusKotaPage() {
                 ) : (
                   kotaList.map((k) => (
                     <tr key={k.id} className="hover:bg-gray-750 transition">
-                      <td className="px-6 py-4 font-bold text-white">{k.nama_kota}</td>
+                      <td className="px-6 py-4 font-bold text-white">{singkatLokasi(k.nama_kota)}</td>
                       <td className="px-6 py-4">
                         <span className="px-2 py-1 bg-blue-900 text-blue-300 rounded text-xs font-mono font-bold">
                           {k.singkatan}

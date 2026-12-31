@@ -17,6 +17,7 @@ import { formatNomorHalaman } from '@/lib/laporanCetak'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
 import { hitungPenumpang, kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
+import { singkatLokasi } from '@/lib/lokasi'
 
 type BarisBulanan = {
   tanggal: string
@@ -359,8 +360,8 @@ function LaporanBulananContent() {
 
         <div className="flex justify-between items-start mb-3 bg-white p-3 rounded shadow-sm border border-gray-200 print-hidden flex-shrink-0">
           <div>
-            <h1 className="text-sm md:text-xl font-bold text-gray-900 leading-tight">Laporan Rekapan Bulanan {judulDaerah}</h1>
-            <p className="text-[10px] md:text-sm font-bold text-blue-600 mt-0.5">{judulDaerah} &bull; {labelBulan(bulanAktif)}</p>
+            <h1 className="text-sm md:text-xl font-bold text-gray-900 leading-tight">Laporan Rekapan Bulanan {singkatLokasi(judulDaerah)}</h1>
+            <p className="text-[10px] md:text-sm font-bold text-blue-600 mt-0.5">{singkatLokasi(judulDaerah)} &bull; {labelBulan(bulanAktif)}</p>
           </div>
           <div className="flex flex-col items-end gap-1 flex-shrink-0">
             <p className="text-[9px] md:text-[11px] text-gray-600">Semua angka dalam Rp (Rupiah)</p>
@@ -517,14 +518,14 @@ function LaporanBulananContent() {
             const halamanTerakhir = idxHalaman === halamanCetak.length - 1
             return (
               <section key={`bulanan-${idxHalaman}`} className="lembar lembar-bulanan">
-                <JudulCetak kelas="mb-6">LAPORAN REKAPAN BULANAN {judulDaerah.toUpperCase()}</JudulCetak>
+                <JudulCetak kelas="mb-6">LAPORAN REKAPAN BULANAN {singkatLokasi(judulDaerah).toUpperCase()}</JudulCetak>
                 {/* Identitas (kiri) + KOTAK TOTAL PENUMPANG (kanan). Catatan
                     satuan uang diletakkan paling bawah, tepat di atas tabel,
                     supaya menempel di sudut kanan atas tabel (koreksi pemilik,
                     7 Des 2026). */}
                 <div className="mb-3 flex items-start justify-between gap-6">
                   <div className="text-sm grid grid-cols-[110px_10px_1fr] gap-y-1 text-gray-900 kepala-bulanan">
-                    <span>Daerah</span><span>:</span><span>{judulDaerah}</span>
+                    <span>Daerah</span><span>:</span><span>{singkatLokasi(judulDaerah)}</span>
                     <span>Periode</span><span>:</span><span>{labelBulan(bulanAktif)}</span>
                     <span>Dicetak</span><span>:</span><span>{tanggalCetak}</span>
                   </div>

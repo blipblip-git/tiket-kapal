@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { logoutOperator, getOperatorSession, type Profile } from '@/lib/supabase'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import { singkatLokasi } from '@/lib/lokasi'
 
 export default function DashboardTerminalPage() {
   const router = useRouter()
@@ -37,7 +38,7 @@ export default function DashboardTerminalPage() {
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Ruang Kerja Keberangkatan</h1>
-            <p className="text-sm text-gray-700">Petugas: {profile.nama} • Lokasi: {profile.lokasi}</p>
+            <p className="text-sm text-gray-700">Petugas: {profile.nama} • Lokasi: {singkatLokasi(profile.lokasi)}</p>
           </div>
           <div className="flex gap-2">
             <button

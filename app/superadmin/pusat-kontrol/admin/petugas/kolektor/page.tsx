@@ -7,7 +7,7 @@ import { fieldPasswordBaru } from '@/lib/password'
 import { validasiNomorHpUnik, pesanGagalSimpanAkun } from '@/lib/validasiAkun'
 import { normalisasiNomorHp } from '@/lib/nomorHp'
 import { UNIT_KOLEKTOR, adalahKolektor } from '@/lib/kolektor'
-import { useLokasiOperasional, pilihanLokasi } from '@/lib/lokasi'
+import { useLokasiOperasional, pilihanLokasi, singkatLokasi } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import BarisAkunHp, { KepalaDaftarHp } from '@/components/DaftarAkunHp'
@@ -436,7 +436,7 @@ export default function AdminPetugasKolektorPage() {
                       <tr key={p.id} className="border-t border-gray-100 hover:bg-gray-50">
                         <td className="px-4 py-3 text-center font-bold text-gray-500">{idx + 1}</td>
                         <td className="px-4 py-3 font-medium text-gray-900">{p.nama}</td>
-                        <td className="px-4 py-3 font-bold text-emerald-700">{p.lokasi || '-'}</td>
+                        <td className="px-4 py-3 font-bold text-emerald-700">{singkatLokasi(p.lokasi) || '-'}</td>
                         <td className="px-4 py-3 text-gray-600">{p.nomor_hp || '-'}</td>
                         <td className="px-4 py-3 text-center">
                           {p.aktif ? (

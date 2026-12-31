@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile, ambilNamaPerusahaan, hapusSesiAuthLokal, kirimKeluarSesi, type Profile } from '@/lib/supabase'
+import { singkatLokasi } from '@/lib/lokasi'
 import DashboardHeader from '@/components/DashboardHeader'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
@@ -89,7 +90,7 @@ export default function DashboardAgenPage() {
         <DashboardHeader
           namaPerusahaan={namaPerusahaan || profile.nama}
           judul={teks.judul_dashboard}
-          subJudul={`${profile.lokasi || ''} - ${profile.nama}`}
+          subJudul={`${singkatLokasi(profile.lokasi) || ''} - ${profile.nama}`}
           onRefresh={() => setReloadKey((k) => k + 1)}
           refreshing={refreshing}
           aksi={

@@ -20,6 +20,7 @@ import {
 } from '@/components/KolomPenumpang'
 import { hitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { formatAngka } from '@/lib/periode'
+import { singkatLokasi } from '@/lib/lokasi'
 import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type LaporanDetail = {
@@ -403,7 +404,7 @@ export default function LaporanPenjualanKeberangkatanPage() {
           <div className="flex justify-between items-start mb-3">
             <div>
               <h1 className="text-lg md:text-2xl font-bold text-gray-900 leading-tight">Laporan Penjualan</h1>
-              <p className="text-xs md:text-sm text-gray-600 mt-0.5">Petugas : {profile?.nama} ({profile?.lokasi})</p>
+              <p className="text-xs md:text-sm text-gray-600 mt-0.5">Petugas : {profile?.nama} ({singkatLokasi(profile?.lokasi)})</p>
             </div>
             <button onClick={() => router.push('/pusat-laporan-keberangkatan')} className="text-[10px] md:text-sm text-blue-600 hover:underline bg-gray-50 px-2 py-1 md:px-3 md:py-1.5 rounded border border-gray-200 mt-1">
               &larr; Kembali

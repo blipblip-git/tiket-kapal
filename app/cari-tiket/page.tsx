@@ -15,6 +15,7 @@ import {
   tanggalPanjangMaksJualOffline,
 } from '@/lib/batasJualOfflineDb'
 import { useJagaHari } from '@/lib/useJagaHari'
+import { singkatLokasi, singkatRute } from '@/lib/lokasi'
 import {
   nomorKursiTerpakaiBanyak,
   type KursiTerpakaiSegmen,
@@ -283,7 +284,7 @@ function CariTiketContent() {
           <div className="flex justify-between items-start mb-3">
             <div>
               <h1 className="text-xl font-bold text-gray-900 leading-tight">Jual Tiket</h1>
-              <p className="text-sm text-gray-600 mt-0.5">Petugas {lokasiAktif} : {profile.nama}</p>
+              <p className="text-sm text-gray-600 mt-0.5">Petugas {singkatLokasi(lokasiAktif)} : {profile.nama}</p>
             </div>
             <div className="flex items-center gap-2">
               <button onClick={() => router.push('/dashboard/keberangkatan')} className="text-xs text-blue-600 hover:underline bg-gray-50 px-2 py-1.5 rounded border border-gray-200 mt-1">
@@ -350,7 +351,7 @@ function CariTiketContent() {
                       {j.jam_berangkat.substring(0,5)}
                     </span>
                     <span className={`truncate text-[10px] font-semibold ${isLewat ? 'text-gray-400' : 'text-blue-800'}`}>
-                      {j.rute_asal} - {j.rute_tujuan}
+                      {singkatRute(j.rute_asal, j.rute_tujuan)}
                     </span>
                   </div>
                   <div className={`flex-shrink-0 whitespace-nowrap font-bold text-xs ${isLewat ? 'text-gray-400' : 'text-blue-600'}`}>

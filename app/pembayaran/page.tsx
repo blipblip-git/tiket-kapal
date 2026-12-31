@@ -7,6 +7,7 @@ import { supabase, getOperatorSession } from '@/lib/supabase'
 import { fetchPublik } from '@/lib/publikFetch'
 import { ambilPesananPublik, type PesananPublik } from '@/lib/publikPesanan'
 import { formatJam } from '@/lib/periode'
+import { singkatRute } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import SpinWarna from '@/components/SpinWarna'
@@ -598,7 +599,7 @@ function PembayaranContent() {
             <div className="text-[11px] md:text-sm space-y-1.5 md:space-y-2 mb-3">
               <div className="flex justify-between">
                 <span className="text-gray-600">Rute</span>
-                <span className="font-medium text-gray-900">{detail.rute_asal} → {detail.rute_tujuan}</span>
+                <span className="font-medium text-gray-900">{singkatRute(detail.rute_asal, detail.rute_tujuan, ' → ')}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600">Tanggal</span>

@@ -6,7 +6,7 @@ import { supabase, type Profile } from '@/lib/supabase'
 import { fieldPasswordBaru } from '@/lib/password'
 import { validasiNomorHpUnik, pesanGagalSimpanAkun } from '@/lib/validasiAkun'
 import { normalisasiNomorHp } from '@/lib/nomorHp'
-import { useLokasiOperasional, pilihanLokasi } from '@/lib/lokasi'
+import { useLokasiOperasional, pilihanLokasi, singkatLokasi } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import { keJudul } from '@/lib/teks'
@@ -357,7 +357,7 @@ export default function ManajemenAgenPage() {
                     <div>{a.nomor_hp || a.email.replace('@petugas.local', '')}</div>
                     <div className="text-xs text-gray-500">{a.password_hash || a.password_plain ? '•••••••• (tersimpan aman)' : '-'}</div>
                   </td>
-                  <td className="px-4 py-3 text-center text-gray-300">{a.lokasi || '-'}</td>
+                  <td className="px-4 py-3 text-center text-gray-300">{singkatLokasi(a.lokasi) || '-'}</td>
                   <td className="px-4 py-3 text-center">
                     {a.aktif ? (
                       <span className="inline-block px-2 py-1 rounded-full text-xs font-bold bg-green-900 text-green-300 border border-green-700">Aktif</span>

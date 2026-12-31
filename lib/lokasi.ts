@@ -17,6 +17,47 @@ import { supabase } from '@/lib/supabase'
 
 export const LOKASI_CADANGAN = ['Tarakan', 'Tanjung Selor']
 
+// ==================== NAMA PENDEK LOKASI (KHUSUS TAMPILAN) ====================
+// Permintaan pemilik (31 Des 2026): tulisan "Tanjung Selor" dan "Kabupaten
+// Tanah Tidung" terlalu panjang dan memakan tempat di kolom tabel, jadi semua
+// tampilan memakai nama pendek: TG. SELOR dan KTT.
+//
+// PENTING: nilai di DATABASE tidak diubah. master_kota, master_rute, jadwal,
+// template_jadwal, dan pesanan tetap memakai nama panjang, karena semua
+// pencocokan data (rute, lokasi tugas, filter laporan) membandingkan teks itu.
+// Pemendekan hanya terjadi pada teks yang dibaca pengguna.
+const NAMA_PENDEK_LOKASI: { [kunci: string]: string } = {
+  'tanjung selor': 'TG. SELOR',
+  'kabupaten tanah tidung': 'KTT'
+}
+
+/**
+ * Nama lokasi untuk ditampilkan: "Tanjung Selor" -> "TG. SELOR",
+ * "Kabupaten Tanah Tidung" -> "KTT". Nama lain dikembalikan apa adanya.
+ */
+export function singkatLokasi(nama: string | null | undefined): string {
+  const asli = String(nama ?? '').trim().replace(/\s+/g, ' ')
+  if (!asli) return ''
+  return NAMA_PENDEK_LOKASI[asli.toLowerCase()] || asli
+}
+
+/**
+ * Rute dua lokasi untuk ditampilkan: "Tanjung Selor - Kabupaten Tanah Tidung"
+ * menjadi "TG. SELOR - KTT". Salah satu ujung kosong -> hanya ujung yang ada.
+ */
+export function singkatRute(
+  asal: string | null | undefined,
+  tujuan: string | null | undefined,
+  pemisah = ' - '
+): string {
+  const kiri = singkatLokasi(asal)
+  const kanan = singkatLokasi(tujuan)
+  if (!kiri && !kanan) return ''
+  if (!kiri) return kanan
+  if (!kanan) return kiri
+  return `${kiri}${pemisah}${kanan}`
+}
+
 /** Urutan baku: Tarakan, Tanjung Selor, lalu alfabetis (sama dengan Laporan Gabungan). */
 export function urutkanLokasi(daftar: string[]): string[] {
   const posisi = (nama: string) => (nama === 'Tarakan' ? 0 : nama === 'Tanjung Selor' ? 1 : 2)

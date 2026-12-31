@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { idOperator, cocokOperator } from '@/lib/tenant'
 import { muatRutePemilik, ujungRute, type RuteKapal } from '@/lib/rute'
-import { urutkanLokasi } from '@/lib/lokasi'
+import { singkatLokasi, urutkanLokasi } from '@/lib/lokasi'
 import { hitungBiayaBaris, muatPetaPenjual, netTampil } from '@/lib/laporanFee'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { tanggalCetakSekarang, formatAngka } from '@/lib/periode'
@@ -518,7 +518,7 @@ function LaporanGabunganContent() {
                   return (
                     <tr key={daerah} className={KELAS_BARIS_KLIK} onClick={bukaRinci}>
                       <td className="border p-1 text-[10px] md:text-sm text-center">{idx + 1}</td>
-                      <td className="border p-1 text-xs md:text-sm font-bold text-left break-words">{daerah}</td>
+                      <td className="border p-1 text-xs md:text-sm font-bold text-left break-words">{singkatLokasi(daerah)}</td>
                       <SelPenumpang
                         angka={angkaSel(sel)}
                         kelas="border p-1 text-[10px] md:text-sm text-center"
@@ -533,7 +533,7 @@ function LaporanGabunganContent() {
                       )}
                       <td className="border p-1 text-[10px] md:text-sm text-right whitespace-nowrap font-bold text-red-700">{formatAngka(feeTotal(sel))}</td>
                       <td className="border p-1 text-[10px] md:text-sm text-right font-bold whitespace-nowrap">
-                        <TotalKlik onClick={bukaRinci} judul={`Buka laporan penjualan ${daerah}`}>
+                        <TotalKlik onClick={bukaRinci} judul={`Buka laporan penjualan ${singkatLokasi(daerah)}`}>
                           {formatAngka(netTampil(sel, saklarFeeTampil, tampilFeeOnline))}
                         </TotalKlik>
                       </td>
@@ -622,7 +622,7 @@ function LaporanGabunganContent() {
                         return (
                           <tr key={daerahCetak} className="text-gray-900">
                             <td className="border border-gray-400 px-1 py-1 text-center">{offsetBaris + idxDaerah + 1}</td>
-                            <td className="border border-gray-400 px-1 py-1 font-bold text-left break-words">{daerahCetak}</td>
+                            <td className="border border-gray-400 px-1 py-1 font-bold text-left break-words">{singkatLokasi(daerahCetak)}</td>
                             <SelPenumpang
                               angka={angkaSel(sel)}
                               kelas="border border-gray-400 px-1 py-1 text-center"

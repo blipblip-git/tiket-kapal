@@ -3,6 +3,7 @@
 import { useEffect, useState, Suspense, useRef } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
+import { singkatRute } from '@/lib/lokasi'
 import QRCode from 'qrcode'
 import { dataUrlKeFile, tangkapGambarTiket } from '@/lib/gambarTiket'
 import { simpanTiketKePdf } from '@/lib/pdfTiket'
@@ -415,7 +416,7 @@ function EtiketSuperadminContent() {
 
     const result = await cetakTiketThermal({
       ...t.pesanan,
-      jadwal: `${detail?.rute_asal} - ${detail?.rute_tujuan}`,
+      jadwal: `${singkatRute(detail?.rute_asal, detail?.rute_tujuan)}`,
       kapal: detail?.nama_kapal || '-',
       jam: detail?.jam_berangkat || '00:00',
       tanggal: detail?.tanggal || '-',
@@ -472,7 +473,7 @@ function EtiketSuperadminContent() {
             {detail?.nama_kapal}
           </p>
           <p className="text-[11px] md:text-sm leading-tight break-words">
-            {detail?.rute_asal} - {detail?.rute_tujuan}
+            {singkatRute(detail?.rute_asal, detail?.rute_tujuan)}
           </p>
           <p className="font-bold text-xs md:text-sm thermal-title">{tiket.pesanan.kode_tiket}</p>
         </div>

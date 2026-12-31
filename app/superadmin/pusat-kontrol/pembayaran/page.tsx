@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { formatJam } from '@/lib/periode'
+import { singkatRute } from '@/lib/lokasi'
 import { berandaUntuk } from '@/lib/beranda'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import LayarGalat from '@/components/LayarGalat'
@@ -224,7 +225,7 @@ function PembayaranSuperadminContent() {
           <div className="text-sm space-y-2">
             <div className="flex justify-between">
               <span className="text-gray-600">Rute</span>
-              <span className="font-medium text-gray-900">{detail.rute_asal} → {detail.rute_tujuan}</span>
+              <span className="font-medium text-gray-900">{singkatRute(detail.rute_asal, detail.rute_tujuan, ' → ')}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-600">Tanggal</span>

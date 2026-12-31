@@ -28,6 +28,7 @@ import {
   type HasilLaporanFee
 } from '@/lib/laporanFee'
 import { kodeDaerah } from '@/lib/fee'
+import { singkatLokasi } from '@/lib/lokasi'
 import { NAMA_BULAN, bulanSekarang, formatTanggalPendek, labelBulan, parseBulan } from '@/lib/periode'
 import { kosongPenumpang, tambahPenumpang } from '@/lib/ringkasanPenumpang'
 import MemuatPenuh from '@/components/MemuatPenuh'
@@ -183,9 +184,9 @@ function LaporanFeeContent() {
     (profile.role === 'admin_utama' || profile.role === 'superadmin') && saklarFeeTampil
 
   const judulDaerah = sayaSendiri
-    ? `${profile.nama || '-'} - ${profile.lokasi || '-'} / ${kodeDaerah(String(profile.lokasi || ''))}`
+    ? `${profile.nama || '-'} - ${singkatLokasi(profile.lokasi) || '-'} / ${kodeDaerah(String(profile.lokasi || ''))}`
     : lokasiParam
-      ? `${lokasiParam} / ${kodeDaerah(lokasiParam)}`
+      ? `${singkatLokasi(lokasiParam)} / ${kodeDaerah(lokasiParam)}`
       : 'Semua Daerah'
   const judulPeriode = mode === 'harian' ? formatTanggalPendek(tanggalAktif) : labelBulan(bulanAktif)
 
@@ -343,7 +344,7 @@ function LaporanFeeContent() {
           daftarBlok.map((blok) => (
             <TabelPerTanggalFee
               key={blok.penjual.id}
-              judul={`Agen : ${blok.penjual.nama} - ${blok.penjual.lokasi || '-'} / ${blok.penjual.kode}`}
+              judul={`Agen : ${blok.penjual.nama} - ${singkatLokasi(blok.penjual.lokasi) || '-'} / ${blok.penjual.kode}`}
               info={`${blok.tiket} tiket`}
               baris={rekapPerTanggal(blok.baris, 1)}
               total={{

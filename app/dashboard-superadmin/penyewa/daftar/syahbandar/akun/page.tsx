@@ -17,7 +17,7 @@ import { supabase, type Profile } from '@/lib/supabase'
 import { fieldPasswordBaru } from '@/lib/password'
 import { validasiNomorHpUnik, pesanGagalSimpanAkun } from '@/lib/validasiAkun'
 import { normalisasiNomorHp, nomorHpValid } from '@/lib/nomorHp'
-import { pilihanLokasi, useLokasiOperasional } from '@/lib/lokasi'
+import { pilihanLokasi, singkatLokasi, useLokasiOperasional } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import { keJudul } from '@/lib/teks'
@@ -418,7 +418,7 @@ export default function AdminSyahbandarPage() {
                       <td className="px-4 py-3 font-bold text-gray-900">{p.nama}</td>
                       <td className="px-4 py-3 font-medium text-gray-900">
                         {p.lokasi ? (
-                          <span className="inline-flex items-center rounded bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-800 border border-blue-200">{p.lokasi}</span>
+                          <span className="inline-flex items-center rounded bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-800 border border-blue-200">{singkatLokasi(p.lokasi)}</span>
                         ) : (
                           <span className="text-[11px] font-normal italic text-red-600">Belum diisi — semua daerah</span>
                         )}

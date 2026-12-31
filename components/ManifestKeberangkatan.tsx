@@ -17,6 +17,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { cocokOperator } from '@/lib/tenant'
+import { singkatLokasi } from '@/lib/lokasi'
 import { beroperasiPada } from '@/lib/hari'
 import {
   BlokCetakManifest,
@@ -288,7 +289,7 @@ export default function ManifestKeberangkatan({ lokasi, operatorId, judul, subju
               <div className="max-w-md mx-auto">
                 <div className="flex justify-between items-start mb-3">
                   <div>
-                    <h1 className="text-xl font-bold text-gray-900 leading-tight">{judul} {lokasi}</h1>
+                    <h1 className="text-xl font-bold text-gray-900 leading-tight">{judul} {singkatLokasi(lokasi)}</h1>
                     <p className="text-sm text-gray-600 mt-0.5">{subjudul || tanggalFormatHeader}</p>
                   </div>
                   <button onClick={onKembali} className="text-xs text-blue-600 hover:underline bg-gray-50 px-2 py-1.5 rounded border border-gray-200 mt-1">

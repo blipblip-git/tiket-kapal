@@ -6,6 +6,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
+import { singkatLokasi } from '@/lib/lokasi'
 import { muatRincianFee, netTampil, type PenjualFee, type RincianFee } from '@/lib/laporanFee'
 import { kodeUntukLokasi, petaKodeKota, feeProfil, labelTarif, labelKelompok } from '@/lib/fee'
 import { formatAngka, formatTanggalPendek } from '@/lib/periode'
@@ -200,7 +201,7 @@ function LaporanFeeRinciContent() {
           <div>
             <h1 className="text-sm md:text-xl font-bold text-gray-900 leading-tight">Rincian Penjualan Agen</h1>
             <p className="text-[10px] md:text-sm font-bold text-red-600 mt-0.5">
-              {penjual.nama} - {penjual.lokasi || '-'} / {penjual.kode}
+              {penjual.nama} - {singkatLokasi(penjual.lokasi) || '-'} / {penjual.kode}
             </p>
             <p className="text-[10px] md:text-xs text-gray-600 mt-0.5">
               {jamParam || '-'} &bull; {kapalParam || '-'} &bull; {formatTanggalPendek(tanggalParam)}
@@ -220,7 +221,7 @@ function LaporanFeeRinciContent() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-sm font-bold text-gray-900">Rincian Penjualan Agen</p>
-              <p className="text-[11px] text-gray-700">{penjual.nama} - {penjual.lokasi || '-'} / {penjual.kode}</p>
+              <p className="text-[11px] text-gray-700">{penjual.nama} - {singkatLokasi(penjual.lokasi) || '-'} / {penjual.kode}</p>
               <p className="text-[11px] text-gray-700">{jamParam || '-'} &bull; {kapalParam || '-'} &bull; {formatTanggalPendek(tanggalParam)}</p>
             </div>
             <RingkasanPenumpang hitung={penumpang} className="shrink-0" />

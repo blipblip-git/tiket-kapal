@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { beroperasiPada } from '@/lib/hari'
 import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
-import { useLokasiOperasional, pilihanLokasi } from '@/lib/lokasi'
+import { useLokasiOperasional, pilihanLokasi, singkatLokasi } from '@/lib/lokasi'
 import {
   BlokCetakManifest,
   TabelManifestLayar,
@@ -286,7 +286,7 @@ function SyahbandarContent() {
               <div className="max-w-md mx-auto">
                 <div className="flex justify-between items-start mb-3">
                   <div>
-                    <h1 className="text-xl font-bold text-gray-900 leading-tight">Laporan Syahbandar {lokasi}</h1>
+                    <h1 className="text-xl font-bold text-gray-900 leading-tight">Laporan Syahbandar {singkatLokasi(lokasi)}</h1>
                     <p className="text-sm text-gray-600 mt-0.5">{tanggalFormatHeader}</p>
                   </div>
                   <button onClick={handleKembali} className="text-xs text-blue-600 hover:underline bg-gray-50 px-2 py-1.5 rounded border border-gray-200 mt-1">

@@ -13,6 +13,7 @@ import PeringatanModal from '@/components/PeringatanModal'
 import KtpScanner from '@/components/KtpScanner'
 import { SCAN_KTP_AKTIF } from '@/lib/fiturKtp'
 import { keJudul } from '@/lib/teks'
+import { singkatRute } from '@/lib/lokasi'
 import { bersihkanIdentitas, bersihkanNik, identitasTersamar, pesanIdentitasTidakValid, pesanNomorHpWajib, type JenisIdentitas } from '@/lib/nik'
 import { simpanNikUtuh } from '@/lib/nikSimpan'
 import { pilihKursiAnak } from '@/lib/kursiAnak'
@@ -926,7 +927,7 @@ function LoketJualContent() {
                 <div className="text-2xl md:text-3xl flex items-center justify-center">🚢</div>
                 <div>
                   <div className="text-sm md:text-base font-bold text-gray-900">{jamPotong}</div>
-                  <div className="text-[10px] md:text-xs font-bold text-blue-700">{jadwal.rute_asal} - {jadwal.rute_tujuan}</div>
+                  <div className="text-[10px] md:text-xs font-bold text-blue-700">{singkatRute(jadwal.rute_asal, jadwal.rute_tujuan)}</div>
                   <div className="text-[10px] md:text-xs text-gray-800 font-medium mt-0.5">{jadwal.nama_kapal}</div>
                   <div className="text-[9px] md:text-[10px] text-gray-600">Tgl {jadwal.tanggal}</div>
                 </div>

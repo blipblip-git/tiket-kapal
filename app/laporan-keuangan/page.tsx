@@ -12,6 +12,7 @@ import JudulCetak from '@/components/JudulCetak'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
 import { hitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { formatAngka } from '@/lib/periode'
+import { singkatRute } from '@/lib/lokasi'
 import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 function LaporanKeuanganContent() {
@@ -203,7 +204,7 @@ function LaporanKeuanganContent() {
         kunci,
         jam,
         nama_kapal: item.jadwal.kapal?.nama || '-',
-        rute: `${item.jadwal.rute_asal} - ${item.jadwal.rute_tujuan}`,
+        rute: singkatRute(item.jadwal.rute_asal, item.jadwal.rute_tujuan),
         total_penumpang: 0,
         total_pendapatan: 0,
         total_fee_agen: 0,

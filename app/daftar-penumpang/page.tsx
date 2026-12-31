@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile } from '@/lib/supabase'
 import { formatJam } from '@/lib/periode'
+import { singkatRute } from '@/lib/lokasi'
 import { maskNikLayar } from '@/lib/nik'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import LayarGalat from '@/components/LayarGalat'
@@ -133,7 +134,7 @@ function DaftarPenumpangContent() {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Daftar Penumpang</h1>
             <p className="text-sm text-gray-700 font-medium mt-1">
-              {detailJadwal.rute_asal} → {detailJadwal.rute_tujuan} • {detailJadwal.nama_kapal}
+              {singkatRute(detailJadwal.rute_asal, detailJadwal.rute_tujuan, ' → ')} • {detailJadwal.nama_kapal}
             </p>
             <p className="text-sm text-gray-600">
               {detailJadwal.tanggal} • Jam {formatJam(detailJadwal.jam_berangkat)}

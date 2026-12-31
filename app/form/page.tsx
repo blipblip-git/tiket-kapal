@@ -9,6 +9,7 @@ import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import OnlineDitutup from '@/components/OnlineDitutup'
 import { keJudul } from '@/lib/teks'
+import { singkatRute } from '@/lib/lokasi'
 import { bersihkanIdentitas, bersihkanNik, identitasUtuh, normalisasiJenisIdentitas, type JenisIdentitas } from '@/lib/nik'
 import { SCAN_KTP_AKTIF } from '@/lib/fiturKtp'
 import { nomorKursiTerpakai } from '@/lib/segmen'
@@ -557,7 +558,7 @@ function FormContent() {
         <div className="text-center">
           <h2 className="text-2xl font-bold text-gray-900">Data Penumpang</h2>
           <p className="mt-1 text-sm text-gray-600">
-            {jadwal?.rute_asal} &rarr; {jadwal?.rute_tujuan} | Total {jumlahTiket} tiket
+            {singkatRute(jadwal?.rute_asal, jadwal?.rute_tujuan, ' → ')} | Total {jumlahTiket} tiket
             {jumlahBalita > 0 ? ` + ${jumlahBalita} bayi` : ''}
           </p>
           <p className="mt-1 text-[11px] text-gray-500">

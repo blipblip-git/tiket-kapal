@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef, Suspense } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
+import { singkatLokasi, singkatRute } from '@/lib/lokasi'
 import { Html5Qrcode } from 'html5-qrcode'
 import { formatJam } from '@/lib/periode'
 import { idOperator } from '@/lib/tenant'
@@ -407,7 +408,7 @@ function ScanContent() {
       if (profile?.role !== 'admin_utama' && j.rute_asal !== profile?.lokasi) {
         setHasil({
           status: 'salah_rute',
-          pesan: `Salah rute. Tiket ini rute ${j.rute_asal} → ${j.rute_tujuan} (${formatJam(j.jam_berangkat)}), sedangkan lokasi kamu ${profile?.lokasi}. Boarding hanya bisa dicatat di terminal asal tiket.`
+          pesan: `Salah rute. Tiket ini rute ${singkatRute(j.rute_asal, j.rute_tujuan, ' → ')} (${formatJam(j.jam_berangkat)}), sedangkan lokasi kamu ${singkatLokasi(profile?.lokasi)}. Boarding hanya bisa dicatat di terminal asal tiket.`
         })
         return
       }
@@ -421,7 +422,7 @@ function ScanContent() {
       if (tanggalJadwal !== hariIniLokal) {
         setHasil({
           status: 'tidak_valid',
-          pesan: `Tiket ini untuk jadwal ${tanggalJadwal} pukul ${formatJam(j.jam_berangkat)} (${j.rute_asal} → ${j.rute_tujuan}), sedangkan hari ini ${hariIniLokal}. Boarding hanya bisa dicatat pada HARI KEBERANGKATAN, bukan sehari sebelumnya.`
+          pesan: `Tiket ini untuk jadwal ${tanggalJadwal} pukul ${formatJam(j.jam_berangkat)} (${singkatRute(j.rute_asal, j.rute_tujuan, ' → ')}), sedangkan hari ini ${hariIniLokal}. Boarding hanya bisa dicatat pada HARI KEBERANGKATAN, bukan sehari sebelumnya.`
         })
         return
       }
@@ -630,7 +631,7 @@ function ScanContent() {
                   {hasil.balita && hasil.balita.length > 0 && (
                     <p>Balita ({hasil.balita.length}): <b>{hasil.balita.map((b) => b.nama_penumpang).join(', ')}</b></p>
                   )}
-                  <p>Kapal: {hasil.pesanan.jadwal?.rute_asal} &rarr; {hasil.pesanan.jadwal?.rute_tujuan} ({formatJam(hasil.pesanan.jadwal?.jam_berangkat)})</p>
+                  <p>Kapal: {singkatRute(hasil.pesanan.jadwal?.rute_asal, hasil.pesanan.jadwal?.rute_tujuan, ' → ')} ({formatJam(hasil.pesanan.jadwal?.jam_berangkat)})</p>
                 </div>
               )}
               {hasil.status !== 'valid' && (

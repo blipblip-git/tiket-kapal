@@ -3,6 +3,7 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
+import { singkatRute } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import LayarGalat from '@/components/LayarGalat'
 
@@ -242,7 +243,7 @@ function LoketJualSuperadminContent() {
           <div className="bg-blue-50 border border-blue-200 p-2.5 rounded-lg mb-3">
             <div className="flex justify-between items-center">
               <div>
-                <p className="font-bold text-sm text-gray-900">{jadwalDetail?.rute_asal} - {jadwalDetail?.rute_tujuan}</p>
+                <p className="font-bold text-sm text-gray-900">{singkatRute(jadwalDetail?.rute_asal, jadwalDetail?.rute_tujuan)}</p>
                 <p className="text-xs text-gray-600">Jam {jadwalDetail?.jam_berangkat?.substring(0,5)}</p>
                 <p className="text-xs text-gray-600">{jadwalDetail?.kapal?.nama}</p>
               </div>

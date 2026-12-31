@@ -8,6 +8,7 @@ import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import { formatAngka } from '@/lib/periode'
+import { singkatRute } from '@/lib/lokasi'
 import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type LaporanBulanan = {
@@ -261,7 +262,7 @@ function RekapBagiHasilKapalContent() {
     if (templateData) {
       templateData.forEach((t: any) => {
         const jam = t.jam_berangkat.substring(0, 5)
-        const rute = `${t.rute_asal} - ${t.rute_tujuan}`
+        const rute = singkatRute(t.rute_asal, t.rute_tujuan)
         const kunci = `${jam}|${t.kapal_id || '-'}|${t.rute_asal || '-'}|${t.rute_tujuan || '-'}`
         const nama_kapal = petaKapal.get(String(t.kapal_id || '')) || '-'
 
@@ -277,7 +278,7 @@ function RekapBagiHasilKapalContent() {
         if (p.is_balita) return // Balita gratis, tidak kena fee
 
         const jam = p.jadwal.jam_berangkat.substring(0, 5)
-        const rute = `${p.jadwal.rute_asal} - ${p.jadwal.rute_tujuan}`
+        const rute = singkatRute(p.jadwal.rute_asal, p.jadwal.rute_tujuan)
         // KUNCI BARIS = jam + kapal + rute. Dulu hanya jam+rute, sehingga dua
         // kapal berbeda di rute & jam yang sama tergabung jadi satu baris.
         const kunci = `${jam}|${p.jadwal.kapal_id || '-'}|${p.jadwal.rute_asal || '-'}|${p.jadwal.rute_tujuan || '-'}`

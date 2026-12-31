@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
 import { beroperasiPada } from '@/lib/hari'
+import { singkatLokasi, singkatRute } from '@/lib/lokasi'
 import { ambilSemua } from '@/lib/ambilSemua'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import RingkasanPenumpang from '@/components/RingkasanPenumpang'
@@ -155,7 +156,7 @@ function LaporanOperatorContent() {
         group.total_pendapatan += item.jadwal.harga || 0
         
         group.rincian.push({
-          id: item.id, nama: item.nama_penumpang, kursi: item.kursi?.nomor_kursi || '-', kanal: item.kanal || 'loket', kode_tiket: item.kode_tiket, harga: item.jadwal.harga || 0, status_boarding: item.status_boarding || 'belum', waktu_boarding: item.waktu_boarding || null, nama_kapal: group.nama_kapal, nama_kapten: group.nama_kapten, rute: `${item.jadwal.rute_asal} - ${item.jadwal.rute_tujuan}`
+          id: item.id, nama: item.nama_penumpang, kursi: item.kursi?.nomor_kursi || '-', kanal: item.kanal || 'loket', kode_tiket: item.kode_tiket, harga: item.jadwal.harga || 0, status_boarding: item.status_boarding || 'belum', waktu_boarding: item.waktu_boarding || null, nama_kapal: group.nama_kapal, nama_kapten: group.nama_kapten, rute: singkatRute(item.jadwal.rute_asal, item.jadwal.rute_tujuan)
         })
       })
       setLaporan(Object.values(groupedByJam).sort((a, b) =>
@@ -182,7 +183,7 @@ function LaporanOperatorContent() {
   if (!profile) return null
 
   let labelRole = profile.role === 'admin_utama' ? 'Admin Utama' : 'Petugas Keberangkatan'
-  const ruteLengkap = `${profile.lokasi} - ${profile.lokasi === 'Tarakan' ? 'Tanjung Selor' : 'Tarakan'}`
+  const ruteLengkap = singkatRute(profile.lokasi, profile.lokasi === 'Tarakan' ? 'Tanjung Selor' : 'Tarakan')
   const now = new Date()
   const hariIniStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   const jamSekarang = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')
@@ -230,7 +231,7 @@ function LaporanOperatorContent() {
       <div className="screen-only min-h-screen bg-gray-100 p-6">
         <div className="max-w-5xl mx-auto">
           <div className="flex justify-between items-center mb-6 bg-white p-4 rounded shadow-sm border border-gray-200">
-            <h1 className="text-xl font-bold text-gray-900">Laporan {labelRole} {profile.lokasi} - {profile.nama}</h1>
+            <h1 className="text-xl font-bold text-gray-900">Laporan {labelRole} {singkatLokasi(profile.lokasi)} - {profile.nama}</h1>
             <button onClick={() => router.push('/dashboard/keberangkatan')} className="text-sm text-blue-600 hover:underline">&larr; Kembali</button>
           </div>
 

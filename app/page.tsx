@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { KOORDINAT_KOTA, RADIUS_DETEKSI_KM, jarakKm } from '@/lib/geo'
+import { singkatLokasi } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 // Cadangan kalau tabel master_kota belum bisa dibaca.
@@ -303,7 +304,10 @@ function BerandaContent() {
 
   const labelKota = (nama: string) => {
     const kota = daftarKota.find(k => k.nama_kota === nama)
-    return kota?.singkatan ? `${kota.nama_kota} / ${kota.singkatan}` : nama
+    // Nama panjang dari Master Rute dipendekkan untuk tampilan (TG. SELOR / KTT).
+    return kota?.singkatan
+      ? `${singkatLokasi(kota.nama_kota)} / ${kota.singkatan}`
+      : singkatLokasi(nama)
   }
 
   const filterKota = (search: string) => {
@@ -650,7 +654,7 @@ function BerandaContent() {
                     }`}
                   >
                     <span className="text-sm font-medium text-gray-900">
-                      {kota.nama_kota} <span className="text-gray-500">/ {kota.singkatan}</span>
+                      {singkatLokasi(kota.nama_kota)} <span className="text-gray-500">/ {kota.singkatan}</span>
                     </span>
                     <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
                       isSelected 
@@ -703,7 +707,7 @@ function BerandaContent() {
                     }`}
                   >
                     <span className="text-sm font-medium text-gray-900">
-                      {kota.nama_kota} <span className="text-gray-500">/ {kota.singkatan}</span>
+                      {singkatLokasi(kota.nama_kota)} <span className="text-gray-500">/ {kota.singkatan}</span>
                     </span>
                     <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
                       isSelected 

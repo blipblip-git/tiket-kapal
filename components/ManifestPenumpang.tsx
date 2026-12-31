@@ -19,6 +19,7 @@
 // diperbesar supaya jelas terbaca).
 
 import { formatNomorHalaman } from '@/lib/laporanCetak'
+import { singkatLokasi } from '@/lib/lokasi'
 import { formatWaktuTtd, rapikanAlasanRevisi } from '@/lib/waktuTtd'
 import { maskIdentitas } from '@/lib/nik'
 import TombolNikAsli from '@/components/TombolNikAsli'
@@ -463,7 +464,7 @@ export function BlokCetakManifest({
           )}
 
           {/* Baris 1: hanya kolom kiri. */}
-          <div>Dibuat di&nbsp;&nbsp;&nbsp;: {daerah}</div>
+          <div>Dibuat di&nbsp;&nbsp;&nbsp;: {singkatLokasi(daerah)}</div>
           <div />
 
           {/* Baris 2: nama kapten sebaris dengan label pemeriksa. */}

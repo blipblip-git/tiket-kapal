@@ -16,6 +16,7 @@ import {
   tanggalPanjangMaksJualOffline,
 } from '@/lib/batasJualOfflineDb'
 import { useJagaHari } from '@/lib/useJagaHari'
+import { singkatLokasi, singkatRute } from '@/lib/lokasi'
 import SpinWarna from '@/components/SpinWarna'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
@@ -280,7 +281,7 @@ function JualTiketAgenContent() {
           <div className="flex justify-between items-start mb-3">
             <div>
               <h1 className="text-xl font-bold text-gray-900 leading-tight">{teks.judul_jual_tiket}</h1>
-              <p className="text-sm text-gray-600 mt-0.5">Agen : {profile.lokasi}</p>
+              <p className="text-sm text-gray-600 mt-0.5">Agen : {singkatLokasi(profile.lokasi)}</p>
             </div>
             <button onClick={() => router.push(isPreview ? '/superadmin/pusat-kontrol/agen' : '/dashboard/agen')} className="text-xs text-blue-600 hover:underline bg-gray-50 px-2 py-1.5 rounded border border-gray-200 mt-1">
               &larr; Kembali
@@ -342,7 +343,7 @@ function JualTiketAgenContent() {
                       {j.jam_berangkat.substring(0,5)}
                     </span>
                     <span className={`truncate text-[10px] font-semibold ${isLewat ? 'text-gray-400' : 'text-blue-800'}`}>
-                      {j.rute_asal} - {j.rute_tujuan}
+                      {singkatRute(j.rute_asal, j.rute_tujuan)}
                     </span>
                   </div>
                   <div className={`flex-shrink-0 whitespace-nowrap font-bold text-xs ${isLewat ? 'text-gray-400' : 'text-blue-600'}`}>

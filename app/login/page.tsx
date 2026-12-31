@@ -3,6 +3,7 @@
 import { useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { adalahKolektor } from '@/lib/kolektor'
+import { singkatLokasi } from '@/lib/lokasi'
 import { supabase, simpanTokenSesiPerangkat } from '@/lib/supabase'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
@@ -284,7 +285,7 @@ function LoginContent() {
                   >
                     {a.nama}
                     {a.lokasi ? (
-                      <span className="mt-0.5 block text-[11px] font-normal text-gray-500">Daerah: {a.lokasi}</span>
+                      <span className="mt-0.5 block text-[11px] font-normal text-gray-500">Daerah: {singkatLokasi(a.lokasi)}</span>
                     ) : null}
                   </button>
                 ))}

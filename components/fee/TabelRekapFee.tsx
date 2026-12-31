@@ -16,6 +16,7 @@
 // jumlah orang per daerah tidak pernah terlihat di laporan fee
 // (lihat components/KolomPenumpang.tsx).
 import { angkaTarif } from '@/lib/fee'
+import { singkatLokasi } from '@/lib/lokasi'
 import { netTampil } from '@/lib/laporanFee'
 import { formatAngka } from '@/lib/periode'
 import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
@@ -200,7 +201,7 @@ export default function TabelRekapFee({
               >
                 <td className="px-2 py-1.5 text-center text-gray-500">{idx + 1}</td>
                 <td className="px-2 py-1.5 font-medium text-gray-900">
-                  {b.nama}
+                  {singkatLokasi(b.nama)}
                   {b.kode ? <span className="text-[9px] md:text-[11px] text-gray-500"> / {b.kode}</span> : null}
                 </td>
                 <td className="px-2 py-1.5 text-right text-gray-700">{b.kolom3}</td>
@@ -225,7 +226,7 @@ export default function TabelRekapFee({
                 )}
                 <td className="px-2 py-1.5 text-right font-bold text-gray-900 whitespace-nowrap">
                   {onRinci ? (
-                    <TotalKlik onClick={() => onRinci(b)} judul={`Rincian penjualan ${b.nama}`}>
+                    <TotalKlik onClick={() => onRinci(b)} judul={`Rincian penjualan ${singkatLokasi(b.nama)}`}>
                       {formatAngka(netBaris(b))}
                     </TotalKlik>
                   ) : (

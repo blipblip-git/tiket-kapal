@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import { namaBerkode, daftarBalitaBerkode } from '@/lib/kodePenumpang'
+import { singkatRute } from '@/lib/lokasi'
 
 type Tiket = {
   id: string
@@ -320,7 +321,7 @@ function CekTiketContent() {
 
                 {utama.jadwal && (
                   <p className="text-[11px] text-blue-700 font-medium mb-3">
-                    {utama.jadwal.rute_asal} - {utama.jadwal.rute_tujuan} <br/>
+                    {singkatRute(utama.jadwal.rute_asal, utama.jadwal.rute_tujuan)} <br/>
                     {new Date(utama.jadwal.tanggal).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })} | {utama.jadwal.jam_berangkat.substring(0, 5)}
                   </p>
                 )}

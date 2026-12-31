@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getOperatorSession, hapusSesiAuthLokal, kirimKeluarSesi, type Profile } from '@/lib/supabase'
 import MemuatPenuh from '@/components/MemuatPenuh'
+import { singkatLokasi } from '@/lib/lokasi'
 
 export default function DashboardLoketMenuPage() {
   const router = useRouter()
@@ -37,7 +38,7 @@ export default function DashboardLoketMenuPage() {
   if (profile.role === 'petugas_mobile') labelRole = 'Operator Mobile'
   if (profile.role === 'terminal_keberangkatan') labelRole = 'Petugas Keberangkatan'
 
-  const judulHalaman = `${labelRole} ${profile.lokasi} - ${profile.nama}`
+  const judulHalaman = `${labelRole} ${singkatLokasi(profile.lokasi)} - ${profile.nama}`
 
   return (
     <div className="min-h-screen bg-gray-100 p-6">

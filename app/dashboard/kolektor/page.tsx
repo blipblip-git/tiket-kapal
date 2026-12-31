@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getOperatorSession, hapusSesiAuthLokal, kirimKeluarSesi, type Profile } from '@/lib/supabase'
 import { adalahKolektor } from '@/lib/kolektor'
+import { singkatLokasi } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 // Dashboard akun KOLEKTOR: penagih uang cash dari agen & petugas di lokasi
@@ -47,7 +48,7 @@ export default function DashboardKolektorPage() {
             <div className="flex-1">
               <h1 className="text-lg font-bold text-gray-900 leading-tight">Dashboard Kolektor</h1>
               <p className="text-sm text-gray-600 mt-1 font-medium">{profil.nama}</p>
-              <p className="text-xs text-emerald-700 font-bold mt-1">📍 Lokasi Tugas: {profil.lokasi || '-'}</p>
+              <p className="text-xs text-emerald-700 font-bold mt-1">📍 Lokasi Tugas: {singkatLokasi(profil.lokasi) || '-'}</p>
             </div>
             <button onClick={logout} className="text-xs bg-red-600 text-white px-3 py-1.5 rounded font-bold shadow-sm hover:bg-red-700">
               Logout

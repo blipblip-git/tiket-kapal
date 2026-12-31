@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, logoutOperator } from '@/lib/supabase'
 import { beroperasiPada } from '@/lib/hari'
 import { kotaTerdekat, RADIUS_DETEKSI_KM } from '@/lib/geo'
+import { singkatLokasi, singkatRute } from '@/lib/lokasi'
 import {
   BlokCetakManifest,
   TabelManifestLayar,
@@ -599,7 +600,7 @@ function SyahbandarContent() {
               <div>
                 <h1 className="text-lg md:text-xl font-bold text-gray-900 leading-tight">Portal Syahbandar</h1>
                 <p className="text-sm text-gray-600 mt-1 font-medium">
-                  {lokasi} - {profilAktif?.nama || 'Petugas Syahbandar'}
+                  {singkatLokasi(lokasi)} - {profilAktif?.nama || 'Petugas Syahbandar'}
                 </p>
               </div>
               <button
@@ -619,7 +620,7 @@ function SyahbandarContent() {
             >
               <div className="text-3xl bg-orange-50 w-14 h-14 flex items-center justify-center rounded-lg">📋</div>
               <div>
-                <h2 className="text-base font-bold text-gray-900">Laporan Manifest {lokasi}</h2>
+                <h2 className="text-base font-bold text-gray-900">Laporan Manifest {singkatLokasi(lokasi)}</h2>
 
               </div>
             </button>
@@ -676,7 +677,7 @@ function SyahbandarContent() {
         filter={filterArsip}
         subjudul={
           adalahPimpinan
-            ? `Arsip manifest semua petugas ${lokasi}`
+            ? `Arsip manifest semua petugas ${singkatLokasi(lokasi)}`
             : `Arsip manifest milik ${profilAktif?.nama || 'Petugas Syahbandar'}`
         }
         onKembali={() => setTampilan('beranda')}
@@ -1080,7 +1081,7 @@ function SyahbandarContent() {
                     </option>
                     {daftarDaerah.map((d) => (
                       <option key={d.asal} value={d.asal}>
-                        {d.asal} ({d.tujuan.length} tujuan)
+                        {singkatLokasi(d.asal)} ({d.tujuan.length} tujuan)
                       </option>
                     ))}
                   </select>
@@ -1116,7 +1117,7 @@ function SyahbandarContent() {
                     <ul className="text-[11px] text-gray-600 space-y-0.5">
                       {daftarDaerah.map((d) => (
                         <li key={`rute-${d.asal}`}>
-                          {d.tujuan.map((t) => `${d.asal} → ${t}`).join(' • ')}
+                          {d.tujuan.map((t) => singkatRute(d.asal, t, ' → ')).join(' • ')}
                         </li>
                       ))}
                     </ul>
@@ -1131,7 +1132,7 @@ function SyahbandarContent() {
               <div className="max-w-md mx-auto">
                 <div className="flex justify-between items-start mb-3">
                   <div>
-                    <h1 className="text-xl font-bold text-gray-900 leading-tight">Manifest {lokasi}{tujuan ? ` → ${tujuan}` : ''}</h1>
+                    <h1 className="text-xl font-bold text-gray-900 leading-tight">Manifest {singkatLokasi(lokasi)}{tujuan ? ` → ${singkatLokasi(tujuan)}` : ''}</h1>
                     <p className="text-sm text-gray-600 mt-0.5">{tanggalFormatHeader}</p>
                   </div>
                   <div className="mt-1 flex gap-1.5">
@@ -1160,7 +1161,7 @@ function SyahbandarContent() {
                   <label htmlFor="daerah" className="block text-xs font-bold text-gray-700 mb-1">Daerah</label>
                   {statusDaerah === 'terkunci' ? (
                     <p className="w-full rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-900">
-                      {lokasi}
+                      {singkatLokasi(lokasi)}
                       <span className="ml-2 text-[10px] font-normal text-blue-700">sesuai akun Anda</span>
                     </p>
                   ) : (
@@ -1173,7 +1174,7 @@ function SyahbandarContent() {
                     >
                       <option value="">— Pilih daerah —</option>
                       {daftarDaerah.map((d) => (
-                        <option key={d.asal} value={d.asal}>{d.asal}</option>
+                        <option key={d.asal} value={d.asal}>{singkatLokasi(d.asal)}</option>
                       ))}
                     </select>
                   )}

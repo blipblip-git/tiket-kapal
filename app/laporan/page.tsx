@@ -6,6 +6,7 @@ import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/su
 import { idOperator, cocokOperator } from '@/lib/tenant'
 import { adalahKolektor } from '@/lib/kolektor'
 import { feePesananAda, kelompokMetodePesanan } from '@/lib/fee'
+import { singkatLokasi } from '@/lib/lokasi'
 import { ambilFeePenyewa } from '@/lib/feePenyewa'
 import { petaPenjualProfil, hitungBiayaBaris, netTampil } from '@/lib/laporanFee'
 import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
@@ -563,7 +564,7 @@ function LaporanContent() {
       ? lokasiParam || ''
       : profile.lokasi || ''
   ).trim()
-  const judulDaerah = lokasiTampil ? ` ${lokasiTampil}` : ''
+  const judulDaerah = lokasiTampil ? ` ${singkatLokasi(lokasiTampil)}` : ''
 
   // Tombol Kembali WAJIB balik ke kartu daerah yang dipakai membuka laporan
   // (Laporan Rekapan Harian Tarakan -> ?menu=kota:Tarakan), bukan ke menu
@@ -1233,7 +1234,7 @@ function LaporanContent() {
                           nama penjual tanpa keterangan kanal). */}
                       <p className="text-[10px] md:text-xs text-blue-50 font-bold mt-0.5 uppercase truncate">
                         {labelPemilikRincian} : {namaPemilikRincian}
-                        {lokasiTampil ? ` · Daerah ${lokasiTampil}` : ''}
+                        {lokasiTampil ? ` · Daerah ${singkatLokasi(lokasiTampil)}` : ''}
                       </p>
                       <p className="text-[10px] md:text-xs text-blue-100 font-medium truncate">
                         Kapal : {namaKapalJam} &middot; Rute : {ruteJam}
@@ -1563,10 +1564,10 @@ function LaporanContent() {
               Laporan Penjualan (gambar 4) supaya tidak melayang (koreksi
               pemilik, 7 Des 2026). */}
           <div className="mb-4">
-            <JudulCetak kelasJudul="uppercase">Laporan Rekapan Harian {lokasiTampil || '-'}</JudulCetak>
+            <JudulCetak kelasJudul="uppercase">Laporan Rekapan Harian {singkatLokasi(lokasiTampil) || '-'}</JudulCetak>
             <div className="mt-4 flex items-start justify-between gap-6 print-info">
               <div className="text-sm text-left grid grid-cols-[100px_10px_1fr] gap-y-1">
-                <span>Daerah</span><span>:</span><span>{lokasiTampil || '-'}</span>
+                <span>Daerah</span><span>:</span><span>{singkatLokasi(lokasiTampil) || '-'}</span>
                 <span>Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
               </div>
               <RingkasanPenumpang hitung={hitungHarian} className="shrink-0" />
@@ -1671,7 +1672,7 @@ function LaporanContent() {
                   menempel tepat di atas tabel (susunan sama dengan rincian). */}
               <div className="mt-4 flex items-start justify-between gap-6 print-info">
                 <div className="text-sm text-left grid grid-cols-[100px_10px_1fr] gap-y-1">
-                  <span>Daerah</span><span>:</span><span>{lokasiTampil || '-'}</span>
+                  <span>Daerah</span><span>:</span><span>{singkatLokasi(lokasiTampil) || '-'}</span>
                   <span>Nama Kapal</span><span>:</span><span>{namaKapalJam}</span>
                   <span>Rute</span><span>:</span><span>{ruteJam}</span>
                   <span>Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
@@ -1801,7 +1802,7 @@ function LaporanContent() {
                   <tr>
                     <td className="align-top whitespace-nowrap pr-4">Daerah</td>
                     <td className="align-top pr-2">:</td>
-                    <td className="align-top whitespace-nowrap">{lokasiTampil || '-'}</td>
+                    <td className="align-top whitespace-nowrap">{singkatLokasi(lokasiTampil) || '-'}</td>
                   </tr>
                   <tr>
                     <td className="align-top whitespace-nowrap pr-4">Tanggal</td>
@@ -1976,7 +1977,7 @@ function LaporanContent() {
           <h1 className="text-xl font-bold text-center mb-6">LAPORAN REKAP SCAN BOARDING</h1>
           <div className="mb-4 text-sm grid grid-cols-[100px_10px_1fr] gap-y-1 print-info">
             <span>Per Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
-            <span>Daerah</span><span>:</span><span>{lokasiTampil || '-'}</span>
+            <span>Daerah</span><span>:</span><span>{singkatLokasi(lokasiTampil) || '-'}</span>
           </div>
           <table className="w-full text-sm border-collapse border border-gray-400">
             <thead>
@@ -2011,7 +2012,7 @@ function LaporanContent() {
             <h1 className="text-xl font-bold text-center mb-6">LAPORAN RINCIAN SCAN BOARDING JAM {rincianAktif.jam} - {rincianAktif.nama_kapal}</h1>
             <div className="mb-4 text-sm grid grid-cols-[100px_10px_1fr] gap-y-1 print-info">
               <span>Tanggal</span><span>:</span><span>{tanggalFormatHeader}</span>
-              <span>Daerah</span><span>:</span><span>{lokasiTampil || '-'}</span>
+              <span>Daerah</span><span>:</span><span>{singkatLokasi(lokasiTampil) || '-'}</span>
               <span>Kapal</span><span>:</span><span>{rincianAktif.nama_kapal}</span>
               <span>Rute</span><span>:</span><span>{rincianAktif.rute}</span>
             </div>

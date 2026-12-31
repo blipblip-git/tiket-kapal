@@ -6,7 +6,7 @@ import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/su
 import { fieldPasswordBaru } from '@/lib/password'
 import { validasiNomorHpUnik, pesanGagalSimpanAkun } from '@/lib/validasiAkun'
 import { normalisasiNomorHp } from '@/lib/nomorHp'
-import { useLokasiOperasional, pilihanLokasi } from '@/lib/lokasi'
+import { useLokasiOperasional, pilihanLokasi, singkatLokasi } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import BarisAkunHp, { KepalaDaftarHp } from '@/components/DaftarAkunHp'
@@ -456,7 +456,7 @@ export default function AdminPetugasPage() {
                       <td className="px-4 py-3 text-center font-bold text-gray-500">{idx + 1}</td>
                       <td className="px-4 py-3 font-bold text-gray-900">{p.nama}</td>
                       <td className="px-4 py-3 font-bold text-blue-700">{p.unit || '-'}</td>
-                      <td className="px-4 py-3 font-medium text-gray-900">{(p.lokasi || 'Tarakan').trim()}</td>
+                      <td className="px-4 py-3 font-medium text-gray-900">{singkatLokasi((p.lokasi || 'Tarakan').trim())}</td>
                       <td className="px-4 py-3 text-gray-600">
                         {p.nomor_hp || '-'}
                       </td>

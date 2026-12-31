@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { pilihanLokasi, useLokasiOperasional } from '@/lib/lokasi'
+import { pilihanLokasi, singkatLokasi, useLokasiOperasional } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import { keJudul } from '@/lib/teks'
@@ -466,7 +466,7 @@ export default function SyahbandarDemoPage() {
                         <td className="px-6 py-4">
                           {a.lokasi ? (
                             <span className="rounded border border-blue-800 bg-blue-950 px-2 py-1 text-xs font-bold text-blue-300">
-                              {a.lokasi}
+                              {singkatLokasi(a.lokasi)}
                             </span>
                           ) : (
                             <span className="text-xs italic text-red-400">Belum diisi — semua daerah</span>
@@ -655,7 +655,7 @@ export default function SyahbandarDemoPage() {
               <p className="text-sm text-gray-200">
                 Anda yakin untuk menghapus{' '}
                 <span className="font-bold text-white">{hapusTarget.nama}</span>
-                {hapusTarget.lokasi ? ` (${hapusTarget.lokasi})` : ''} ?
+                {hapusTarget.lokasi ? ` (${singkatLokasi(hapusTarget.lokasi)})` : ''} ?
               </p>
 
               <ul className="space-y-1 rounded border border-red-900 bg-red-950/40 p-3 text-xs text-red-300">

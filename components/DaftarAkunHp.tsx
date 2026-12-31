@@ -1,5 +1,7 @@
 'use client'
 
+import { singkatLokasi } from '@/lib/lokasi'
+
 // Daftar akun versi layar HP/tablet: No | Nama/Unit | Lokasi/Hp | Aksi | Status.
 // Dipakai Manajemen Petugas, Petugas Kolektor, dan Manajemen Agen supaya
 // tampilannya seragam dan tidak ada tabel yang harus digeser ke kanan.
@@ -94,7 +96,7 @@ export default function BarisAkunHp({
 
       <div className="min-w-0">
         <p className="text-[10px] font-medium text-gray-900 leading-tight break-words">
-          {lokasi || '-'}
+          {singkatLokasi(lokasi) || '-'}
         </p>
         {hp ? <p className="text-[10px] text-gray-600 leading-tight break-all">{hp}</p> : null}
       </div>

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { cocokOperator } from '@/lib/tenant'
 import { muatRutePemilik, urutkanRute, ujungRute, type RuteKapal } from '@/lib/rute'
-import { urutkanLokasi } from '@/lib/lokasi'
+import { singkatLokasi, singkatRute, urutkanLokasi } from '@/lib/lokasi'
 import { ambilSemua, ambilSemuaIn } from '@/lib/ambilSemua'
 import {
   BlokCetakManifest,
@@ -289,8 +289,8 @@ function ManifestSuperadminContent() {
                   onClick={() => router.push(urlManifest(daerah))}
                   className="w-full text-left p-3 rounded-lg border-2 border-gray-200 hover:border-blue-400 hover:bg-blue-50 transition"
                 >
-                  <p className="text-sm font-bold text-gray-900">Manifest {daerah}</p>
-                  <p className="text-[11px] text-gray-600">Semua keberangkatan dari {daerah}</p>
+                  <p className="text-sm font-bold text-gray-900">Manifest {singkatLokasi(daerah)}</p>
+                  <p className="text-[11px] text-gray-600">Semua keberangkatan dari {singkatLokasi(daerah)}</p>
                 </button>
               ))
             )}
@@ -385,7 +385,7 @@ function ManifestSuperadminContent() {
               <div className="max-w-md mx-auto">
                 <div className="flex justify-between items-start mb-3">
                   <div>
-                    <h1 className="text-xl font-bold text-gray-900 leading-tight">Manifest {lokasi}{tujuan ? ` → ${tujuan}` : ''}</h1>
+                    <h1 className="text-xl font-bold text-gray-900 leading-tight">Manifest {singkatLokasi(lokasi)}{tujuan ? ` → ${singkatLokasi(tujuan)}` : ''}</h1>
                     <p className="text-sm text-gray-600 mt-0.5">{tanggalFormatHeader}</p>
                   </div>
                   <button onClick={() => router.push('/laporan-penjualan-admin?menu=manifest')} className="text-xs text-blue-600 hover:underline bg-gray-50 px-2 py-1.5 rounded border border-gray-200 mt-1">
@@ -409,10 +409,10 @@ function ManifestSuperadminContent() {
                         }}
                         className="w-full border rounded-md px-3 py-2 text-sm text-gray-900 shadow-sm focus:ring-blue-500 focus:border-blue-500"
                       >
-                        <option value="">Semua tujuan dari {lokasi}</option>
+                        <option value="">Semua tujuan dari {singkatLokasi(lokasi)}</option>
                         {ruteList.map((r) => (
                           <option key={`${r.rute_asal}|${r.rute_tujuan}`} value={`${r.rute_asal}|${r.rute_tujuan}`}>
-                            {r.rute_asal} → {r.rute_tujuan}
+                            {singkatRute(r.rute_asal, r.rute_tujuan, ' → ')}
                           </option>
                         ))}
                       </select>

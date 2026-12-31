@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getOperatorSession } from '@/lib/supabase'
 import { ambilPesananPublik } from '@/lib/publikPesanan'
 import { formatJam } from '@/lib/periode'
+import { singkatRute } from '@/lib/lokasi'
 import { berandaSesi } from '@/lib/beranda'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import LayarGalat from '@/components/LayarGalat'
@@ -121,7 +122,7 @@ function CashContent() {
           <div className="text-sm space-y-2">
             <div className="flex justify-between">
               <span className="text-gray-600">Rute</span>
-              <span className="font-medium text-gray-900">{detail.rute_asal} → {detail.rute_tujuan}</span>
+              <span className="font-medium text-gray-900">{singkatRute(detail.rute_asal, detail.rute_tujuan, ' → ')}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-600">Tanggal</span>

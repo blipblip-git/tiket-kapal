@@ -9,6 +9,17 @@ import { setStatusJadwalTurunan } from '@/lib/bersihJadwal'
 import Jam24 from '@/components/Jam24'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
+import { singkatLokasi, singkatRute } from '@/lib/lokasi'
+
+/**
+ * Kunci rute "Tanjung Selor - Kabupaten Tanah Tidung" hanya untuk pengelompokan;
+ * yang dibaca pengguna memakai nama pendek: "TG. SELOR - KTT".
+ */
+function rutePendek(kunci: string): string {
+  const bagian = kunci.split(' - ')
+  if (bagian.length !== 2) return singkatLokasi(kunci)
+  return singkatRute(bagian[0], bagian[1])
+}
 
 type TemplateJadwal = {
   id: string
@@ -404,10 +415,10 @@ function TemplateJadwalContent() {
                   >
                     <option value="">-- Pilih Daerah Asal --</option>
                     {ruteAsal && !kotaList.some(k => k.nama_kota === ruteAsal) && (
-                      <option value={ruteAsal}>{ruteAsal}</option>
+                      <option value={ruteAsal}>{singkatLokasi(ruteAsal)}</option>
                     )}
                     {kotaList.filter(k => k.nama_kota !== ruteTujuan).map(k => (
-                      <option key={k.id} value={k.nama_kota}>{k.nama_kota}</option>
+                      <option key={k.id} value={k.nama_kota}>{singkatLokasi(k.nama_kota)}</option>
                     ))}
                   </select>
                 </div>
@@ -423,10 +434,10 @@ function TemplateJadwalContent() {
                   >
                     <option value="">-- Pilih Daerah Tujuan --</option>
                     {ruteTujuan && !kotaList.some(k => k.nama_kota === ruteTujuan) && (
-                      <option value={ruteTujuan}>{ruteTujuan}</option>
+                      <option value={ruteTujuan}>{singkatLokasi(ruteTujuan)}</option>
                     )}
                     {kotaList.filter(k => k.nama_kota !== ruteAsal).map(k => (
-                      <option key={k.id} value={k.nama_kota}>{k.nama_kota}</option>
+                      <option key={k.id} value={k.nama_kota}>{singkatLokasi(k.nama_kota)}</option>
                     ))}
                   </select>
                 </div>
@@ -570,7 +581,7 @@ function TemplateJadwalContent() {
                   {daftarRute.map(([namaRute, list]) => (
                     <div key={namaRute}>
                       <div className="bg-gray-50 px-4 py-2 flex flex-wrap justify-between items-center gap-1">
-                        <p className="text-sm font-bold text-gray-800">Rute: {namaRute}</p>
+                        <p className="text-sm font-bold text-gray-800">Rute: {rutePendek(namaRute)}</p>
                         <span className="text-[11px] text-gray-500">{list.length} jadwal</span>
                       </div>
 

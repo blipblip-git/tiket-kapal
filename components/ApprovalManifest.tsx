@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { unduhBlob } from '@/lib/pdfTiket'
 import { formatAngka } from '@/lib/periode'
+import { singkatLokasi } from '@/lib/lokasi'
 import { formatWaktuTtd, rapikanAlasanRevisi } from '@/lib/waktuTtd'
 
 /** Lingkup arsip yang boleh dilihat akun yang sedang login. */
@@ -214,7 +215,7 @@ export default function ApprovalManifest({
           </p>
           <p className="text-[10px] text-gray-500">
             Petugas: {a.nama_petugas || '-'}
-            {a.daerah ? ` (${a.daerah})` : ''}
+            {a.daerah ? ` (${singkatLokasi(a.daerah)})` : ''}
           </p>
           {/* Tanggal & jam tanda tangan (revisi memakai waktu tanda tangan ulang). */}
           <p className="text-[10px] font-medium text-gray-500">

@@ -23,6 +23,7 @@ import RingkasanPenumpang from '@/components/RingkasanPenumpang'
 import { hitungPenumpang, kosongPenumpang, type HitungPenumpang } from '@/lib/ringkasanPenumpang'
 import { formatNomorHalaman } from '@/lib/laporanCetak'
 import { ambilSemua } from '@/lib/ambilSemua'
+import { singkatLokasi } from '@/lib/lokasi'
 import { TotalKlik, KELAS_BARIS_KLIK } from '@/components/TotalKlik'
 
 type SelLokasi = {
@@ -418,7 +419,7 @@ function LaporanGabunganBulananContent() {
     const { lokasi, sel } = rinci
     const tanggal = rinci.tanggal
     return {
-      judul: `Rincian ${lokasi}`,
+      judul: `Rincian ${singkatLokasi(lokasi)}`,
       periode: tanggal ? formatTanggalPendek(tanggal) : `Total ${labelBulan(bulanAktif)}`,
       sales: sel.tiket,
       feeAgen: sel.feeAgen,
@@ -508,7 +509,7 @@ function LaporanGabunganBulananContent() {
                 <tr>
                   <th className="border p-1 text-[9px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>Tanggal</th>
                   {lokasiList.map((lokasi) => (
-                    <th key={lokasi} colSpan={3} className="border p-1 text-[9px] md:text-xs text-center whitespace-nowrap">{lokasi}</th>
+                    <th key={lokasi} colSpan={3} className="border p-1 text-[9px] md:text-xs text-center whitespace-nowrap">{singkatLokasi(lokasi)}</th>
                   ))}
                   <th className="border p-1 text-[9px] md:text-xs text-center whitespace-nowrap" rowSpan={2}>Total</th>
                 </tr>
@@ -537,7 +538,7 @@ function LaporanGabunganBulananContent() {
                           <td className={`border p-1 text-[9px] md:text-xs text-right whitespace-nowrap ${sel.tiket > 0 ? '' : 'text-gray-400'}`}>
                             <TotalKlik
                               onClick={() => bukaRincian(lokasi, b.tanggal, sel)}
-                              judul={`Rincian penjualan ${lokasi} ${formatTanggalPendek(b.tanggal)}`}
+                              judul={`Rincian penjualan ${singkatLokasi(lokasi)} ${formatTanggalPendek(b.tanggal)}`}
                             >
                               {formatAngka(sel.tiket)}
                             </TotalKlik>
@@ -545,7 +546,7 @@ function LaporanGabunganBulananContent() {
                           <td className={`border p-1 text-[9px] md:text-xs text-right whitespace-nowrap ${tampilFee(sel) > 0 ? 'text-rose-700' : 'text-gray-400'}`}>
                             <TotalKlik
                               onClick={() => bukaRincian(lokasi, b.tanggal, sel)}
-                              judul={`Rincian fee ${lokasi} ${formatTanggalPendek(b.tanggal)}`}
+                              judul={`Rincian fee ${singkatLokasi(lokasi)} ${formatTanggalPendek(b.tanggal)}`}
                             >
                               {formatAngka(tampilFee(sel))}
                             </TotalKlik>
@@ -553,7 +554,7 @@ function LaporanGabunganBulananContent() {
                           <td className={`border p-1 text-[9px] md:text-xs text-right font-bold whitespace-nowrap ${tampilNet(sel) > 0 ? 'text-emerald-700' : 'text-gray-400'}`}>
                             <TotalKlik
                               onClick={() => bukaRincian(lokasi, b.tanggal, sel)}
-                              judul={`Rincian NET SALES ${lokasi} ${formatTanggalPendek(b.tanggal)}`}
+                              judul={`Rincian NET SALES ${singkatLokasi(lokasi)} ${formatTanggalPendek(b.tanggal)}`}
                             >
                               {formatAngka(tampilNet(sel))}
                             </TotalKlik>
@@ -580,7 +581,7 @@ function LaporanGabunganBulananContent() {
                       <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">
                         <TotalKlik
                           onClick={() => bukaRincian(lokasi, null, totalPerLokasi[lokasi])}
-                          judul={`Rincian penjualan ${lokasi} sebulan`}
+                          judul={`Rincian penjualan ${singkatLokasi(lokasi)} sebulan`}
                         >
                           {formatAngka(totalPerLokasi[lokasi].tiket)}
                         </TotalKlik>
@@ -588,7 +589,7 @@ function LaporanGabunganBulananContent() {
                       <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">
                         <TotalKlik
                           onClick={() => bukaRincian(lokasi, null, totalPerLokasi[lokasi])}
-                          judul={`Rincian fee ${lokasi} sebulan`}
+                          judul={`Rincian fee ${singkatLokasi(lokasi)} sebulan`}
                         >
                           {formatAngka(tampilFee(totalPerLokasi[lokasi]))}
                         </TotalKlik>
@@ -596,7 +597,7 @@ function LaporanGabunganBulananContent() {
                       <td className="p-1 border text-[9px] md:text-xs text-right whitespace-nowrap">
                         <TotalKlik
                           onClick={() => bukaRincian(lokasi, null, totalPerLokasi[lokasi])}
-                          judul={`Rincian NET SALES ${lokasi} sebulan`}
+                          judul={`Rincian NET SALES ${singkatLokasi(lokasi)} sebulan`}
                         >
                           {formatAngka(tampilNet(totalPerLokasi[lokasi]))}
                         </TotalKlik>
@@ -630,7 +631,7 @@ function LaporanGabunganBulananContent() {
                     <tr className="bg-gray-200 text-center text-gray-900">
                       <th className="border border-gray-400 px-1 py-1" rowSpan={2} style={{ width: '58px' }}>Tanggal</th>
                       {lokasiList.map((lokasi) => (
-                        <th key={lokasi} colSpan={3} className="border border-gray-400 px-1 py-1 break-words">{lokasi}</th>
+                        <th key={lokasi} colSpan={3} className="border border-gray-400 px-1 py-1 break-words">{singkatLokasi(lokasi)}</th>
                       ))}
                       <th className="border border-gray-400 px-1 py-1" rowSpan={2} style={{ width: '110px' }}>TOTAL</th>
                     </tr>

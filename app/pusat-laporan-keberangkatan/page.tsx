@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getOperatorSession, getProfile, type Profile } from '@/lib/supabase'
 import { idOperator } from '@/lib/tenant'
+import { singkatLokasi } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import ManifestKeberangkatan from '@/components/ManifestKeberangkatan'
 
@@ -64,7 +65,7 @@ export default function PusatLaporanPage() {
         lokasi={profile.lokasi || ''}
         operatorId={idOperator(profile)}
         judul="Laporan Manifest"
-        subjudul={`Petugas ${profile.lokasi || '-'} - ${profile.nama}`}
+        subjudul={`Petugas ${singkatLokasi(profile.lokasi) || '-'} - ${profile.nama}`}
         onKembali={() => setMode('menu')}
       />
     )
@@ -77,7 +78,7 @@ export default function PusatLaporanPage() {
           <div className="flex justify-between items-start">
             <div>
               <h1 className="text-lg md:text-xl font-bold text-gray-900 leading-tight">Pusat Laporan Petugas</h1>
-              <p className="text-sm text-gray-600 mt-1 font-medium">{profile.lokasi} - {profile.nama}</p>
+              <p className="text-sm text-gray-600 mt-1 font-medium">{singkatLokasi(profile.lokasi)} - {profile.nama}</p>
             </div>
             <button
               onClick={() => router.push('/dashboard/keberangkatan')}

@@ -16,7 +16,6 @@ import { kodeDaerah } from './fee'
 export type KategoriAnalisaKey =
   | 'online'
   | 'agen'
-  | 'keberangkatan'
   | 'loket_petugas'
   | 'lainnya'
 
@@ -28,12 +27,40 @@ type DefinisiKategori = {
 
 // Semua kanal penjualan harus masuk ke salah satu kategori supaya total
 // laporan selalu sama dengan total penjualan sebenarnya.
+//
+// Kategori KEBERANGKATAN (SEMUA) DIHAPUS (permintaan pemilik, 31 Des 2026):
+// kanal 'keberangkatan' sudah tidak dipakai lagi (tidak ada satu pun pesanan
+// di database), jadi barisnya selalu 0 dan hanya memenuhi tabel. Tiket lama
+// ber-kanal 'keberangkatan' tetap dihitung karena kanal itu milik petugas
+// (sama dengan lib/fee.ts: KANAL_PETUGAS).
 export const KATEGORI_ANALISA: DefinisiKategori[] = [
   { key: 'online', label: 'ONLINE', kanal: ['online'] },
   { key: 'agen', label: 'AGEN (SEMUA)', kanal: ['agen'] },
-  { key: 'keberangkatan', label: 'KEBERANGKATAN (SEMUA)', kanal: ['keberangkatan'] },
-  { key: 'loket_petugas', label: 'LOKET / PETUGAS (SEMUA)', kanal: ['loket', 'mobile', 'petugas'] },
+  { key: 'loket_petugas', label: 'LOKET / PETUGAS (SEMUA)', kanal: ['petugas', 'loket', 'mobile', 'keberangkatan'] },
   { key: 'lainnya', label: 'LAINNYA', kanal: [] }
+]
+
+/** Label pendek untuk kepala kolom (tabel bulanan yang sempit). */
+const LABEL_KATEGORI_PENDEK: { [key in KategoriAnalisaKey]: string } = {
+  online: 'ONLINE',
+  agen: 'AGEN',
+  loket_petugas: 'PETUGAS',
+  lainnya: 'LAINNYA'
+}
+
+export function labelKategoriSingkat(key: KategoriAnalisaKey): string {
+  return LABEL_KATEGORI_PENDEK[key] || 'LAINNYA'
+}
+
+/**
+ * Urutan kolom tabel analisa BULANAN (permintaan pemilik):
+ * PETUGAS | % | AGEN | % | ONLINE | %  (LAINNYA diselipkan kalau ada isinya).
+ */
+export const URUTAN_KOLOM_BULANAN: KategoriAnalisaKey[] = [
+  'loket_petugas',
+  'agen',
+  'online',
+  'lainnya'
 ]
 
 const PETA_KANAL = new Map<string, KategoriAnalisaKey>()
@@ -113,19 +140,27 @@ export type HasilHarianAnalisa = {
   error?: string
 }
 
-export type KategoriBulananAnalisa = {
+export type KolomBulananAnalisa = {
   key: KategoriAnalisaKey
   label: string
-  perDaerah: { [daerah: string]: number }
+}
+
+/** Satu baris tabel analisa bulanan = satu TANGGAL (bisa diklik ke tampilan harian). */
+export type BarisBulananAnalisa = {
+  tanggal: string
+  tiket: number
   total: number
+  /** Nilai penjualan per kategori (lihat URUTAN_KOLOM_BULANAN). */
+  nilai: { [key in KategoriAnalisaKey]: number }
 }
 
 export type HasilBulananAnalisa = {
   bulan: string
-  daerah: string[]
-  kategori: KategoriBulananAnalisa[]
-  totalPerDaerah: { [daerah: string]: number }
-  grandTotal: number
+  kolom: KolomBulananAnalisa[]
+  baris: BarisBulananAnalisa[]
+  total: number
+  totalTiket: number
+  totalKategori: { [key in KategoriAnalisaKey]: number }
   error?: string
 }
 
@@ -140,11 +175,32 @@ export type BarisKapalAnalisa = {
 }
 
 export type HasilKapalAnalisa = {
-  mode: 'harian' | 'bulanan'
+  mode: 'harian'
   periode: string
   baris: BarisKapalAnalisa[]
   total: number
   totalTiket: number
+  error?: string
+}
+
+/** Satu kolom tabel analisa kapal bulanan = satu kapal. */
+export type KolomKapalAnalisa = { kapalId: string; nama: string }
+
+/** Satu baris tabel analisa kapal bulanan = satu TANGGAL (bisa diklik ke harian). */
+export type BarisTanggalKapalAnalisa = {
+  tanggal: string
+  tiket: number
+  total: number
+  nilai: { [kapalId: string]: number }
+}
+
+export type HasilKapalBulananAnalisa = {
+  bulan: string
+  kolom: KolomKapalAnalisa[]
+  baris: BarisTanggalKapalAnalisa[]
+  total: number
+  totalTiket: number
+  totalKapal: { [kapalId: string]: number }
   error?: string
 }
 
@@ -269,10 +325,13 @@ function kategoriKosong(): { [key in KategoriAnalisaKey]: { tiket: number; penju
   return {
     online: { tiket: 0, penjualan: 0 },
     agen: { tiket: 0, penjualan: 0 },
-    keberangkatan: { tiket: 0, penjualan: 0 },
     loket_petugas: { tiket: 0, penjualan: 0 },
     lainnya: { tiket: 0, penjualan: 0 }
   }
+}
+
+function nilaiKosong(): { [key in KategoriAnalisaKey]: number } {
+  return { online: 0, agen: 0, loket_petugas: 0, lainnya: 0 }
 }
 
 export async function muatAnalisaPenjualanHarian(
@@ -327,62 +386,79 @@ export async function muatAnalisaPenjualanHarian(
 export async function muatAnalisaPenjualanBulanan(
   opsi: OpsiPeriodeAnalisa & { bulan: string }
 ): Promise<HasilBulananAnalisa> {
-  const { baris, error } = await muatBarisAnalisa(opsi)
-  if (error) {
-    return {
-      bulan: opsi.bulan,
-      daerah: [],
-      kategori: [],
-      totalPerDaerah: {},
-      grandTotal: 0,
-      error
-    }
+  const kosong: HasilBulananAnalisa = {
+    bulan: opsi.bulan,
+    kolom: [],
+    baris: [],
+    total: 0,
+    totalTiket: 0,
+    totalKategori: nilaiKosong()
   }
 
-  const daerahList = await daftarDaerahLaporan(opsi.profile, baris)
-  const totalPerDaerah: { [daerah: string]: number } = {}
-  const kategori: KategoriBulananAnalisa[] = KATEGORI_ANALISA.map((item) => {
-    const perDaerah: { [daerah: string]: number } = {}
-    daerahList.forEach((daerah) => { perDaerah[daerah] = 0 })
-    return { key: item.key, label: item.label, perDaerah, total: 0 }
-  })
-  const petaKategori = new Map(kategori.map((item) => [item.key, item]))
-  daerahList.forEach((daerah) => { totalPerDaerah[daerah] = 0 })
+  const { baris, error } = await muatBarisAnalisa(opsi)
+  if (error) return { ...kosong, error }
 
+  // Satu baris = satu TANGGAL (transaksi hari itu), bukan per daerah seperti
+  // versi lama. Pemilik cukup melihat tanggal, lalu mengklik barisnya kalau
+  // mau masuk ke tampilan harian tanggal tersebut.
+  const peta = new Map<string, { total: number; tiket: number; nilai: { [key in KategoriAnalisaKey]: number } }>()
   baris.forEach((item) => {
-    if (!(item.daerah in totalPerDaerah)) totalPerDaerah[item.daerah] = 0
-    totalPerDaerah[item.daerah] += item.penjualan
-    const kat = petaKategori.get(item.kategori)
-    if (!kat) return
-    kat.perDaerah[item.daerah] = (kat.perDaerah[item.daerah] || 0) + item.penjualan
-    kat.total += item.penjualan
+    if (!peta.has(item.tanggal)) {
+      peta.set(item.tanggal, { total: 0, tiket: 0, nilai: nilaiKosong() })
+    }
+    const sel = peta.get(item.tanggal)
+    if (!sel) return
+    sel.total += item.penjualan
+    sel.tiket += item.tiket
+    sel.nilai[item.kategori] += item.penjualan
   })
 
-  const grandTotal = Object.values(totalPerDaerah).reduce((sum, nilai) => sum + nilai, 0)
+  const daftarTanggal = [...peta.keys()].sort((a, b) => a.localeCompare(b))
+  const barisBulanan: BarisBulananAnalisa[] = daftarTanggal.map((tanggal) => {
+    const sel = peta.get(tanggal)
+    return {
+      tanggal,
+      tiket: sel?.tiket || 0,
+      total: sel?.total || 0,
+      nilai: sel?.nilai || nilaiKosong()
+    }
+  })
+
+  const totalKategori = nilaiKosong()
+  barisBulanan.forEach((row) => {
+    URUTAN_KOLOM_BULANAN.forEach((key) => {
+      totalKategori[key] += row.nilai[key] || 0
+    })
+  })
+
+  // Kolom: PETUGAS, AGEN, ONLINE selalu ada (walaupun 0) supaya bentuk tabel
+  // tetap sama tiap bulan; LAINNYA hanya muncul kalau memang ada penjualan.
+  const kolom: KolomBulananAnalisa[] = URUTAN_KOLOM_BULANAN
+    .filter((key) => key !== 'lainnya' || totalKategori.lainnya > 0)
+    .map((key) => ({ key, label: labelKategoriSingkat(key) }))
+
   return {
     bulan: opsi.bulan,
-    daerah: daerahList,
-    kategori,
-    totalPerDaerah,
-    grandTotal
+    kolom,
+    baris: barisBulanan,
+    total: barisBulanan.reduce((sum, row) => sum + row.total, 0),
+    totalTiket: barisBulanan.reduce((sum, row) => sum + row.tiket, 0),
+    totalKategori
   }
 }
 
 export async function muatAnalisaPenjualanKapal(
-  opsi: OpsiPeriodeAnalisa & ({ tanggal: string; bulan?: undefined } | { bulan: string; tanggal?: undefined })
+  opsi: OpsiPeriodeAnalisa & { tanggal: string }
 ): Promise<HasilKapalAnalisa> {
-  const mode = opsi.tanggal ? 'harian' : 'bulanan'
-  const periode = opsi.tanggal ?? opsi.bulan ?? ''
   const { baris, error } = await muatBarisAnalisa(opsi)
   if (error) {
-    return { mode, periode, baris: [], total: 0, totalTiket: 0, error }
+    return { mode: 'harian', periode: opsi.tanggal, baris: [], total: 0, totalTiket: 0, error }
   }
 
   const peta = new Map<string, {
     kapalId: string
     nama: string
     rute: Set<string>
-    hari: Set<string>
     tiket: number
     penjualan: number
   }>()
@@ -393,7 +469,6 @@ export async function muatAnalisaPenjualanKapal(
         kapalId: item.kapalId,
         nama: item.kapal,
         rute: new Set<string>(),
-        hari: new Set<string>(),
         tiket: 0,
         penjualan: 0
       })
@@ -401,7 +476,6 @@ export async function muatAnalisaPenjualanKapal(
     const kapal = peta.get(item.kapalId)
     if (!kapal) return
     if (item.rute && item.rute !== '-') kapal.rute.add(item.rute)
-    kapal.hari.add(item.tanggal)
     kapal.tiket += item.tiket
     kapal.penjualan += item.penjualan
   })
@@ -413,13 +487,81 @@ export async function muatAnalisaPenjualanKapal(
       kapalId: item.kapalId,
       nama: item.nama,
       rute: [...item.rute].join(' / ') || '-',
-      hari: item.hari.size,
+      hari: 1,
       tiket: item.tiket,
       penjualan: item.penjualan,
       persentase: total > 0 ? (item.penjualan / total) * 100 : 0
     }))
     .sort((a, b) => b.penjualan - a.penjualan || a.nama.localeCompare(b.nama))
 
-  return { mode, periode, baris: daftar, total, totalTiket }
+  return { mode: 'harian', periode: opsi.tanggal, baris: daftar, total, totalTiket }
+}
+
+/**
+ * Analisa kapal BULANAN: satu baris = satu TANGGAL, satu kolom = satu kapal.
+ * Bentuknya disamakan dengan analisa penjualan bulanan supaya pemilik bisa
+ * mengklik baris tanggal untuk masuk ke tampilan harian tanggal itu.
+ */
+export async function muatAnalisaPenjualanKapalBulanan(
+  opsi: OpsiPeriodeAnalisa & { bulan: string }
+): Promise<HasilKapalBulananAnalisa> {
+  const kosong: HasilKapalBulananAnalisa = {
+    bulan: opsi.bulan,
+    kolom: [],
+    baris: [],
+    total: 0,
+    totalTiket: 0,
+    totalKapal: {}
+  }
+
+  const { baris, error } = await muatBarisAnalisa(opsi)
+  if (error) return { ...kosong, error }
+
+  const namaKapal = new Map<string, string>()
+  const totalKapal: { [kapalId: string]: number } = {}
+  const petaTanggal = new Map<string, { tiket: number; total: number; nilai: { [kapalId: string]: number } }>()
+
+  baris.forEach((item) => {
+    namaKapal.set(item.kapalId, item.kapal)
+    totalKapal[item.kapalId] = (totalKapal[item.kapalId] || 0) + item.penjualan
+
+    if (!petaTanggal.has(item.tanggal)) {
+      petaTanggal.set(item.tanggal, { tiket: 0, total: 0, nilai: {} })
+    }
+    const sel = petaTanggal.get(item.tanggal)
+    if (!sel) return
+    sel.total += item.penjualan
+    sel.tiket += item.tiket
+    sel.nilai[item.kapalId] = (sel.nilai[item.kapalId] || 0) + item.penjualan
+  })
+
+  const kolom: KolomKapalAnalisa[] = [...namaKapal.entries()]
+    .map(([kapalId, nama]) => ({ kapalId, nama }))
+    .sort(
+      (a, b) =>
+        (totalKapal[b.kapalId] || 0) - (totalKapal[a.kapalId] || 0) ||
+        a.nama.localeCompare(b.nama)
+    )
+
+  const barisTanggal: BarisTanggalKapalAnalisa[] = [...petaTanggal.keys()]
+    .sort((a, b) => a.localeCompare(b))
+    .map((tanggal) => {
+      const sel = petaTanggal.get(tanggal)
+      return {
+        tanggal,
+        tiket: sel?.tiket || 0,
+        total: sel?.total || 0,
+        nilai: sel?.nilai || {}
+      }
+    })
+
+  return {
+    bulan: opsi.bulan,
+    kolom,
+    baris: barisTanggal,
+    total: barisTanggal.reduce((sum, row) => sum + row.total, 0),
+    totalTiket: barisTanggal.reduce((sum, row) => sum + row.tiket, 0),
+    totalKapal
+  }
 }
 

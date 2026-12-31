@@ -14,6 +14,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '@/lib/supabase'
+import { singkatLokasi } from '@/lib/lokasi'
 
 type AkunPetugas = {
   id: string
@@ -278,7 +279,7 @@ export default function AkunPetugasSyahbandar({ lokasi, unitDefault, namaPimpina
         <div className="max-w-md mx-auto flex justify-between items-start">
           <div>
             <h1 className="text-xl font-bold text-gray-900 leading-tight">Akun Petugas Syahbandar</h1>
-            <p className="text-sm text-gray-600 mt-0.5">Daerah {lokasi} — pimpinan: {namaPimpinan}</p>
+            <p className="text-sm text-gray-600 mt-0.5">Daerah {singkatLokasi(lokasi)} — pimpinan: {namaPimpinan}</p>
           </div>
           <button
             type="button"
@@ -380,7 +381,7 @@ export default function AkunPetugasSyahbandar({ lokasi, unitDefault, namaPimpina
               <p className="text-xs text-gray-500">Memuat daftar petugas…</p>
             ) : daftar.length === 0 ? (
               <p className="text-xs text-gray-500">
-                Belum ada petugas di daerah {lokasi}. Buat lewat formulir di atas.
+                Belum ada petugas di daerah {singkatLokasi(lokasi)}. Buat lewat formulir di atas.
               </p>
             ) : (
               <ul className="divide-y divide-gray-100">

@@ -12,6 +12,7 @@ import LayarGalat from '@/components/LayarGalat'
 import SpinTombol from '@/components/SpinTombol'
 import PeringatanModal from '@/components/PeringatanModal'
 import { keJudul } from '@/lib/teks'
+import { singkatLokasi, singkatRute } from '@/lib/lokasi'
 import { bersihkanIdentitas, bersihkanNik, identitasTersamar, pesanIdentitasTidakValid, pesanNomorHpWajib, type JenisIdentitas } from '@/lib/nik'
 import { simpanNikUtuh } from '@/lib/nikSimpan'
 import { pilihKursiAnak } from '@/lib/kursiAnak'
@@ -947,7 +948,7 @@ function LoketJualAgenContent() {
           <div className="flex justify-between items-start mb-2">
             <div>
               <h1 className="text-lg md:text-xl font-bold text-gray-900 leading-tight">Jual Tiket</h1>
-              <p className="text-xs md:text-sm text-gray-600">Agen : {profile?.lokasi}</p>
+              <p className="text-xs md:text-sm text-gray-600">Agen : {singkatLokasi(profile?.lokasi)}</p>
             </div>
             <button type="button" onClick={() => router.push('/agen/jual-tiket')} className="text-[10px] md:text-xs text-blue-600 hover:underline bg-gray-50 px-2 py-1 rounded border border-gray-200 mt-1">
               &larr; Kembali
@@ -956,7 +957,7 @@ function LoketJualAgenContent() {
 
           <div className="bg-gray-50 border border-gray-200 p-2 md:p-3 rounded-lg">
             <div className="flex justify-between items-center mb-0.5">
-              <span className="text-xs md:text-sm font-bold text-gray-900">{jadwal.rute_asal} - {jadwal.rute_tujuan}</span>
+              <span className="text-xs md:text-sm font-bold text-gray-900">{singkatRute(jadwal.rute_asal, jadwal.rute_tujuan)}</span>
               <span className="text-xs md:text-sm font-bold text-blue-600">Rp {jadwal.harga.toLocaleString('id-ID')} / tiket</span>
             </div>
             <div className="flex justify-between items-center mb-0.5">

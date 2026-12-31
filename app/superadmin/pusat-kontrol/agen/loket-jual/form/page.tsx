@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { supabase, getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
+import { singkatRute } from '@/lib/lokasi'
 import SpinTombol from '@/components/SpinTombol'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import PeringatanModal from '@/components/PeringatanModal'
@@ -503,7 +504,7 @@ function FormAgenSuperadminContent() {
         <div className="text-center">
           <h2 className="text-2xl font-bold text-gray-900">Data Penumpang</h2>
           <p className="mt-1 text-sm text-gray-600">
-            {jadwal?.rute_asal} &rarr; {jadwal?.rute_tujuan} | Total {totalTiket} tiket
+            {singkatRute(jadwal?.rute_asal, jadwal?.rute_tujuan, ' → ')} | Total {totalTiket} tiket
           </p>
         </div>
 

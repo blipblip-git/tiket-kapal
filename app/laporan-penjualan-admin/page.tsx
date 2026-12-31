@@ -6,7 +6,7 @@ import { getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
 import { bulanSekarang } from '@/lib/periode'
 import { muatLokasiAgen } from '@/lib/laporanFee'
 import { muatRutePemilik, urutkanRute, ujungRute, type RuteKapal } from '@/lib/rute'
-import { urutkanLokasi } from '@/lib/lokasi'
+import { singkatLokasi, urutkanLokasi } from '@/lib/lokasi'
 import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
@@ -100,7 +100,7 @@ function LaporanPenjualanAdminContent() {
 
   // Panel kanan untuk menu "Laporan Penjualan Daerah".
   const menuDaerah: Kartu[] = kotaList.map((kota, idx) => ({
-    label: `Laporan Rekapan ${kota}`,
+    label: `Laporan Rekapan ${singkatLokasi(kota)}`,
     color: warnaKota(idx),
     link: `/laporan-penjualan-admin?menu=kota:${encodeURIComponent(kota)}`
   }))
@@ -117,15 +117,15 @@ function LaporanPenjualanAdminContent() {
 
   kotaList.forEach((kota, idx) => {
     subMenu[`kota:${kota}`] = {
-      judul: `Laporan Rekapan ${kota}`,
+      judul: `Laporan Rekapan ${singkatLokasi(kota)}`,
       kartu: [
         {
-          label: `Laporan Rekapan Harian ${kota}`,
+          label: `Laporan Rekapan Harian ${singkatLokasi(kota)}`,
           color: warnaKota(idx),
           link: `/laporan?view=penjualan&lokasi=${encodeURIComponent(kota)}`
         },
         {
-          label: `Laporan Rekapan Bulanan ${kota}`,
+          label: `Laporan Rekapan Bulanan ${singkatLokasi(kota)}`,
           color: 'bg-indigo-50 border-indigo-200 text-indigo-800 hover:bg-indigo-100',
           link: `/laporan-bulanan?lokasi=${encodeURIComponent(kota)}&bulan=${bulanAktif}`
         }
@@ -178,7 +178,7 @@ function LaporanPenjualanAdminContent() {
         link: '/laporan-fee-daerah?mode=bulanan'
       },
       ...lokasiFee.map((lokasi, idx) => ({
-        label: `Laporan Fee ${lokasi}`,
+        label: `Laporan Fee ${singkatLokasi(lokasi)}`,
         color: WARNA_FEE[idx % WARNA_FEE.length],
         link: `/laporan-penjualan-admin?menu=fee:agen:${encodeURIComponent(lokasi)}`
       }))
@@ -195,7 +195,7 @@ function LaporanPenjualanAdminContent() {
       }
     ]
     subMenu[`fee:agen:${lokasi}`] = {
-      judul: `Laporan Fee ${lokasi}`,
+      judul: `Laporan Fee ${singkatLokasi(lokasi)}`,
       kartu: kartuFee
     }
   })

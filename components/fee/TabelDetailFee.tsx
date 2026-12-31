@@ -15,6 +15,7 @@ import { Fragment } from 'react'
 import { netTampil, type BarisFee, type BlokFee, type KelompokUang } from '@/lib/laporanFee'
 import { labelTarif } from '@/lib/fee'
 import { formatAngka, formatTanggalPendek } from '@/lib/periode'
+import { singkatLokasi } from '@/lib/lokasi'
 import { useSaklarPlatform } from '@/lib/useSaklarPlatform'
 import {
   dariHitung,
@@ -74,7 +75,7 @@ export default function TabelDetailFee({
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 mb-4 overflow-hidden">
       <div className="bg-red-50 border-b border-red-100 px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="text-xs md:text-sm font-bold text-gray-900">
-          Agen : {blok.penjual.nama} - {blok.penjual.lokasi || '-'} / {blok.penjual.kode}
+          Agen : {blok.penjual.nama} - {singkatLokasi(blok.penjual.lokasi) || '-'} / {blok.penjual.kode}
         </p>
         <span className="text-[10px] md:text-xs font-bold text-gray-900">{blok.tiket} tiket</span>
         <span className="text-[10px] md:text-xs font-bold text-red-700">

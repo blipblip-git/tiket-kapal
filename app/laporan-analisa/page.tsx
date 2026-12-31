@@ -1,10 +1,19 @@
 'use client'
 
+// app/laporan-analisa/page.tsx
+// Pintu masuk Laporan Analisa Penjualan.
+//
+// Permintaan pemilik (31 Des 2026): kartu "Analisa Penjualan Harian" dan
+// "Analisa Penjualan Bulanan" TIDAK ADA LAGI. Halaman ini hanya berisi 2 kartu
+// (Penjualan & Kapal); begitu diklik, laporannya langsung terbuka dalam
+// tampilan HARIAN dan pilihan Harian/Bulanan ada di ikon di kepala laporan.
+//
+// Tautan lama (?menu=penjualan-harian / penjualan-bulanan / kapal-harian /
+// kapal-bulanan) tetap dilayani supaya bookmark & riwayat browser tidak rusak.
 import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { getProfile, getOperatorSession, type Profile } from '@/lib/supabase'
-import LaporanAnalisaPenjualanHarian from '@/components/analisa/LaporanAnalisaPenjualanHarian'
-import LaporanAnalisaPenjualanBulanan from '@/components/analisa/LaporanAnalisaPenjualanBulanan'
+import LaporanAnalisaPenjualan, { type ModeAnalisa } from '@/components/analisa/LaporanAnalisaPenjualan'
 import LaporanAnalisaKapal from '@/components/analisa/LaporanAnalisaKapal'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
@@ -16,15 +25,19 @@ type KartuAnalisa = {
 
 const WARNA_KARTU = [
   'bg-blue-50 border-blue-200 text-blue-800 hover:bg-blue-100',
-  'bg-teal-50 border-teal-200 text-teal-800 hover:bg-teal-100',
-  'bg-purple-50 border-purple-200 text-purple-800 hover:bg-purple-100',
-  'bg-orange-50 border-orange-200 text-orange-800 hover:bg-orange-100'
+  'bg-teal-50 border-teal-200 text-teal-800 hover:bg-teal-100'
+]
+
+const KARTU: KartuAnalisa[] = [
+  { menu: 'penjualan', label: 'Laporan Analisa Penjualan', color: WARNA_KARTU[0] },
+  { menu: 'kapal', label: 'Laporan Analisa Penjualan Kapal', color: WARNA_KARTU[1] }
 ]
 
 function LaporanAnalisaContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const menu = (searchParams.get('menu') || '').trim()
+  const modeParam = (searchParams.get('mode') || '').trim()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -55,66 +68,18 @@ function LaporanAnalisaContent() {
   if (error) return <p className="p-6 text-center text-red-600 mt-10">{error}</p>
   if (!profile) return null
 
-  if (menu === 'penjualan-harian') {
-    return <LaporanAnalisaPenjualanHarian profile={profile} />
-  }
-  if (menu === 'penjualan-bulanan') {
-    return <LaporanAnalisaPenjualanBulanan profile={profile} />
-  }
-  if (menu === 'kapal-harian') {
-    return <LaporanAnalisaKapal profile={profile} mode="harian" />
-  }
-  if (menu === 'kapal-bulanan') {
-    return <LaporanAnalisaKapal profile={profile} mode="bulanan" />
+  // Laporan Penjualan (harian/bulanan dalam satu halaman).
+  if (menu === 'penjualan' || menu === 'penjualan-harian' || menu === 'penjualan-bulanan') {
+    const mode: ModeAnalisa =
+      menu === 'penjualan-bulanan' || modeParam === 'bulanan' ? 'bulanan' : 'harian'
+    return <LaporanAnalisaPenjualan profile={profile} mode={mode} />
   }
 
-  let judul = 'Laporan Analisa Penjualan'
-  let kartu: KartuAnalisa[] = [
-    {
-      menu: 'penjualan',
-      label: 'Laporan Analisa Penjualan',
-      color: WARNA_KARTU[0]
-    },
-    {
-      menu: 'kapal',
-      label: 'Laporan Analisa Penjualan Kapal',
-      color: WARNA_KARTU[1]
-    }
-  ]
-  let induk = '/dashboard'
-
-  if (menu === 'penjualan') {
-    judul = 'Laporan Analisa Penjualan'
-    induk = '/laporan-analisa'
-    kartu = [
-      {
-        menu: 'penjualan-harian',
-        label: 'Analisa Penjualan Harian',
-        color: WARNA_KARTU[0]
-      },
-      {
-        menu: 'penjualan-bulanan',
-        label: 'Analisa Penjualan Bulanan',
-        color: WARNA_KARTU[2]
-      }
-    ]
-  }
-
-  if (menu === 'kapal') {
-    judul = 'Laporan Analisa Penjualan Kapal'
-    induk = '/laporan-analisa'
-    kartu = [
-      {
-        menu: 'kapal-harian',
-        label: 'Analisa Penjualan Kapal Harian',
-        color: WARNA_KARTU[1]
-      },
-      {
-        menu: 'kapal-bulanan',
-        label: 'Analisa Penjualan Kapal Bulanan',
-        color: WARNA_KARTU[3]
-      }
-    ]
+  // Laporan Penjualan Kapal (harian/bulanan dalam satu halaman).
+  if (menu === 'kapal' || menu === 'kapal-harian' || menu === 'kapal-bulanan') {
+    const mode: ModeAnalisa =
+      menu === 'kapal-bulanan' || modeParam === 'bulanan' ? 'bulanan' : 'harian'
+    return <LaporanAnalisaKapal profile={profile} mode={mode} />
   }
 
   return (
@@ -123,10 +88,10 @@ function LaporanAnalisaContent() {
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 md:p-5 mb-4">
           <div className="flex flex-wrap justify-between items-start gap-3">
             <div>
-              <h1 className="text-xl md:text-2xl font-bold text-gray-900">{judul}</h1>
+              <h1 className="text-xl md:text-2xl font-bold text-gray-900">Laporan Analisa Penjualan</h1>
             </div>
             <button
-              onClick={() => router.push(induk)}
+              onClick={() => router.push('/dashboard')}
               className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-xs md:text-sm font-bold transition"
             >
               &larr; Kembali
@@ -135,7 +100,7 @@ function LaporanAnalisaContent() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
-          {kartu.map((item) => (
+          {KARTU.map((item) => (
             <button
               key={item.menu}
               onClick={() => router.push(`/laporan-analisa?menu=${item.menu}`)}

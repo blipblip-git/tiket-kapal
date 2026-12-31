@@ -9,6 +9,7 @@ import QRCode from 'qrcode'
 import { tangkapGambarTiket } from '@/lib/gambarTiket'
 import { buatBlobPdfTiket, buatBlobPdfTiketBanyak, unduhBlob } from '@/lib/pdfTiket'
 import { namaBerkode, daftarBalitaBerkode } from '@/lib/kodePenumpang'
+import { singkatRute } from '@/lib/lokasi'
 import { berandaSesi } from '@/lib/beranda'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import LayarGalat from '@/components/LayarGalat'
@@ -111,7 +112,7 @@ function TiketCard({ tiket, detail }: { tiket: TiketLengkap; detail: Detail }) {
           {detail.nama_kapal}
         </p>
         <p className="text-[11px] md:text-sm leading-tight break-words">
-          {detail.rute_asal} - {detail.rute_tujuan}
+          {singkatRute(detail.rute_asal, detail.rute_tujuan)}
         </p>
         <p className="font-bold text-xs md:text-sm thermal-title">{tiket.pesanan.kode_tiket}</p>
       </div>

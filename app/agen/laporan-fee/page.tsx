@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getOperatorSession, supabase, type Profile } from '@/lib/supabase'
 import { kodeDaerah } from '@/lib/fee'
+import { singkatLokasi } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 
 export default function MenuLaporanFeeAgenPage() {
@@ -36,7 +37,7 @@ export default function MenuLaporanFeeAgenPage() {
         <div className="flex justify-between items-start gap-2 mb-6">
           <div>
             <h1 className="text-xl md:text-2xl font-bold text-gray-900">Laporan Fee</h1>
-            <p className="text-xs md:text-sm text-gray-500">Fee penjualan Anda per tiket &bull; {lokasi} / {kode}</p>
+            <p className="text-xs md:text-sm text-gray-500">Fee penjualan Anda per tiket &bull; {singkatLokasi(lokasi)} / {kode}</p>
           </div>
           <button
             onClick={() => router.push('/dashboard/agen')}

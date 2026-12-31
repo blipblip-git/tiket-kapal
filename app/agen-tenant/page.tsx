@@ -7,7 +7,7 @@ import { fieldPasswordBaru } from '@/lib/password'
 import { validasiNomorHpUnik, pesanGagalSimpanAkun } from '@/lib/validasiAkun'
 import { normalisasiNomorHp } from '@/lib/nomorHp'
 import { feeProfilAda, kodeDaerah } from '@/lib/fee'
-import { useLokasiOperasional, pilihanLokasi } from '@/lib/lokasi'
+import { useLokasiOperasional, pilihanLokasi, singkatLokasi } from '@/lib/lokasi'
 import MemuatPenuh from '@/components/MemuatPenuh'
 import SpinTombol from '@/components/SpinTombol'
 import BarisAkunHp, { KepalaDaftarHp } from '@/components/DaftarAkunHp'
@@ -322,7 +322,7 @@ function AgenTenantContent() {
                     <td className="px-4 py-3 font-bold text-gray-900">{a.nama}</td>
                     <td className="px-4 py-3 text-gray-900">{a.nomor_hp}</td>
                     {/* PERBAIKAN: Warna teks lokasi digelapin */}
-                    <td className="px-4 py-3 font-medium text-gray-900">{a.lokasi} / {kodeDaerah(a.lokasi || '')}</td>
+                    <td className="px-4 py-3 font-medium text-gray-900">{singkatLokasi(a.lokasi)} / {kodeDaerah(a.lokasi || '')}</td>
                     <td className="px-4 py-3 text-gray-900">
                       {a.fee ? `Rp ${Number(a.fee).toLocaleString('id-ID')}` : '-'}
                     </td>
