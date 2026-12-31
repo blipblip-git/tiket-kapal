@@ -17,11 +17,13 @@ export default function TabelAnalisaKapalBulanan({
   hasil: HasilKapalBulananAnalisa
   onBukaHarian: (tanggal: string) => void
 }) {
+  const totalBulan = hasil.total
+
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto print:shadow-none">
-      <table className="w-full min-w-[520px] table-fixed border-collapse text-gray-900">
+      <table className="w-full min-w-[560px] table-fixed border-collapse text-gray-900">
         <colgroup>
-          <col className="w-[96px]" />
+          <col className="w-[104px]" />
           {hasil.kolom.map((kolom) => (
             <Fragment key={kolom.kapalId}>
               <col />
@@ -31,7 +33,7 @@ export default function TabelAnalisaKapalBulanan({
         </colgroup>
         <thead className="bg-gray-100">
           <tr>
-            <th rowSpan={2} className="border p-2 text-[10px] md:text-xs text-left align-middle font-bold">TGL</th>
+            <th rowSpan={3} className="border p-2 text-[10px] md:text-xs text-center align-middle font-bold">TANGGAL</th>
             <th colSpan={hasil.kolom.length * 2} className="border p-1.5 text-[10px] md:text-xs text-center font-bold uppercase tracking-wide">
               Kapal
             </th>
@@ -43,17 +45,29 @@ export default function TabelAnalisaKapalBulanan({
               </th>
             ))}
           </tr>
+          <tr>
+            {hasil.kolom.map((kolom) => (
+              <Fragment key={kolom.kapalId}>
+                <th className="border p-2 text-[10px] md:text-xs text-center font-bold">Penjualan</th>
+                <th className="border p-2 text-[10px] md:text-xs text-center font-bold">%</th>
+              </Fragment>
+            ))}
+          </tr>
         </thead>
         <tbody className="divide-y divide-gray-200">
           {hasil.baris.map((row) => (
-            <tr key={row.tanggal} className={KELAS_BARIS_KLIK} onClick={() => onBukaHarian(row.tanggal)}>
-              <td className="border p-2 text-[11px] md:text-xs font-bold whitespace-nowrap tabular-nums">
+            <tr
+              key={row.tanggal}
+              className={`${KELAS_BARIS_KLIK} ${row.total === 0 ? 'text-gray-400' : ''}`}
+              onClick={() => onBukaHarian(row.tanggal)}
+            >
+              <td className="border p-2 text-[11px] md:text-xs font-bold text-center whitespace-nowrap tabular-nums">
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onBukaHarian(row.tanggal) }}
                   title={`Buka laporan harian ${labelTanggal(row.tanggal)}`}
                   aria-label={`Buka laporan harian ${labelTanggal(row.tanggal)}`}
-                  className="font-bold text-blue-700 underline decoration-dotted underline-offset-2 hover:decoration-solid print:text-gray-900 print:no-underline"
+                  className={`font-bold underline decoration-dotted underline-offset-2 hover:decoration-solid print:no-underline ${row.total === 0 ? 'text-gray-500' : 'text-blue-700 print:text-gray-900'}`}
                 >
                   {formatTanggalPendek(row.tanggal)}
                 </button>
@@ -74,6 +88,25 @@ export default function TabelAnalisaKapalBulanan({
             </tr>
           ))}
         </tbody>
+        {/* Penjumlahan ke bawah (permintaan pemilik): total per kapal + % */}
+        <tfoot className="bg-blue-600 text-white font-bold">
+          <tr>
+            <td className="border p-2 text-[11px] md:text-xs text-center">TOTAL</td>
+            {hasil.kolom.map((kolom) => {
+              const nilai = hasil.totalKapal[kolom.kapalId] || 0
+              return (
+                <Fragment key={kolom.kapalId}>
+                  <td className="border p-2 text-[11px] md:text-xs text-right whitespace-nowrap tabular-nums">
+                    {formatAngka(nilai)}
+                  </td>
+                  <td className="border p-2 text-[11px] md:text-xs text-right whitespace-nowrap tabular-nums">
+                    {totalBulan > 0 ? formatPersen((nilai / totalBulan) * 100) : '0%'}
+                  </td>
+                </Fragment>
+              )
+            })}
+          </tr>
+        </tfoot>
       </table>
     </div>
   )

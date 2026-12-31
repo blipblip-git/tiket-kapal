@@ -334,6 +334,19 @@ function nilaiKosong(): { [key in KategoriAnalisaKey]: number } {
   return { online: 0, agen: 0, loket_petugas: 0, lainnya: 0 }
 }
 
+/**
+ * Daftar tanggal untuk tabel bulanan: SELURUH tanggal dalam bulan itu
+ * (01 s.d. 28/29/30/31) ditambah tanggal lain yang punya data tapi berada di
+ * luar bulan (seharusnya tidak terjadi karena query sudah dibatasi bulannya).
+ */
+function daftarTanggalLengkap(bulan: string, tanggalBerdata: string[]): string[] {
+  const semua = daftarTanggalBulan(bulan)
+  if (semua.length === 0) return [...tanggalBerdata].sort((a, b) => a.localeCompare(b))
+  const sudahAda = new Set(semua)
+  const tambahan = tanggalBerdata.filter((tanggal) => !sudahAda.has(tanggal)).sort((a, b) => a.localeCompare(b))
+  return [...semua, ...tambahan]
+}
+
 export async function muatAnalisaPenjualanHarian(
   opsi: OpsiPeriodeAnalisa & { tanggal: string }
 ): Promise<HasilHarianAnalisa> {
@@ -413,7 +426,10 @@ export async function muatAnalisaPenjualanBulanan(
     sel.nilai[item.kategori] += item.penjualan
   })
 
-  const daftarTanggal = [...peta.keys()].sort((a, b) => a.localeCompare(b))
+  // Permintaan pemilik (31 Des 2026): baris tanggal HARUS lengkap 01 s.d. akhir
+  // bulan (28/29/30/31) walaupun tidak ada penjualan, supaya bentuk laporan
+  // selalu sama tiap bulan dan total di bawah mudah dicek.
+  const daftarTanggal = daftarTanggalLengkap(opsi.bulan, [...peta.keys()])
   const barisBulanan: BarisBulananAnalisa[] = daftarTanggal.map((tanggal) => {
     const sel = peta.get(tanggal)
     return {
@@ -543,8 +559,9 @@ export async function muatAnalisaPenjualanKapalBulanan(
         a.nama.localeCompare(b.nama)
     )
 
-  const barisTanggal: BarisTanggalKapalAnalisa[] = [...petaTanggal.keys()]
-    .sort((a, b) => a.localeCompare(b))
+  // Sama seperti analisa penjualan bulanan: semua tanggal 01 s.d. akhir bulan
+  // tetap ditampilkan walaupun tidak ada penjualan kapal hari itu.
+  const barisTanggal: BarisTanggalKapalAnalisa[] = daftarTanggalLengkap(opsi.bulan, [...petaTanggal.keys()])
     .map((tanggal) => {
       const sel = petaTanggal.get(tanggal)
       return {

@@ -201,7 +201,7 @@ export default function LaporanAnalisaKapal({
                 <>
                   Total: <b className="text-gray-900">{formatAngka(hasilBulanan?.total || 0)}</b>
                   {' • '}
-                  {hasilBulanan?.baris.length || 0} hari
+                  {hasilBulanan?.baris.filter((row) => row.total > 0).length || 0} hari ada penjualan
                 </>
               )}
             </span>
@@ -222,7 +222,7 @@ export default function LaporanAnalisaKapal({
         ) : error ? (
           <p className="p-6 text-center text-red-600">{error}</p>
         ) : mode === 'bulanan' ? (
-          !hasilBulanan || hasilBulanan.baris.length === 0 ? (
+          !hasilBulanan || hasilBulanan.kolom.length === 0 ? (
             <div className="bg-white rounded-xl border border-dashed border-gray-300 p-8 text-center">
               <p className="text-sm text-gray-600">Belum ada penjualan kapal pada bulan ini.</p>
             </div>
@@ -257,11 +257,11 @@ export default function LaporanAnalisaKapal({
                 <thead className="bg-gray-100">
                   <tr>
                     <th className="border p-2 text-[9px] md:text-xs text-center font-bold">No</th>
-                    <th className="border p-2 text-[9px] md:text-xs text-left font-bold">Kapal</th>
-                    <th className="border p-2 text-[9px] md:text-xs text-left font-bold">Rute</th>
+                    <th className="border p-2 text-[9px] md:text-xs text-center font-bold">Kapal</th>
+                    <th className="border p-2 text-[9px] md:text-xs text-center font-bold">Rute</th>
                     <th className="border p-2 text-[9px] md:text-xs text-center font-bold">Tiket</th>
-                    <th className="border p-2 text-[9px] md:text-xs text-right font-bold">Penjualan</th>
-                    <th className="border p-2 text-[9px] md:text-xs text-right font-bold">Persentase</th>
+                    <th className="border p-2 text-[9px] md:text-xs text-center font-bold">Penjualan</th>
+                    <th className="border p-2 text-[9px] md:text-xs text-center font-bold">Persentase</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">

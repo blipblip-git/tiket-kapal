@@ -223,7 +223,7 @@ export default function LaporanAnalisaPenjualan({
                 <>
                   Total: <b className="text-gray-900">{formatAngka(hasilBulanan?.total || 0)}</b>
                   {' • '}
-                  {hasilBulanan?.baris.length || 0} hari
+                  {hasilBulanan?.baris.filter((row) => row.total > 0).length || 0} hari ada penjualan
                 </>
               )}
             </span>
@@ -278,9 +278,9 @@ export default function LaporanAnalisaPenjualan({
                       </colgroup>
                       <thead className="bg-gray-100">
                         <tr>
-                          <th className="border p-2 text-[10px] md:text-xs text-left font-bold">Petugas</th>
-                          <th className="border p-2 text-[10px] md:text-xs text-right font-bold">Penjualan</th>
-                          <th className="border p-2 text-[10px] md:text-xs text-right font-bold">Persentase</th>
+                          <th className="border p-2 text-[10px] md:text-xs text-center font-bold">Petugas</th>
+                          <th className="border p-2 text-[10px] md:text-xs text-center font-bold">Penjualan</th>
+                          <th className="border p-2 text-[10px] md:text-xs text-center font-bold">Persentase</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-200">
